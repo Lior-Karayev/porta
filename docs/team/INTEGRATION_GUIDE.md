@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | For | Daniel Benfusi (A), Avishag Yonatan (B), Lior Karayev (C) and the AI agents working for them |
-| Status | **Proposed** with the architecture (D-44 to D-48). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
+| Status | **Proposed** with the architecture (D-51 to D-54; product decisions D-44 to D-50 are in PR #5). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
 | Read first | [`docs/architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) |
 
 This guide is the practical "how do I plug my work in" page. It does not change who owns what.
@@ -22,7 +22,12 @@ flutter run                # runs on the local in-memory backend: no keys, no ne
 ```
 
 - Debug builds show the seeded demo accounts on the sign-in screen (architecture §6). You can also
-  start already signed in: `flutter run --dart-define=PORTA_DEBUG_SIGNED_IN=true`.
+  start already signed in: `flutter run --dart-define=PORTA_DEBUG_SIGNED_IN=true`. That bypass works
+  in debug and profile builds only.
+- **Demo release build** (local backend, with the visible "Demo Mode" label):
+  `flutter build apk --release --dart-define=PORTA_DEMO=true`. A release build **without**
+  `PORTA_DEMO` refuses to start until a real backend exists. This is intentional (AC-14.17,
+  architecture §5).
 - Nothing in the project costs money (D-38). Never add a key, a billing account or a paid
   package. If something seems to need one, stop and ask (AGENTS.md §6).
 
@@ -39,7 +44,7 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/home/` | Lior (C) |
 | `lib/features/auth/` (P-F01) | Lior (C). Sprint 01: sign-up, sign-in, session restore, sign-out on the local backend (LIO-8) |
 | `lib/features/community/` (gates, read-only) | Lior (C): shared infrastructure and seed data |
-| `lib/features/ai_draft/` (P-F06) | Lior (C). Sprint 01: local parser and drafts (LIO-9), Gemini client (LIO-19) |
+| `lib/features/ai_draft/` (P-F06) | Lior (C). Sprint 01: local engine, draft store and screens (LIO-9); remote-engine port, sanitiser and `FallbackDraftService` (LIO-19). No remote engine is wired yet (D-50) |
 | `lib/features/permissions/` (P-F02) and the folders of P-F03–P-F05 | Daniel (A) and Avishag (B) together; who takes which is open (Q-18). The P-F02 `domain/` contract in architecture §3.5 is only a proposal; Lior builds no P-F02 code |
 | `lib/features/<feature>/data/supabase/` | The feature's owner. The shared Supabase project setup (once D-34 is confirmed) is shared infrastructure (Lior) |
 | `docs/architecture/`, `.github/workflows/` | Lior (C): shared infrastructure, cross-feature contracts, CI |
@@ -118,30 +123,53 @@ one, and nothing provider-specific is added.
    never call a real Supabase project. Test RLS and functions separately (e.g. SQL tests run
    against a local `supabase start` instance, which is free).
 
-### 4.2 How P-F02 consumes a P-F06 draft (later)
+### 4.2 F06 → F02 hand-off (for Daniel and Avishag)
 
-P-F06 saves `PermissionDraft`s and never creates permissions. When the P-F02 owners build S-03:
+**What is deferred.** P-F06 lets a resident create, edit, save, list and delete permission **drafts**
+on the device. It never creates a permission, and it works with **no P-F02 code or providers at
+all** (D-48, AC-13.23). **Turning a draft into a real permission is deferred to P-F02 integration,
+owned by Daniel and Avishag together.** Who does which part is still open (Q-18), and it is not
+assigned to either of them alone. That work covers:
 
-1. Read a draft with `DraftRepository.get(id)` (route parameter `draftId`).
-2. Pre-fill the form from `draft.fields`. Show every `draft.flags` entry as an empty "please
-   choose" field. Map `gateName` to a `Gate` through `GateRepository`.
-3. On Save, build a `NewOneTimePermission(createdVia: PermissionCreatedVia.aiDraft, …)` and call
-   `PermissionRepository.createOneTimePermission`. When that succeeds, `DraftRepository.delete(id)`.
+- the S-03 save path: the form pre-filled from a draft, the resident's confirmation, server
+  validation, and idempotent create;
+- setting `createdVia` to `AI_DRAFT` on the created permission (E-04);
+- S-05 after saving;
+- AC-13.7 in P-F06 §9.2.
 
-`ai_draft/` must keep compiling without `permissions/`. Only `permissions/` imports `ai_draft/domain`.
+**Stable types you will consume** (architecture §3.4, contracts revision 3). They will not change
+without a PR that tags you (§4.3):
 
-### 4.2a Gemini key (LIO-19 and anyone running the app with AI)
+| Type | Where | What you use it for |
+|---|---|---|
+| `PermissionDraft` | `lib/features/ai_draft/domain/permission_draft.dart` | The saved draft: `id`, `ownerUserId`, `source` (GEMINI / LOCAL_ENGINE / MANUAL), `draft`, `createdAt`, `updatedAt`, `schemaVersion` |
+| `Draft`, `DraftFlag`, `DraftField`, `DraftPermissionType` | `lib/features/ai_draft/domain/draft.dart` | The fields to pre-fill. Every `null` field is "please choose"; every `DraftFlag` tells you why |
+| `DraftRepository` | `lib/features/ai_draft/domain/draft_repository.dart` | `get(id:, ownerUserId:)` to load a draft; `delete(...)` after the permission is created |
+| `PermissionLimits` | `lib/core/rules/permission_limits.dart` | The same FR-06/FR-07 numbers the sanitiser uses |
+| `Gate`, `GateRepository` | `lib/features/community/domain/` | Map `Draft.gateName` to a gate id |
 
-- Create a key on the Gemini API **free tier**, in a Google project with **no billing account**
-  (D-38). Never attach a payment method.
-- Put it in `config/local.json` (`{"GEMINI_API_KEY": "…"}`). LIO-19 adds `config/local.json` to
-  `.gitignore` before any key exists (check with `git check-ignore config/local.json`). Then run
-  `flutter run --dart-define-from-file=config/local.json`. Never commit it, paste it into an Issue or PR,
-  or log it.
-- Without a key, the app works: the local parser is used (`notConfigured`).
-- **A key in `--dart-define` is compiled into the app and can be extracted from the APK.** Use it
-  only for local runs and demos, and never in a build shared outside the team. Rotate it if a
-  build leaks. The target design is the backend proxy (NFR-21, D-48).
+Suggested flow (your design, not binding):
+
+1. Open S-03 with the route parameter `draftId`.
+2. Read the draft with `DraftRepository.get(id: draftId, ownerUserId: …)`.
+3. Pre-fill the form from `draft.draft`, and show each `DraftFlag` as an empty "please choose"
+   field. Date-times in a draft are wall-clock values in the community time zone.
+4. On Save, build your create input (§3.5 proposes `NewOneTimePermission(createdVia:
+   PermissionCreatedVia.aiDraft, …)`) and create the permission through **your** repository. The
+   server re-validates every field.
+5. Delete the draft when the create has succeeded.
+
+**Direction of dependencies:** `permissions/` may import `ai_draft/domain/`, but `ai_draft/` must
+never import `permissions/`. F06 tests run in a composition without P-F02 (AC-13.23), so this is
+checked.
+
+### 4.2a Remote AI engine (later; Lior)
+
+There is **no Gemini key, AI `dart-define`, Gemini endpoint or AI package** in the app, in any
+build (D-50, AC-13.15). The demo uses the local rule-based engine only. Later, Lior connects Gemini
+through a Firebase-backed path, with the key kept on the server side (Q-21). That path plugs in as a
+`RemoteDraftEngine` passed to `FallbackDraftService` in the composition root, with no screen
+changes (AC-13.26). Never add an AI key or endpoint yourself, and never attach billing (D-38).
 
 ### 4.3 Changing a contract
 
@@ -206,5 +234,5 @@ grep -rlE "/data/" lib/features/*/presentation
 - [ ] Format, analyze and tests pass locally and in CI.
 - [ ] Hebrew strings exist for every new UI text.
 - [ ] Contract changes are in the architecture doc and the code in the same PR (§4.3).
-- [ ] No key, token or `config/local.json` in the diff.
+- [ ] No key or token in the diff. No AI-related `dart-define`, Gemini endpoint or AI package in `lib/` or `pubspec.yaml` (AC-13.15).
 - [ ] Work log and Code Concepts Index updated where relevant (AGENTS.md §8).
