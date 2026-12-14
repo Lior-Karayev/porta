@@ -240,7 +240,8 @@ class AppUser {
       Object.hash(id, fullName, email, role, membershipStatus, communityId);
 
   @override
-  String toString() => 'AppUser($id, $email, ${role.name}, '
+  String toString() =>
+      'AppUser($id, $email, ${role.name}, '
       '${membershipStatus.name})';
 }
 ```
@@ -264,21 +265,20 @@ sealed class AuthFailure extends AppFailure {
 /// whether an email is registered (P-F01 §11.2).
 final class InvalidCredentialsFailure extends AuthFailure {
   /// Creates the failure.
-  const InvalidCredentialsFailure()
-    : super('auth-invalid-credentials');
+  const InvalidCredentialsFailure() : super('auth-invalid-credentials');
 }
 
 /// The authentication service cannot be reached or did not answer in time.
 final class AuthUnavailableFailure extends AuthFailure {
   /// Creates the failure; [detail] is for developers only.
-  const AuthUnavailableFailure({String? detail})
-    : super('auth-unavailable', detail: detail);
+  const AuthUnavailableFailure({super.detail}) : super('auth-unavailable');
 }
 ```
 
 ```dart
 // lib/features/auth/domain/auth_repository.dart
 import 'app_user.dart';
+import 'auth_failure.dart';
 
 /// Signs users in and out and reports who is signed in.
 ///
@@ -304,7 +304,7 @@ abstract interface class AuthRepository {
   /// The session is remembered, so the user stays signed in after an app
   /// restart until they sign out (FR-01).
   ///
-  /// Throws [InvalidCredentialsFailure] (from `auth_failure.dart`) for a
+  /// Throws [InvalidCredentialsFailure] for a
   /// wrong email or password, and [AuthUnavailableFailure] when the service
   /// cannot be reached. Callers must not call this with an empty field; the
   /// form checks that first (AC-14.10).
@@ -320,11 +320,6 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 }
 ```
-
-> The DartDoc of `signInWithEmailAndPassword` refers to the failure classes by name. To keep
-> `dart doc` links resolving, add `import 'auth_failure.dart';` with
-> `// ignore: unused_import` **or** leave the names un-bracketed. Both are acceptable;
-> the reference build uses the import.
 
 ### 3.2 Permissions (P-F02 Sprint 01 slice: create one-time, list mine)
 
@@ -642,40 +637,73 @@ List<PermissionFieldError> validatePermissionDraft(
 
   final name = draft.guestName.trim();
   if (name.isEmpty) {
-    errors.add(const PermissionFieldError(
-        PermissionField.guestName, PermissionFieldErrorCode.required));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.guestName,
+        PermissionFieldErrorCode.required,
+      ),
+    );
   } else if (name.length > PermissionLimits.guestNameMaxLength) {
-    errors.add(const PermissionFieldError(
-        PermissionField.guestName, PermissionFieldErrorCode.tooLong));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.guestName,
+        PermissionFieldErrorCode.tooLong,
+      ),
+    );
   }
 
-  final gateIsActive = activeGates
-      .any((gate) => gate.id == draft.gateId && gate.isActive);
+  final gateIsActive = activeGates.any(
+    (gate) => gate.id == draft.gateId && gate.isActive,
+  );
   if (draft.gateId.isEmpty) {
-    errors.add(const PermissionFieldError(
-        PermissionField.gate, PermissionFieldErrorCode.required));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.gate,
+        PermissionFieldErrorCode.required,
+      ),
+    );
   } else if (!gateIsActive) {
-    errors.add(const PermissionFieldError(
-        PermissionField.gate, PermissionFieldErrorCode.gateInactive));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.gate,
+        PermissionFieldErrorCode.gateInactive,
+      ),
+    );
   }
 
   if (!draft.validUntil.isAfter(draft.validFrom)) {
-    errors.add(const PermissionFieldError(
-        PermissionField.validUntil, PermissionFieldErrorCode.endNotAfterStart));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.validUntil,
+        PermissionFieldErrorCode.endNotAfterStart,
+      ),
+    );
   } else if (draft.validUntil.difference(draft.validFrom) >
       PermissionLimits.maxOneTimeWindow) {
-    errors.add(const PermissionFieldError(
-        PermissionField.validUntil, PermissionFieldErrorCode.windowTooLong));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.validUntil,
+        PermissionFieldErrorCode.windowTooLong,
+      ),
+    );
   }
   if (!draft.validUntil.isAfter(now)) {
-    errors.add(const PermissionFieldError(
-        PermissionField.validUntil, PermissionFieldErrorCode.endInPast));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.validUntil,
+        PermissionFieldErrorCode.endInPast,
+      ),
+    );
   }
 
   if (draft.maxOpenings < PermissionLimits.minOpenings ||
       draft.maxOpenings > PermissionLimits.maxOpenings) {
-    errors.add(const PermissionFieldError(
-        PermissionField.maxOpenings, PermissionFieldErrorCode.outOfRange));
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.maxOpenings,
+        PermissionFieldErrorCode.outOfRange,
+      ),
+    );
   }
 
   return errors;
@@ -697,8 +725,7 @@ sealed class PermissionFailure extends AppFailure {
 /// The backend rejected the draft. [errors] lists each invalid field.
 final class PermissionValidationFailure extends PermissionFailure {
   /// Creates the failure with the field [errors] (never empty).
-  const PermissionValidationFailure(this.errors)
-    : super('permission-invalid');
+  const PermissionValidationFailure(this.errors) : super('permission-invalid');
 
   /// What is wrong, field by field.
   final List<PermissionFieldError> errors;
@@ -715,8 +742,8 @@ final class PermissionNotAllowedFailure extends PermissionFailure {
 /// entered data (NFR-14).
 final class PermissionUnavailableFailure extends PermissionFailure {
   /// Creates the failure; [detail] is for developers only.
-  const PermissionUnavailableFailure({String? detail})
-    : super('permission-unavailable', detail: detail);
+  const PermissionUnavailableFailure({super.detail})
+    : super('permission-unavailable');
 }
 ```
 
