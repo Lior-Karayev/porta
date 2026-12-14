@@ -2,7 +2,7 @@
 
 **Status:** **Approved by Lior on 26 Nov 2026 as the current development baseline (decision D-30).** The team may adjust sprint content and future dates during development. Every change is documented, explained, reviewed for its effect on the milestones, and recorded in `docs/decisions/DECISION_LOG.md`. Sprints stay 14 days long unless the team explicitly approves a process change, and an unfinished sprint is never silently extended.
 
-Owners (confirmed, D-24): **A = Daniel Benfusi** (Flutter and UX) · **B = Avishag Yonatan** (backend and data) · **C = Lior Karayev** (guest experience, integration and QA). Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
+Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Proposed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
 
 Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). Rules for unfinished work: `SPRINT_CARRYOVER.md`.
 
@@ -27,7 +27,7 @@ Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). 
 
 - **Capacity (planning assumption, not a confirmed availability commitment):** about **8–10 hours per contributor per week**, so **16–20 hours per contributor per sprint**, alongside other courses. Each contributor states their real availability at sprint planning, and the plan is re-checked against it.
 - **Effort estimates** are Omnigent's first estimates in hours. They include working with AI agents, reviewing, testing and the required documentation. The owners re-estimate at each sprint planning.
-- **Every feature part needs an approved Feature PRD before coding starts.** A Feature PRD is approved when its coordinator has written it, at least one other contributor whose component it touches has reviewed it, and Lior has merged it. It may cover only the part needed for the current sprint (a "slice-scope" Feature PRD) and is extended in later sprints.
+- **Every feature part needs an approved Feature PRD before coding starts.** A Feature PRD is approved when its feature owner has written it (template: `docs/features/FEATURE_PRD_TEMPLATE.md`, D-41), at least one other contributor has reviewed it, and Lior has merged it. It may cover only the part needed for the current sprint (a "slice-scope" Feature PRD) and is extended in later sprints.
 - AI agents speed up implementation but not learning, integration or testing. The plan therefore reserves time for review, tests and walkthroughs in every sprint.
 - **End-to-end increments:** every sprint ends with something that runs from the resident app through the backend to the guest page or simulator. No component stays disconnected for a whole sprint.
 - **Critical logic first:** gate-open validation, the atomic counter and token handling are built in Sprints 1–2. That leaves two sprints to find concurrency and time-zone bugs.
@@ -110,7 +110,7 @@ Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). 
 
 Validation, security and the M1 scenario's six steps are never cut.
 
-**Later sprints (rough load, re-estimated at each sprint planning):** Sprint 2 is B-heavy (P-F01 and P-F02 rules, recurrence, lifecycle) and is planned at about A 16 h / B 20 h / C 18 h, with C writing the Diagram 3 test suite to relieve B. Sprints 3 and 4 are balanced, at about 15–20 h each. Sprint 5 is light before 30 Jan (regression and release-blocking fixes only).
+**Later sprints (rough load under the earlier layer-based model, re-estimated at each sprint planning under D-39):** Sprint 2 is B-heavy (P-F01 and P-F02 rules, recurrence, lifecycle) and is planned at about A 16 h / B 20 h / C 18 h, with C writing the Diagram 3 test suite to relieve B. Sprints 3 and 4 are balanced, at about 15–20 h each. Sprint 5 is light before 30 Jan (regression and release-blocking fixes only).
 
 **Risks:** the backend decision is late (blocks everything; mitigation: decide by 1 Dec, prototype against the local emulator meanwhile). Setup problems with Flutter, emulators or deployment (mitigation: C sets up CI and deployment early). The M1 date is on a Saturday (internal target Thursday 10 Dec).
 
@@ -122,15 +122,15 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S2-01 | Feature PRDs completed for the Sprint 2 scope: P-F01, P-F02, P-F03 (sharing), P-F04 (all states, rate limiting); written in the first two days, before the tasks below start | P-F01–P-F04 | B, C, A | Claude Code | — |
-| S2-02 | Sign-up, sign-out, join with community code, pending / rejected screens (FR-01, FR-02, S-01) | P-F01 | A (UI), B (backend) | Claude Code | S1-07 |
-| S2-03 | Administrator: approve or reject pending residents (FR-05, S-08); role checks on every server operation (FR-03); join-code rate limit | P-F01 | B (rules), A (S-08) | Claude Code; **deep review by Codex** | S2-02 |
-| S2-04 | Recurring permissions: weekdays, daily window, date range, community time zone, DST rules (FR-07) | P-F02 | B (rules), A (form) | Claude Code | S1-08 |
-| S2-05 | Suspend, resume, cancel; derived status (FR-10, FR-11, FR-13); full check order including `SUSPENDED`, `NOT_STARTED`, `OUTSIDE_HOURS`, `GATE_INACTIVE`, `GATE_NOT_ALLOWED` | P-F02 | B (backend), A (S-04 actions) | Claude Code; **deep review by Codex** | S1-10 |
-| S2-06 | Permission list with filters and details screen (FR-14, S-02, S-04) | P-F02 | A | Claude Code | S2-05 |
-| S2-07 | Native share sheet with the guest-facing summary (FR-16, S-05) | P-F03 | A | Claude Code | S1-09 |
-| S2-08 | Guest page: all states (ready, opening…, success countdown, reason with guidance, check again); retry with the same request ID; rate limiting (FR-19–FR-21, NFR-06) | P-F04 | C (page), B (rate limiting) | Omnigent → Codex | S2-05 |
-| S2-09 | Backend test suite for every branch of Diagram 3 built so far, including concurrency, retries and DST boundaries (NFR-18, G2). Rate-limit **summary** records come in S3-04 and are added to the suite then | P-F02, P-F04 | C (tests, with B), B (fixes) | Codex | S2-03, S2-04, S2-05, S2-08 |
+| S2-01 | Feature PRDs completed for the Sprint 2 scope: P-F01, P-F02, P-F03 (sharing), P-F04 (all states, rate limiting); written in the first two days, before the tasks below start | P-F01–P-F04 | Feature owners: C (P-F01); A + B (split open, Q-18) for P-F02–P-F04 | Claude Code | — |
+| S2-02 | Sign-up, sign-out, join with community code, pending / rejected screens (FR-01, FR-02, S-01) | P-F01 | C | Claude Code | S1-07 |
+| S2-03 | Administrator: approve or reject pending residents (FR-05, S-08); role checks on every server operation (FR-03); join-code rate limit | P-F01 | C | Claude Code; **deep review by Codex** | S2-02 |
+| S2-04 | Recurring permissions: weekdays, daily window, date range, community time zone, DST rules (FR-07) | P-F02 | A + B (split open, Q-18) | Claude Code | S1-08 |
+| S2-05 | Suspend, resume, cancel; derived status (FR-10, FR-11, FR-13); full check order including `SUSPENDED`, `NOT_STARTED`, `OUTSIDE_HOURS`, `GATE_INACTIVE`, `GATE_NOT_ALLOWED` | P-F02 | A + B (split open, Q-18) | Claude Code; **deep review by Codex** | S1-10 |
+| S2-06 | Permission list with filters and details screen (FR-14, S-02, S-04) | P-F02 | A + B (split open, Q-18) | Claude Code | S2-05 |
+| S2-07 | Native share sheet with the guest-facing summary (FR-16, S-05) | P-F03 | A + B (split open, Q-18) | Claude Code | S1-09 |
+| S2-08 | Guest page: all states (ready, opening…, success countdown, reason with guidance, check again); retry with the same request ID; rate limiting (FR-19–FR-21, NFR-06) | P-F04 | A + B (split open, Q-18) | Omnigent → Codex | S2-05 |
+| S2-09 | Backend test suite for every branch of Diagram 3 built so far, including concurrency, retries and DST boundaries (NFR-18, G2). Rate-limit **summary** records come in S3-04 and are added to the suite then | P-F02, P-F04 | A + B (split open, Q-18) | Codex | S2-03, S2-04, S2-05, S2-08 |
 | S2-10 | Integration test: lifecycle (create → grant → suspend → deny → resume → grant → cancel → deny) | — | C | Codex | S2-05, S2-08 |
 
 **Deliverables:** P-F01 and P-F02 feature-complete; guest page complete; validation test suite; Sprint 2 report.
@@ -151,13 +151,13 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S3-01 | Feature PRDs completed for the Sprint 3 scope: P-F03 (QR, deep-link spike), P-F05 (history, push), P-F06 (AI), before the tasks below | P-F03, P-F05, P-F06 | C, A | Claude Code | Q-04 decided |
-| S3-02 | QR code for the invitation link, on screen and in the share flow (FR-18) | P-F03 | A (UI), C (scan test on two phones) | Claude Code | S2-07 |
-| S3-03 | **Spike (Could):** App Links / Universal Links feasibility (FR-22). Stop at the time box (2 days); defer if risky (D-27). | P-F03 | C | Codex | S1-03 |
-| S3-04 | Activity history: event recording incl. rate-limit summaries (FR-26); resident activity screen S-06 with filters (FR-27) | P-F05 | B (events), A (S-06) | Claude Code | S2-05 |
-| S3-05 | Push notification on a granted opening, after commit (FR-29), with per-permission toggle; app works fully without push (AC-06.2) | P-F05 | B (sending), A (handling, S-12 toggle) | Claude Code | S3-04 |
-| S3-06 | AI draft endpoint (server-side proxy, no key in the app): input limits, strict output schema, timeout 8 s, per-user and global daily caps, controlled "unavailable" response and a kill switch for when the free quota is exhausted (FR-35, FR-42, NFR-21) | P-F06 | B | Claude Code; **deep review by Codex** (data sent out, keys, caps, no paid fallback) | Q-04: free provider approved |
-| S3-07 | Describe-in-words screen S-13 → draft opens in the regular form S-03 with flagged fields (FR-35, FR-41) | P-F06 | A | Claude Code | S3-06 |
+| S3-01 | Feature PRDs completed for the Sprint 3 scope: P-F03 (QR, deep-link spike), P-F05 (history, push), P-F06 (AI), before the tasks below | P-F03, P-F05, P-F06 | Feature owners: C (P-F06); A + B (split open, Q-18) for P-F03, P-F05 | Claude Code | Q-04 decided |
+| S3-02 | QR code for the invitation link, on screen and in the share flow (FR-18) | P-F03 | A + B (split open, Q-18) | Claude Code | S2-07 |
+| S3-03 | **Spike (Could):** App Links / Universal Links feasibility (FR-22). Stop at the time box (2 days); defer if risky (D-27). | P-F03 | A + B (split open, Q-18) | Codex | S1-03 |
+| S3-04 | Activity history: event recording incl. rate-limit summaries (FR-26); resident activity screen S-06 with filters (FR-27) | P-F05 | A + B (split open, Q-18) | Claude Code | S2-05 |
+| S3-05 | Push notification on a granted opening, after commit (FR-29), with per-permission toggle; app works fully without push (AC-06.2) | P-F05 | A + B (split open, Q-18) | Claude Code | S3-04 |
+| S3-06 | AI draft endpoint (server-side proxy, no key in the app): input limits, strict output schema, timeout 8 s, per-user and global daily caps, controlled "unavailable" response and a kill switch for when the free quota is exhausted (FR-35, FR-42, NFR-21) | P-F06 | C | Claude Code; **deep review by Codex** (data sent out, keys, caps, no paid fallback) | Q-04: free provider approved |
+| S3-07 | Describe-in-words screen S-13 → draft opens in the regular form S-03 with flagged fields (FR-35, FR-41) | P-F06 | C | Claude Code | S3-06 |
 | S3-08 | Automated E2E central scenario (WORKFLOW §6) including history and counter checks | — | C | Codex | S3-04 |
 
 **Deliverables:** P-F03 and P-F05 feature-complete; AI draft working behind a switch; central E2E test automated; Sprint 3 report.
@@ -178,14 +178,14 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S4-01 | AI draft: confirmation, server-side re-validation, out-of-range values flagged, manual fallback, cap reached → manual (FR-41, FR-42, AC-13.2–13.5) | P-F06 | A (UI), B (validation) | Claude Code | S3-06, S3-07 |
+| S4-01 | AI draft: confirmation, server-side re-validation, out-of-range values flagged, manual fallback, cap reached → manual (FR-41, FR-42, AC-13.2–13.5) | P-F06 | C | Claude Code | S3-06, S3-07 |
 | S4-02 | AI evaluation: 20 Hebrew and English test sentences, field accuracy measured (G8) | P-F06 | C | Codex | S4-01 |
-| S4-03 | Hebrew RTL and accessibility pass on all screens (NFR-15, NFR-17); W-01 live region | — | A (app), C (guest page) | Antigravity (UX review) | — |
-| S4-04 | Security review of critical logic: auth, roles, tokens, rules, counter, AI proxy (G6) | — | B (fixes), C (coordination) | **Deep review: Codex + Claude Code** | — |
-| S4-05 | Performance measurements NFR-01 / NFR-02 / NFR-03 (G5) | P-F04 | C | Codex | — |
+| S4-03 | Hebrew RTL and accessibility pass on all screens (NFR-15, NFR-17); W-01 live region | — | Feature owners, each for their own screens (W-01 by the P-F04 owner) | Antigravity (UX review) | — |
+| S4-04 | Security review of critical logic: auth, roles, tokens, rules, counter, AI proxy (G6) | — | Feature owners (fixes), C (coordination) | **Deep review: Codex + Claude Code** | — |
+| S4-05 | Performance measurements NFR-01 / NFR-02 / NFR-03 (G5) | P-F04 | A + B (split open, Q-18) | Codex | — |
 | S4-06 | Usability test with at least 5 participants: G3, G4, G7 (SUS) | — | All (C coordinates) | Antigravity (script review) | S4-03 |
 | S4-07 | Full acceptance run of all Must criteria (G1); bug list triaged | — | C | Omnigent | S4-01–S4-05 |
-| S4-08 | Fix the bugs found, highest severity first | — | Component owners | Claude Code, Codex | S4-07 |
+| S4-08 | Fix the bugs found, highest severity first | — | Feature owners | Claude Code, Codex | S4-07 |
 
 **Deliverables:** all six features complete; security review report; usability test results; acceptance run report; feature freeze.
 
@@ -208,7 +208,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 | # | Task | Owner | AI support |
 |---|---|---|---|
 | S5-01 | Regression run of the central scenario and all negative cases on the release build | C | Codex |
-| S5-02 | Fix only release-blocking bugs (no new features) | Component owners | Claude Code |
+| S5-02 | Fix only release-blocking bugs (no new features) | Feature owners | Claude Code |
 | S5-03 | Release build, demo environment rehearsal (seed restore ≤ 15 min, NFR-13), release notes | C (with B) | Omnigent |
 | S5-04 | Final walkthrough of the codebase for exam preparation; Code Concepts Index complete | All | Claude Code |
 | S5-05 | **M2 · Porta v1.0, Sat 30 Jan 2027.** The release PR is merged only after Lior authorises it. | Lior | — |

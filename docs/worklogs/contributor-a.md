@@ -1,4 +1,4 @@
-# Work Log — Contributor A (Flutter and UX)
+# Work Log — Contributor A (Daniel Benfusi)
 
 Name: **Daniel Benfusi** (confirmed, D-24). GitHub: `XVortXx` (confirmed, D-24).
 
