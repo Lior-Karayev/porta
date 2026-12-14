@@ -232,6 +232,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reasonOutOfRange => 'The value was out of range. Please choose.';
 
   @override
+  String get reasonOpeningsOutOfRange =>
+      'Out of range (1–20 one-time, 1–500 recurring)';
+
+  @override
   String get reasonEndNotInFuture =>
       'End must be in the future. Please choose.';
 

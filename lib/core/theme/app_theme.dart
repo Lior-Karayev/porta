@@ -15,6 +15,16 @@ abstract final class AppTheme {
   /// The dark theme.
   static ThemeData dark() => _build(Brightness.dark);
 
+  /// The bundled fonts (assets/fonts). Roboto covers Latin; the others cover
+  /// Hebrew and the ✦ marker, so nothing is fetched from the network.
+  static const String fontFamily = 'Roboto';
+
+  /// Used for glyphs [fontFamily] does not have (Hebrew, ✦).
+  static const List<String> fontFamilyFallback = [
+    'NotoSansHebrew',
+    'NotoSansSymbols2',
+  ];
+
   static ThemeData _build(Brightness brightness) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: seedColor,
@@ -22,6 +32,8 @@ abstract final class AppTheme {
     );
     return ThemeData(
       colorScheme: colorScheme,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
     );

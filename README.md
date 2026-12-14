@@ -34,8 +34,18 @@ flutter build apk --release --dart-define=PORTA_DEMO=true         # a demo relea
 dart format --set-exit-if-changed .  # formatting check
 flutter analyze                      # static analysis (must report 0 issues)
 flutter test                         # unit and widget tests
-flutter build web                    # web build smoke check
+flutter build web --no-web-resources-cdn   # web build smoke check (self-contained, see below)
 ```
+
+**Offline web demo (no CDN).** The web demo needs no network (PRD §12). The default `flutter build web` loads CanvasKit from `www.gstatic.com` and fonts from `fonts.gstatic.com`, so the page stays blank when those hosts are blocked. Build with the flag below instead; every font (Roboto, Noto Sans Hebrew, and the ✦ marker) is bundled in `assets/fonts/` (see its `README.md`), so nothing is fetched from the internet:
+
+```bash
+flutter build web --no-web-resources-cdn --dart-define=PORTA_DEMO=true   # output: build/web
+cd build/web && python3 -m http.server 8080 --bind 127.0.0.1             # any static server works
+# open http://127.0.0.1:8080/
+```
+
+`--dart-define=PORTA_DEMO=true` is required: a release web build without it is a production build and refuses to start (AC-14.17). Verified with every `*.gstatic.com` and `*.googleapis.com` host blocked: the app renders (English and Hebrew) and completes describe → draft → save (details in the PR). If you add a font or a script, bundle it too.
 
 **Demo accounts and Demo Mode.** Sprint 01 has no network backend: users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it refuses to start, because the demo-only backend must never run there (AC-14.17). Only `lib/main.dart` reads `PORTA_DEMO`.
 

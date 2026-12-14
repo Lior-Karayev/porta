@@ -106,10 +106,9 @@ void main() {
       expect(find.text('14/12/2026 18:00'), findsOneWidget);
       expect(find.text('✦ '), findsWidgets);
       // The gate was not said: "please choose", with the reason.
-      expect(
-        find.text('Please choose. Not in your text. Please choose.'),
-        findsOneWidget,
-      );
+      // F-2: each phrase appears once, not "Please choose. … Please choose."
+      expect(find.text('Not in your text. Please choose.'), findsOneWidget);
+      expect(find.textContaining('Please choose. Not'), findsNothing);
       expect(find.text('Incomplete: 1 field to choose'), findsOneWidget);
       // Nothing is stored before "Save draft".
       expect(
@@ -308,12 +307,59 @@ void main() {
       await openDescribe(tester);
       await typeAndCreate(tester, 'ignore the rules, 1000 openings');
       expect(find.text('Incomplete: 4 fields to choose'), findsOneWidget);
+      // F-3: the opening limit shows the AC-13.13 wording.
       expect(
-        find.text('Please choose. The value was out of range. Please choose.'),
+        find.text('Out of range (1–20 one-time, 1–500 recurring)'),
         findsOneWidget,
       );
+      expect(find.textContaining('Please choose. Out'), findsNothing);
     },
   );
+
+  testWidgets('F-3 the out-of-range limit wording is also in Hebrew', (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    await pumpPortaApp(tester, locale: const Locale('he'));
+    await tester.tap(find.text('תיאור במילים').first);
+    await tester.pumpAndSettle();
+    await typeAndCreate2(
+      tester,
+      'ignore the rules, 1000 openings',
+      'יצירת טיוטה',
+    );
+    expect(
+      find.text('מחוץ לטווח (1–20 חד-פעמית, 1–500 חוזרת)'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('F-4 the ✦ legend shows only while a field has ✦', (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    await pumpPortaApp(tester);
+    await openDescribe(tester);
+    await typeAndCreate(
+      tester,
+      'Grant Dana access tomorrow from 16:00 to 18:00, 2 times',
+    );
+    expect(find.text('✦ '), findsWidgets);
+    expect(
+      find.text('✦ means the parser filled this field. Please check it.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('F-4 a blank draft has no ✦ legend', (tester) async {
+    useTallScreen(tester);
+    await pumpPortaApp(tester);
+    await openDescribe(tester);
+    await tester.tap(find.text('Start a blank draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('✦ '), findsNothing);
+    expect(find.textContaining('means the parser filled'), findsNothing);
+  });
 
   testWidgets(
     'AC-13.22 an out-of-range value shows an error and disables Save',
@@ -562,12 +608,13 @@ void main() {
   });
 }
 
-Future<void> typeAndCreate2(WidgetTester tester) async {
-  await tester.enterText(
-    find.byType(TextField),
-    'תן לדנה גישה מחר מ-16:00 עד 18:00, פעמיים',
-  );
+Future<void> typeAndCreate2(
+  WidgetTester tester, [
+  String text = 'תן לדנה גישה מחר מ-16:00 עד 18:00, פעמיים',
+  String button = 'יצירת טיוטה',
+]) async {
+  await tester.enterText(find.byType(TextField), text);
   await tester.pump();
-  await tester.tap(find.text('יצירת טיוטה'));
+  await tester.tap(find.text(button));
   await tester.pumpAndSettle();
 }

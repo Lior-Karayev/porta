@@ -274,14 +274,14 @@ class _Label extends StatelessWidget {
   }
 }
 
-/// The line under an empty field ("Please choose" with the reason) or an
-/// inline error.
+/// The line under an empty field (the reason, which already says "Please
+/// choose") or an inline error.
 String? _helper(BuildContext context, DraftEditorController c, DraftField f) {
   final l10n = context.l10n;
   final error = c.errors[f];
   if (error != null) return l10n.errorText(error);
   if (c.isChoosing(f)) {
-    return '${l10n.pleaseChoose}. ${l10n.reasonText(c.reasonFor(f))}';
+    return l10n.reasonText(c.reasonFor(f), field: f);
   }
   return null;
 }
@@ -327,11 +327,13 @@ class _Banner extends StatelessWidget {
               const SizedBox(height: 4),
               Text(text),
             ],
-            const SizedBox(height: 12),
-            Text(
-              l10n.draftEditorFilledLegend,
-              style: theme.textTheme.bodySmall,
-            ),
+            if (controller.hasFilledByEngine) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.draftEditorFilledLegend,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       ),

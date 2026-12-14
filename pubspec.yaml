@@ -70,6 +70,23 @@ flutter:
   # Generate AppLocalizations from lib/core/l10n/arb (see l10n.yaml).
   generate: true
 
+  # Fonts are bundled so the web demo and the app never fetch them from the
+  # network (PRD §12). See assets/fonts/README.md for sources and licences.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+    - family: NotoSansHebrew
+      fonts:
+        - asset: assets/fonts/NotoSansHebrew-Regular.ttf
+        - asset: assets/fonts/NotoSansHebrew-Bold.ttf
+          weight: 700
+    - family: NotoSansSymbols2
+      fonts:
+        - asset: assets/fonts/NotoSansSymbols2-Subset.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
