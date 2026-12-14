@@ -55,13 +55,16 @@ extension DraftLabels on AppLocalizations {
     }
   }
 
-  /// Why an empty field is empty.
-  String reasonText(DraftFlagReason reason) {
+  /// Why an empty field is empty. The opening limit says its own range
+  /// (AC-13.13).
+  String reasonText(DraftFlagReason reason, {DraftField? field}) {
     switch (reason) {
       case DraftFlagReason.undetermined:
         return reasonUndetermined;
       case DraftFlagReason.outOfRange:
-        return reasonOutOfRange;
+        return field == DraftField.maxOpenings
+            ? reasonOpeningsOutOfRange
+            : reasonOutOfRange;
       case DraftFlagReason.endNotInFuture:
         return reasonEndNotInFuture;
       case DraftFlagReason.gateNotMatched:

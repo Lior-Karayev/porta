@@ -66,6 +66,7 @@
   "pleaseChoose": "נא לבחור",
   "reasonUndetermined": "לא מופיע בטקסט. נא לבחור.",
   "reasonOutOfRange": "הערך היה מחוץ לטווח. נא לבחור.",
+  "reasonOpeningsOutOfRange": "מחוץ לטווח (1–20 חד-פעמית, 1–500 חוזרת)",
   "reasonEndNotInFuture": "הסיום חייב להיות בעתיד. נא לבחור.",
   "reasonGateNotMatched": "השער לא נמצא. נא לבחור.",
   "fieldType": "סוג",

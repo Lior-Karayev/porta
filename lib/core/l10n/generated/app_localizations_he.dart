@@ -230,6 +230,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get reasonOutOfRange => 'הערך היה מחוץ לטווח. נא לבחור.';
 
   @override
+  String get reasonOpeningsOutOfRange =>
+      'מחוץ לטווח (1–20 חד-פעמית, 1–500 חוזרת)';
+
+  @override
   String get reasonEndNotInFuture => 'הסיום חייב להיות בעתיד. נא לבחור.';
 
   @override

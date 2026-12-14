@@ -341,6 +341,10 @@ class DraftEditorController extends ChangeNotifier {
       !_touched.contains(field) &&
       !_isEmpty(field);
 
+  /// Whether any field currently shows ✦. The legend explaining ✦ is only
+  /// shown then.
+  bool get hasFilledByEngine => DraftField.values.any(isFilledByEngine);
+
   /// Inline errors for values outside the limits (AC-13.22). While there is
   /// one, saving is disabled.
   Map<DraftField, DraftError> get errors {

@@ -491,6 +491,12 @@ abstract class AppLocalizations {
   /// **'The value was out of range. Please choose.'**
   String get reasonOutOfRange;
 
+  /// Reason the opening limit is empty (AC-13.13).
+  ///
+  /// In en, this message translates to:
+  /// **'Out of range (1–20 one-time, 1–500 recurring)'**
+  String get reasonOpeningsOutOfRange;
+
   /// Reason a field is empty (AC-13.16).
   ///
   /// In en, this message translates to:
