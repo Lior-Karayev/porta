@@ -123,7 +123,11 @@ class LocalAuthRepository implements AuthRepository {
   Future<AuthSession?> currentSession() => _serialized(() async {
     try {
       final saved = await _session.read();
-      if (saved == null) return _setCurrent(null);
+      if (saved == null) {
+        // Nothing saved, or the record was unreadable: remove any leftovers.
+        await _session.clear();
+        return _setCurrent(null);
+      }
       final all = await _ensureSeeded(await _users.readAll());
       final stored = all.where((u) => u.user.id == saved.userId).firstOrNull;
       final now = _clock.now();
