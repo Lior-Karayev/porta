@@ -331,7 +331,7 @@ Course assignments from the lecturer are **external inputs** (D-44). They are fo
 3. **Fold in.** Choose, in this order: (a) absorb it in the current internal sprint by **swapping** lower-priority scope, keeping the sprint's dates and length (D-30); (b) schedule it in the next internal sprint; (c) escalate to Lior if it needs a scope, milestone, ownership or budget change. A sprint is never silently extended, and nothing that needs money is accepted (D-38).
 4. **Document.** Add a dated entry to §10 (original rows preserved, changed rows listed), a decision to `DECISION_LOG.md` if scope, milestone or ownership changes, a line in `SPRINT_CARRYOVER.md` for anything displaced, and update the affected Feature PRDs.
 5. **Naming.** Call the deliverable "the <date> course submission (within internal Sprint N)". Do not number it as a separate sprint, and do not claim a Master PRD milestone it does not deliver.
-6. **Confirm.** Decisions are recorded as Proposed until Lior merges the PR that carries them (D-26).
+6. **Confirm.** Decisions are recorded as Proposed until Lior merges the PR that carries them (D-42: a change to a decision's status is High, so Lior merges it; D-26 is superseded).
 
 **Intake log**
 
