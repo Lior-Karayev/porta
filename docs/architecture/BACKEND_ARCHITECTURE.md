@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (decisions D-44 to D-47, awaiting Lior and the team) |
+| Status | **Proposed** (decisions D-44 to D-48, awaiting Lior and the team). Contracts: revision 2 (14 Dec 2026) |
 | Owner of this document | Lior Karayev (C), cross-component contracts (`CONTRIBUTORS.md`) |
 | Written by | CTO agent (Paperclip, Lior Co.), task LIO-6 |
 | Applies to | The Flutter app (`package:porta`) from Sprint 01 onward |
-| Related | Master PRD §11 (E-01…E-13), P-F01 §11.2, P-F06 §11.2, `AGENTS.md` §6–§7, PR #7 (app skeleton) |
+| Related | Master PRD §11 (E-01…E-13), P-F01 §11.2, P-F06 §11.2, `AGENTS.md` §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
 
 **Why this exists.** Sprint 01 must run with **no network backend and no cost** (D-38): the
 backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefore talks to
@@ -14,7 +14,7 @@ backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefor
 adds `data/supabase/` implementations of the same interfaces, and the only file that changes
 is the composition root, `lib/app/dependencies.dart`. No screen changes.
 
-> **For LIO-8 (auth) and LIO-9 (AI draft):** copy the code in [§3 Contracts](#3-contracts-copy-verbatim)
+> **For LIO-8 (auth), LIO-9 (AI draft, local) and LIO-19 (Gemini):** copy the code in [§3 Contracts](#3-contracts-copy-verbatim)
 > verbatim into the file paths shown above each block. Names, parameters and return types are the
 > contract. DartDoc may be extended, but not contradicted. If a contract must change, change this
 > document in the same PR and say so in the PR description.
@@ -39,9 +39,10 @@ Every feature folder (`lib/features/<feature>/`) has three layers:
 
 | Layer | Contains | May import | Must never import |
 |---|---|---|---|
-| `domain/` | Entities, enums, value rules (pure functions), **abstract** repository and service interfaces, typed failures | `dart:core`, `dart:async`, `dart:math`, `lib/core/errors/`, other features' `domain/` | `package:flutter`, any backend SDK (`supabase_flutter`, `firebase_*`, `http`…), `data/`, `presentation/` |
+| `domain/` | Entities, enums, value rules (pure functions), **abstract** repository and service interfaces, typed failures, pure composites such as `FallbackAiDraftService` | `dart:core`, `dart:async`, `dart:math`, `lib/core/errors/`, `lib/core/rules/`, `lib/core/ids/`, other features' `domain/` (but `ai_draft` never imports `permissions`) | `package:flutter`, any backend SDK (`supabase_flutter`, `firebase_*`, `http`…), `data/`, `presentation/` |
 | `data/local/` | Sprint 01 in-memory implementations (`Local…`) | `domain/`, `lib/core/`, `dart:*`, small free storage packages (`shared_preferences`) | `presentation/`, backend SDKs |
 | `data/supabase/` | **Reserved for B.** Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
+| `data/gemini/` (only `ai_draft`) | `GeminiDraftService` (LIO-19) | `domain/`, `lib/core/`, `http` (free) | `presentation/`; Gemini types never leave this folder |
 | `presentation/` | Screens, widgets, `ChangeNotifier` controllers | `domain/`, `lib/core/`, `lib/shared/`, Flutter, `provider`, `go_router` | `data/` (any implementation) |
 
 Rules, in one sentence each:
@@ -58,12 +59,13 @@ flowchart TB
     S[Screens and widgets] --> C[ChangeNotifier controllers]
   end
   subgraph domain["domain/ (pure Dart)"]
-    I[[AuthRepository · PermissionRepository · AiDraftService]]
+    I[[AuthRepository · GateRepository · AiDraftService · DraftRepository · PermissionRepository]]
     E[Entities · enums · validation rules · typed failures]
   end
   subgraph data["data/"]
     L["local/ (Sprint 01, in-memory)"]
     SB["supabase/ (reserved for B)"]
+    GM["gemini/ (ai_draft only, LIO-19)"]
   end
   ROOT["lib/app/dependencies.dart<br/>composition root, switch on BackendKind"]
 
@@ -71,10 +73,13 @@ flowchart TB
   C --> E
   L -. implements .-> I
   SB -. implements .-> I
+  GM -. implements .-> I
   L --> E
   SB --> E
   ROOT --> L
   ROOT --> SB
+  ROOT --> GM
+  GM -->|HTTPS, free tier| GEM[(Gemini API)]
   ROOT -->|provides interfaces via provider| C
   SB -->|HTTPS| SUPA[(Supabase: Auth · Postgres + RLS · Edge Functions)]
 ```
@@ -87,7 +92,8 @@ Arrows point from the code that imports to the code it depends on. Nothing point
 ## 2. Folder layout
 
 The layout follows the CEO baseline and the app skeleton (PR #7, branch `s01/app-skeleton`).
-Files marked **new** are created by the task in the last column.
+Files marked **new** are created by the task named in brackets. `community/` is an addition to
+the baseline's feature list (see §9).
 
 ```text
 lib/
@@ -98,39 +104,37 @@ lib/
     main_shell.dart                           # bottom navigation shell
     dependencies.dart                         # composition root (§5)
   core/
-    config/app_config.dart                    # AppConfig, BackendKind
-    errors/app_failure.dart                   # AppFailure (base of all expected failures)
-    ids/request_id.dart                       # new · newClientRequestId()              (with the P-F02 slice)
-    local_seed/local_seed.dart                # new · demo community, gate and users (§6)  (LIO-8)
+    config/app_config.dart                    # AppConfig, BackendKind (PR #7)
+    config/ai_provider_config.dart            # new · AiProviderConfig (Gemini key via --dart-define)  (LIO-19)
+    errors/app_failure.dart                   # AppFailure (PR #7)
+    ids/request_id.dart                       # new · newClientRequestId()                        (LIO-9)
+    rules/permission_limits.dart              # new · FR-06/FR-07 limits, shared by F06 and F02   (LIO-9)
+    local_seed/local_seed.dart                # new · demo community, gate and users (§6)         (LIO-8)
     l10n/ · theme/
   features/
-    auth/
-      domain/app_user.dart                    # new · AppUser, UserRole, MembershipStatus  (LIO-8)
-      domain/auth_failure.dart                # new · AuthFailure and subclasses            (LIO-8)
-      domain/auth_repository.dart             # new · AuthRepository                        (LIO-8)
-      data/local/local_auth_repository.dart   # new · LocalAuthRepository                   (LIO-8)
-      data/local/local_session_store.dart     # new · remembers the signed-in user id       (LIO-8)
-      data/supabase/                          # reserved for B
-      presentation/session_controller.dart    # exists (skeleton); LIO-8 connects it to AuthRepository
-      presentation/sign_in_screen.dart        # exists (skeleton)
-    home/presentation/home_screen.dart        # exists (skeleton)
-    permissions/
-      domain/gate.dart                        # new · Gate (E-03 subset)
-      domain/permission.dart                  # new · Permission, PermissionDraft, enums (E-04)
-      domain/permission_limits.dart           # new · PermissionLimits (FR-06)
-      domain/permission_validation.dart       # new · PermissionField, PermissionFieldError, validatePermissionDraft
-      domain/permission_failure.dart          # new · PermissionFailure and subclasses
-      domain/permission_repository.dart       # new · PermissionRepository
-      data/local/local_permission_repository.dart
-      data/supabase/                          # reserved for B
-      presentation/                           # S-03 form, list on S-02
-    ai_draft/
-      domain/ai_permission_draft.dart         # new · AiPermissionDraft, AiDraftField, AiDraftFlag (LIO-9)
-      domain/ai_draft_result.dart             # new · AiDraftResult, AiDraftStatus, reasons  (LIO-9)
-      domain/ai_draft_service.dart            # new · AiDraftService                         (LIO-9)
-      data/local/local_rule_based_draft_service.dart                                       (LIO-9)
-      data/supabase/                          # Sprint 3: ProxyAiDraftService (calls B's Edge Function)
-      presentation/                           # S-13 describe screen, draft review in S-03
+    auth/                                     # P-F01 (LIO-8)
+      domain/app_user.dart · auth_rules.dart · auth_failure.dart · auth_repository.dart
+      data/local/local_auth_repository.dart   # seeded users + local sign-up, session restore
+      data/local/local_auth_store.dart        # persistence (shared_preferences), see §6
+      data/supabase/                          # reserved
+      presentation/session_controller.dart    # exists (PR #7); LIO-8 connects it to AuthRepository
+      presentation/sign_in_screen.dart        # exists (PR #7) · sign_up_screen.dart (new)
+    community/                                # shared read model (gates), LIO-8 with the seed
+      domain/gate.dart · gate_repository.dart
+      data/local/local_gate_repository.dart
+    home/presentation/home_screen.dart        # exists (PR #7)
+    ai_draft/                                 # P-F06 — independent of permissions/
+      domain/permission_draft.dart            # PermissionDraft, PermissionDraftFields, DraftFlag, DraftSource
+      domain/ai_draft_result.dart · ai_draft_service.dart · fallback_ai_draft_service.dart
+      domain/draft_failure.dart · draft_repository.dart
+      domain/draft_sanitizer.dart             # LIO-9
+      data/local/local_rule_based_draft_service.dart   # LIO-9
+      data/local/local_draft_repository.dart           # LIO-9 (shared_preferences JSON)
+      data/gemini/gemini_draft_service.dart            # LIO-19
+      presentation/                           # S-13 describe screen, drafts list and draft editor (LIO-9)
+    permissions/                              # P-F02 — Daniel/Avishag (contracts in §3.5 are a proposal)
+      domain/permission.dart · permission_validation.dart · permission_failure.dart · permission_repository.dart
+      data/ · presentation/                   # owned by the P-F02 owners
   shared/widgets/
 test/                                         # mirrors lib/ (test/features/auth/domain/…, etc.)
 ```
@@ -1482,13 +1486,15 @@ abstract interface class PermissionRepository {
 |---|---|---|
 | Expected failure from a repository (wrong password, invalid draft, backend unreachable, not allowed) | The repository **throws** a subclass of `AppFailure` from its feature's `domain/…_failure.dart`. The classes are `sealed`, so a `switch` must handle every case. | One error type for screens. `try`/`catch` is plain Dart that students already know. |
 | Unexpected exception inside an implementation (SDK error, `SocketException`, JSON error) | The implementation **catches it at its boundary** and rethrows the matching `…UnavailableFailure(detail: e.toString())`. A raw SDK exception never leaves `data/`. | Screens never import `supabase_flutter` or `dart:io` types. |
-| "No result" that is part of normal use | **Returned, not thrown**: `currentUser()` returns `null`; `AiDraftService` returns `AiDraftResult.unavailable(...)` / `.invalid(...)` and **never throws** (FR-42: the manual form must always open). | Normal outcomes are not errors. |
+| "No result" that is part of normal use | **Returned, not thrown**: `currentUser` / `restoreSession()` give `null`; `DraftRepository.get` gives `null`; `AiDraftService` returns `AiDraftResult.unavailable(...)` / `.invalid(...)` and **never throws** (FR-42: the manual form must always open). | Normal outcomes are not errors. |
 | Controller | Catches `AppFailure` (or the specific sealed type), stores it in a field (e.g. `AppFailure? lastFailure`), sets `isBusy = false`, calls `notifyListeners()`. It does not rethrow to the widget. | The screen only renders state. |
 | Screen | Turns `failure.code` (or the sealed subtype / `PermissionFieldErrorCode`) into a **localised** message from the ARB files. It never shows `detail`. | `detail` is developer information (NFR-16 messages say what happened and what to do). |
 | Logging | `detail` may be printed with `debugPrint` in debug builds. Never log passwords, tokens or the AI input text (NFR-05, NFR-21). | Privacy. |
 
-Failure codes are stable strings: `auth-invalid-credentials`, `auth-unavailable`,
-`permission-invalid`, `permission-not-allowed`, `permission-unavailable`. Tests assert on the
+Failure codes are stable strings: `auth-invalid-credentials`, `auth-email-already-registered`,
+`auth-invalid-email`, `auth-weak-password`, `auth-invalid-full-name`, `auth-unavailable`,
+`gates-unavailable`, `draft-not-found`, `draft-storage`, `permission-invalid`,
+`permission-not-allowed`, `permission-unavailable`. Tests assert on the
 type or the code, never on a message.
 
 Controller example (shape only, for LIO-8):
@@ -1510,36 +1516,47 @@ Future<void> signIn(String email, String password) async {
 
 ## 5. Composition root and `BackendKind`
 
-`lib/app/dependencies.dart` (PR #7) is the only file that names implementations. After LIO-8 and
-LIO-9 it grows to this shape (illustrative; the exact constructor parameters of the `Local…`
-classes belong to those tasks):
+`lib/app/dependencies.dart` (PR #7) is the only file that names implementations. After LIO-8,
+LIO-9 and LIO-19 it grows to this shape. It is illustrative: the exact constructor parameters of
+the implementation classes belong to those tasks.
 
 ```text
-factory AppDependencies.create({AppConfig? config}) {
+factory AppDependencies.create({AppConfig? config, AiProviderConfig? aiConfig}) {
   final appConfig = config ?? AppConfig.fromEnvironment();
+  final ai = aiConfig ?? const EnvironmentAiProviderConfig();
+  final prefs = /* SharedPreferencesAsync() */;
+  // AI does not depend on BackendKind: Gemini (if a key exists) with the local parser behind it.
+  final aiDraftService = FallbackAiDraftService(
+    primary: GeminiDraftService(config: ai),          // no key → notConfigured, no network call
+    fallback: LocalRuleBasedDraftService(),
+  );
+  final drafts = LocalDraftRepository(prefs);         // drafts are always on-device
   switch (appConfig.backendKind) {
     case BackendKind.local:
-      final auth = LocalAuthRepository(seed: LocalSeed.demo, store: SharedPreferencesSessionStore());
+      final auth = LocalAuthRepository(seed: LocalSeed.demo, store: LocalAuthStore(prefs));
       return AppDependencies(
         config: appConfig,
         authRepository: auth,
-        permissionRepository: LocalPermissionRepository(auth: auth, seed: LocalSeed.demo),
-        aiDraftService: LocalRuleBasedDraftService(),
+        gateRepository: LocalGateRepository(seed: LocalSeed.demo),
+        aiDraftService: aiDraftService,
+        draftRepository: drafts,
         session: SessionController(authRepository: auth),
       );
-    // case BackendKind.supabase:   ← added by the backend implementer (§8); no other file changes
+    // case BackendKind.supabase:   ← added later by the backend implementer (§8); no screen changes
   }
 }
 ```
 
+- `main()` awaits `authRepository.restoreSession()` before `runApp`, or `SessionController` shows a
+  splash until it completes, so a signed-in user never sees the sign-in screen flash.
 - Fields of `AppDependencies` are typed with the **interfaces** (`AuthRepository`,
-  `PermissionRepository`, `AiDraftService`), never with `Local…`.
-- `PortaApp` registers them with `provider` (`Provider<AuthRepository>.value(...)`, …), and
-  controllers get them through their constructor, so they stay testable with fakes.
-- Tests build `AppDependencies(...)` directly with fakes (`test/helpers/`), as PR #7 already does.
-- `BackendKind` is read from `--dart-define=PORTA_BACKEND=local` once a second kind exists. Until
-  then `AppConfig.fromEnvironment()` always returns `local`. **The default stays `local`**, so a
-  fresh clone runs with no keys and no network.
+  `GateRepository`, `AiDraftService`, `DraftRepository`), never with the implementation classes.
+- `PortaApp` registers them with `provider`, and controllers get them through their constructor,
+  so they stay testable with fakes. Tests build `AppDependencies(...)` directly (PR #7 does this already).
+- `BackendKind` is read from `--dart-define=PORTA_BACKEND=local` once a second kind exists. **The
+  default stays `local`**, and without `GEMINI_API_KEY` the app uses the offline parser. A fresh clone
+  therefore runs with no keys and no network.
+- `PermissionRepository` is wired by the P-F02 owners when they build P-F02.
 
 ---
 
@@ -1567,19 +1584,26 @@ Rules for the seed:
   different passwords, which are kept out of the repository (§8).
 - Users that are pending, rejected or removed are not seeded in Sprint 01 (P-F01 §7.2). Tests that
   need them build their own seed.
-- **Session persistence.** `LocalAuthRepository` remembers only the signed-in **user ID** through a
-  small `LocalSessionStore` interface (in `data/local/`). The app uses a `shared_preferences`
-  implementation (free pub.dev package), and tests use an in-memory one. The repository never
-  stores a password. On start-up, an unknown or unreadable ID gives `currentUser() == null`
-  (fail closed).
-- `LocalPermissionRepository` keeps permissions in a `Map` keyed by `(residentId,
-  clientRequestId)`, so a retry returns the stored permission (idempotency). It runs
-  `validatePermissionDraft` and the role check **as if it were the server**, so the UI already
-  meets the real backend's errors in Sprint 01. Data is lost on restart (acceptable for
-  Sprint 01; the real backend persists it).
+- **Session persistence and sign-up.** `LocalAuthRepository` keeps two things through
+  `LocalAuthStore` (`shared_preferences`, free; tests use an in-memory map):
+  1. the signed-in **user ID** (the "session"), read by `restoreSession()`;
+  2. accounts created with sign-up: profile fields and a **salted SHA-256 password hash**
+     (`package:crypto`, free), **never the password itself**.
+
+  This is a demo mechanism with no real security, because a device's preferences are readable on
+  a rooted phone. The real backend replaces it (§8). An unknown or unreadable stored ID gives
+  `null` (fail closed). Seeded users are always present and cannot be registered again
+  (`EmailAlreadyRegisteredFailure`).
+- **Drafts.** `LocalDraftRepository` stores the list of `PermissionDraft`s as one JSON string in
+  `shared_preferences`, keyed per user. The JSON mapping lives in `data/local/`, not in `domain/`.
+  Drafts survive restarts. `sourceText` is the resident's own text kept on their own device. It is
+  never uploaded except to the AI engine when a draft is created.
+- If the P-F02 owners build a `LocalPermissionRepository`, the recommended shape is a `Map` keyed
+  by `(residentId, clientRequestId)` for idempotency. It runs `validateNewOneTimePermission` and
+  the role check **as if it were the server**.
 - `LocalRuleBasedDraftService` is deterministic: the same `text`, `locale`, `now` and gates
-  always give the same result. A constructor option makes it return each
-  `AiUnavailableReason`, to test the fallback (P-F06 FR-42). The `timeZone` argument is
+  always give the same result. Tests use a fake primary engine that returns each
+  `AiUnavailableReason`, to test `FallbackAiDraftService` and the manual fallback (FR-42). The `timeZone` argument is
   accepted, but Sprint 01 assumes the device is in the community zone (pure Dart has no time
   zone database). The Sprint 3 proxy resolves dates on the server.
 
@@ -1594,14 +1618,14 @@ only for fast feedback.
 
 | Logic | Sprint 01 (local) | With the real backend (required) |
 |---|---|---|
-| Who the user is, role, membership (FR-03) | `LocalAuthRepository` seed | Supabase Auth JWT; RLS policies and functions read `auth.uid()` and the `users` row. The client never sends `residentId`. |
-| Permission validation (FR-06) | `validatePermissionDraft` in the app | The same rules in the database function / RPC that inserts the permission; the app's copy is advisory. |
+| Who the user is, role, membership (FR-03); sign-up rules (FR-01) | `LocalAuthRepository` (seed + local accounts) | Supabase Auth JWT; RLS policies and functions read `auth.uid()` and the `users` row. The client never sends `residentId`. |
+| Permission validation (FR-06/07) | `validateNewOneTimePermission` and the draft sanitiser in the app | The same rules in the database function / RPC that inserts the permission; the app's copy is advisory. |
 | Owner, community, `usedOpenings`, `storedStatus`, timestamps | Set by `LocalPermissionRepository` | Set by the server only. RLS **denies** client writes to counters and status (NFR-04). |
 | Idempotency of `createRequestId` | `Map` lookup | Unique constraint `(resident_id, create_request_id)`. The insert returns the existing row on conflict. |
 | Opening counters, gate-open decision, rate limits (FR-08, Diagram 3, NFR-06/07) | Not in Sprint 01 | One transactional database function (D-34). Never in the app. |
 | Invitation tokens (NFR-05) | Not in Sprint 01 | Generated and digested on the server (≥ 128-bit CSPRNG). The app never creates or sees a token except the owner's link. |
 | Derived status (FR-13, NFR-12) | May be computed for display from the device clock | Computed with the **server** clock for every decision. |
-| AI draft: key, caps, sanitising, schema check (NFR-21) | Local parser and the shared sanitiser in the app | Edge Function proxy holds the key, checks "approved resident", reserves quota atomically (E-13), times out after 8 s, checks the schema. The server re-validates the confirmed draft like manual input. |
+| AI draft: key, caps, sanitising, schema check (NFR-21) | **Interim (D-48): the Gemini key is in the app build** via `--dart-define`; the app does the schema check, the 8 s timeout and the sanitiser. There is no per-user cap. Local parser as fallback | Edge Function proxy holds the key, checks "approved resident", reserves quota atomically (E-13), times out after 8 s, checks the schema. The server re-validates the confirmed draft like manual input. |
 
 ---
 
@@ -1613,14 +1637,16 @@ key or package is added in Sprint 01.
 
 | Contract | Supabase implementation (`data/supabase/`) | Notes |
 |---|---|---|
+| `AuthRepository.signUpWithEmailAndPassword` | `supabase.auth.signUp(email:, password:, data: {'full_name': …})`, plus a trigger that inserts the `users` row (role `RESIDENT`, membership `NONE`) | Map "user already registered" → `EmailAlreadyRegisteredFailure`, the weak-password error → `WeakPasswordFailure`. Email confirmation settings are B's decision (free tier). |
 | `AuthRepository.signInWithEmailAndPassword` | `supabase.auth.signInWithPassword(email:, password:)`, then read the `users` row for role and membership → `AppUser` | Map `AuthException` with invalid-credentials status → `InvalidCredentialsFailure`. Map network and timeout errors → `AuthUnavailableFailure`. |
-| `currentUser()` | `supabase.auth.currentSession` + `users` row; `null` if either is missing | Supabase persists the session itself (secure storage per NFR-08). `LocalSessionStore` is not used. |
+| `restoreSession()` / `currentUser` | `supabase.auth.currentSession` (restored by the SDK from secure storage) + `users` row; `null` if either is missing | Supabase persists the session itself (secure storage per NFR-08). `LocalAuthStore` is not used. |
 | `authStateChanges()` | `supabase.auth.onAuthStateChange` mapped to `AppUser?` | Emit the current value first, as the contract requires. |
 | `signOut()` | `supabase.auth.signOut()` in a `try`; always completes | Also deletes the device push token (NFR-08) once push exists. |
-| `PermissionRepository.listActiveGates()` | `select` from `gates` where `is_active` (RLS limits rows to the caller's community) | |
-| `createOneTimePermission` | `rpc('create_one_time_permission', params: {...draft, client_request_id})` | The function validates FR-06, sets owner, community and counters from `auth.uid()`, and is idempotent on `(resident_id, create_request_id)`. Validation errors come back as field codes → `PermissionValidationFailure`. |
+| `GateRepository.listActiveGates(communityId:)` | `select` from `gates` where `community_id` and `is_active` (RLS limits rows to the caller's community) | |
+| `createOneTimePermission` | `rpc('create_one_time_permission', params: {...input, client_request_id})` | The function validates FR-06, sets owner, community and counters from `auth.uid()`, and is idempotent on `(resident_id, create_request_id)`. Validation errors come back as field codes → `PermissionValidationFailure`. |
 | `listMyPermissions()` | `select` from `permissions` where `resident_id = auth.uid()` (RLS) order by `created_at desc` | |
-| `AiDraftService.createDraft` | `functions.invoke('ai-draft', body: {...})` → `ProxyAiDraftService` (Sprint 3) | Every error or timeout → `AiDraftResult.unavailable(...)`. The app never holds the AI key. |
+| `AiDraftService.createDraft` | `functions.invoke('ai-draft', body: {...})` → `ProxyAiDraftService`, which replaces `GeminiDraftService` as the primary engine | The Edge Function holds the Gemini key. Every error or timeout → `AiDraftResult.unavailable(...)`. After that, the app no longer contains a key (NFR-21). |
+| `DraftRepository` | Stays local (`LocalDraftRepository`) | Drafts are device-only by design. No table needed. |
 
 Naming: Dart `camelCase` fields ↔ Postgres `snake_case` columns (`validFrom` ↔ `valid_from`);
 enums are stored as the upper-case PRD values (`ONE_TIME`, `ACTIVE`, `FORM`, `AI_DRAFT`), with the
@@ -1639,9 +1665,13 @@ committed. The service-role key never goes into the app (NFR-08).
 | Item | Baseline / PRD said | This document | Reason |
 |---|---|---|---|
 | Auth session object | P-F01 §11.2: `AuthSession` | `AppUser` | The task names `AppUser`/role. One object is simpler, and Sprint 01 needs no token in the UI. |
-| `AuthRepository` names | P-F01 §11.2: `signIn`, `currentSession`, `sessionChanges` | `signInWithEmailAndPassword`, `currentUser`, `authStateChanges` | Clearer names, and they match Supabase/Firebase vocabulary, so B's mapping is obvious. Same semantics. |
-| AI result shape | P-F06 §11.2: `Draft` or `Unavailable(reason)` | `AiDraftResult` with `status` ok / unavailable / invalid; flags on the result | The task asked for these three statuses. One class with named constructors is easier to explain than a sealed hierarchy. `invalid` covers empty or too-long input (FR-35). |
+| `AuthRepository` names | P-F01 §11.2: `signIn`, `currentSession`, `sessionChanges` | `signInWithEmailAndPassword`, `currentUser` + `restoreSession()`, `authStateChanges` | Clearer names that match Supabase/Firebase vocabulary, so B's mapping is obvious. |
+| Sign-up in Sprint 01 | P-F01 §7.2: sign-up is Sprint 2 | `signUpWithEmailAndPassword` in the contract and the local implementation | Lior's scope change (14 Dec). Joining a community with a code stays Sprint 2, so new users have `MembershipStatus.none`. |
+| AI result shape | P-F06 §11.2: `Draft` or `Unavailable(reason)` | `AiDraftResult` with `status` ok / unavailable / invalid; flags and source on the result | The task asked for these three statuses. One class with named constructors is easier to explain than a sealed hierarchy. `invalid` covers empty or too-long input (FR-35). |
 | AI inputs | P-F06 §11.2: `referenceDate` | `now` (instant) + `locale` | The task asked for `now` and `locale`. "Today" is derived from `now` and `timeZone`. |
-| `PermissionRepository.listActiveGates` | Not in the task list | Added | The S-03 form and `activeGateNames` for the AI need the gates. Gates are read-only (FR-04). |
+| Gates | Not in the task list | `community/` feature with `GateRepository` | F06 needs gate names but must not depend on P-F02 (scope change). Gates are read-only (FR-04). |
+| F06 flow | P-F06 §7.2: draft opens in S-03 and is saved as a permission | F06 stores drafts with `DraftRepository`. Turning a draft into a permission is P-F02 integration | Lior's scope change (14 Dec): F06 must not need `PermissionRepository` or S-03. |
+| AI provider | P-F06 §7.2: local parser only in Sprint 01; provider via backend proxy (Q-04) | `GeminiDraftService` primary (key via `--dart-define`), local parser fallback | Lior's scope change (14 Dec). Interim client-side key, see D-48 and §7. |
+| `PermissionDraft` name | Revision 1: P-F02 create input | Now the F06 draft entity; P-F02 input is `NewOneTimePermission` | The scope change asks for a `PermissionDraft` entity that F02 consumes later. |
 | Recurring permissions | E-04 `startDate`/`endDate`, E-06 | Not in the Sprint 01 entity | Sprint 01 creates one-time permissions only. Adding them later is non-breaking (§3.2). |
 | Layout, state management, navigation | CEO baseline | **Adopted unchanged**, matching PR #7 | — |

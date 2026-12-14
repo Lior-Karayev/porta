@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | For | Daniel Benfusi (A), Avishag Yonatan (B), Lior Karayev (C) and the AI agents working for them |
-| Status | **Proposed** with the architecture (D-44 to D-47). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
+| Status | **Proposed** with the architecture (D-44 to D-48). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
 | Read first | [`docs/architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) |
 
 This guide is the practical "how do I plug my work in" page. It does not change who owns what.
@@ -36,9 +36,10 @@ Folders follow features, so ownership follows the feature owner in `CONTRIBUTORS
 |---|---|---|
 | `lib/main.dart`, `lib/app/`, `lib/core/`, `lib/shared/widgets/` | Shared. Changes are coordinated by C (integration, cross-component contracts) | C (shared infrastructure, Home and navigation) |
 | `lib/features/home/` | A (screens), coordinated by C | C |
-| `lib/features/auth/` (P-F01) | `presentation/`: A · `data/`: B · `domain/` contract: C. Sprint 01 slice built by C under the pending collaboration (D-47) | C |
-| `lib/features/permissions/` (P-F02) | `presentation/`: A · `data/` and validation: B · `domain/` contract: C. Sprint 01 create/list slice built by C under the pending collaboration (D-47) | A and B together (split open, Q-18) |
-| `lib/features/ai_draft/` (P-F06) | `presentation/`: A · proxy (`data/supabase/`): B · `domain/` contract: C. Sprint 01 local parser built by C under the pending collaboration (D-47) | C |
+| `lib/features/auth/` (P-F01) | `presentation/`: A · `data/`: B · `domain/` contract: C. Sprint 01 slice (sign-up, sign-in, session restore, sign-out) built by C under the pending collaboration (D-47) | C |
+| `lib/features/community/` (gates, read-only) | B (data) · `domain/` contract: C. Sprint 01 local version (seed) built by C | C (shared infrastructure, seed) |
+| `lib/features/permissions/` (P-F02) | `presentation/`: A · `data/` and validation: B. The `domain/` contract in architecture §3.5 is only a proposal; C builds no P-F02 code in Sprint 01 | A and B together (split open, Q-18) |
+| `lib/features/ai_draft/` (P-F06) | `presentation/`: A · `data/gemini/` and the later proxy: B · `domain/` contract: C. Sprint 01 built by C's agents under the pending collaboration (D-47): local parser, drafts, Gemini client (LIO-19) | C |
 | `lib/features/<feature>/data/supabase/` | B (backend and data) | The feature's owner |
 | `docs/architecture/` | C (cross-component contracts) | C (shared infrastructure) |
 | `.github/workflows/` | C (CI) | C (shared infrastructure) |
@@ -51,7 +52,8 @@ owner, and keep the change small (AGENTS.md §2). Never rewrite or merge someone
 
 ## 3. How A adds a screen and a route
 
-Example: the Activity screen (S-06) replaces its placeholder.
+Example: the Activity screen (S-06) replaces its placeholder. It assumes P-F02 has provided a
+`PermissionRepository` (architecture §3.5).
 
 1. **Controller** (if the screen has state): `lib/features/activity/presentation/activity_controller.dart`,
    a `ChangeNotifier` that receives the interfaces it needs in its constructor:
@@ -112,6 +114,30 @@ one, and nothing provider-specific is added.
 6. **Tests**: unit-test the mapper and the exception mapping with a fake or mocked client. CI must
    never call a real Supabase project. Test RLS and functions separately (e.g. SQL tests run
    against a local `supabase start` instance, which is free).
+
+### 4.2 How P-F02 consumes a P-F06 draft (later)
+
+P-F06 saves `PermissionDraft`s and never creates permissions. When the P-F02 owners build S-03:
+
+1. Read a draft with `DraftRepository.get(id)` (route parameter `draftId`).
+2. Pre-fill the form from `draft.fields`. Show every `draft.flags` entry as an empty "please
+   choose" field. Map `gateName` to a `Gate` through `GateRepository`.
+3. On Save, build a `NewOneTimePermission(createdVia: PermissionCreatedVia.aiDraft, …)` and call
+   `PermissionRepository.createOneTimePermission`. When that succeeds, `DraftRepository.delete(id)`.
+
+`ai_draft/` must keep compiling without `permissions/`. Only `permissions/` imports `ai_draft/domain`.
+
+### 4.2a Gemini key (LIO-19 and anyone running the app with AI)
+
+- Create a key on the Gemini API **free tier**, in a Google project with **no billing account**
+  (D-38). Never attach a payment method.
+- Put it in `config/local.json` (`{"GEMINI_API_KEY": "…"}`), which is git-ignored, and run
+  `flutter run --dart-define-from-file=config/local.json`. Never commit it, paste it into an Issue or PR,
+  or log it.
+- Without a key, the app works: the local parser is used (`notConfigured`).
+- **A key in `--dart-define` is compiled into the app and can be extracted from the APK.** Use it
+  only for local runs and demos, and never in a build shared outside the team. Rotate it if a
+  build leaks. The target design is the backend proxy (NFR-21, D-48).
 
 ### 4.3 Changing a contract
 
@@ -176,4 +202,5 @@ grep -rlE "/data/" lib/features/*/presentation
 - [ ] Format, analyze and tests pass locally and in CI.
 - [ ] Hebrew strings exist for every new UI text.
 - [ ] Contract changes are in the architecture doc and the code in the same PR (§4.3).
+- [ ] No key, token or `config/local.json` in the diff.
 - [ ] Work log and Code Concepts Index updated where relevant (AGENTS.md §8).
