@@ -10,12 +10,14 @@
 set -euo pipefail
 
 main_has_pubspec=false
-if git fetch --quiet --depth=1 origin main 2>/dev/null; then
-  if git cat-file -e FETCH_HEAD:pubspec.yaml 2>/dev/null; then
-    main_has_pubspec=true
-  fi
-else
-  echo "::warning title=Cannot read main::Could not fetch origin/main, so the 'main already has an app' check could not run. Falling back to this checkout only."
+# Fail closed: if main cannot be read, we cannot tell whether the app exists, and guessing could let a PR that
+# deletes pubspec.yaml pass as "documentation-only". A re-run fixes a transient network failure.
+if ! git fetch --quiet --depth=1 origin main; then
+  echo "::error title=Cannot read main::Could not fetch origin/main, so CI cannot tell whether the Flutter app already exists on main. Re-run the job."
+  exit 1
+fi
+if git cat-file -e FETCH_HEAD:pubspec.yaml 2>/dev/null; then
+  main_has_pubspec=true
 fi
 
 here_has_pubspec=false
@@ -34,7 +36,9 @@ if [ "$here_has_pubspec" = false ]; then
   exit 1
 fi
 
-if ! find test -type f -name '*_test.dart' 2>/dev/null | grep -q .; then
+# Not `find | grep -q`: under pipefail, grep -q exits at the first match, find then gets SIGPIPE (exit 141) once its
+# output exceeds a pipe buffer (about 100 test files), and the pipeline would falsely report "no tests".
+if [ -z "$(find test -type f -name '*_test.dart' -print -quit 2>/dev/null)" ]; then
   echo "::error title=No tests::The app exists, so test/ must exist and contain at least one *_test.dart file. It is missing or empty."
   exit 1
 fi
