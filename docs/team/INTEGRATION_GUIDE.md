@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | For | Daniel Benfusi (A), Avishag Yonatan (B), Lior Karayev (C) and the AI agents working for them |
-| Status | **Proposed** with the architecture (D-51 to D-54; product decisions D-44 to D-50 are in PR #5). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
+| Status | **Proposed** with the architecture (D-51 to D-54; product decisions D-44 to D-50 are on `main`, merged with PR #5). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
 | Read first | [`docs/architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) |
 
 This guide is the practical "how do I plug my work in" page. It does not change who owns what.

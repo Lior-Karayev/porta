@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (architecture decisions D-51 to D-54, awaiting Lior and the team; product decisions D-44 to D-50 are Lior's, in PR #5). Contracts: revision 3 (14 Dec 2026) |
+| Status | **Proposed** (architecture decisions D-51 to D-54, awaiting Lior and the team; product decisions D-44 to D-50 are Lior's, on `main` since PR #5). Contracts: revision 3 (14 Dec 2026) |
 | Owner of this document | Lior Karayev (C), cross-component contracts (`CONTRIBUTORS.md`) |
 | Written by | CTO agent (Paperclip, Lior Co.), task LIO-6 |
 | Applies to | The Flutter app (`package:porta`) from Sprint 01 onward |
-| Related | Master PRD §11 (E-01…E-13), P-F01 §11.2 and P-F06 §11.2 (PR #5), `AGENTS.md` §4, §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
+| Related | Master PRD §11 (E-01…E-13), `docs/features/P-F01-authentication.md` §11.2 and `docs/features/P-F06-ai-permission-creation.md` §11.2 (on `main`, PR #5), `AGENTS.md` §4, §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
 
 **Why this exists.** Sprint 01 must run with **no network backend and no cost** (D-38): the
 backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefore talks to
@@ -135,13 +135,13 @@ test/                                         # mirrors lib/ (test/features/auth
 
 ## 3. Contracts (copy verbatim)
 
-> **Revision 3 (14 Dec 2026): aligned with PR #5 (head `3129015`), P-F01 §11.2 and P-F06 §11.2,
+> **Revision 3 (14 Dec 2026): aligned with PR #5 (merged to `main` at `3129015`), P-F01 §11.2 and P-F06 §11.2,
 > and Lior's decisions D-46 to D-50 there.** Names follow the Feature PRDs: `signUp` / `signIn` /
 > `currentSession` / `sessionChanges`, `AuthSession`, `DraftResult` with a separate
 > `notUnderstood`, `FallbackDraftService`, the `RemoteDraftEngine` port, and `DraftRepository.save`.
 > **There is no Gemini key, AI `dart-define` or Gemini endpoint anywhere in `lib/`** (D-50,
-> AC-13.15). If PR #5 changes before it is merged, the merged PRD text wins, and this section is
-> updated to match. Revisions 1 and 2 are replaced.
+> AC-13.15). The PRDs on `main` are the source. If they change, this section is updated in the
+> same PR (integration guide §4.3). Revisions 1 and 2 are replaced.
 
 All code below is pure Dart and compiles with Dart 3.14. It was checked with `dart analyze`
 together with the skeleton's real `AppFailure`; see the LIO-6 result comment. Only
