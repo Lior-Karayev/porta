@@ -51,6 +51,11 @@ class DraftsController extends ChangeNotifier {
       _drafts = list.drafts;
       _someUnreadable = list.someUnreadable;
       _failure = null;
+    } on NoSignedInUser {
+      // Signed out: there is no owner, so there is nothing to show.
+      _drafts = const [];
+      _someUnreadable = false;
+      _failure = null;
     } catch (_) {
       // list() must not throw; treat a surprise as "could not read".
       _drafts = const [];

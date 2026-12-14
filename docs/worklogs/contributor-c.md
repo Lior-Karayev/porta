@@ -1,4 +1,4 @@
-# Work Log — Contributor C (Guest experience, integration and QA)
+# Work Log — Contributor C (Lior Karayev)
 
 Name: **Lior Karayev**. GitHub: `Lior-Karayev` (confirmed). AI: Omnigent, coordinating Claude Code, Codex and Antigravity.
 
@@ -23,6 +23,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 ```
 
 ## Entries
+
+### 2026-12-14 · Baseline docs: CP1 transition, feature-based ownership, 15-section Feature PRD template
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C), who made the decisions (in Paperclip, LIO-2) |
+| AI agent used | Paperclip Full-Stack Developer (Claude Code, Opus 5.5), implementing. Review: light (documentation change; consistency checks by the implementing agent) |
+| GitHub Issue | — (Paperclip LIO-14) |
+| Work completed | Feature PRD template rewritten to the Master PRD's 15 sections (D-41). Feature ownership recorded in CONTRIBUTORS, WORKFLOW, AGENTS §2 and the sprint plan's owners from Sprint 2 (D-39). README and CP0 checklist moved to CP1 (D-40). Q-18 opened for the P-F02–P-F05 split |
+| Decisions | D-39, D-40, D-41 Proposed (confirmed when Lior merges); Q-18 Open |
+| Problems encountered | Daniel and Avishag have not yet acknowledged the new model; recorded as pending |
+| Tests performed | Repository-wide search for layer-based and CP0-current wording; template headings checked against the Master PRD's 15 sections |
+| Commits / PR | https://github.com/Lior-Karayev/porta/pull/3 |
 
 ### 2026-11-26 · PR #2: GitHub identities and the zero-cost policy (PRD v2.2)
 

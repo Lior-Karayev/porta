@@ -1,5 +1,7 @@
 # CP0 — Assignment Requirements Checklist
 
+**CP0 is closed.** Lior authorised the move to **CP1, application development**, on 14 Dec 2026 (D-40). The current checkpoint is recorded in [`README.md`](../README.md). This checklist is kept as the record of CP0 and is no longer updated, except for the C2 note below.
+
 Sources:
 
 - The instructor assignment "מטלה: מסמך דרישות מוצר (PRD)" (K. Zoabi, Kinneret College, 2026–27), 6 pages.
@@ -20,7 +22,7 @@ The table below shows every mandatory item and where **PRD v2.2** (`docs/prd/Por
 | # | Requirement | Where | Status |
 |---|---|---|---|
 | C1 | At least five significant technical features (database, device capabilities, APIs, authentication, …) | §7.1: six feature groups P-F01–P-F06, each with its significant technical capability | ✅ Six planned. If P-F06 is descoped by team decision, five remain (§7.2, §7.5) |
-| C2 | Each implemented feature has its own Feature PRD | `docs/features/FEATURE_PRD_TEMPLATE.md`; one Feature PRD per group, scheduled before implementation (`docs/sprints/SPRINT_PLAN.md`) | ✅ Template ready. The Feature PRDs themselves are written in Sprints 1–3, as planned |
+| C2 | Each implemented feature has its own Feature PRD | `docs/features/FEATURE_PRD_TEMPLATE.md`; one Feature PRD per group, scheduled before implementation (`docs/sprints/SPRINT_PLAN.md`) | ✅ Template ready; since 14 Dec 2026 it follows the Master PRD's 15 sections (D-41). The Feature PRDs themselves are written in Sprints 1–3, as planned |
 | C3 | Agile development, 14-day sprints; sprint ≠ submission milestone | §15.1–15.2, Diagram 8, `docs/sprints/` | ✅ |
 | C4 | Instructor deadlines may be every 7 or 14 days | §15 intro, R-16, Q-12 | ⚠️ Exact dates still to be confirmed (Q-12, Q-16) |
 

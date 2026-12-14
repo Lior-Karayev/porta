@@ -55,7 +55,7 @@ Rules:
 - Do not ask again during the same session unless the human operator changes or the context becomes uncertain. A previously authorised autonomous subtask may continue without re-confirmation.
 - **Never infer identity** from a system username, Git author, Git email or GitHub account.
 - Identity declarations are a coordination safeguard, **not authentication**. Never ask for passwords, secrets or access tokens as proof of identity.
-- A contributor may read, study, review and discuss any code. A contributor must **not silently take over** another contributor's assigned implementation. For a cross-component change: identify the component owner, document why, coordinate, and record any approved reassignment in `CONTRIBUTORS.md`. Do not create unnecessary barriers to collaboration.
+- A contributor may read, study, review and discuss any code. A contributor must **not silently take over** another contributor's assigned implementation. Responsibility is by feature (D-39). For a change to another contributor's feature or to shared infrastructure: identify the feature owner, document why, coordinate, and record any approved reassignment in `CONTRIBUTORS.md`. Do not create unnecessary barriers to collaboration.
 
 ---
 
