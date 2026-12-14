@@ -42,4 +42,4 @@ Milestones: **M0** PRD submission 28 Nov 2026 · **M1** first MVP 12 Dec 2026 ·
 
 ## How work is merged
 
-Every change goes through a Pull Request to `main`. Agents open PRs and stop at `READY_FOR_HUMAN_REVIEW`. **Only Lior authorises a merge**, one PR at a time (`AGENTS.md` §4).
+Every change goes through a Pull Request to `main` and declares a risk tier (Low, Medium, High). Agents open PRs and stop at `READY_FOR_HUMAN_REVIEW`. **Lior merges every High-risk PR and every PR by a human contributor himself.** Low- and Medium-risk agent PRs may also be merged by the designated merge agent after the required reviews and checks. No other agent merges (`AGENTS.md` §4, D-42).

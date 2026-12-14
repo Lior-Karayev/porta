@@ -12,7 +12,7 @@ Every AI agent reads this file at session start (`AGENTS.md`, Section 2). Update
 | **GitHub username** | `XVortXx` | `avishagyonatan-design` | `Lior-Karayev` (repository owner) |
 | **Primary area** | Flutter and UX | Backend and Data | Guest experience, integration and QA |
 | **AI development tools** | Claude Code | Claude Code | Omnigent, using Claude Code, Codex and Antigravity through approved first-party accounts |
-| **Repository role** | Merge authority: none | Merge authority: none | **Sole merge authority for `main`** (`AGENTS.md`, Section 4) |
+| **Repository role** | Merge authority: none; submits work through PRs, which Lior reviews and merges | Merge authority: none; submits work through PRs, which Lior reviews and merges | **Merge authority for `main`**: merges every High-risk PR and every PR by another contributor himself. Low- and Medium-risk agent PRs may also be merged by the designated merge agent (see `AGENTS.md` §4, D-42) |
 
 A GitHub account is a coordination fact recorded by the project coordinator. It is still not proof of who is directing an AI session: agents follow the session-start procedure in `AGENTS.md`, Section 2, and never infer the human from the account alone.
 
