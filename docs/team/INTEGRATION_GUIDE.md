@@ -131,7 +131,8 @@ P-F06 saves `PermissionDraft`s and never creates permissions. When the P-F02 own
 
 - Create a key on the Gemini API **free tier**, in a Google project with **no billing account**
   (D-38). Never attach a payment method.
-- Put it in `config/local.json` (`{"GEMINI_API_KEY": "…"}`), which is git-ignored, and run
+- Put it in `config/local.json` (`{"GEMINI_API_KEY": "…"}`). LIO-19 adds `config/local.json` to
+  `.gitignore` before any key exists (check with `git check-ignore config/local.json`). Then run
   `flutter run --dart-define-from-file=config/local.json`. Never commit it, paste it into an Issue or PR,
   or log it.
 - Without a key, the app works: the local parser is used (`notConfigured`).

@@ -191,7 +191,7 @@ abstract interface class AiProviderConfig {
 /// Reads [AiProviderConfig] from `--dart-define` flags.
 ///
 /// Run with `--dart-define=GEMINI_API_KEY=...` (or
-/// `--dart-define-from-file=config/local.json`, which is git-ignored). The key
+/// `--dart-define-from-file=config/local.json`, which must be listed in `.gitignore`). The key
 /// is never written in the repository.
 class EnvironmentAiProviderConfig implements AiProviderConfig {
   /// Creates the configuration.
