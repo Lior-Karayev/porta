@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (architecture decisions D-51 to D-54, awaiting Lior and the team; product decisions D-44 to D-50 are Lior's, on `main` since PR #5). Contracts: revision 3 (14 Dec 2026) |
-| Owner of this document | Lior Karayev (C), cross-component contracts (`CONTRIBUTORS.md`) |
+| Status | **Proposed** (architecture decisions D-51 to D-53, awaiting Lior and the team; D-54 is a superseded traceability note; product decisions D-44 to D-50 are Lior's, on `main` since PR #5). Contracts: revision 3.1 (14 Dec 2026; see §3) |
+| Owner of this document | Lior Karayev, cross-component contracts (`CONTRIBUTORS.md`) |
 | Written by | CTO agent (Paperclip, Lior Co.), task LIO-6 |
 | Applies to | The Flutter app (`package:porta`) from Sprint 01 onward |
 | Related | Master PRD §11 (E-01…E-13), `docs/features/P-F01-authentication.md` §11.2 and `docs/features/P-F06-ai-permission-creation.md` §11.2 (on `main`, PR #5), `AGENTS.md` §4, §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
@@ -28,7 +28,7 @@ Contents:
 5. [Composition root and `BackendKind`](#5-composition-root-and-backendkind)
 6. [The `local` backend and seeded demo data](#6-the-local-backend-and-seeded-demo-data)
 7. [What must move to the trusted backend](#7-what-must-move-to-the-trusted-backend)
-8. [Mapping to Supabase (for B)](#8-mapping-to-supabase-for-b)
+8. [Mapping to Supabase (for feature owners)](#8-mapping-to-supabase-for-feature-owners)
 9. [Deviations from the CEO baseline and from the feature PRDs](#9-deviations-from-the-ceo-baseline-and-from-the-feature-prds)
 
 ---
@@ -40,8 +40,8 @@ Every feature folder (`lib/features/<feature>/`) has three layers:
 | Layer | Contains | May import | Must never import |
 |---|---|---|---|
 | `domain/` | Entities, enums, value rules (pure functions), **abstract** repository and service interfaces, typed failures, pure composites such as `FallbackDraftService` | `dart:core`, `dart:async`, `dart:math`, `lib/core/errors/`, `lib/core/rules/`, `lib/core/ids/`, other features' `domain/` (but `ai_draft` never imports `permissions`) | `package:flutter`, any backend SDK (`supabase_flutter`, `firebase_*`, `http`…), `data/`, `presentation/` |
-| `data/local/` | Sprint 01 in-memory implementations (`Local…`) | `domain/`, `lib/core/`, `dart:*`, small free storage packages (`shared_preferences`) | `presentation/`, backend SDKs |
-| `data/supabase/` | **Reserved for B.** Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
+| `data/local/` | Sprint 01 in-memory implementations (`Local…`) | `domain/`, `lib/core/` (including the demo seed in `lib/core/local_seed/`), `dart:*`, small free packages (`shared_preferences`, `flutter_secure_storage`, `crypto`; §6) | `presentation/`, backend SDKs |
+| `data/supabase/` | **Later, written by the feature's owner** (D-39: Lior for P-F01/P-F06; Daniel/Avishag for P-F02–P-F05, split per Q-18). Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
 | `presentation/` | Screens, widgets, `ChangeNotifier` controllers | `domain/`, `lib/core/`, `lib/shared/`, Flutter, `provider`, `go_router` | `data/` (any implementation) |
 
 Rules, in one sentence each:
@@ -63,7 +63,7 @@ flowchart TB
   end
   subgraph data["data/"]
     L["local/ (Sprint 01, in-memory)"]
-    SB["supabase/ (reserved for B)"]
+    SB["supabase/ (later, by the feature owner)"]
   end
   ROOT["lib/app/dependencies.dart<br/>composition root, switch on BackendKind"]
 
@@ -142,6 +142,12 @@ test/                                         # mirrors lib/ (test/features/auth
 > **There is no Gemini key, AI `dart-define` or Gemini endpoint anywhere in `lib/`** (D-50,
 > AC-13.15). The PRDs on `main` are the source. If they change, this section is updated in the
 > same PR (integration guide §4.3). Revisions 1 and 2 are replaced.
+>
+> **Revision 3.1 (14 Dec 2026, PR #8 review):** one change only. `BuildFlavor.resolve` also takes
+> `isDebugBuild`, so the debug sign-in bypass is limited to debug builds (`kDebugMode`), as in
+> PR #7. Profile builds resolve to `demo` (§3.1, §5). The `DraftSanitizer` typedef (§3.4) is
+> re-indented as `dart format` prints it, with no change in meaning. Every other block is
+> unchanged from revision 3.
 
 All code below is pure Dart and compiles with Dart 3.14. It was checked with `dart analyze`
 together with the skeleton's real `AppFailure`; see the LIO-6 result comment. Only
@@ -176,15 +182,19 @@ authentication and privacy boundaries are High.
 
 /// What kind of build is running. It decides whether demo-only code may run.
 ///
-/// It is resolved once at start-up from two facts: whether this is a release
-/// build (Flutter's `kReleaseMode`) and whether the explicit demo flag
-/// `--dart-define=PORTA_DEMO=true` was given.
+/// It is resolved once at start-up from three facts: whether this is a debug
+/// build (Flutter's `kDebugMode`), whether it is a release build
+/// (`kReleaseMode`), and whether the explicit demo flag
+/// `--dart-define=PORTA_DEMO=true` was given. A profile build is neither
+/// debug nor release.
 enum BuildFlavor {
-  /// Debug or profile build on a developer's machine.
+  /// Debug build (`kDebugMode`) on a developer's machine. The only flavor
+  /// in which the debug sign-in bypass may be used.
   development(allowsLocalBackend: true, allowsDebugSignInBypass: true),
 
-  /// Release build made on purpose for a demo (`PORTA_DEMO=true`). Demo Mode
-  /// is visible; the debug sign-in bypass is not available.
+  /// Profile build, or a release build made on purpose for a demo
+  /// (`PORTA_DEMO=true`). Demo Mode is visible; the debug sign-in bypass is
+  /// not available.
   demo(allowsLocalBackend: true, allowsDebugSignInBypass: false),
 
   /// Release build for real users. No demo-only code may run (AC-14.17).
@@ -199,15 +209,19 @@ enum BuildFlavor {
   final bool allowsLocalBackend;
 
   /// Whether the skeleton's debug-only sign-in bypass (PR #7) may be used.
+  /// True in debug builds only; profile and release builds never allow it.
   final bool allowsDebugSignInBypass;
 
-  /// Picks the flavor for this run.
+  /// Picks the flavor for this run. `main.dart` passes `kDebugMode`,
+  /// `kReleaseMode` and `bool.fromEnvironment('PORTA_DEMO')`.
   static BuildFlavor resolve({
+    required bool isDebugBuild,
     required bool isReleaseBuild,
     required bool demoFlag,
   }) {
-    if (!isReleaseBuild) return BuildFlavor.development;
-    return demoFlag ? BuildFlavor.demo : BuildFlavor.production;
+    if (isDebugBuild) return BuildFlavor.development;
+    if (!isReleaseBuild || demoFlag) return BuildFlavor.demo;
+    return BuildFlavor.production;
   }
 }
 ```
@@ -1056,13 +1070,12 @@ import 'remote_draft_engine.dart';
 /// flags values outside `PermissionLimits`, ends not in the future at
 /// [referenceInstant], and gate names that match no single entry of
 /// [activeGateNames] (Master PRD §11.4, AC-13.13, AC-13.27).
-typedef DraftSanitizer =
-    Draft Function(
-      Draft draft, {
-      required List<String> activeGateNames,
-      required DateTime referenceInstant,
-      required String timeZone,
-    });
+typedef DraftSanitizer = Draft Function(
+  Draft draft, {
+  required List<String> activeGateNames,
+  required DateTime referenceInstant,
+  required String timeZone,
+});
 
 /// The [AiDraftService] that screens use. It applies the fallback chain of
 /// P-F06 §8.2: remote engine (if configured and allowed) → local engine.
@@ -1683,6 +1696,7 @@ constructor parameters.
 ```text
 // main.dart
 final flavor = BuildFlavor.resolve(
+  isDebugBuild: kDebugMode,
   isReleaseBuild: kReleaseMode,
   demoFlag: const bool.fromEnvironment('PORTA_DEMO'),
 );
@@ -1721,20 +1735,32 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
 
 | Build | `BuildFlavor` | Local repositories, Demo Mode | PR #7 debug sign-in bypass |
 |---|---|---|---|
-| `flutter run` (debug/profile) | `development` | yes, with the Demo Mode banner | yes (`PORTA_DEBUG_SIGNED_IN=true`) |
+| `flutter run` (debug, `kDebugMode`) | `development` | yes, with the Demo Mode banner | yes (`PORTA_DEBUG_SIGNED_IN=true`) |
+| `flutter run --profile` (profile) | `demo` | yes, with the Demo Mode banner | **no** |
 | `flutter build apk --release --dart-define=PORTA_DEMO=true` | `demo` | yes, with the Demo Mode banner | **no** |
 | `flutter build apk --release` | `production` | **no**: `AppDependencies.create` throws, and the app refuses to start | **no** |
 
-- `AppConfig.fromEnvironment(flavor)` sets `debugStartSignedIn` only when
-  `flavor.allowsDebugSignInBypass`. This replaces PR #7's `!kReleaseMode` check.
-- Tests: a unit test for `BuildFlavor.resolve`, and a test that `AppDependencies.create(flavor:
-  BuildFlavor.production)` throws. CI also greps that `PORTA_DEMO` is read only in
-  `lib/main.dart` / `app_config.dart`.
+- **The debug sign-in bypass is for debug builds only (`kDebugMode`)**, the same rule as PR #7
+  (D-53). `AppConfig.fromEnvironment(flavor)` sets `debugStartSignedIn` (and shows the bypass
+  button) only when `flavor.allowsDebugSignInBypass`, which is true only for `development`, and
+  `development` is resolved only when `kDebugMode` is true. Profile builds resolve to `demo`.
+  *PRD follow-up for the PM:* P-F01 §12 on `main` says "the local implementation and any debug
+  sign-in bypass are for debug, profile and explicit demo builds". That stays true for the local
+  implementation; for the bypass it should say debug builds only.
+- Tests: a unit test for `BuildFlavor.resolve` (debug → `development`; profile → `demo`; release
+  with and without `PORTA_DEMO`), and a test that `AppDependencies.create(flavor:
+  BuildFlavor.production)` throws. *To be added (not yet in PR #6's CI):* a CI grep that
+  `PORTA_DEMO` is read only in `lib/main.dart` / `app_config.dart`.
 - `PORTA_DEMO` is a feature flag, not a secret, and is unrelated to AI. **No AI-related
   `dart-define` exists** (AC-13.15).
 - Fields of `AppDependencies` are typed with the **interfaces**. Tests build `AppDependencies(...)`
   directly with fakes, including a composition **without any P-F02 provider** (AC-13.23) and one
   with a fake backend `AuthRepository` (AC-14.20).
+- **Every `case` constructs every dependency** (auth, gates, AI draft, drafts, session, and each
+  feature added later), not only the one being changed. Fields added for P-F02–P-F05 are
+  **optional (nullable)** constructor parameters, and `PortaApp` registers their provider only
+  when they are set. That way the AC-13.23 composition without P-F02 keeps compiling and running.
+  The step-by-step recipe is in the integration guide §4.1.
 - Later, the remote engine is one extra constructor argument here:
   `FallbackDraftService(remote: FirebaseGeminiEngine(...), remotePolicy: ...)`. No screen changes
   (AC-13.26).
@@ -1779,7 +1805,7 @@ Rules:
   (`shared_preferences`), with `schemaVersion` on each record:
   - records with another version, or unreadable ones, are skipped and reported through
     `someUnreadable` (AC-13.24);
-  - drafts are keyed by owner, so user B never sees user A's drafts (AC-13.21);
+  - drafts are keyed by owner, so one user never sees another user's drafts (AC-13.21);
   - drafts survive sign-out and restart (AC-13.20);
   - the original text, raw AI answers and keys are never stored.
 - `LocalRuleBasedDraftService` is deterministic: the same text, reference instant, time zone and
@@ -1809,7 +1835,7 @@ only for fast feedback.
 
 ---
 
-## 8. Mapping to Supabase (for B)
+## 8. Mapping to Supabase (for feature owners)
 
 D-34 (Supabase Free) is still **Proposed** (Q-09). This section says *how* it would plug in, so
 the contracts do not change later. It does **not** approve Supabase. No Supabase project, key or
