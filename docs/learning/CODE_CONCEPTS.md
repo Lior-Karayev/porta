@@ -40,7 +40,7 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | HTTP requests | Guest page → gate-open endpoint (Sprint 1) | — |
 | Error handling | Offline and denial handling (Sprint 1–2) | [Sealed failures](#error-handling-sealed-failures); also *Result types with a `kind`* below |
 | Transactions and atomic updates | Gate-open validation and counter (Sprint 1–2) | — |
-| Testing and mocking | First unit and backend tests (Sprint 1) | [Fakes](#testing-with-fakes-and-the-adapter-swap-test); also `FakeService` / `FakeRemote` in `test/features/ai_draft/presentation/draft_flow_test.dart` |
+| Testing and mocking | First unit and backend tests (Sprint 1) | [Fakes](#testing-with-fakes-and-the-adapter-swap-test); [Test doubles and a fake clock](#test-doubles-fakes-and-a-fake-clock); `FakeService` / `FakeRemote` in `test/features/ai_draft/presentation/draft_flow_test.dart` |
 
 ## Entries
 
@@ -87,6 +87,28 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | The real free AI engine is not chosen yet. The screens depend only on `AiDraftService`, so the offline parser can later be put behind or in front of an AI engine without changing any screen. |
 | How it works in Porta | `AppDependencies.create` (the only place that names implementations) builds `FallbackDraftService(local: LocalRuleBasedDraftService(), sanitize: sanitizeDraft)`. `DescribeScreen` reads `AppDependencies` from the widget tree and gives the service to `DescribeController`. Tests pass a fake service instead. |
 | Possible exam question | What would you have to change to add a remote engine? Why can a test run the whole screen flow without a network? |
+
+### Test doubles (fakes) and a fake clock
+
+| Field | Value |
+|---|---|
+| File | `test/helpers/fake_remote_engine.dart`, `test/helpers/fake_local_engine.dart`, `test/features/ai_draft/domain/fallback_draft_service_test.dart` |
+| Class / method | `FakeRemoteEngine` (also `.deferred`, `.throwing`), `FakeLocalEngine`, the group "the 8-second limit, with a fake clock" |
+| Explanation | A fake is a simple stand-in object that implements the same interface as the real one, so a test can control its answers and count its calls. A fake clock moves time only when the test says so (`tester.pump(duration)` in `testWidgets`). |
+| Why it is used here | The real remote engine does not exist yet (D-50), and a test must never call a network. A fake lets us test "429", "5xx", "invalid JSON" and "no answer for 8 seconds" in milliseconds and in the same way every time. |
+| How it works in Porta | `FakeRemoteEngine` implements `RemoteDraftEngine` and records every `RemoteDraftRequest` it receives. `FallbackDraftService` calls it through `Future.timeout`; the test pumps 7.9 s (still waiting), then 0.2 s more (timeout), then completes the late answer and checks that it is ignored. |
+| Possible exam question | Why is a fake better than a mock framework here? How do you test a timeout without waiting 8 real seconds? |
+
+### Data minimisation and untrusted output
+
+| Field | Value |
+|---|---|
+| File | `lib/features/ai_draft/domain/remote_draft_engine.dart`, `lib/features/ai_draft/domain/remote_draft_json.dart`, `lib/features/ai_draft/domain/draft_sanitizer.dart` |
+| Class / method | `RemoteDraftRequest.fromUserInput`, `redactPersonalData`, `parseRemoteDraftJson`, `sanitizeDraft` |
+| Explanation | Data minimisation means a program sends only the data that is needed. Output of an outside system is **untrusted input**: it is checked by code before the app uses it, whatever the system claims. |
+| Why it is used here | A future remote engine is run by another company. The request class has no field for an ID, name or device, so these cannot be sent by mistake. The answer may be wrong or hostile ("1000 openings"), so the app never trusts it. |
+| How it works in Porta | Request: the text goes through `redactPersonalData` (e-mails and digit runs of 7 or more are removed). Answer: `parseRemoteDraftJson` turns text into a `Draft` (bad JSON → "unavailable", unknown keys ignored, wrong types cleared and flagged), then `FallbackDraftService` runs `sanitizeDraft` on it (limits, gates). Only then can a screen show it. |
+| Possible exam question | Which data could the request leak if it were a `Map<String, Object>` instead of a class? Why does the sanitiser run on the local engine's drafts too? |
 
 ### Abstract classes and interfaces
 
