@@ -29,7 +29,7 @@ Identity statements are a coordination safeguard, not authentication. Agents nev
 | Upstream | Push with `git push -u origin <branch>`. A task branch must never track `origin/main`. |
 | Commits | Small, focused, with a clear message (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). No unrelated changes. No secrets. |
 | PR | Target `main` explicitly (`gh pr create --base main`). Fill in the PR checklist below. Link the Issue (`Closes #12`). |
-| Checks | Format, analysis and tests must pass in CI (see [CI](#ci) in Section 6). |
+| Checks | CI runs format, analysis, tests and the Android debug build (see [CI](#ci) in Section 6). They are not required status checks yet; until they are, local checks are documented in the PR (Section 3). |
 | Review | Proportional review (Section 5). Findings and fixes are recorded in the PR and, for critical logic, in `docs/reviews/REVIEW_LOG.md`. |
 | Ready | The agent sets the task status to `READY_FOR_HUMAN_REVIEW`, reports the PR URL, and **stops**. |
 | Merge | Lior reviews and merges the PR himself (`AGENTS.md` §4). Agents never merge. The status becomes `MERGED` only when the merge has actually happened. |
@@ -107,27 +107,36 @@ Results of milestone and sprint test runs are recorded in `docs/testing/TEST_REP
 
 ### CI
 
-The workflow [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) runs on every PR to `main` and on every push to an `s01/**` branch. It uses free GitHub-hosted runners only (D-38) and has no deployment step.
+The workflow [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) runs on every PR to `main` and on every push to an `s01/**` branch. It uses free GitHub-hosted runners only (D-38), has no deployment step and has read-only permissions (`contents: read`). A new run on the same PR or branch cancels the older one. Actions are pinned by major version (`actions/checkout@v4`, `actions/setup-java@v4`, `subosito/flutter-action@v2`); SHA pinning is not used for now.
 
-The check is called **Format, analyze, test**. It runs these steps in order, and stops at the first failure:
+It has two jobs. These are their exact names, which Lior will add to the `protect-main` ruleset later (see "Required status checks" below):
 
-1. `flutter pub get`
-2. `dart format --output=none --set-exit-if-changed .`
-3. `flutter analyze`
-4. `flutter test` (skipped with a notice if there is no `test/` directory yet)
+| Job name (exact) | What it does | Timeout |
+|---|---|---|
+| **`Format, analyze, test`** | `flutter pub get`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test`, stopping at the first failure | 15 min |
+| **`Android debug build`** | Java 17 (Temurin) with Gradle cache, Flutter with pub cache, `flutter pub get`, `flutter build apk --debug`. A compile check only: the APK is not uploaded or published | 20 min |
 
-If a branch has no `pubspec.yaml` at the repository root (documentation-only work), the job passes with a notice and runs nothing else. A new run on the same PR or branch cancels the older one.
+**Pinned Flutter version.** Both jobs use Flutter **3.50.3** (stable channel, framework revision `493b58a7f9`), the version used in development (Lior's decision, 14 Dec 2026). The pin lives in one place, `FLUTTER_VERSION` in the workflow. Changing it is a deliberate PR that also updates this section and `README.md`. **Follow-up:** `README.md` "Run the app and tests" lives on the app-skeleton branch (PR #7) and still says only "Flutter is installed in a project toolchain folder". When PR #7 lands, the README must state the same pin (Flutter 3.50.3 stable) so local runs and CI use the same version.
 
-Run the same checks locally from the repository root before you push:
+**When there is no app yet, and when it becomes mandatory.** The step "Detect Flutter app" (`.github/scripts/detect-app.sh`) decides:
+
+- While **neither `main` nor the branch** has a `pubspec.yaml` (documentation-only phase), both jobs pass with a notice and run nothing else.
+- As soon as **`main` has a `pubspec.yaml`, or the PR adds one**, the app exists and the rule is strict: a missing `pubspec.yaml` on the branch, or a missing or empty `test/` folder (no `*_test.dart` file), **fails the job**. The test step then always runs `flutter test`; it is never skipped.
+
+Why this rule and not "remove the guard and merge PR #7 first": the repository has documentation-only PRs open at the same time as the app PR, and they must keep passing until the app is on `main`. Removing the guard would make every one of them fail, or would force a strict merge order between unrelated PRs. This rule needs no ordering. It relaxes only while `main` has no app, and it tightens by itself the moment `main` has one. One consequence to know about: after the skeleton is on `main`, a branch that was cut earlier and has no `pubspec.yaml` fails until it is updated from `main`, which is intended.
+
+**Required status checks.** The checks are **not required yet**. They become required only after they have been proven green on real Flutter code (the app skeleton). Then Lior adds the two exact names above, `Format, analyze, test` and `Android debug build`, to the `protect-main` ruleset. That is a repository setting that only Lior changes (D-33). Until then, the local-check rules in Section 3 and `AGENTS.md` §4.3 still apply.
+
+Run the same checks locally from the repository root before you push, with Flutter 3.50.3:
 
 ```bash
+flutter --version                                    # expect Flutter 3.50.3 (stable), framework revision 493b58a7f9
 flutter pub get
 dart format --output=none --set-exit-if-changed .   # use `dart format .` to fix formatting
 flutter analyze
 flutter test
+flutter build apk --debug                            # Android compile check (needs the Android SDK and Java 17)
 ```
-
-Making this check required for merging into `main` is a repository setting that only Lior changes (D-33).
 
 The Definition of Done is in `AGENTS.md`, Section 10. Meeting it allows `READY_FOR_HUMAN_REVIEW`; it never authorises a merge.
 
