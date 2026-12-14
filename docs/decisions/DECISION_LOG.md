@@ -44,7 +44,7 @@ Moved from `docs/DECISIONS.md` on 25 Nov 2026 (Git history preserved). Earlier e
 
 | ID | Question | Owner · due |
 |---|---|---|
-| Q-18 | Separate agent identities on GitHub: give the CEO agent its own GitHub App identity as the only Integration bypass actor, put the other agents on a credential without bypass, and turn the merge tool Off in Paperclip for every agent except the CEO. Optional; does not block D-42 (`GITHUB_PROTECTION.md` §6). | Lior · before the CEO's first merge if possible |
+| Q-19 | Separate agent identities on GitHub: give the CEO agent its own GitHub App identity as the only Integration bypass actor, put the other agents on a credential without bypass, and turn the merge tool Off in Paperclip for every agent except the CEO. Optional; does not block D-42 (`GITHUB_PROTECTION.md` §6). | Lior · before the CEO's first merge if possible |
 
 ## Decisions from CP0 v1.0 (21 Nov 2026)
 
