@@ -37,7 +37,8 @@ void main() {
     await tester.tap(find.text('Describe in words').first);
     await tester.pumpAndSettle();
     expect(find.text('Describe in words'), findsOneWidget);
-    expect(find.text('This screen is coming in a later task.'), findsOne);
+    expect(find.text('Create draft'), findsOneWidget);
+    expect(find.text('Start a blank draft'), findsOneWidget);
   });
 
   testWidgets('the New permission button offers both ways to create', (
