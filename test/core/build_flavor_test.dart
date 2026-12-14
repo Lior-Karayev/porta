@@ -3,31 +3,63 @@ import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
 
 void main() {
-  group('BuildFlavor.resolve (AC-14.17)', () {
-    test(
-      'a debug or profile build is development, with or without the flag',
-      () {
-        expect(
-          BuildFlavor.resolve(isReleaseBuild: false, demoFlag: false),
-          BuildFlavor.development,
-        );
-        expect(
-          BuildFlavor.resolve(isReleaseBuild: false, demoFlag: true),
-          BuildFlavor.development,
-        );
-      },
-    );
+  group('BuildFlavor.resolve (AC-14.17, contracts rev 3.1)', () {
+    test('a debug build is development, with or without the flag', () {
+      expect(
+        BuildFlavor.resolve(
+          isDebugBuild: true,
+          isReleaseBuild: false,
+          demoFlag: false,
+        ),
+        BuildFlavor.development,
+      );
+      expect(
+        BuildFlavor.resolve(
+          isDebugBuild: true,
+          isReleaseBuild: false,
+          demoFlag: true,
+        ),
+        BuildFlavor.development,
+      );
+    });
+
+    test('a profile build is demo, with or without the flag', () {
+      expect(
+        BuildFlavor.resolve(
+          isDebugBuild: false,
+          isReleaseBuild: false,
+          demoFlag: false,
+        ),
+        BuildFlavor.demo,
+      );
+      expect(
+        BuildFlavor.resolve(
+          isDebugBuild: false,
+          isReleaseBuild: false,
+          demoFlag: true,
+        ),
+        BuildFlavor.demo,
+      );
+    });
 
     test('a release build with the demo flag is demo', () {
       expect(
-        BuildFlavor.resolve(isReleaseBuild: true, demoFlag: true),
+        BuildFlavor.resolve(
+          isDebugBuild: false,
+          isReleaseBuild: true,
+          demoFlag: true,
+        ),
         BuildFlavor.demo,
       );
     });
 
     test('a release build without the demo flag is production', () {
       expect(
-        BuildFlavor.resolve(isReleaseBuild: true, demoFlag: false),
+        BuildFlavor.resolve(
+          isDebugBuild: false,
+          isReleaseBuild: true,
+          demoFlag: false,
+        ),
         BuildFlavor.production,
       );
     });

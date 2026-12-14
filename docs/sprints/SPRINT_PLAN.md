@@ -2,7 +2,10 @@
 
 **Status:** **Approved by Lior on 26 Nov 2026 as the current development baseline (decision D-30).** The team may adjust sprint content and future dates during development. Every change is documented, explained, reviewed for its effect on the milestones, and recorded in `docs/decisions/DECISION_LOG.md`. Sprints stay 14 days long unless the team explicitly approves a process change, and an unfinished sprint is never silently extended.
 
-Owners (confirmed, D-24): **A = Daniel Benfusi** (Flutter and UX) · **B = Avishag Yonatan** (backend and data) · **C = Lior Karayev** (guest experience, integration and QA). Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
+**Revisions:** dated revisions are in **§10 Revision log** (Revision 1 and 1.1, 14 Dec 2026, D-44–D-50); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
+
+
+Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Proposed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
 
 Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). Rules for unfinished work: `SPRINT_CARRYOVER.md`.
 
@@ -27,7 +30,7 @@ Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). 
 
 - **Capacity (planning assumption, not a confirmed availability commitment):** about **8–10 hours per contributor per week**, so **16–20 hours per contributor per sprint**, alongside other courses. Each contributor states their real availability at sprint planning, and the plan is re-checked against it.
 - **Effort estimates** are Omnigent's first estimates in hours. They include working with AI agents, reviewing, testing and the required documentation. The owners re-estimate at each sprint planning.
-- **Every feature part needs an approved Feature PRD before coding starts.** A Feature PRD is approved when its coordinator has written it, at least one other contributor whose component it touches has reviewed it, and Lior has merged it. It may cover only the part needed for the current sprint (a "slice-scope" Feature PRD) and is extended in later sprints.
+- **Every feature part needs an approved Feature PRD before coding starts.** A Feature PRD is approved when its feature owner has written it (template: `docs/features/FEATURE_PRD_TEMPLATE.md`, D-41), at least one other contributor has reviewed it, and Lior has merged it. It may cover only the part needed for the current sprint (a "slice-scope" Feature PRD) and is extended in later sprints.
 - AI agents speed up implementation but not learning, integration or testing. The plan therefore reserves time for review, tests and walkthroughs in every sprint.
 - **End-to-end increments:** every sprint ends with something that runs from the resident app through the backend to the guest page or simulator. No component stays disconnected for a whole sprint.
 - **Critical logic first:** gate-open validation, the atomic counter and token handling are built in Sprints 1–2. That leaves two sprints to find concurrency and time-zone bugs.
@@ -110,7 +113,7 @@ Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). 
 
 Validation, security and the M1 scenario's six steps are never cut.
 
-**Later sprints (rough load, re-estimated at each sprint planning):** Sprint 2 is B-heavy (P-F01 and P-F02 rules, recurrence, lifecycle) and is planned at about A 16 h / B 20 h / C 18 h, with C writing the Diagram 3 test suite to relieve B. Sprints 3 and 4 are balanced, at about 15–20 h each. Sprint 5 is light before 30 Jan (regression and release-blocking fixes only).
+**Later sprints (rough load under the earlier layer-based model, re-estimated at each sprint planning under D-39):** Sprint 2 is B-heavy (P-F01 and P-F02 rules, recurrence, lifecycle) and is planned at about A 16 h / B 20 h / C 18 h, with C writing the Diagram 3 test suite to relieve B. Sprints 3 and 4 are balanced, at about 15–20 h each. Sprint 5 is light before 30 Jan (regression and release-blocking fixes only).
 
 **Risks:** the backend decision is late (blocks everything; mitigation: decide by 1 Dec, prototype against the local emulator meanwhile). Setup problems with Flutter, emulators or deployment (mitigation: C sets up CI and deployment early). The M1 date is on a Saturday (internal target Thursday 10 Dec).
 
@@ -122,15 +125,15 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S2-01 | Feature PRDs completed for the Sprint 2 scope: P-F01, P-F02, P-F03 (sharing), P-F04 (all states, rate limiting); written in the first two days, before the tasks below start | P-F01–P-F04 | B, C, A | Claude Code | — |
-| S2-02 | Sign-up, sign-out, join with community code, pending / rejected screens (FR-01, FR-02, S-01) | P-F01 | A (UI), B (backend) | Claude Code | S1-07 |
-| S2-03 | Administrator: approve or reject pending residents (FR-05, S-08); role checks on every server operation (FR-03); join-code rate limit | P-F01 | B (rules), A (S-08) | Claude Code; **deep review by Codex** | S2-02 |
-| S2-04 | Recurring permissions: weekdays, daily window, date range, community time zone, DST rules (FR-07) | P-F02 | B (rules), A (form) | Claude Code | S1-08 |
-| S2-05 | Suspend, resume, cancel; derived status (FR-10, FR-11, FR-13); full check order including `SUSPENDED`, `NOT_STARTED`, `OUTSIDE_HOURS`, `GATE_INACTIVE`, `GATE_NOT_ALLOWED` | P-F02 | B (backend), A (S-04 actions) | Claude Code; **deep review by Codex** | S1-10 |
-| S2-06 | Permission list with filters and details screen (FR-14, S-02, S-04) | P-F02 | A | Claude Code | S2-05 |
-| S2-07 | Native share sheet with the guest-facing summary (FR-16, S-05) | P-F03 | A | Claude Code | S1-09 |
-| S2-08 | Guest page: all states (ready, opening…, success countdown, reason with guidance, check again); retry with the same request ID; rate limiting (FR-19–FR-21, NFR-06) | P-F04 | C (page), B (rate limiting) | Omnigent → Codex | S2-05 |
-| S2-09 | Backend test suite for every branch of Diagram 3 built so far, including concurrency, retries and DST boundaries (NFR-18, G2). Rate-limit **summary** records come in S3-04 and are added to the suite then | P-F02, P-F04 | C (tests, with B), B (fixes) | Codex | S2-03, S2-04, S2-05, S2-08 |
+| S2-01 | Feature PRDs completed for the Sprint 2 scope: P-F01, P-F02, P-F03 (sharing), P-F04 (all states, rate limiting); written in the first two days, before the tasks below start | P-F01–P-F04 | Feature owners: C (P-F01); A + B (split open, Q-18) for P-F02–P-F04 | Claude Code | — |
+| S2-02 | Sign-up, sign-out, join with community code, pending / rejected screens (FR-01, FR-02, S-01) | P-F01 | C | Claude Code | S1-07 |
+| S2-03 | Administrator: approve or reject pending residents (FR-05, S-08); role checks on every server operation (FR-03); join-code rate limit | P-F01 | C | Claude Code; **deep review by Codex** | S2-02 |
+| S2-04 | Recurring permissions: weekdays, daily window, date range, community time zone, DST rules (FR-07) | P-F02 | A + B (split open, Q-18) | Claude Code | S1-08 |
+| S2-05 | Suspend, resume, cancel; derived status (FR-10, FR-11, FR-13); full check order including `SUSPENDED`, `NOT_STARTED`, `OUTSIDE_HOURS`, `GATE_INACTIVE`, `GATE_NOT_ALLOWED` | P-F02 | A + B (split open, Q-18) | Claude Code; **deep review by Codex** | S1-10 |
+| S2-06 | Permission list with filters and details screen (FR-14, S-02, S-04) | P-F02 | A + B (split open, Q-18) | Claude Code | S2-05 |
+| S2-07 | Native share sheet with the guest-facing summary (FR-16, S-05) | P-F03 | A + B (split open, Q-18) | Claude Code | S1-09 |
+| S2-08 | Guest page: all states (ready, opening…, success countdown, reason with guidance, check again); retry with the same request ID; rate limiting (FR-19–FR-21, NFR-06) | P-F04 | A + B (split open, Q-18) | Omnigent → Codex | S2-05 |
+| S2-09 | Backend test suite for every branch of Diagram 3 built so far, including concurrency, retries and DST boundaries (NFR-18, G2). Rate-limit **summary** records come in S3-04 and are added to the suite then | P-F02, P-F04 | A + B (split open, Q-18) | Codex | S2-03, S2-04, S2-05, S2-08 |
 | S2-10 | Integration test: lifecycle (create → grant → suspend → deny → resume → grant → cancel → deny) | — | C | Codex | S2-05, S2-08 |
 
 **Deliverables:** P-F01 and P-F02 feature-complete; guest page complete; validation test suite; Sprint 2 report.
@@ -151,13 +154,13 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S3-01 | Feature PRDs completed for the Sprint 3 scope: P-F03 (QR, deep-link spike), P-F05 (history, push), P-F06 (AI), before the tasks below | P-F03, P-F05, P-F06 | C, A | Claude Code | Q-04 decided |
-| S3-02 | QR code for the invitation link, on screen and in the share flow (FR-18) | P-F03 | A (UI), C (scan test on two phones) | Claude Code | S2-07 |
-| S3-03 | **Spike (Could):** App Links / Universal Links feasibility (FR-22). Stop at the time box (2 days); defer if risky (D-27). | P-F03 | C | Codex | S1-03 |
-| S3-04 | Activity history: event recording incl. rate-limit summaries (FR-26); resident activity screen S-06 with filters (FR-27) | P-F05 | B (events), A (S-06) | Claude Code | S2-05 |
-| S3-05 | Push notification on a granted opening, after commit (FR-29), with per-permission toggle; app works fully without push (AC-06.2) | P-F05 | B (sending), A (handling, S-12 toggle) | Claude Code | S3-04 |
-| S3-06 | AI draft endpoint (server-side proxy, no key in the app): input limits, strict output schema, timeout 8 s, per-user and global daily caps, controlled "unavailable" response and a kill switch for when the free quota is exhausted (FR-35, FR-42, NFR-21) | P-F06 | B | Claude Code; **deep review by Codex** (data sent out, keys, caps, no paid fallback) | Q-04: free provider approved |
-| S3-07 | Describe-in-words screen S-13 → draft opens in the regular form S-03 with flagged fields (FR-35, FR-41) | P-F06 | A | Claude Code | S3-06 |
+| S3-01 | Feature PRDs completed for the Sprint 3 scope: P-F03 (QR, deep-link spike), P-F05 (history, push), P-F06 (AI), before the tasks below | P-F03, P-F05, P-F06 | Feature owners: C (P-F06); A + B (split open, Q-18) for P-F03, P-F05 | Claude Code | Q-04 decided |
+| S3-02 | QR code for the invitation link, on screen and in the share flow (FR-18) | P-F03 | A + B (split open, Q-18) | Claude Code | S2-07 |
+| S3-03 | **Spike (Could):** App Links / Universal Links feasibility (FR-22). Stop at the time box (2 days); defer if risky (D-27). | P-F03 | A + B (split open, Q-18) | Codex | S1-03 |
+| S3-04 | Activity history: event recording incl. rate-limit summaries (FR-26); resident activity screen S-06 with filters (FR-27) | P-F05 | A + B (split open, Q-18) | Claude Code | S2-05 |
+| S3-05 | Push notification on a granted opening, after commit (FR-29), with per-permission toggle; app works fully without push (AC-06.2) | P-F05 | A + B (split open, Q-18) | Claude Code | S3-04 |
+| S3-06 | AI draft endpoint (server-side proxy, no key in the app): input limits, strict output schema, timeout 8 s, per-user and global daily caps, controlled "unavailable" response and a kill switch for when the free quota is exhausted (FR-35, FR-42, NFR-21) | P-F06 | C | Claude Code; **deep review by Codex** (data sent out, keys, caps, no paid fallback) | Q-04: free provider approved |
+| S3-07 | Describe-in-words screen S-13 → draft opens in the regular form S-03 with flagged fields (FR-35, FR-41) | P-F06 | C | Claude Code | S3-06 |
 | S3-08 | Automated E2E central scenario (WORKFLOW §6) including history and counter checks | — | C | Codex | S3-04 |
 
 **Deliverables:** P-F03 and P-F05 feature-complete; AI draft working behind a switch; central E2E test automated; Sprint 3 report.
@@ -178,14 +181,14 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 | # | Task | Feature | Owner | AI support | Depends on |
 |---|---|---|---|---|---|
-| S4-01 | AI draft: confirmation, server-side re-validation, out-of-range values flagged, manual fallback, cap reached → manual (FR-41, FR-42, AC-13.2–13.5) | P-F06 | A (UI), B (validation) | Claude Code | S3-06, S3-07 |
+| S4-01 | AI draft: confirmation, server-side re-validation, out-of-range values flagged, manual fallback, cap reached → manual (FR-41, FR-42, AC-13.2–13.5) | P-F06 | C | Claude Code | S3-06, S3-07 |
 | S4-02 | AI evaluation: 20 Hebrew and English test sentences, field accuracy measured (G8) | P-F06 | C | Codex | S4-01 |
-| S4-03 | Hebrew RTL and accessibility pass on all screens (NFR-15, NFR-17); W-01 live region | — | A (app), C (guest page) | Antigravity (UX review) | — |
-| S4-04 | Security review of critical logic: auth, roles, tokens, rules, counter, AI proxy (G6) | — | B (fixes), C (coordination) | **Deep review: Codex + Claude Code** | — |
-| S4-05 | Performance measurements NFR-01 / NFR-02 / NFR-03 (G5) | P-F04 | C | Codex | — |
+| S4-03 | Hebrew RTL and accessibility pass on all screens (NFR-15, NFR-17); W-01 live region | — | Feature owners, each for their own screens (W-01 by the P-F04 owner) | Antigravity (UX review) | — |
+| S4-04 | Security review of critical logic: auth, roles, tokens, rules, counter, AI proxy (G6) | — | Feature owners (fixes), C (coordination) | **Deep review: Codex + Claude Code** | — |
+| S4-05 | Performance measurements NFR-01 / NFR-02 / NFR-03 (G5) | P-F04 | A + B (split open, Q-18) | Codex | — |
 | S4-06 | Usability test with at least 5 participants: G3, G4, G7 (SUS) | — | All (C coordinates) | Antigravity (script review) | S4-03 |
 | S4-07 | Full acceptance run of all Must criteria (G1); bug list triaged | — | C | Omnigent | S4-01–S4-05 |
-| S4-08 | Fix the bugs found, highest severity first | — | Component owners | Claude Code, Codex | S4-07 |
+| S4-08 | Fix the bugs found, highest severity first | — | Feature owners | Claude Code, Codex | S4-07 |
 
 **Deliverables:** all six features complete; security review report; usability test results; acceptance run report; feature freeze.
 
@@ -208,7 +211,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 | # | Task | Owner | AI support |
 |---|---|---|---|
 | S5-01 | Regression run of the central scenario and all negative cases on the release build | C | Codex |
-| S5-02 | Fix only release-blocking bugs (no new features) | Component owners | Claude Code |
+| S5-02 | Fix only release-blocking bugs (no new features) | Feature owners | Claude Code |
 | S5-03 | Release build, demo environment rehearsal (seed restore ≤ 15 min, NFR-13), release notes | C (with B) | Omnigent |
 | S5-04 | Final walkthrough of the codebase for exam preparation; Code Concepts Index complete | All | Claude Code |
 | S5-05 | **M2 · Porta v1.0, Sat 30 Jan 2027.** The release PR is merged only after Lior authorises it. | Lior | — |
@@ -232,3 +235,95 @@ Validation, security and the M1 scenario's six steps are never cut.
 - **If no free AI provider is approved by 26 Dec (Q-04):** only free providers that meet all eight criteria in PRD §11.4 can be chosen (shortlist in PRD §11.5); **a paid plan is not an option** (D-38). S3-06 and S3-07 can still be built and tested against the controlled "unavailable" response and a local stub, so the code and the manual fallback are ready. If no suitable free API can be found at all, Q-04 stays open and the feasibility blocker goes to the team for review. P-F06 is never silently removed, and any scope decision is recorded.
 - **If the free quota runs out or the provider's free offer changes** (including during a demo): AI is switched off with a controlled response, and the manual form keeps working (FR-42). Never a paid model, never billing, never OpenRouter.
 - Every cut or carryover is recorded in `SPRINT_CARRYOVER.md` and the decision log.
+
+---
+
+## 10. Revision log
+
+**Rule.** The original plan (sections 1–9, approved 26 Nov 2026, D-30) is **never rewritten or deleted**. Every material change is added here as a dated revision, with its reason and decision, and the affected original rows are listed. If a revision and the original text disagree, the latest revision applies to the current work, and the original stays as the history of what was planned.
+
+| Revision | Date | Trigger | Decisions | Status |
+|---|---|---|---|---|
+| Original plan | 26 Nov 2026 | CP0 restructuring | D-30 (Confirmed) | Preserved in §1–§9 |
+| **Revision 1** | **14 Dec 2026** | The course lecturer's assignment for 15 Dec; Lior's scope decisions | D-44–D-48 (Proposed) | Proposed — approved by Lior in Paperclip (LIO-2, 14 Dec 2026); confirmed when Lior merges (this PR) |
+| **Revision 1.1** | **14 Dec 2026** (later) | Lior's review of PR #5 | D-49, D-50 (Proposed) | Proposed — approved by Lior in Paperclip (LIO-17, 14 Dec 2026); confirmed when Lior merges (this PR) |
+
+### Revision 1 — 14 Dec 2026
+
+**Why.** A course assignment published by the lecturer (Khaled) set the 15 Dec 2026 submission and forces a plan adjustment (D-44). Lior also reduced the working scope for now to his own features (D-45). Internal sprints are **kept**: there is no separate academic sprint.
+
+**Naming.** The 15 Dec deliverable is "the 15 Dec course submission (within internal Sprint 2, 13–26 Dec)". It is a **CP1 increment toward M2**; it is not the M1 deliverable (M1 was 12 Dec).
+
+**What does not change.** Sprint dates (D-25), milestone dates (M2 30 Jan 2027, proposed), the 23 Jan feature freeze, the zero-cost rule (D-38), and the six feature groups of D-22. This revision sets the **current working focus**. It does not descope P-F02–P-F05 and does not move any milestone; either would need its own decision.
+
+**Priority order for the current work (D-45):**
+
+1. Shared infrastructure (app skeleton, navigation, CI, Home screen S-02)
+2. Complete PRDs (P-F01, P-F06)
+3. Basic working P-F01 and P-F06
+4. Tests and integration
+5. Only then: re-evaluate scope expansion (not to nine features at this stage)
+
+**Changes to the original plan:**
+
+| Original row | Original plan | Revision 1 | Decision |
+|---|---|---|---|
+| S1-07 | Sign-in for seeded demo users using the backend's built-in authentication | Sign-in behind `AuthRepository` with a **local** implementation until Q-09 is decided | D-46 |
+| S2-01 | Feature PRDs for P-F01–P-F04 in the first two days of Sprint 2 | PRDs for **P-F01 and P-F06 only** (PR #5); P-F02–P-F04 PRDs are held (D-45) | D-45 |
+| S2-02 | Sign-up, sign-out, join with code, pending / rejected screens (owners A, B) | **Sign-up, sign-in, sign-out and session restore move into the 15 Dec slice** (local, owner Lior, D-39). Join with code and the pending / rejected screens stay in internal Sprint 2, **after** basic F01 + F06 and the scope re-evaluation | D-46, D-45 |
+| S2-03 | Approve / reject, server-side roles, join-code rate limit (owners A, B) | Content unchanged; owner Lior (D-39); held behind the re-evaluation and Q-09 | D-45, D-39 |
+| S2-04–S2-10 | P-F02, P-F03, P-F04 tasks and tests | **On hold, not cancelled.** Outside the current scope; owners Daniel and Avishag (D-39); their split is Q-18; the original rows stay as planned | D-45 |
+| S3-01 | P-F06 Feature PRD after Q-04 | Written now (PR #5) | D-47 |
+| Q-04 (due 26 Dec) | Which free AI provider | **Decided 14 Dec 2026: Gemini free tier** (by Lior; Proposed until merge) | D-47 |
+| S3-06 | AI draft **backend proxy**, no key in the app | The proxy stays the **long-term target** (NFR-21). **Interim:** the app calls Gemini directly in development and demo builds; key handling is pending Lior (Q-20); release builds without a key use the local engine | D-47 |
+| S3-07 | S-13 Describe in words → draft opens in the regular form S-03 | **S-13 moves into the 15 Dec slice**; the draft opens in F06's own draft editor (S-13b). The S-03 hand-over is deferred to F02 integration | D-47, D-48 |
+| *(new)* | — | **Local draft store, Drafts list (S-13a) and Draft editor (S-13b)** (create / edit / save / list / delete), independent of P-F02 | D-48 |
+| S4-01, S4-02 | AI confirmation, validation, fallback; 20-sentence evaluation | Unchanged in content; the evaluation runs on **both** engines (Gemini and the local engine); a baseline run is proposed by 26 Dec | D-47 |
+| Owner columns, Sprint 2 onward | A, B, C by component (D-24) | **Feature-based** (D-39, Proposed in PR #3): Lior = shared infrastructure, Home, P-F01, P-F06; Daniel and Avishag together = P-F02–P-F05 | D-39 |
+
+**Effect on milestones and capacity.** Capacity assumptions of §2 are **not re-estimated** here. With P-F02–P-F05 on hold, **M2 as defined by D-22 (six feature groups) is at risk**; this is recorded as a risk (R-21) and is to be decided when scope is re-evaluated, not assumed away.
+
+**Risk register additions** (continue the Master PRD register R-01–R-17; likelihood / impact as in the Master PRD):
+
+| ID | Risk | L / I | Mitigation |
+|---|---|---|---|
+| R-18 | **Academic:** the course requires three features per student; Lior's scope is two (P-F01, P-F06) | H / H | Open (D-45, Q-19). Re-evaluate after F01 and F06 are basically working; confirm the third feature or arrangement with Lior (and the lecturer if needed) |
+| R-19 | Gemini free tier: Google may use and review typed text | M / M | Minimal payload, redaction, one-time notice, local engine when not acknowledged (P-F06 PRD §11.3) |
+| R-20 | A key compiled into an app binary can be extracted and its quota used up | M / M | **Closed by D-50 (Revision 1.1):** no key in the app; the key will live only on the Firebase-backed server side |
+| R-21 | Short-notice course requirements and a narrowed scope put M2 (six feature groups) at risk | H / M | Intake rule (§11); documented revisions; scope re-evaluation after basic F01 + F06 (D-45) |
+
+**Open questions:** Q-19 (third-feature gap), Q-20 (Gemini key handling, LIO-2), Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
+
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41, merged) and PR #4 (D-42, D-43). They may be renumbered on merge.
+
+
+### Revision 1.1 — 14 Dec 2026 (later the same day)
+
+Lior reviewed PR #5 and decided (D-49, D-50; Proposed — approved by Lior in Paperclip (LIO-17, 14 Dec 2026); confirmed when Lior merges). Revision 1 above is kept as written; the following **supersedes** it where it differs:
+
+| Revision 1 said | Revision 1.1 | Decision |
+|---|---|---|
+| S3-06: interim direct Gemini call from development and demo builds; key handling pending (Q-20) | **Withdrawn.** No Gemini key in the app, none through `dart-define`. The **15 Dec demo runs on the local rule-based engine**; Lior sets up Firebase for a secure Gemini connection after reviewing the demo visually. Demo development does not wait for it | D-50 |
+| Local sign-up auto-approval proposed (PD-F01-3) | **Approved**, with a visible Demo Mode indication, no administrator registration, and not available in Production | D-49 |
+| R-20 key in an app binary | **Closed** by D-50 (no key in the app) | D-50 |
+| — | New open question **Q-21**: which Firebase services can carry the Gemini connection at $0 (D-38), and how this relates to Q-09 / D-34 | D-50 |
+| — | Conflicts with `main` after PR #3 merged were resolved in PR #5; coordination with the CEO and the development team is by task comment, because the plan change touches P-F02 integration owners (Daniel, Avishag) | — |
+
+---
+
+## 11. External course requirements intake
+
+Course assignments from the lecturer are **external inputs** (D-44). They are folded into the **internal sprints**; they never create a parallel academic sprint.
+
+1. **Record (same working day).** Open or update a Paperclip task and add a row to the intake log below: date received, source, deadline, requirement text or link, who recorded it. If the exact text is not available, say so in the row. Do not paraphrase silently.
+2. **Assess (within one working day).** The Product Manager, with the owners of the affected features (and the CTO for technical effects), states: which features and PRDs are affected, the effort in hours, whether it conflicts with the current sprint goal or a milestone, whether it is graded or mandatory, and the risk.
+3. **Fold in.** Choose, in this order: (a) absorb it in the current internal sprint by **swapping** lower-priority scope, keeping the sprint's dates and length (D-30); (b) schedule it in the next internal sprint; (c) escalate to Lior if it needs a scope, milestone, ownership or budget change. A sprint is never silently extended, and nothing that needs money is accepted (D-38).
+4. **Document.** Add a dated entry to §10 (original rows preserved, changed rows listed), a decision to `DECISION_LOG.md` if scope, milestone or ownership changes, a line in `SPRINT_CARRYOVER.md` for anything displaced, and update the affected Feature PRDs.
+5. **Naming.** Call the deliverable "the <date> course submission (within internal Sprint N)". Do not number it as a separate sprint, and do not claim a Master PRD milestone it does not deliver.
+6. **Confirm.** Decisions are recorded as Proposed until Lior merges the PR that carries them (D-26).
+
+**Intake log**
+
+| Date received | Source | Requirement | Deadline | Fold-in | Recorded in |
+|---|---|---|---|---|---|
+| By 14 Dec 2026 | Course lecturer (Khaled), relayed by Lior | Assignment for the 15 Dec 2026 submission. **The exact assignment text was not available to the Product Manager** when this log was written; Lior to attach it or a link | 15 Dec 2026 (internal 20:00, deadline 23:59) | Absorbed in internal Sprint 2 by narrowing the working scope to P-F01 + P-F06 (D-45); see Revision 1 | §10 Revision 1; D-44–D-48 |

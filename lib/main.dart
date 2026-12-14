@@ -8,9 +8,10 @@ import 'core/config/build_flavor.dart';
 
 /// Starts Porta.
 ///
-/// 1. Decides the [BuildFlavor] from the build mode and the explicit demo
-///    flag (`--dart-define=PORTA_DEMO=true`). This is the only place that
-///    reads `PORTA_DEMO`.
+/// 1. Decides the [BuildFlavor] from the build mode (debug, profile or
+///    release) and the explicit demo flag
+///    (`--dart-define=PORTA_DEMO=true`). This is the only place that reads
+///    `PORTA_DEMO`.
 /// 2. The composition root ([AppDependencies.create]) builds every
 ///    long-lived object. In a production build it refuses to start (the
 ///    demo-only backend must not run there, AC-14.17).
@@ -19,6 +20,7 @@ import 'core/config/build_flavor.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final flavor = BuildFlavor.resolve(
+    isDebugBuild: kDebugMode,
     isReleaseBuild: kReleaseMode,
     demoFlag: const bool.fromEnvironment('PORTA_DEMO'),
   );
