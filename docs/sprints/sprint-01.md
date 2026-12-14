@@ -34,8 +34,8 @@ Course submission **Tue 15 Dec 2026** (internal target 20:00). It is a CP1 incre
 | F06 remote-engine adapter seam | `DONE` (merged) | #11 | seam, fakes and JSON reader only. No real engine, no network code |
 | Offline web demo and editor wording | `DONE` (merged) | #13 | |
 | CI | `DONE` (merged) | #6 | CI runs on PRs and `s01/**` pushes, not on pushes to `main` |
-| Merge policy (D-42, D-43) | `READY_FOR_HUMAN_REVIEW` | #4 | open, docs only, does not gate the submission |
-| QA package (this report, T1, submission checklist, carryover, work log) | `READY_FOR_HUMAN_REVIEW` | the `s01/qa-submission` docs PR | docs only |
+| Merge policy (D-42, D-43) | `MERGED` | #4 | merged 14 Dec 2026 12:13Z (`ff9e5be`), after this report was first written. Docs only, did not gate the submission |
+| QA package (this report, T1, submission checklist, carryover, work log) | `MERGED` | #14 | merged 14 Dec 2026 12:18Z (`5dd771d`). Docs only; stale statements corrected in a follow-up docs PR (LIO-60) |
 | Gemini / Firebase real engine, F06 → F02 conversion, real backend, P-F02–P-F05 | `NOT_STARTED` | — | `SPRINT_CARRYOVER.md` |
 
 ## 5. Acceptance and integration tests

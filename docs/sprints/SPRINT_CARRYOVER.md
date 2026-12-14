@@ -78,9 +78,9 @@ Entries for Sprint 01 (academic submission, 13–15 Dec 2026) follow the templat
 |---|---|
 | 1. Original task and goal | Sprint-end verification (T1) |
 | 2. Work completed | Everything listed as run in T1 |
-| 3. Remaining work | Run on a physical Android device or emulator (the debug APK was built but not launched); usability test (`USABILITY_TEST_PLAN.md`); NFR measurements; merge of PR #4 (merge policy) |
-| 4. Why it was not finished | Time before the 15 Dec deadline; no device or emulator in the QA environment; PR #4 waits for Lior |
-| 5. Blockers and dependencies | A device or emulator; Lior's decision on PR #4 |
+| 3. Remaining work | Run on a physical Android device or emulator (the debug APK was built but not launched); usability test (`USABILITY_TEST_PLAN.md`); NFR measurements |
+| 4. Why it was not finished | Time before the 15 Dec deadline; no device or emulator in the QA environment |
+| 5. Blockers and dependencies | A device or emulator |
 | 6. Impact on future work | Device-only defects (keyboard, back button, storage) could still exist |
 | 7. Recommended next step | Run the Sprint 02 demo build on an Android device before the next submission |
 | 8. Responsible contributor | C |

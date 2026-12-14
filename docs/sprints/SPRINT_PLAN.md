@@ -295,7 +295,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 **Open questions:** Q-19 (third-feature gap), ~~Q-20 (Gemini key handling, LIO-2)~~ *(superseded by Rev 1.1, D-50: resolved)*, ~~Q-21 (Firebase path)~~ *(resolved by Rev 1.2, D-55)*, Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
 
-**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41, merged) and PR #4 (D-42, D-43, Q-22; still open). PR #5 is merged, so these IDs are final; PR #8 (open) holds D-51..D-54, and D-55 below is the next free decision ID.
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41, merged) and PR #4 (D-42, D-43, Q-22; merged 14 Dec 2026 at `ff9e5be`, after this note was written). PR #5 is merged, so these IDs are final; PR #8 (merged later) holds D-51..D-54, and D-55 below is the next free decision ID.
 
 
 ### Revision 1.1 — 14 Dec 2026 (later the same day)

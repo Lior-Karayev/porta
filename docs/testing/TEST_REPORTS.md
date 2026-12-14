@@ -36,7 +36,7 @@ Test layers, owners and the central scenario are described in `docs/team/WORKFLO
 
 | Field | Value |
 |---|---|
-| Build | `main` at `90d42d6` (merge of PR #13). Merged PRs: #5, #6, #7, #8, #9, #10, #11, #12, #13. PR #4 (merge policy, docs only) is open and does not gate this run |
+| Build | `main` at `90d42d6` (merge of PR #13). Merged PRs: #5, #6, #7, #8, #9, #10, #11, #12, #13. PR #4 (merge policy, docs only) was open at the time of this run and did not gate it (merged later at `ff9e5be`; code unchanged, see `SPRINT_01_SUBMISSION.md` §1) |
 | Environment | Linux x86-64, Flutter 3.50.3 stable (Dart 3.14.3). Web: `flutter build web --no-web-resources-cdn` served by `python3 -m http.server` on 127.0.0.1, opened in Google Chrome (headless, 390×844 mobile viewport, driven by Playwright). Android: `flutter build apk --debug` (Android SDK 35). No physical device, no emulator, no iOS (D-36). No backend: the Sprint 01 backend is the on-device local implementation (demo only) |
 | Run by | QA Lead (Paperclip agent, Lior Co.) for Contributor C (Lior). Implementing agents are named in the work log |
 | Task | LIO-12 |
@@ -52,7 +52,7 @@ Test layers, owners and the central scenario are described in `docs/team/WORKFLO
 | `flutter build apk --debug` | pass | `app-debug.apk` built. It was **not installed or launched** on a device or emulator |
 | Secret scan, AC-13.15 (a): `git grep -nE 'AIza[0-9A-Za-z_-]{35}'` and `git log -p -G…` on `main` | pass | no matches in tracked files or history. `bool/int/String.fromEnvironment` appear only in `lib/main.dart` (`PORTA_DEMO`) and `lib/core/config/app_config.dart` (`PORTA_DEBUG_SIGNED_IN`) |
 
-**GitHub CI.** CI runs on pull requests to `main` and on pushes to `s01/**` branches, so the merge commit `90d42d6` itself has no CI run. The last CI run on the PR #13 head `d698f27` is run **49274527088**: `Format, analyze, test` (job 151601083343) **success**, `Android debug build` (job 151601084065) **success**. The difference between `d698f27` and `90d42d6` is documentation and CI files only (`git diff --stat d698f27 90d42d6` lists no file under `lib/`, `test/`, `assets/` or `web/`). Earlier green runs: #10 head `58e6362` run 49235012419, #11 head `8d513a9` run 49267308604, #9 head `45ba888` run 49233145853, #8 head `81797a2` run 49229540715.
+**GitHub CI.** CI runs on pull requests to `main` and on pushes to `s01/**` branches, so the merge commit `90d42d6` itself has no CI run. The last CI run on the PR #13 head `d698f27` is run **49274527088**: `Format, analyze, test` (job 151601083343) **success**, `Android debug build` (job 151601084065) **success**. The difference between `d698f27` and `90d42d6` is documentation, `.github/workflows/flutter-ci.yml`, `.github/scripts/detect-app.sh` and `config/.gitignore` only (`git diff --stat d698f27 90d42d6` lists no file under `lib/`, `test/`, `assets/` or `web/`). Earlier green runs: #10 head `58e6362` run 49235012419, #11 head `8d513a9` run 49267308604, #9 head `45ba888` run 49233145853, #8 head `81797a2` run 49229540715.
 
 **Live launch (web, Chrome, all `*.gstatic.com` and `*.googleapis.com` blocked; every other non-local host also aborted)**
 

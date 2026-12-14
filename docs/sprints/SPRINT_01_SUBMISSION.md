@@ -1,6 +1,6 @@
 # Sprint 01 — Submission checklist
 
-**For:** Lior (Contributor C). **Deadline:** Tue 15 Dec 2026 23:59 Asia/Jerusalem (internal target 20:00). **Verified build:** `main` at `90d42d6` (14 Dec 2026). Evidence: test report **T1** in `docs/testing/TEST_REPORTS.md`; sprint report `docs/sprints/sprint-01.md`; carryover `docs/sprints/SPRINT_CARRYOVER.md`.
+**For:** Lior (Contributor C). **Deadline:** Tue 15 Dec 2026 23:59 Asia/Jerusalem (internal target 20:00). **Verified build:** code at `90d42d6` (14 Dec 2026); `main` is now `5dd771d`, code-identical (see the conditions in §1). Evidence: test report **T1** in `docs/testing/TEST_REPORTS.md`; sprint report `docs/sprints/sprint-01.md`; carryover `docs/sprints/SPRINT_CARRYOVER.md`.
 
 ## 1. Readiness verdict
 
@@ -8,37 +8,48 @@
 
 Basis: on `main` at `90d42d6`, format is clean, analyze reports 0 issues, 309 / 309 tests pass, the web build and Android debug build pass, P-F01 passes 21 / 21 criteria, P-F06 passes 28 criteria with 3 deferred and 0 failed, and the app was launched in Chrome (English and Hebrew) with Google static hosts blocked and made no network request. There is **no unresolved critical or release-blocking defect** known to QA.
 
-Not gating, but you should know (details in §6): the product has two features, not three; F06 is an offline parser and not AI; the app was not run on a physical Android device or emulator; PR #4 is still open.
+Not gating, but you should know (details in §6): the product has two features, not three; F06 is an offline parser and not AI; the app was not run on a physical Android device or emulator.
 
-**Conditions for this verdict to stay true:** nothing else is merged into `main` before submission, or QA re-runs T1 after it. The QA docs PR itself changes only documentation.
+**Conditions for this verdict (update, 14 Dec 2026):** the original condition ("nothing else is merged into `main` before submission, or QA re-runs T1") was triggered twice, by PR #4 (`ff9e5be`, 12:13:29Z) and by the QA docs PR #14 (`5dd771d`, 12:18:59Z). `main` is now `5dd771d` and is **code-identical** to the verified `90d42d6`: `git diff --name-only 90d42d6 5dd771d` lists only files under `docs/`, the root documents `AGENTS.md`, `CLAUDE.md` and `README.md`, and `.github/CODEOWNERS`. No file under `lib/`, `test/`, `assets/`, `web/` or `.github/workflows/` changed. T1 was therefore not re-run. The CTO independently re-ran the full verification on `ff9e5be` (clean clone: format, analyze, 309 / 309 tests, web and Android debug builds, demo script steps 1–9 in en-US and he-IL, secret scan), see the CTO review comment on PR #14 (task LIO-58): https://github.com/Lior-Karayev/porta/pull/14#issuecomment-7698924078. Any further code change on `main` before submission needs a new T1 run.
 
 ## 2. Pull requests and merge order
 
-All code PRs are already merged. Only Lior merges (`AGENTS.md` §4).
+All code PRs and both documentation PRs below are merged. Merge authority is set by `AGENTS.md` §4 (D-42, in force since PR #4 was merged): the designated merge agent may merge **Low** and **Medium** PRs, and **Lior merges High** PRs. Before PR #4 was merged, the earlier rule D-26 applied (only Lior merged), so **no D-42 tier applied to PRs #1–#13**.
 
-| Order | PR | Content | Risk tier | Status | Merger |
-|---|---|---|---|---|---|
-| 1 | #6 | CI (format, analyze, test, Android debug build) | Medium | merged | (already merged) |
-| 2 | #8 | Architecture and integration guide | Low (docs) | merged | (already merged) |
-| 3 | #7 | App skeleton, Home, navigation | Medium | merged | (already merged) |
-| 4 | #9 | P-F01 auth MVP | **High** (authentication) | merged | (already merged) |
-| 5 | #12 | PRD follow-up (QA M-1..M-6, D-44..D-50, D-55) | Low (docs) | merged | (already merged) |
-| 6 | #10 | P-F06 local drafts | Medium | merged | (already merged) |
-| 7 | #11 | P-F06 adapter seam | Medium | merged | (already merged) |
-| 8 | #13 | Offline web demo, editor wording | Low | merged | (already merged) |
-| — | #5, #3, #2, #1 | Feature PRDs and earlier CP0/CP1 docs | Low (docs) | merged | (already merged) |
-| **Open** | **#4** | Merge policy D-42, D-43 | Low (docs, policy) | open, CLEAN, **does not gate the submission** | Lior |
-| **Open** | QA docs PR (`s01/qa-submission`) | T1, sprint report, carryover, this checklist, work log, screenshots | Low (docs only) | ready for human review | Lior |
+The order below is the actual GitHub merge order, read from GitHub on 14 Dec 2026 (merge times in UTC).
 
-The merge status of each PR was read from GitHub on 14 Dec 2026. The risk tiers are the QA Lead's proposal (High = authentication). Under `AGENTS.md` §4, only Lior merges the two open PRs.
+| Order | PR | Content | Tier as proposed by QA at the time (D-26 era) | Status |
+|---|---|---|---|---|
+| 1 | #1 | CP0 PRD v1.0 | Low (docs) | merged (21 Nov) |
+| 2 | #2 | PRD v2.0, agent policy, sprint plan | Low (docs) | merged (13 Dec 22:22) |
+| 3 | #3 | CP1 transition, feature-based ownership, Feature PRD template | Low (docs) | merged (14 Dec 05:12) |
+| 4 | #5 | Feature PRDs P-F01, P-F06 | Low (docs) | merged (06:00) |
+| 5 | #6 | CI (format, analyze, test, Android debug build) | Medium | merged (06:36) |
+| 6 | #8 | Architecture and integration guide | Low (docs) | merged (07:27) |
+| 7 | #7 | App skeleton, Home, navigation | Medium | merged (07:30) |
+| 8 | #9 | P-F01 auth MVP | **High** (authentication) | merged (10:59:20) |
+| 9 | #12 | PRD follow-up (QA M-1..M-6, D-44..D-50, D-55) | Low (docs) | merged (10:59:28) |
+| 10 | #10 | P-F06 local drafts | Medium | merged (11:05) |
+| 11 | #11 | P-F06 adapter seam | Medium | merged (11:06) |
+| 12 | #13 | Offline web demo, editor wording | Low | merged (11:40) |
+| 13 | **#4** | Merge policy D-42, D-43 (`AGENTS.md` §4) | Low (docs, policy) | **merged** (12:13:29, `ff9e5be`) |
+| 14 | **#14** | QA docs PR: T1, sprint report, carryover, this checklist, work log, screenshots | Low (docs only) | **merged** (12:18:59, `5dd771d`) |
+
+Notes:
+
+- PRs #1–#13 were merged before PR #4, under D-26 (only Lior merged), so **no D-42 tier applied to them**. The tier column is the QA Lead's proposal at the time. It is kept for the record and is **not** a D-42 risk declaration.
+- Under the `AGENTS.md` §4.2 table now in force, four of those labels would be wrong: **#4 is High** (governance files), **#6 is High** (every CI change is High), **#12 is High** (decision status changes), and **#14 is High** (academic submission artefacts), not Low or Medium. The other PRs were not re-assessed against §4.2.
+- PR #14 was merged while the CTO review (LIO-58) was in progress. The merging account cannot be told apart from an agent's, because all agents use one GitHub account. Under §4.2 PR #14 is High, so only Lior may merge it; whether Lior did is for the CEO to confirm. See the CTO review comment on PR #14.
+- This correction is itself a High PR (academic submission artefacts); Lior merges it after the CTO review.
 
 ## 3. Pre-submission checklist
 
-- [ ] Decide on PR #4 (merge it, or leave it open).
-- [ ] Merge the QA docs PR (docs only), or submit without it.
-- [ ] From a clean clone of `main`: `flutter pub get`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test` (expect 309 passing).
+- [x] PR #4 (merge policy) is merged (`ff9e5be`, 14 Dec 12:13Z).
+- [x] The QA docs PR #14 is merged (`5dd771d`, 14 Dec 12:18Z).
+- [ ] Merge the follow-up docs PR that corrected this package (LIO-60; High, so Lior merges it after the CTO review). Until it is merged, `main` still carries the stale statements.
+- [ ] From a clean clone of `main` (`5dd771d` or later; code-identical to `90d42d6`): `flutter pub get`, `dart format --output=none --set-exit-if-changed .`, `flutter analyze`, `flutter test` (expect 309 passing).
 - [ ] Build and launch the demo (§4). Check Demo Mode appears on the sign-in and home screens.
-- [ ] Run the demo script (§5) once in Hebrew and once in English.
+- [ ] Run the demo script (§5) once in Hebrew and once in English. The app follows the browser language. To switch: set Chrome's preferred language (Settings → Languages, move Hebrew or English to the top) or start Chrome with `--lang=he` or `--lang=en-US`, then reload.
 - [ ] Check that the README and these notes say what you will say in the presentation (§6).
 - [ ] Submit by 20:00 (internal) and no later than 23:59.
 
@@ -82,7 +93,7 @@ If a step fails live, the fallback is the screenshots in `docs/testing/screensho
 3. **Demo backend.** Sign-in is a local, on-device demo and is not security. There is no deployed backend. Permissions, invitations, guest page, gate simulator, activity and notifications (P-F02–P-F05) are not built.
 4. **Verification gaps.** No physical device or emulator run, no iOS, no usability test, no performance measurements. The live web run was a scripted smoke test (Chrome, headless, 390×844), and the other criteria rely on the automated tests.
 5. **CI.** CI runs on pull requests and `s01/**` pushes. There is no CI run on `main` itself. The last CI run on the PR #13 head is green (run 49274527088).
-6. **PR #4 is open.** Merge policy (D-42, D-43) is not in force until Lior merges it.
+6. **Merge policy is in force.** PR #4 (D-42, D-43) was merged on 14 Dec 2026 (`ff9e5be`). From then on the designated merge agent merges Low and Medium PRs and Lior merges High PRs (`AGENTS.md` §4). PRs #1–#13 were merged under D-26.
 7. **Browser language.** The app follows the device or browser language and defaults to Hebrew. The default web build needs internet (see §4).
 
 ## 7. Deliverables checklist (goal "Porta — Sprint 01 Academic Submission")
@@ -97,4 +108,4 @@ If a step fails live, the fallback is the screenshots in `docs/testing/screensho
 | 6 | AI-assisted permission creation MVP | PR #10, #11, #13, T1 (28 pass, 3 deferred) | done for the local engine. The AI engine is **not** done (carryover CO-01-3) |
 | 7 | Integration readiness for external contributors | `docs/team/INTEGRATION_GUIDE.md`, PR #8; `adapter_swap_test.dart` | done (merged) |
 | 8 | CI | PR #6; runs 49274527088 and earlier | done (merged); no CI on `main` pushes |
-| 9 | Test report, sprint report, carryover, work log | T1, `sprint-01.md`, `SPRINT_CARRYOVER.md`, `contributor-c.md` | done in the QA docs PR (not merged until Lior merges it) |
+| 9 | Test report, sprint report, carryover, work log | T1, `sprint-01.md`, `SPRINT_CARRYOVER.md`, `contributor-c.md` | done and merged in the QA docs PR #14 (`5dd771d`) |
