@@ -1,9 +1,18 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
+import '../features/ai_draft/data/local/local_draft_repository.dart';
+import '../features/ai_draft/data/local/local_rule_based_draft_service.dart';
+import '../features/ai_draft/domain/ai_draft_service.dart';
+import '../features/ai_draft/domain/draft_context.dart';
+import '../features/ai_draft/domain/draft_repository.dart';
+import '../features/ai_draft/domain/draft_sanitizer.dart';
+import '../features/ai_draft/domain/fallback_draft_service.dart';
 import '../features/auth/data/local/local_auth_repository.dart';
 import '../features/auth/data/local/local_session_store.dart';
 import '../features/auth/data/local/local_string_storage.dart';
@@ -32,6 +41,10 @@ class AppDependencies {
     required this.authRepository,
     required this.gateRepository,
     required this.session,
+    required this.clock,
+    required this.aiDraftService,
+    required this.draftRepository,
+    required this.draftContext,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -49,6 +62,7 @@ class AppDependencies {
     AppConfig? config,
     LocalStringStorage? userStorage,
     LocalStringStorage? sessionStorage,
+    SharedPreferences? draftStorage,
     Clock clock = const SystemClock(),
     LocalSeed seed = LocalSeed.demo,
   }) async {
@@ -74,6 +88,8 @@ class AppDependencies {
         if (appConfig.debugStartSignedIn && flavor.allowsDebugSignInBypass) {
           await auth.signIn(email: resident.email, password: resident.password);
         }
+        final gateRepository = LocalGateRepository(seed: seed);
+        final session = SessionController(authRepository: auth);
         return AppDependencies(
           config: appConfig,
           isDemoMode: true,
@@ -81,8 +97,24 @@ class AppDependencies {
               ? (email: resident.email, password: resident.password)
               : null,
           authRepository: auth,
-          gateRepository: LocalGateRepository(seed: seed),
-          session: SessionController(authRepository: auth),
+          gateRepository: gateRepository,
+          session: session,
+          clock: clock,
+          // No remote engine: the local parser drafts and no network call is
+          // made (AC-13.28). A free AI engine is added here later (D-50).
+          aiDraftService: FallbackDraftService(
+            local: const LocalRuleBasedDraftService(),
+            sanitize: sanitizeDraft,
+          ),
+          draftRepository: LocalDraftRepository(
+            storage: draftStorage ?? await SharedPreferences.getInstance(),
+            clock: clock,
+          ),
+          draftContext: await sessionDraftContext(
+            session: session,
+            gateRepository: gateRepository,
+            community: seed.community,
+          ),
           onDispose: () => unawaited(auth.dispose()),
         );
     }
@@ -100,6 +132,19 @@ class AppDependencies {
   /// Who is signed in; the router's redirect listens to it.
   final SessionController session;
 
+  /// Tells the time. Drafts judge "today" against this, not the device.
+  final Clock clock;
+
+  /// Turns the resident's words into a draft (P-F06). Wired to
+  /// `FallbackDraftService`; screens only know this interface.
+  final AiDraftService aiDraftService;
+
+  /// Saves drafts on this device (P-F06).
+  final DraftRepository draftRepository;
+
+  /// The signed-in user, time zone and active gates that drafts need.
+  final DraftContextProvider draftContext;
+
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).
   final bool isDemoMode;
@@ -116,4 +161,42 @@ class AppDependencies {
     session.dispose();
     onDispose?.call();
   }
+}
+
+/// Builds the [DraftContextProvider] for the local backend.
+///
+/// The owner is **the signed-in user's real ID**, read from the session each
+/// time the context is asked for, so a different user gets a different set of
+/// drafts (AC-13.21). When nobody is signed in it throws
+/// [NoSignedInUser]; there is no placeholder user. The gate names and time
+/// zone are those of the user's community.
+///
+/// The gates are read once here, because [DraftContextProvider] is
+/// synchronous. The local backend has a single demo [community]; a backend
+/// adapter would look the gates up per community.
+Future<DraftContextProvider> sessionDraftContext({
+  required SessionController session,
+  required GateRepository gateRepository,
+  required SeedCommunity community,
+}) async {
+  List<String> gateNames;
+  try {
+    final gates = await gateRepository.listActiveGates(
+      communityId: community.id,
+    );
+    gateNames = [for (final gate in gates) gate.name];
+  } on Object {
+    // Drafting still works without gate names: the resident picks the gate.
+    gateNames = const [];
+  }
+  return () {
+    final user = session.session?.user;
+    if (user == null) throw const NoSignedInUser();
+    final inCommunity = user.communityId == community.id;
+    return DraftContext(
+      ownerUserId: user.id,
+      timeZone: community.timeZone,
+      activeGateNames: inCommunity ? gateNames : const [],
+    );
+  };
 }

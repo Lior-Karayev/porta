@@ -30,19 +30,63 @@ Placeholders, not entries. Fill them in only when real code uses them.
 
 | Concept | Likely first appearance (planned, not yet written) | Entry |
 |---|---|---|
-| `async` / `await` and `Future` | API calls from the app (Sprint 1) | [Async and Future](#async-await-future-and-stream) |
-| Abstract classes and interfaces | Repository / service interfaces between UI and backend, if the team uses them | [Abstract classes and interfaces](#abstract-classes-and-interfaces) |
+| `async` / `await` and `Future` | API calls from the app (Sprint 1) | [Async and Future](#async-await-future-and-stream); Also used in `DescribeController.createDraft`. |
+| Abstract classes and interfaces | Repository / service interfaces between UI and backend, if the team uses them | [Abstract classes and interfaces](#abstract-classes-and-interfaces); Also: *Abstract interface and dependency injection* below (`AiDraftService`). |
 | Inheritance and polymorphism | Permission types (one-time vs recurring), if modelled as subclasses | — |
-| Dependency injection | Passing services to widgets or state objects, if used | [Dependency injection](#dependency-injection-the-composition-root) |
+| Dependency injection | Passing services to widgets or state objects, if used | [Dependency injection](#dependency-injection-the-composition-root); Also: *Abstract interface and dependency injection* below. |
 | Flutter widgets (stateless / stateful) | First screens (Sprint 1) | — |
 | State management | Permission list and form state (Sprint 1–2) | [ChangeNotifier](#changenotifier-state-management) |
 | Database operations | Permission and event storage (Sprint 1) | — |
 | HTTP requests | Guest page → gate-open endpoint (Sprint 1) | — |
-| Error handling | Offline and denial handling (Sprint 1–2) | [Sealed failures](#error-handling-sealed-failures) |
+| Error handling | Offline and denial handling (Sprint 1–2) | [Sealed failures](#error-handling-sealed-failures); also *Result types with a `kind`* below |
 | Transactions and atomic updates | Gate-open validation and counter (Sprint 1–2) | — |
-| Testing and mocking | First unit and backend tests (Sprint 1) | [Fakes](#testing-with-fakes-and-the-adapter-swap-test) |
+| Testing and mocking | First unit and backend tests (Sprint 1) | [Fakes](#testing-with-fakes-and-the-adapter-swap-test); also `FakeService` / `FakeRemote` in `test/features/ai_draft/presentation/draft_flow_test.dart` |
 
 ## Entries
+
+### Regular-expression parsing
+
+| Field | Value |
+|---|---|
+| File | `lib/features/ai_draft/data/local/local_rule_based_draft_service.dart` |
+| Class / method | `_Parser.parse`, `_Work.take`, the `RegExp` constants such as `_timeRange` and `_countDigits` |
+| Explanation | A regular expression (`RegExp`) describes a pattern of text, for example "digits, a colon, digits". `RegExp.allMatches` finds the places in a string where the pattern occurs, and *groups* in brackets give the parts (hours, minutes). |
+| Why it is used here | The offline draft engine must read a sentence such as "from 16:00 to 18:00, 2 times" in Hebrew and English without any AI, network or key. A fixed list of patterns is free and gives the same answer every time. |
+| How it works in Porta | `_Parser.parse` runs the patterns in a fixed order: count, dates, weekdays, time window, gate, name. Each match is cut out of the working text (`_Work.cut`), so no later pattern reads the same words twice. The pieces become a `Draft`; anything not found stays empty and is flagged "please choose". The result goes through `sanitizeDraft`. |
+| Possible exam question | Why does the parser cut each match out of the text? What would go wrong if "14/12" were read by the time pattern as well? |
+
+### Result types with a `kind` (not exceptions)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/ai_draft/domain/draft_result.dart`, used in `lib/features/ai_draft/presentation/describe_controller.dart` |
+| Class / method | `DraftResult` (named constructors `.draft`, `.notUnderstood`, `.unavailable`, `.invalidInput`), `DraftResultKind`, `DescribeController.createDraft` |
+| Explanation | A function can report "it did not work" as a *value* instead of throwing an exception. Here the value is a `DraftResult` that carries a `kind` enum, and a `switch` over the enum must cover every case. |
+| Why it is used here | Asking for a draft often fails in normal use (nothing understood, engine unavailable). The screen must never crash, and the manual editor must always stay open. |
+| How it works in Porta | `AiDraftService.createDraft` never throws. `DescribeController.createDraft` switches over `result.kind`: a draft opens the editor filled, "not understood" and "unavailable" open it blank with the text kept. Note: `DraftResult` is a normal class with a `kind` enum, **not** a Dart `sealed` class; the compiler checks the `switch` over the enum, not over subclasses. Unexpected storage errors, in contrast, are exceptions (`DraftStorageFailure`). |
+| Possible exam question | When is a returned result better than a thrown exception? What does the `switch` guarantee when someone adds a new `DraftResultKind`? |
+
+### Form validation
+
+| Field | Value |
+|---|---|
+| File | `lib/features/ai_draft/presentation/draft_editor_controller.dart` (screen: `draft_editor_screen.dart`) |
+| Class / method | `DraftEditorController.errors`, `DraftEditorController.missingFields`, `DraftEditorController.canSave`; the limits in `lib/core/rules/permission_limits.dart` |
+| Explanation | Validation checks what the user entered before it is used, and tells them what to fix. |
+| Why it is used here | A draft may be saved incomplete (empty fields are only "please choose"), but a value outside the limits (1000 openings) must never be saved. Those are two different rules. |
+| How it works in Porta | The controller keeps the values; `errors` computes an inline error per field from `PermissionLimits`; `missingFields` lists empty visible fields. The screen shows both under each field and disables "Save draft" while `errors` is not empty. The same limits are applied by `sanitizeDraft` to engine output, so engine and user cannot break them. These checks give fast feedback only; the backend must repeat them later. |
+| Possible exam question | Why is an empty field allowed when saving but a value of 1000 is not? Why must the server validate again? |
+
+### Abstract interface and dependency injection
+
+| Field | Value |
+|---|---|
+| File | `lib/features/ai_draft/domain/ai_draft_service.dart`, `lib/features/ai_draft/domain/fallback_draft_service.dart`, `lib/app/dependencies.dart` |
+| Class / method | `AiDraftService` (abstract interface), `FallbackDraftService`, `LocalRuleBasedDraftService`, `AppDependencies.create`, `DescribeController` |
+| Explanation | An interface (`abstract interface class`) lists what a class can do without saying how. Dependency injection means a class receives the objects it needs (through its constructor) instead of creating them. |
+| Why it is used here | The real free AI engine is not chosen yet. The screens depend only on `AiDraftService`, so the offline parser can later be put behind or in front of an AI engine without changing any screen. |
+| How it works in Porta | `AppDependencies.create` (the only place that names implementations) builds `FallbackDraftService(local: LocalRuleBasedDraftService(), sanitize: sanitizeDraft)`. `DescribeScreen` reads `AppDependencies` from the widget tree and gives the service to `DescribeController`. Tests pass a fake service instead. |
+| Possible exam question | What would you have to change to add a remote engine? Why can a test run the whole screen flow without a network? |
 
 ### Abstract classes and interfaces
 

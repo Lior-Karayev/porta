@@ -5,14 +5,60 @@ import 'package:porta/app/dependencies.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
+import 'package:porta/core/time/clock.dart';
+import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
+import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
+import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
+import 'package:porta/features/ai_draft/domain/draft_repository.dart';
+import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
+import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/community/domain/gate.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_device.dart';
 
+/// A clock that tells a fixed time, for deterministic drafts.
+class FixedClock implements Clock {
+  /// Creates a clock stuck at [instant].
+  const FixedClock(this.instant);
+
+  /// The time this clock always returns.
+  final DateTime instant;
+
+  @override
+  DateTime now() => instant;
+}
+
+/// Sunday 13 Dec 2026, 09:00: the fixed context of P-F06 §9.2.
+final DateTime testNow = DateTime(2026, 12, 13, 9);
+
+/// The demo seed with the gate renamed "Main", which the draft tests name in
+/// their sentences. Users and community are the real demo ones.
+const LocalSeed draftTestSeed = LocalSeed(
+  community: SeedCommunity(
+    id: 'community-demo',
+    name: 'Demo community',
+    timeZone: 'Asia/Jerusalem',
+  ),
+  gates: [
+    Gate(
+      id: 'gate-main',
+      communityId: 'community-demo',
+      name: 'Main',
+      isActive: true,
+    ),
+  ],
+  users: [],
+);
+
 /// The demo resident's email.
 const residentEmail = 'resident@porta.local';
+
+/// The demo resident's user ID (the owner of drafts in most draft tests).
+const residentId = 'user-resident';
 
 /// The demo administrator's email.
 const adminEmail = 'admin@porta.local';
@@ -26,6 +72,13 @@ const demoPassword = LocalSeed.demoPassword;
 /// none is given). Pass [authRepository] to swap the implementation
 /// (AC-14.20). [signedIn] signs in the demo resident first, then restores
 /// the session like `main()` does.
+///
+/// Drafts (P-F06) use the real local parser over in-memory
+/// `shared_preferences`, a fixed clock ([testNow]) and the **signed-in
+/// user's real ID** from the session, exactly as `AppDependencies.create`
+/// does. There is no P-F02 provider (AC-13.23). Pass [aiDraftService] or
+/// [draftRepository] to replace a part; share one [draftRepository] between
+/// two calls to model two users on the same phone.
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -33,6 +86,8 @@ Future<AppDependencies> buildDependencies({
   bool isDemoMode = true,
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
+  AiDraftService? aiDraftService,
+  DraftRepository? draftRepository,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -40,11 +95,32 @@ Future<AppDependencies> buildDependencies({
   }
   final session = SessionController(authRepository: repository);
   await session.restore();
+  const gateRepository = LocalGateRepository(seed: draftTestSeed);
+  final clock = FixedClock(testNow);
+  if (draftRepository == null) SharedPreferences.setMockInitialValues({});
   return AppDependencies(
     config: config,
     authRepository: repository,
-    gateRepository: const LocalGateRepository(seed: LocalSeed.demo),
+    gateRepository: gateRepository,
     session: session,
+    clock: clock,
+    aiDraftService:
+        aiDraftService ??
+        FallbackDraftService(
+          local: const LocalRuleBasedDraftService(),
+          sanitize: sanitizeDraft,
+        ),
+    draftRepository:
+        draftRepository ??
+        LocalDraftRepository(
+          storage: await SharedPreferences.getInstance(),
+          clock: clock,
+        ),
+    draftContext: await sessionDraftContext(
+      session: session,
+      gateRepository: gateRepository,
+      community: draftTestSeed.community,
+    ),
     isDemoMode: isDemoMode,
     debugCredentials: debugCredentials,
   );
@@ -80,6 +156,8 @@ Future<AppDependencies> pumpPortaApp(
   bool isDemoMode = true,
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
+  AiDraftService? aiDraftService,
+  DraftRepository? draftRepository,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -90,6 +168,8 @@ Future<AppDependencies> pumpPortaApp(
     isDemoMode: isDemoMode,
     config: config,
     debugCredentials: debugCredentials,
+    aiDraftService: aiDraftService,
+    draftRepository: draftRepository,
   );
   await pumpAppWith(
     tester,

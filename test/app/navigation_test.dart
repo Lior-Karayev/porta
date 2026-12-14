@@ -32,12 +32,13 @@ void main() {
     expect(find.text('This screen is coming in a later task.'), findsOne);
   });
 
-  testWidgets('"Describe in words (AI)" opens S-13', (tester) async {
+  testWidgets('"Describe in words" opens S-13', (tester) async {
     await pumpPortaApp(tester);
-    await tester.tap(find.text('Describe in words (AI)').first);
+    await tester.tap(find.text('Describe in words').first);
     await tester.pumpAndSettle();
     expect(find.text('Describe in words'), findsOneWidget);
-    expect(find.text('This screen is coming in a later task.'), findsOne);
+    expect(find.text('Create draft'), findsOneWidget);
+    expect(find.text('Start a blank draft'), findsOneWidget);
   });
 
   testWidgets('the New permission button offers both ways to create', (
@@ -49,7 +50,7 @@ void main() {
     // Bottom sheet shows both options (plus the same texts on the page).
     expect(find.text('Fill in the form'), findsNWidgets(2));
 
-    await tester.tap(find.text('Describe in words (AI)').last);
+    await tester.tap(find.text('Describe in words').last);
     await tester.pumpAndSettle();
     expect(find.text('Describe in words'), findsOneWidget);
   });

@@ -107,6 +107,12 @@ abstract class AppLocalizations {
   /// **'Sign in'**
   String get signInTitle;
 
+  /// Placeholder text on S-01 until authentication is built.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in, sign up and joining a community are coming soon.'**
+  String get signInPlaceholderBody;
+
   /// Debug-build-only button that marks the session as signed in.
   ///
   /// In en, this message translates to:
@@ -149,10 +155,10 @@ abstract class AppLocalizations {
   /// **'Fill in the form'**
   String get newPermissionFillForm;
 
-  /// Action that opens the AI description screen (S-13).
+  /// Action that opens the describe-in-words screen (S-13).
   ///
   /// In en, this message translates to:
-  /// **'Describe in words (AI)'**
+  /// **'Describe in words'**
   String get describeInWords;
 
   /// Bottom navigation label for S-02.
@@ -208,6 +214,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
+
+  /// Explanation above the text field on S-13.
+  ///
+  /// In en, this message translates to:
+  /// **'Write who the guest is, when they may enter and how many times. For example: “Grant Dana access tomorrow from 16:00 to 18:00, 2 times”.'**
+  String get describeIntro;
+
+  /// Label of the text field on S-13.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the permission'**
+  String get describeFieldLabel;
+
+  /// Honest label under the text field on S-13 (AC-13.28, AC-13.30).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.'**
+  String get describeOfflineNotice;
+
+  /// Privacy hint on S-13.
+  ///
+  /// In en, this message translates to:
+  /// **'Please don\'t type phone numbers, addresses or other personal data.'**
+  String get describePrivacyHint;
+
+  /// Primary button on S-13.
+  ///
+  /// In en, this message translates to:
+  /// **'Create draft'**
+  String get createDraft;
+
+  /// Secondary button on S-13; always available.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a blank draft'**
+  String get startBlankDraft;
+
+  /// Progress text on S-13, announced to screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your draft…'**
+  String get preparingDraft;
+
+  /// Shown when the engine understood nothing (AC-13.2).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t understand the text. Please fill in the form.'**
+  String get describeNotUnderstood;
+
+  /// Shown when the engine is unavailable (FR-42).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafting isn\'t available right now. Please fill in the form; your text is kept.'**
+  String get describeUnavailable;
+
+  /// Shown for invalid input (too long).
+  ///
+  /// In en, this message translates to:
+  /// **'The text is longer than 300 characters.'**
+  String get describeTooLong;
+
+  /// Title of the drafts list (S-13a) and the Home section.
+  ///
+  /// In en, this message translates to:
+  /// **'My drafts'**
+  String get draftsTitle;
+
+  /// Empty state of S-13a.
+  ///
+  /// In en, this message translates to:
+  /// **'No drafts yet'**
+  String get draftsEmptyTitle;
+
+  /// Empty state explanation of S-13a.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe a permission in words, or start a blank draft. Drafts are saved on this device only.'**
+  String get draftsEmptyBody;
+
+  /// Shown when stored drafts are damaged (AC-13.24).
+  ///
+  /// In en, this message translates to:
+  /// **'Some drafts couldn\'t be read.'**
+  String get draftsUnreadable;
+
+  /// Error on S-13a.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts couldn\'t be loaded.'**
+  String get draftsLoadFailed;
+
+  /// Link on Home to S-13a.
+  ///
+  /// In en, this message translates to:
+  /// **'See all drafts'**
+  String get draftsSeeAll;
+
+  /// Title of a draft without guest name.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled draft'**
+  String get draftUntitled;
+
+  /// Chip on an incomplete draft (AC-13.22).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Incomplete: 1 field to choose} other{Incomplete: {count} fields to choose}}'**
+  String draftIncomplete(int count);
+
+  /// Chip on a complete draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready: nothing left to choose'**
+  String get draftComplete;
+
+  /// Engine label (AC-13.30).
+  ///
+  /// In en, this message translates to:
+  /// **'Basic offline parser'**
+  String get draftSourceLocal;
+
+  /// Engine label (AC-13.30).
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get draftSourceManual;
+
+  /// Engine label (AC-13.30); not used in the demo.
+  ///
+  /// In en, this message translates to:
+  /// **'AI (Gemini)'**
+  String get draftSourceGemini;
+
+  /// Dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this draft?'**
+  String get draftDeleteTitle;
+
+  /// Dialog body.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone.'**
+  String get draftDeleteBody;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// Snackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft deleted.'**
+  String get draftDeleted;
+
+  /// Dialog title when leaving the editor with unsaved changes (AC-13.14).
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this draft?'**
+  String get draftDiscardTitle;
+
+  /// Dialog body.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes have not been saved.'**
+  String get draftDiscardBody;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
+
+  /// Title of the draft editor (S-13b).
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get draftEditorTitle;
+
+  /// Button on S-13b.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get saveDraft;
+
+  /// Snackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved on this device.'**
+  String get draftSaved;
+
+  /// Error on S-13b.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft couldn\'t be saved. Please try again.'**
+  String get draftSaveFailed;
+
+  /// Heading in the editor banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Your words'**
+  String get draftEditorYourWords;
+
+  /// Engine line in the editor banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafted by: {engine}'**
+  String draftEditorEngine(String engine);
+
+  /// Banner when a remote AI engine drafted (not used in the demo).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafted by an AI engine. Please check every field.'**
+  String get draftEditorRemoteBanner;
+
+  /// Banner when the local engine drafted (AC-13.5).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafted by the basic offline parser. Please check every field.'**
+  String get draftEditorOfflineBanner;
+
+  /// Banner after a fallback (AC-13.2).
+  ///
+  /// In en, this message translates to:
+  /// **'AI is unavailable right now. A basic offline draft was used. Please check every field.'**
+  String get draftEditorFellBackBanner;
+
+  /// Banner for a blank draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank draft. Fill in the fields by hand.'**
+  String get draftEditorBlankBanner;
+
+  /// Legend in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'✦ means the parser filled this field. Please check it.'**
+  String get draftEditorFilledLegend;
+
+  /// Screen-reader label of the ✦ marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled by the parser'**
+  String get filledByParser;
+
+  /// Placeholder of an empty draft field.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose'**
+  String get pleaseChoose;
+
+  /// Reason a field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in your text. Please choose.'**
+  String get reasonUndetermined;
+
+  /// Reason a field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'The value was out of range. Please choose.'**
+  String get reasonOutOfRange;
+
+  /// Reason a field is empty (AC-13.16).
+  ///
+  /// In en, this message translates to:
+  /// **'End must be in the future. Please choose.'**
+  String get reasonEndNotInFuture;
+
+  /// Reason a field is empty (AC-13.10).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate not found. Please choose.'**
+  String get reasonGateNotMatched;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get fieldType;
+
+  /// Permission type.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time'**
+  String get typeOneTime;
+
+  /// Permission type.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get typeRecurring;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest name'**
+  String get fieldGuestName;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get fieldGate;
+
+  /// Field label (one-time).
+  ///
+  /// In en, this message translates to:
+  /// **'Starts'**
+  String get fieldValidFrom;
+
+  /// Field label (one-time).
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get fieldValidUntil;
+
+  /// Field label (recurring).
+  ///
+  /// In en, this message translates to:
+  /// **'First day'**
+  String get fieldStartDate;
+
+  /// Field label (recurring).
+  ///
+  /// In en, this message translates to:
+  /// **'Last day'**
+  String get fieldEndDate;
+
+  /// Field label (recurring).
+  ///
+  /// In en, this message translates to:
+  /// **'Days of the week'**
+  String get fieldDays;
+
+  /// Field label (recurring).
+  ///
+  /// In en, this message translates to:
+  /// **'Every day from'**
+  String get fieldStartTime;
+
+  /// Field label (recurring).
+  ///
+  /// In en, this message translates to:
+  /// **'Every day until'**
+  String get fieldEndTime;
+
+  /// Field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of openings'**
+  String get fieldMaxOpenings;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 60 characters.'**
+  String get errGuestTooLong;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number.'**
+  String get errOpeningsNumber;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose 1 to 20 openings.'**
+  String get errOpeningsOneTime;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose 1 to 500 openings.'**
+  String get errOpeningsRecurring;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'The end must be after the start.'**
+  String get errEndAfterStart;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 7 days between start and end.'**
+  String get errWindowTooLong;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'The end must be in the future.'**
+  String get errEndNotFuture;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 365 days.'**
+  String get errRangeTooLong;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'The last day must not be before the first day.'**
+  String get errRangeEndBeforeStart;
+
+  /// Inline error.
+  ///
+  /// In en, this message translates to:
+  /// **'The end time must be after the start time.'**
+  String get errDailyEndAfterStart;
 
   /// Subtitle under the S-01 title.
   ///

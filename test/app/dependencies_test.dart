@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
+import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fake_clock.dart';
 import '../helpers/pump_app.dart';
@@ -25,6 +27,10 @@ Future<AppDependencies> _create(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Drafts are saved in shared_preferences; use the test double, not a phone.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('demo-only guard (AC-14.17)', () {
     test('a production build refuses to start: no local backend', () async {
       await expectLater(
@@ -139,6 +145,31 @@ void main() {
       communityId: 'community-demo',
     );
     expect(gates, hasLength(1));
+  });
+
+  test('the draft context follows the signed-in user, never a placeholder '
+      '(AC-13.21)', () async {
+    final deps = await _create(BuildFlavor.demo);
+    addTearDown(deps.dispose);
+    await deps.session.restore();
+    // Signed out: there is no owner, so asking for one fails.
+    expect(deps.draftContext, throwsA(isA<NoSignedInUser>()));
+
+    await deps.session.signIn(email: residentEmail, password: demoPassword);
+    final resident = deps.draftContext();
+    expect(resident.ownerUserId, 'user-resident');
+    expect(resident.timeZone, 'Asia/Jerusalem');
+    expect(resident.activeGateNames, ['Main gate']);
+
+    await deps.session.signOut();
+    await deps.session.signUp(
+      fullName: 'Bea Newcomer',
+      email: 'bea@example.com',
+      password: 'a-long-password-1',
+    );
+    final bea = deps.draftContext();
+    expect(bea.ownerUserId, deps.session.session!.userId);
+    expect(bea.ownerUserId, isNot(resident.ownerUserId));
   });
 
   test('stored users contain no plain-text password', () async {

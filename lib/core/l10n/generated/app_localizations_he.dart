@@ -16,6 +16,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get signInTitle => 'התחברות';
 
   @override
+  String get signInPlaceholderBody =>
+      'התחברות, הרשמה והצטרפות לקהילה יגיעו בקרוב.';
+
+  @override
   String get signInDebugBypass => 'המשך בלי להתחבר (מצב פיתוח בלבד)';
 
   @override
@@ -38,7 +42,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get newPermissionFillForm => 'מילוי טופס';
 
   @override
-  String get describeInWords => 'תיאור במילים (AI)';
+  String get describeInWords => 'תיאור במילים';
 
   @override
   String get navHome => 'בית';
@@ -66,6 +70,240 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'משהו השתבש. נסו שוב.';
+
+  @override
+  String get describeIntro =>
+      'כתבו מי האורח, מתי הוא יכול להיכנס וכמה פעמים. לדוגמה: ״תן לדנה גישה מחר מ-16:00 עד 18:00, פעמיים״.';
+
+  @override
+  String get describeFieldLabel => 'תארו את ההרשאה';
+
+  @override
+  String get describeOfflineNotice =>
+      'הטיוטה נוצרת על ידי מנתח פשוט הפועל במכשיר בלבד, שקורא משפטים פשוטים בעברית ובאנגלית. זו אינה בינה מלאכותית, והטקסט שלכם אינו עוזב את המכשיר.';
+
+  @override
+  String get describePrivacyHint =>
+      'נא לא להקליד מספרי טלפון, כתובות או פרטים אישיים אחרים.';
+
+  @override
+  String get createDraft => 'יצירת טיוטה';
+
+  @override
+  String get startBlankDraft => 'התחלת טיוטה ריקה';
+
+  @override
+  String get preparingDraft => 'מכינים את הטיוטה…';
+
+  @override
+  String get describeNotUnderstood =>
+      'לא הצלחנו להבין את הטקסט. נא למלא את הטופס.';
+
+  @override
+  String get describeUnavailable =>
+      'יצירת טיוטות אינה זמינה כרגע. נא למלא את הטופס; הטקסט שלכם נשמר.';
+
+  @override
+  String get describeTooLong => 'הטקסט ארוך מ-300 תווים.';
+
+  @override
+  String get draftsTitle => 'הטיוטות שלי';
+
+  @override
+  String get draftsEmptyTitle => 'עדיין אין טיוטות';
+
+  @override
+  String get draftsEmptyBody =>
+      'תארו הרשאה במילים, או התחילו טיוטה ריקה. הטיוטות נשמרות במכשיר הזה בלבד.';
+
+  @override
+  String get draftsUnreadable => 'לא ניתן היה לקרוא חלק מהטיוטות.';
+
+  @override
+  String get draftsLoadFailed => 'לא ניתן היה לטעון את הטיוטות.';
+
+  @override
+  String get draftsSeeAll => 'כל הטיוטות';
+
+  @override
+  String get draftUntitled => 'טיוטה ללא שם';
+
+  @override
+  String draftIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'לא שלם: $count שדות לבחירה',
+      one: 'לא שלם: שדה אחד לבחירה',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get draftComplete => 'מוכן: אין מה לבחור';
+
+  @override
+  String get draftSourceLocal => 'מנתח בסיסי במכשיר';
+
+  @override
+  String get draftSourceManual => 'ידני';
+
+  @override
+  String get draftSourceGemini => 'בינה מלאכותית (Gemini)';
+
+  @override
+  String get draftDeleteTitle => 'למחוק את הטיוטה?';
+
+  @override
+  String get draftDeleteBody => 'אי אפשר לבטל פעולה זו.';
+
+  @override
+  String get delete => 'מחיקה';
+
+  @override
+  String get cancel => 'ביטול';
+
+  @override
+  String get draftDeleted => 'הטיוטה נמחקה.';
+
+  @override
+  String get draftDiscardTitle => 'לבטל את הטיוטה?';
+
+  @override
+  String get draftDiscardBody => 'השינויים שלכם לא נשמרו.';
+
+  @override
+  String get discard => 'ביטול הטיוטה';
+
+  @override
+  String get keepEditing => 'המשך עריכה';
+
+  @override
+  String get draftEditorTitle => 'טיוטה';
+
+  @override
+  String get saveDraft => 'שמירת טיוטה';
+
+  @override
+  String get draftSaved => 'הטיוטה נשמרה במכשיר.';
+
+  @override
+  String get draftSaveFailed => 'לא ניתן היה לשמור את הטיוטה. נא לנסות שוב.';
+
+  @override
+  String get draftEditorYourWords => 'הטקסט שלכם';
+
+  @override
+  String draftEditorEngine(String engine) {
+    return 'נוצר על ידי: $engine';
+  }
+
+  @override
+  String get draftEditorRemoteBanner =>
+      'נוצר על ידי מנוע בינה מלאכותית. נא לבדוק כל שדה.';
+
+  @override
+  String get draftEditorOfflineBanner =>
+      'נוצר על ידי המנתח הבסיסי במכשיר. נא לבדוק כל שדה.';
+
+  @override
+  String get draftEditorFellBackBanner =>
+      'הבינה המלאכותית אינה זמינה כרגע. נעשה שימוש בטיוטה בסיסית במכשיר. נא לבדוק כל שדה.';
+
+  @override
+  String get draftEditorBlankBanner => 'טיוטה ריקה. מלאו את השדות ידנית.';
+
+  @override
+  String get draftEditorFilledLegend =>
+      '✦ מסמן שדה שהמנתח מילא. נא לבדוק אותו.';
+
+  @override
+  String get filledByParser => 'מולא על ידי המנתח';
+
+  @override
+  String get pleaseChoose => 'נא לבחור';
+
+  @override
+  String get reasonUndetermined => 'לא מופיע בטקסט. נא לבחור.';
+
+  @override
+  String get reasonOutOfRange => 'הערך היה מחוץ לטווח. נא לבחור.';
+
+  @override
+  String get reasonEndNotInFuture => 'הסיום חייב להיות בעתיד. נא לבחור.';
+
+  @override
+  String get reasonGateNotMatched => 'השער לא נמצא. נא לבחור.';
+
+  @override
+  String get fieldType => 'סוג';
+
+  @override
+  String get typeOneTime => 'חד-פעמית';
+
+  @override
+  String get typeRecurring => 'חוזרת';
+
+  @override
+  String get fieldGuestName => 'שם האורח';
+
+  @override
+  String get fieldGate => 'שער';
+
+  @override
+  String get fieldValidFrom => 'התחלה';
+
+  @override
+  String get fieldValidUntil => 'סיום';
+
+  @override
+  String get fieldStartDate => 'היום הראשון';
+
+  @override
+  String get fieldEndDate => 'היום האחרון';
+
+  @override
+  String get fieldDays => 'ימים בשבוע';
+
+  @override
+  String get fieldStartTime => 'בכל יום מהשעה';
+
+  @override
+  String get fieldEndTime => 'בכל יום עד השעה';
+
+  @override
+  String get fieldMaxOpenings => 'מספר פתיחות';
+
+  @override
+  String get errGuestTooLong => 'עד 60 תווים.';
+
+  @override
+  String get errOpeningsNumber => 'יש להזין מספר שלם.';
+
+  @override
+  String get errOpeningsOneTime => 'יש לבחור בין 1 ל-20 פתיחות.';
+
+  @override
+  String get errOpeningsRecurring => 'יש לבחור בין 1 ל-500 פתיחות.';
+
+  @override
+  String get errEndAfterStart => 'הסיום חייב להיות אחרי ההתחלה.';
+
+  @override
+  String get errWindowTooLong => 'עד 7 ימים בין ההתחלה לסיום.';
+
+  @override
+  String get errEndNotFuture => 'הסיום חייב להיות בעתיד.';
+
+  @override
+  String get errRangeTooLong => 'עד 365 ימים.';
+
+  @override
+  String get errRangeEndBeforeStart =>
+      'היום האחרון אינו יכול להיות לפני היום הראשון.';
+
+  @override
+  String get errDailyEndAfterStart => 'שעת הסיום חייבת להיות אחרי שעת ההתחלה.';
 
   @override
   String get signInSubtitle => 'התחברו כדי לנהל גישה לאורחים.';

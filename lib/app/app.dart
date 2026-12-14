@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
+import '../features/ai_draft/presentation/drafts_controller.dart';
 import '../features/auth/presentation/session_controller.dart';
 import 'dependencies.dart';
 import 'router.dart';
@@ -63,6 +64,14 @@ class _PortaAppState extends State<PortaApp> {
         Provider<AppDependencies>.value(value: widget.dependencies),
         ChangeNotifierProvider<SessionController>.value(
           value: widget.dependencies.session,
+        ),
+        // Shared by Home ("My drafts") and the drafts list (S-13a).
+        ChangeNotifierProvider<DraftsController>(
+          create: (_) => DraftsController(
+            repository: widget.dependencies.draftRepository,
+            context: widget.dependencies.draftContext,
+            refreshOn: widget.dependencies.session,
+          ),
         ),
       ],
       child: MaterialApp.router(

@@ -1,6 +1,10 @@
 import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n.dart';
+import '../features/ai_draft/presentation/describe_screen.dart';
+import '../features/ai_draft/presentation/draft_editor_args.dart';
+import '../features/ai_draft/presentation/draft_editor_screen.dart';
+import '../features/ai_draft/presentation/drafts_list_screen.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
@@ -50,6 +54,19 @@ abstract final class AppRoutes {
 
   /// Path of [describePermission].
   static const String describePermissionPath = '/permissions/describe';
+
+  /// S-13a Drafts list (P-F06).
+  static const String drafts = 'drafts';
+
+  /// Path of [drafts].
+  static const String draftsPath = '/drafts';
+
+  /// S-13b Draft editor (P-F06). A saved draft is opened with `?id=...`; a
+  /// new one is passed as the route's `extra` ([DraftEditorArgs]).
+  static const String draftEditor = 'draft-editor';
+
+  /// Path of [draftEditor].
+  static const String draftEditorPath = '/drafts/edit';
 
   /// S-06 Activity.
   static const String activity = 'activity';
@@ -159,8 +176,22 @@ GoRouter createRouter({
       GoRoute(
         name: AppRoutes.describePermission,
         path: AppRoutes.describePermissionPath,
-        builder: (context, state) =>
-            PlaceholderScreen(title: context.l10n.describeTitle),
+        builder: (context, state) => const DescribeScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.drafts,
+        path: AppRoutes.draftsPath,
+        builder: (context, state) => const DraftsListScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.draftEditor,
+        path: AppRoutes.draftEditorPath,
+        builder: (context, state) => DraftEditorScreen(
+          args: state.extra is DraftEditorArgs
+              ? state.extra! as DraftEditorArgs
+              : null,
+          savedDraftId: state.uri.queryParameters['id'],
+        ),
       ),
     ],
   );

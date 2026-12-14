@@ -9,7 +9,7 @@ void main() {
     expect(find.text('My permissions'), findsOneWidget);
     expect(find.text('No permissions yet'), findsOneWidget);
     expect(find.text('New permission'), findsOneWidget);
-    expect(find.text('Describe in words (AI)'), findsOneWidget);
+    expect(find.text('Describe in words'), findsOneWidget);
     expect(find.byTooltip('Sign out'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
