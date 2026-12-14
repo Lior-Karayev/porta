@@ -200,6 +200,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get draftEditorRemoteBanner =>
+      'Drafted by an AI engine. Please check every field.';
+
+  @override
   String get draftEditorOfflineBanner =>
       'Drafted by the basic offline parser. Please check every field.';
 

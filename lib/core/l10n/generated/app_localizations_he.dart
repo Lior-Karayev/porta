@@ -199,6 +199,10 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get draftEditorRemoteBanner =>
+      'נוצר על ידי מנוע בינה מלאכותית. נא לבדוק כל שדה.';
+
+  @override
   String get draftEditorOfflineBanner =>
       'נוצר על ידי המנתח הבסיסי במכשיר. נא לבדוק כל שדה.';
 

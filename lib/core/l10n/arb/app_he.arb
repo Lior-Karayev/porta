@@ -57,6 +57,7 @@
   "draftSaveFailed": "לא ניתן היה לשמור את הטיוטה. נא לנסות שוב.",
   "draftEditorYourWords": "הטקסט שלכם",
   "draftEditorEngine": "נוצר על ידי: {engine}",
+  "draftEditorRemoteBanner": "נוצר על ידי מנוע בינה מלאכותית. נא לבדוק כל שדה.",
   "draftEditorOfflineBanner": "נוצר על ידי המנתח הבסיסי במכשיר. נא לבדוק כל שדה.",
   "draftEditorFellBackBanner": "הבינה המלאכותית אינה זמינה כרגע. נעשה שימוש בטיוטה בסיסית במכשיר. נא לבדוק כל שדה.",
   "draftEditorBlankBanner": "טיוטה ריקה. מלאו את השדות ידנית.",

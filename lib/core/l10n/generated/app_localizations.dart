@@ -437,6 +437,12 @@ abstract class AppLocalizations {
   /// **'Drafted by: {engine}'**
   String draftEditorEngine(String engine);
 
+  /// Banner when a remote AI engine drafted (not used in the demo).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafted by an AI engine. Please check every field.'**
+  String get draftEditorRemoteBanner;
+
   /// Banner when the local engine drafted (AC-13.5).
   ///
   /// In en, this message translates to:
