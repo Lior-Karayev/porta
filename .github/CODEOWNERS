@@ -1,0 +1,5 @@
+# Code owners for Porta (D-42, docs/team/GITHUB_PROTECTION.md).
+# Lior is the code owner of every path. Together with the `restrict-main-updates`
+# ruleset ("Require review from Code Owners"), a PR that does not use the owner's
+# bypass needs Lior's own approval. Changing this file is a High-risk change (AGENTS.md §4).
+* @Lior-Karayev
