@@ -1,0 +1,5 @@
+# Local, untracked configuration (integration guide §4.1a).
+# `config/local.json` holds per-developer `--dart-define-from-file` values, such as a
+# Supabase URL and anon key. Never commit it. This file lives in `config/` so it does
+# not overlap with the root `.gitignore` added by the app skeleton (PR #7).
+local.json
