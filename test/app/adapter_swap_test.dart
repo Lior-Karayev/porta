@@ -1,0 +1,167 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:porta/app/dependencies.dart';
+import 'package:porta/app/router.dart';
+
+import '../helpers/fake_auth_repository.dart';
+import '../helpers/pump_app.dart';
+
+/// One way to compose the app: which `AuthRepository` is plugged into the
+/// composition root, and which accounts exist in it.
+class _Composition {
+  const _Composition({
+    required this.name,
+    required this.build,
+    required this.residentEmail,
+    required this.adminEmail,
+    required this.password,
+  });
+
+  final String name;
+  final Future<AppDependencies> Function({bool signedIn}) build;
+  final String residentEmail;
+  final String adminEmail;
+  final String password;
+}
+
+/// AC-14.20: the same S-01, S-02, S-12 and route-guard tests run against
+/// every composition. Only the object passed to the composition root
+/// differs; no screen or controller changes.
+void main() {
+  final compositions = [
+    _Composition(
+      name: 'LocalAuthRepository (demo)',
+      build: ({signedIn = false}) => buildDependencies(signedIn: signedIn),
+      residentEmail: residentEmail,
+      adminEmail: adminEmail,
+      password: demoPassword,
+    ),
+    _Composition(
+      name: 'fake backend AuthRepository',
+      build: ({signedIn = false}) async {
+        final backend = FakeBackendAuthRepository();
+        if (signedIn) {
+          backend.latency = null; // a test body cannot wait for timers
+          await backend.signIn(
+            email: FakeBackendAuthRepository.residentEmail,
+            password: FakeBackendAuthRepository.password,
+          );
+          backend.latency = const Duration(milliseconds: 10);
+        }
+        return buildDependencies(authRepository: backend, isDemoMode: false);
+      },
+      residentEmail: FakeBackendAuthRepository.residentEmail,
+      adminEmail: FakeBackendAuthRepository.adminEmail,
+      password: FakeBackendAuthRepository.password,
+    ),
+  ];
+
+  for (final c in compositions) {
+    group('adapter swap: ${c.name}', () {
+      Future<AppDependencies> open(
+        WidgetTester tester, {
+        bool signedIn = false,
+        String location = AppRoutes.homePath,
+      }) async {
+        final deps = await c.build(signedIn: signedIn);
+        await pumpAppWith(tester, deps, initialLocation: location);
+        return deps;
+      }
+
+      Future<void> signInAs(WidgetTester tester, String email) async {
+        await tester.enterText(find.byType(TextField).at(0), email);
+        await tester.enterText(find.byType(TextField).at(1), c.password);
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('S-01: starts on sign-in; a resident signs in to S-02', (
+        tester,
+      ) async {
+        await open(tester);
+        expect(find.byType(TextField), findsNWidgets(2));
+        await signInAs(tester, c.residentEmail);
+        expect(find.text('My permissions'), findsOneWidget);
+      });
+
+      testWidgets('S-01: wrong password shows the generic message', (
+        tester,
+      ) async {
+        await open(tester);
+        await tester.enterText(find.byType(TextField).at(0), c.residentEmail);
+        await tester.enterText(find.byType(TextField).at(1), 'wrong-password');
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(find.text('Email or password is incorrect.'), findsOneWidget);
+        expect(find.text('My permissions'), findsNothing);
+      });
+
+      testWidgets('S-01: sign-up creates a resident who lands on S-02', (
+        tester,
+      ) async {
+        await open(tester);
+        await tester.tap(find.text('New here? Create an account'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).at(0), 'Noa Levi');
+        await tester.enterText(find.byType(TextField).at(1), 'noa@example.com');
+        await tester.enterText(find.byType(TextField).at(2), 'long-enough-1');
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(find.text('My permissions'), findsOneWidget);
+      });
+
+      testWidgets('S-01: sign-up with an existing email is refused', (
+        tester,
+      ) async {
+        await open(tester);
+        await tester.tap(find.text('New here? Create an account'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).at(0), 'Someone');
+        await tester.enterText(find.byType(TextField).at(1), c.residentEmail);
+        await tester.enterText(find.byType(TextField).at(2), 'long-enough-1');
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('This email already has an account. Sign in instead.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('S-12: sign out returns to S-01', (tester) async {
+        await open(tester, signedIn: true, location: AppRoutes.settingsPath);
+        await tester.tap(find.text('Sign out'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNWidgets(2));
+        expect(find.text('Sign out'), findsNothing);
+      });
+
+      testWidgets('route guard: signed out, a protected route shows S-01', (
+        tester,
+      ) async {
+        await open(tester, location: AppRoutes.settingsPath);
+        expect(find.byType(TextField), findsNWidgets(2));
+      });
+
+      testWidgets('route guard: a resident cannot open the admin route', (
+        tester,
+      ) async {
+        await open(tester, signedIn: true, location: AppRoutes.adminPath);
+        expect(find.text('Community admin'), findsNothing);
+        expect(find.text('My permissions'), findsWidgets);
+      });
+
+      testWidgets('route guard: an administrator can open the admin route', (
+        tester,
+      ) async {
+        await open(tester, location: AppRoutes.signInPath);
+        await signInAs(tester, c.adminEmail);
+        // Signed in as admin: the guard lets the admin page open.
+        final context = tester.element(find.byType(Scaffold).first);
+        GoRouter.of(context).go(AppRoutes.adminPath);
+        await tester.pumpAndSettle();
+        expect(find.text('Community admin'), findsWidgets);
+      });
+    });
+  }
+}

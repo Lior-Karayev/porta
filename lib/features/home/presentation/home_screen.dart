@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../auth/presentation/demo_mode_banner.dart';
 import '../../auth/presentation/session_controller.dart';
 
 /// S-02 Resident home: the resident's landing page.
@@ -27,12 +28,16 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: l10n.signOut,
-            // Placeholder: LIO-8 also signs out of the auth backend.
-            onPressed: () => context.read<SessionController>().markSignedOut(),
+            onPressed: () => context.read<SessionController>().signOut(),
           ),
         ],
       ),
-      body: const _EmptyPermissions(),
+      body: const Column(
+        children: [
+          DemoModeBanner(),
+          Expanded(child: _EmptyPermissions()),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: Text(l10n.newPermission),

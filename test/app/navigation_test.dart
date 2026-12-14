@@ -15,7 +15,7 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('This screen is coming in a later task.'), findsOne);
+    expect(find.text('Sign out'), findsOneWidget);
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();

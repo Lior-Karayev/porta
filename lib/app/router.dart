@@ -2,8 +2,11 @@ import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
+import '../features/auth/presentation/sign_up_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import '../shared/widgets/placeholder_screen.dart';
 import 'main_shell.dart';
 
@@ -17,6 +20,18 @@ abstract final class AppRoutes {
 
   /// Path of [signIn].
   static const String signInPath = '/sign-in';
+
+  /// S-01 Sign up (the sign-up form of S-01).
+  static const String signUp = 'sign-up';
+
+  /// Path of [signUp].
+  static const String signUpPath = '/sign-up';
+
+  /// S-08 Community admin (administrators only; placeholder in Sprint 01).
+  static const String admin = 'admin';
+
+  /// Path of [admin].
+  static const String adminPath = '/admin';
 
   /// S-02 Resident home.
   static const String home = 'home';
@@ -52,17 +67,27 @@ abstract final class AppRoutes {
 /// Decides where a user may go, based on the session.
 ///
 /// Returns the path to redirect to, or `null` to stay on [location]:
-/// - a signed-out user is sent to `/sign-in` from every other page;
-/// - a signed-in user who is on `/sign-in` is sent to `/home`.
+/// - a signed-out user is sent to `/sign-in` from every page except the
+///   sign-in and sign-up pages (AC-14.8);
+/// - a signed-in user on the sign-in or sign-up page is sent to `/home`;
+/// - a signed-in user who is not an administrator is sent to `/home` from
+///   the admin page (AC-14.9).
 ///
-/// It is a plain function so it can be unit-tested without a widget tree.
+/// This is a client-side guard for showing the right screens. The backend
+/// checks every operation again (FR-03). It is a plain function so it can
+/// be unit-tested without a widget tree.
 String? redirectForSession({
   required bool isSignedIn,
   required String location,
+  UserRole? role,
 }) {
-  final onSignIn = location == AppRoutes.signInPath;
-  if (!isSignedIn) return onSignIn ? null : AppRoutes.signInPath;
-  if (onSignIn) return AppRoutes.homePath;
+  final onAuthPage =
+      location == AppRoutes.signInPath || location == AppRoutes.signUpPath;
+  if (!isSignedIn) return onAuthPage ? null : AppRoutes.signInPath;
+  if (onAuthPage) return AppRoutes.homePath;
+  if (location == AppRoutes.adminPath && role != UserRole.admin) {
+    return AppRoutes.homePath;
+  }
   return null;
 }
 
@@ -83,6 +108,7 @@ GoRouter createRouter({
     refreshListenable: session,
     redirect: (context, state) => redirectForSession(
       isSignedIn: session.isSignedIn,
+      role: session.role,
       location: state.matchedLocation,
     ),
     routes: [
@@ -90,6 +116,17 @@ GoRouter createRouter({
         name: AppRoutes.signIn,
         path: AppRoutes.signInPath,
         builder: (context, state) => const SignInScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.signUp,
+        path: AppRoutes.signUpPath,
+        builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.admin,
+        path: AppRoutes.adminPath,
+        builder: (context, state) =>
+            PlaceholderScreen(title: context.l10n.adminTitle),
       ),
       ShellRoute(
         builder: (context, state, child) =>
@@ -109,8 +146,7 @@ GoRouter createRouter({
           GoRoute(
             name: AppRoutes.settings,
             path: AppRoutes.settingsPath,
-            builder: (context, state) =>
-                PlaceholderScreen(title: context.l10n.settingsTitle),
+            builder: (context, state) => const SettingsScreen(),
           ),
         ],
       ),

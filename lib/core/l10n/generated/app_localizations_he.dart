@@ -16,10 +16,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get signInTitle => 'התחברות';
 
   @override
-  String get signInPlaceholderBody =>
-      'התחברות, הרשמה והצטרפות לקהילה יגיעו בקרוב.';
-
-  @override
   String get signInDebugBypass => 'המשך בלי להתחבר (מצב פיתוח בלבד)';
 
   @override
@@ -70,4 +66,78 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'משהו השתבש. נסו שוב.';
+
+  @override
+  String get signInSubtitle => 'התחברו כדי לנהל גישה לאורחים.';
+
+  @override
+  String get signInButton => 'התחברות';
+
+  @override
+  String get signUpTitle => 'יצירת חשבון';
+
+  @override
+  String get signUpButton => 'יצירת חשבון';
+
+  @override
+  String get goToSignUp => 'חדשים כאן? צרו חשבון';
+
+  @override
+  String get goToSignIn => 'כבר יש לכם חשבון? התחברו';
+
+  @override
+  String get fullNameLabel => 'שם מלא';
+
+  @override
+  String get emailLabel => 'אימייל';
+
+  @override
+  String get passwordLabel => 'סיסמה';
+
+  @override
+  String get passwordHelper => 'לפחות 8 תווים';
+
+  @override
+  String get authBusy => 'רגע, אנחנו עובדים על זה…';
+
+  @override
+  String get errorFieldRequired => 'שדה חובה.';
+
+  @override
+  String get errorEmailInvalid => 'הזינו כתובת אימייל תקינה.';
+
+  @override
+  String get errorPasswordTooShort => 'השתמשו ב-8 תווים לפחות.';
+
+  @override
+  String get errorNameInvalid => 'הזינו שם מלא (עד 80 תווים).';
+
+  @override
+  String get errorInvalidCredentials => 'האימייל או הסיסמה שגויים.';
+
+  @override
+  String get errorEmailAlreadyUsed =>
+      'לכתובת האימייל הזו כבר יש חשבון. התחברו במקום זאת.';
+
+  @override
+  String get errorAuthUnavailable => 'ההתחברות אינה זמינה כרגע. נסו שוב.';
+
+  @override
+  String get demoModeLabel => 'מצב הדגמה';
+
+  @override
+  String get demoModeSemantics =>
+      'מצב הדגמה. זוהי גרסת הדגמה. החשבונות נשמרים במכשיר בלבד ואינם מאובטחים.';
+
+  @override
+  String get demoCredentialsHint =>
+      'חשבונות הדגמה: resident@porta.local או admin@porta.local, סיסמה porta-demo';
+
+  @override
+  String get adminTitle => 'ניהול הקהילה';
+
+  @override
+  String settingsSignedInAs(String name) {
+    return 'מחוברים בתור $name';
+  }
 }

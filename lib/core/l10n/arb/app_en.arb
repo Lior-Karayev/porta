@@ -1,48 +1,176 @@
 {
   "@@locale": "en",
   "appTitle": "Porta",
-  "@appTitle": {"description": "Application name shown in the task switcher and app bars."},
-
+  "@appTitle": {
+    "description": "Application name shown in the task switcher and app bars."
+  },
   "signInTitle": "Sign in",
-  "@signInTitle": {"description": "Title of the sign-in screen (S-01)."},
-  "signInPlaceholderBody": "Sign in, sign up and joining a community are coming soon.",
-  "@signInPlaceholderBody": {"description": "Placeholder text on S-01 until authentication is built."},
+  "@signInTitle": {
+    "description": "Title of the sign-in screen (S-01)."
+  },
   "signInDebugBypass": "Continue without signing in (debug only)",
-  "@signInDebugBypass": {"description": "Debug-build-only button that marks the session as signed in."},
-
+  "@signInDebugBypass": {
+    "description": "Debug-build-only button that marks the session as signed in."
+  },
   "homeTitle": "My permissions",
-  "@homeTitle": {"description": "App bar title of the resident home screen (S-02)."},
+  "@homeTitle": {
+    "description": "App bar title of the resident home screen (S-02)."
+  },
   "signOut": "Sign out",
-  "@signOut": {"description": "Sign-out action (app bar on S-02, settings on S-12)."},
+  "@signOut": {
+    "description": "Sign-out action (app bar on S-02, settings on S-12)."
+  },
   "homeEmptyTitle": "No permissions yet",
-  "@homeEmptyTitle": {"description": "Empty-state title on S-02."},
+  "@homeEmptyTitle": {
+    "description": "Empty-state title on S-02."
+  },
   "homeEmptyBody": "Create a permission to let a guest open the gate at the times you choose. Fill in the form, or describe it in your own words.",
-  "@homeEmptyBody": {"description": "Empty-state explanation on S-02."},
+  "@homeEmptyBody": {
+    "description": "Empty-state explanation on S-02."
+  },
   "newPermission": "New permission",
-  "@newPermission": {"description": "Primary action that starts creating a permission."},
+  "@newPermission": {
+    "description": "Primary action that starts creating a permission."
+  },
   "newPermissionFillForm": "Fill in the form",
-  "@newPermissionFillForm": {"description": "Chooser option that opens the creation form (S-03)."},
+  "@newPermissionFillForm": {
+    "description": "Chooser option that opens the creation form (S-03)."
+  },
   "describeInWords": "Describe in words (AI)",
-  "@describeInWords": {"description": "Action that opens the AI description screen (S-13)."},
-
+  "@describeInWords": {
+    "description": "Action that opens the AI description screen (S-13)."
+  },
   "navHome": "Home",
-  "@navHome": {"description": "Bottom navigation label for S-02."},
+  "@navHome": {
+    "description": "Bottom navigation label for S-02."
+  },
   "navActivity": "Activity",
-  "@navActivity": {"description": "Bottom navigation label for S-06."},
+  "@navActivity": {
+    "description": "Bottom navigation label for S-06."
+  },
   "navSettings": "Settings",
-  "@navSettings": {"description": "Bottom navigation label for S-12."},
-
+  "@navSettings": {
+    "description": "Bottom navigation label for S-12."
+  },
   "createPermissionTitle": "New permission",
-  "@createPermissionTitle": {"description": "Title of the creation form (S-03)."},
+  "@createPermissionTitle": {
+    "description": "Title of the creation form (S-03)."
+  },
   "describeTitle": "Describe in words",
-  "@describeTitle": {"description": "Title of the AI description screen (S-13)."},
+  "@describeTitle": {
+    "description": "Title of the AI description screen (S-13)."
+  },
   "activityTitle": "Activity",
-  "@activityTitle": {"description": "Title of the activity screen (S-06)."},
+  "@activityTitle": {
+    "description": "Title of the activity screen (S-06)."
+  },
   "settingsTitle": "Settings",
-  "@settingsTitle": {"description": "Title of the settings screen (S-12)."},
+  "@settingsTitle": {
+    "description": "Title of the settings screen (S-12)."
+  },
   "comingSoon": "This screen is coming in a later task.",
-  "@comingSoon": {"description": "Body text of placeholder screens."},
-
+  "@comingSoon": {
+    "description": "Body text of placeholder screens."
+  },
   "errorUnexpected": "Something went wrong. Please try again.",
-  "@errorUnexpected": {"description": "Generic error message for an unexpected failure."}
+  "@errorUnexpected": {
+    "description": "Generic error message for an unexpected failure."
+  },
+  "signInSubtitle": "Sign in to manage guest access.",
+  "@signInSubtitle": {
+    "description": "Subtitle under the S-01 title."
+  },
+  "signInButton": "Sign in",
+  "@signInButton": {
+    "description": "Primary button on the sign-in form."
+  },
+  "signUpTitle": "Create account",
+  "@signUpTitle": {
+    "description": "Title of the sign-up screen and its primary button."
+  },
+  "signUpButton": "Create account",
+  "@signUpButton": {
+    "description": "Primary button on the sign-up form."
+  },
+  "goToSignUp": "New here? Create an account",
+  "@goToSignUp": {
+    "description": "Link from sign-in to sign-up."
+  },
+  "goToSignIn": "Already have an account? Sign in",
+  "@goToSignIn": {
+    "description": "Link from sign-up to sign-in."
+  },
+  "fullNameLabel": "Full name",
+  "@fullNameLabel": {
+    "description": "Label of the full-name field."
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Label of the email field."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Label of the password field."
+  },
+  "passwordHelper": "At least 8 characters",
+  "@passwordHelper": {
+    "description": "Hint under the sign-up password field."
+  },
+  "authBusy": "Please wait…",
+  "@authBusy": {
+    "description": "Screen-reader announcement and progress label while a sign-in or sign-up request runs."
+  },
+  "errorFieldRequired": "This field is required.",
+  "@errorFieldRequired": {
+    "description": "Inline error for an empty field."
+  },
+  "errorEmailInvalid": "Enter a valid email address.",
+  "@errorEmailInvalid": {
+    "description": "Inline error for an email that is not shaped like an address."
+  },
+  "errorPasswordTooShort": "Use at least 8 characters.",
+  "@errorPasswordTooShort": {
+    "description": "Inline error for a password shorter than 8 characters."
+  },
+  "errorNameInvalid": "Enter your full name (up to 80 characters).",
+  "@errorNameInvalid": {
+    "description": "Inline error for an empty or too long name."
+  },
+  "errorInvalidCredentials": "Email or password is incorrect.",
+  "@errorInvalidCredentials": {
+    "description": "Shown when sign-in fails. It never says which of the two was wrong."
+  },
+  "errorEmailAlreadyUsed": "This email already has an account. Sign in instead.",
+  "@errorEmailAlreadyUsed": {
+    "description": "Shown when sign-up uses an existing email."
+  },
+  "errorAuthUnavailable": "Sign-in is not available right now. Please try again.",
+  "@errorAuthUnavailable": {
+    "description": "Shown when the authentication service or device storage fails."
+  },
+  "demoModeLabel": "Demo Mode",
+  "@demoModeLabel": {
+    "description": "Visible label on S-01 and S-02 in the demo build (AC-14.18)."
+  },
+  "demoModeSemantics": "Demo Mode. This is a demonstration build. Accounts are stored only on this device and are not secure.",
+  "@demoModeSemantics": {
+    "description": "Screen-reader label of the Demo Mode label."
+  },
+  "demoCredentialsHint": "Demo accounts: resident@porta.local or admin@porta.local, password porta-demo",
+  "@demoCredentialsHint": {
+    "description": "Developer hint on S-01 in debug builds only. Fake credentials."
+  },
+  "adminTitle": "Community admin",
+  "@adminTitle": {
+    "description": "Title of the administrator-only screen (S-08 placeholder)."
+  },
+  "settingsSignedInAs": "Signed in as {name}",
+  "@settingsSignedInAs": {
+    "description": "Settings line that shows who is signed in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
