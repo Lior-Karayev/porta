@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (decisions D-39 to D-42, awaiting Lior and the team) |
+| Status | **Proposed** (decisions D-44 to D-47, awaiting Lior and the team) |
 | Owner of this document | Lior Karayev (C), cross-component contracts (`CONTRIBUTORS.md`) |
 | Written by | CTO agent (Paperclip, Lior Co.), task LIO-6 |
 | Applies to | The Flutter app (`package:porta`) from Sprint 01 onward |
@@ -100,7 +100,8 @@ lib/
   core/
     config/app_config.dart                    # AppConfig, BackendKind
     errors/app_failure.dart                   # AppFailure (base of all expected failures)
-    ids/request_id.dart                       # new · newClientRequestId()              (LIO-6 contract, implemented with P-F02 slice)
+    ids/request_id.dart                       # new · newClientRequestId()              (with the P-F02 slice)
+    local_seed/local_seed.dart                # new · demo community, gate and users (§6)  (LIO-8)
     l10n/ · theme/
   features/
     auth/
