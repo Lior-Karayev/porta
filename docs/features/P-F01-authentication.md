@@ -4,7 +4,9 @@
 >
 > **Revision 2 (14 Dec 2026)** answers the QA Lead's review of revision 1 (PR #5 review, commit `c2314f4`, B-1..B-3, N-1..N-7) and records Lior's scope decisions of 14 Dec 2026 (D-44..D-48). The PR description maps every change to its section.
 >
-> **Depends on PR #3** (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). Those decisions are Proposed until Lior merges PR #3; this PRD cites them under that status.
+> **Depends on PR #3**, now merged into `main` (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). Their log entries still read "confirmed when Lior merges"; that merge satisfies it, and refreshing the status text is a follow-up.
+>
+> **Revision 2.1 (14 Dec 2026, after Lior's review comment on LIO-17):** PD-F01-3 is **approved** (D-49): locally registered users become approved residents of the demo community, with a visible **Demo Mode** indication, no way to register as administrator, and no such mechanism in Production. The architecture keeps `AuthRepository` replaceable by an adapter (backend) without rewriting screens or business logic (AC-14.20).
 
 ---
 
@@ -18,7 +20,7 @@
 | Master PRD version | v2.2 (26 Nov 2026) |
 | Status | `DRAFT`, revision 2 (awaiting the QA Lead's re-review and Lior's merge of PR #5) |
 | Scope of this version | **Full feature**, with the **15 Dec slice** marked separately (§7.2) |
-| Depends on | PR #3 (D-39, D-40, D-41 — Proposed until merged) |
+| Depends on | PR #3 (merged: D-39, D-40, D-41) |
 | GitHub Issues | None yet (`docs/team/CONTRIBUTORS.md`, "Current GitHub Issues") |
 | Last updated | 2026-12-14 |
 
@@ -68,7 +70,7 @@ From Master PRD §4 (role table). P-F01 only changes who is signed in and what t
 | **Guest** | Nothing in P-F01: guests never sign in (P-F04) | — |
 | **System / project team** | Provision communities, gates, join codes and the first administrator with the setup script; set REMOVED (A-11, D-31, NFR-20) | — |
 
-**15 Dec slice:** one seeded community and seeded demo users (one approved resident, one administrator) exist. Users who sign up in the slice are created in the **local demo store** (§11.2) and, as a demo-only rule, are placed in the seeded community as approved residents (PD-F01-3). No pending or rejected users exist in the slice.
+**15 Dec slice:** one seeded community and seeded demo users (one approved resident, one administrator) exist. Users who sign up in the slice are created in the **local demo store** (§11.2) and, by the **Demo Mode rule approved by Lior (D-49)**, automatically become **Resident, Approved** in the demo community. Nobody can register as an administrator. A visible **Demo Mode** indication is shown, and the rule does not exist in Production. No pending or rejected users exist in the slice.
 
 ---
 
@@ -121,7 +123,7 @@ Decision D-46 (Lior, 14 Dec 2026; **Proposed** until Lior merges): the 15 Dec su
 5. A **route guard**: every resident or admin route redirects to S-01 when no session exists; an administrator-only route (S-08 placeholder) is not reachable by a resident.
 6. All of the above behind a **provider-independent `AuthRepository`** with a **local implementation** (§11.2): no network, no cost, demo-only, not selectable in a production release build (§12).
 
-**Not in the 15 Dec slice (later internal sprints):** join with a community code, pending / rejected / removed screens, administrator approval (S-08 real list), server-side role enforcement (FR-03) against a real backend, join-code rate limit (NFR-06), password reset (Could), and the backend implementation (Supabase Free, D-34, Proposed, Q-09). Until join and approval exist, a locally registered user is placed in the seeded community as an approved resident by a **demo-only rule** (PD-F01-3); this is not FR-02 and is removed when join and approval are built.
+**Not in the 15 Dec slice (later internal sprints):** join with a community code, pending / rejected / removed screens, administrator approval (S-08 real list), server-side role enforcement (FR-03) against a real backend, join-code rate limit (NFR-06), password reset (Could), and the backend implementation (Supabase Free, D-34, Proposed, Q-09). Until join and approval exist, a locally registered user is placed in the seeded community as an approved resident by a **demo-only rule** (PD-F01-3, approved as D-49); this is not FR-02 and is removed when join and approval are built.
 
 ### 7.3 Out of scope (Master PRD §7.4)
 
@@ -181,11 +183,14 @@ Self-service community creation, gate management in the app, removing residents 
 | AC-14.10 *(new)* | X | Given the sign-in form, when the email or password field is empty, then an inline error is shown and `AuthRepository.signIn` is not called. | widget |
 | AC-14.11 *(new)* | X | Given a sign-in or sign-up request is in flight, when the user taps the button again, then only one request is made (button disabled while loading). | widget |
 | AC-14.12 *(new)* | X | Given the stored session data is missing or unreadable at launch, when the app starts, then the user is sent to S-01 and no crash occurs (fail closed). | unit |
-| AC-14.13 *(new)* | H | Given the local demo store and a new email, when sign-up succeeds, then the new user has role RESIDENT, the seeded community and membershipStatus APPROVED (demo-only rule, PD-F01-3), and the app does not offer a way to choose another role. | unit |
+| AC-14.13 *(new)* | H | Given the local demo store and a new email, when sign-up succeeds, then the new user has role RESIDENT, the demo community and membershipStatus APPROVED (Demo Mode rule, D-49), and the app offers no way to choose another role. A sign-up call that tries to pass role ADMIN is ignored or rejected, and the user is still RESIDENT. | unit |
 | AC-14.14 *(new)* | E | Given a signed-in resident whose stored session data is edited so that it claims role ADMIN, when the app restarts, then the role and status in use are those read from the repository for the stored user id, and the admin route stays refused (AC-14.9). If the stored user id no longer exists, the user is sent to S-01. | unit + widget |
 | AC-14.15 *(new)* | E | Given the local `AuthRepository`, when the persisted data is inspected, then no password is stored in plaintext (only a salted hash) and the session record contains only the user id and the last-authenticated time. | unit |
 | AC-14.16 *(new)* | X | Given an injected clock, when 30 days and one second have passed since the last authenticated use, then session restore returns no session and S-01 is shown; at 29 days it restores (NFR-08). | unit |
-| AC-14.17 *(new)* | E | Given a production release build, when the app is built and started, then the local `AuthRepository` and the debug-only sign-in bypass of the app skeleton (PR #7) are not reachable: the build fails or the app refuses to start unless an explicit demo flag is set (§12). | CI check + code review |
+| AC-14.17 *(new)* | E | Given a production release build, when the app is built and started, then the local `AuthRepository`, the Demo Mode auto-approval rule and the debug-only sign-in bypass of the app skeleton (PR #7) are not reachable: the build fails or the app refuses to start unless an explicit demo flag is set (§12). | CI check + code review |
+| AC-14.18 *(new)* | H | Given the demo build with the local `AuthRepository`, when S-01 or S-02 is shown, then a visible **Demo Mode** indication (text, not colour alone, with a screen-reader label) is present; in a build without the local repository it is absent. | widget |
+| AC-14.19 *(new)* | E | Given the demo build, when any sign-up input is crafted to obtain the ADMIN role or another community (extra fields, a role value, a community code), then the created user is RESIDENT in the demo community, or the request is rejected; the admin route stays refused (AC-14.9). | unit |
+| AC-14.20 *(new)* | H | Given a fake backend implementation of `AuthRepository`, when it replaces `LocalAuthRepository` in the composition root, then the same S-01, S-02, S-12 and route-guard tests pass **without any change in a screen or business-logic class** (adapter swap). | widget + unit |
 
 **Later (Master PRD ACs, unchanged)**
 
@@ -363,19 +368,19 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 | Q-09 | Which free backend (Supabase Free recommended, D-34 Proposed)? Blocks the backend `AuthRepository` | Team · overdue (was 1 Dec 2026) |
 | OQ-F01-1 | Seeded demo account details (emails, display names) for the slice and the demo script | Lior · before the slice PR |
 | OQ-F01-2 | Is the 30-day session expiry (NFR-08) enforced by the backend's refresh-token setting, or by the app? Decide with Q-09 | Lior · with Q-09 |
-| OQ-F01-4 | How should the demo-only rule (locally registered users become approved residents of the seeded community, PD-F01-3) be shown to reviewers: a visible "Demo mode" label on S-01, or documentation only? | Lior · before the slice demo |
+| OQ-F01-4 | *(closed by D-49)* How to show the demo-only rule: **a visible Demo Mode indication** (AC-14.18) | — |
 
 *Closed:* OQ-F01-3 (AC-10.4 gap) — intentionally retired in Master PRD v2.0 (§7.6).
 
 ### 15.3 Decisions for Lior (Proposed; not recorded as Confirmed)
 
-Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by this PR: **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope, local implementation), **D-47** (F06 Gemini free tier; Q-04), **D-48** (F06 local draft store). All are *Proposed: approved by Lior in Paperclip (LIO-2, 14 Dec 2026); confirmed when Lior merges*. Their numbers may change on merge if PR #3 or PR #4 changes the D-39..D-43 range.
+Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by this PR: **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope, local implementation), **D-47** (F06 Gemini free tier; Q-04), **D-48** (F06 local draft store), **D-49** (Demo Mode rule for locally registered users; PD-F01-3 approved), **D-50** (Gemini key handling and adapter; Q-20). All are *Proposed: approved by Lior in Paperclip (LIO-2, 14 Dec 2026); confirmed when Lior merges*. Their numbers may change on merge if PR #3 or PR #4 changes the D-39..D-43 range.
 
 | ID | Proposed decision | Why |
 |---|---|---|
 | PD-F01-2 | The slice uses a **local `AuthRepository`** instead of "the backend's built-in authentication" named in S1-07 of the sprint plan | The backend decision (Q-09) is still open; the interface keeps the later swap to a configuration change. Now part of **D-46** |
-| PD-F01-3 | **Demo-only auto-approval:** a locally registered user is created as RESIDENT, APPROVED, in the seeded community | Join and approval (FR-02, FR-05) are not in the slice, but a signed-up user needs a usable home screen. Removed when join and approval land. Never present in a production release build (AC-14.17) |
+| PD-F01-3 | **Approved by Lior on 14 Dec 2026 (D-49):** demo-only auto-approval — a locally registered user is created as RESIDENT, APPROVED, in the demo community; a visible Demo Mode indication is shown; no registration as administrator; not available in Production (AC-14.13, 14.17–14.19) | Join and approval (FR-02, FR-05) are not in the slice, but a signed-up user needs a usable home screen. Removed when join and approval land. *Recorded as Proposed until Lior merges, like the other decisions* |
 
 Ownership (formerly PD-F01-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, Proposed); **D-44, D-46** (this PR, Proposed). **D-34 and D-37 are Proposed** and are relied on only as such.
+Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, Proposed); **D-44, D-46, D-49** (this PR, Proposed). **D-34 and D-37 are Proposed** and are relied on only as such.

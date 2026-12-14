@@ -2,7 +2,7 @@
 
 **Status:** **Approved by Lior on 26 Nov 2026 as the current development baseline (decision D-30).** The team may adjust sprint content and future dates during development. Every change is documented, explained, reviewed for its effect on the milestones, and recorded in `docs/decisions/DECISION_LOG.md`. Sprints stay 14 days long unless the team explicitly approves a process change, and an unfinished sprint is never silently extended.
 
-**Revisions:** dated revisions are in **§10 Revision log** (first revision: 14 Dec 2026, D-44–D-48); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
+**Revisions:** dated revisions are in **§10 Revision log** (Revision 1 and 1.1, 14 Dec 2026, D-44–D-50); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
 
 
 Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Proposed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
@@ -246,6 +246,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 |---|---|---|---|---|
 | Original plan | 26 Nov 2026 | CP0 restructuring | D-30 (Confirmed) | Preserved in §1–§9 |
 | **Revision 1** | **14 Dec 2026** | The course lecturer's assignment for 15 Dec; Lior's scope decisions | D-44–D-48 (Proposed) | Proposed — approved by Lior in Paperclip (LIO-2, 14 Dec 2026); confirmed when Lior merges (this PR) |
+| **Revision 1.1** | **14 Dec 2026** (later) | Lior's review of PR #5 | D-49, D-50 (Proposed) | Proposed — approved by Lior in Paperclip (LIO-17, 14 Dec 2026); confirmed when Lior merges (this PR) |
 
 ### Revision 1 — 14 Dec 2026
 
@@ -288,12 +289,25 @@ Validation, security and the M1 scenario's six steps are never cut.
 |---|---|---|---|
 | R-18 | **Academic:** the course requires three features per student; Lior's scope is two (P-F01, P-F06) | H / H | Open (D-45, Q-19). Re-evaluate after F01 and F06 are basically working; confirm the third feature or arrangement with Lior (and the lecturer if needed) |
 | R-19 | Gemini free tier: Google may use and review typed text | M / M | Minimal payload, redaction, one-time notice, local engine when not acknowledged (P-F06 PRD §11.3) |
-| R-20 | A key compiled into an app binary can be extracted and its quota used up | M / M | Never a key in the repo; keyed builds are not public releases; release builds without a key use the local engine; backend proxy as the target (Q-20) |
+| R-20 | A key compiled into an app binary can be extracted and its quota used up | M / M | **Closed by D-50 (Revision 1.1):** no key in the app; the key will live only on the Firebase-backed server side |
 | R-21 | Short-notice course requirements and a narrowed scope put M2 (six feature groups) at risk | H / M | Intake rule (§11); documented revisions; scope re-evaluation after basic F01 + F06 (D-45) |
 
 **Open questions:** Q-19 (third-feature gap), Q-20 (Gemini key handling, LIO-2), Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
 
-**Numbering.** D-44..D-48, Q-19, Q-20 and R-18..R-21 follow PR #3 (D-39–D-41) and PR #4 (D-42, D-43). They may be renumbered on merge.
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41, merged) and PR #4 (D-42, D-43). They may be renumbered on merge.
+
+
+### Revision 1.1 — 14 Dec 2026 (later the same day)
+
+Lior reviewed PR #5 and decided (D-49, D-50; Proposed — approved by Lior in Paperclip (LIO-17, 14 Dec 2026); confirmed when Lior merges). Revision 1 above is kept as written; the following **supersedes** it where it differs:
+
+| Revision 1 said | Revision 1.1 | Decision |
+|---|---|---|
+| S3-06: interim direct Gemini call from development and demo builds; key handling pending (Q-20) | **Withdrawn.** No Gemini key in the app, none through `dart-define`. The **15 Dec demo runs on the local rule-based engine**; Lior sets up Firebase for a secure Gemini connection after reviewing the demo visually. Demo development does not wait for it | D-50 |
+| Local sign-up auto-approval proposed (PD-F01-3) | **Approved**, with a visible Demo Mode indication, no administrator registration, and not available in Production | D-49 |
+| R-20 key in an app binary | **Closed** by D-50 (no key in the app) | D-50 |
+| — | New open question **Q-21**: which Firebase services can carry the Gemini connection at $0 (D-38), and how this relates to Q-09 / D-34 | D-50 |
+| — | Conflicts with `main` after PR #3 merged were resolved in PR #5; coordination with the CEO and the development team is by task comment, because the plan change touches P-F02 integration owners (Daniel, Avishag) | — |
 
 ---
 
