@@ -139,9 +139,15 @@ test/                                         # mirrors lib/ (test/features/auth
 
 ## 3. Contracts (copy verbatim)
 
-All code below is pure Dart, compiles with Dart 3.14, and was checked with `dart analyze`
-(see the LIO-6 result comment). The one shared dependency is `AppFailure`, which already
-exists in the skeleton (PR #7) at `lib/core/errors/app_failure.dart`:
+> **Revision 2 (14 Dec, CEO scope change from Lior).** Auth gains sign-up and session restore.
+> F06 gains `DraftRepository` and a Gemini + local fallback, and no longer depends on P-F02. Gates
+> and limits move to shared places. P-F02's create input is renamed `NewOneTimePermission`, so the
+> name `PermissionDraft` now means the F06 draft that P-F02 consumes later. If you copied
+> revision 1, replace it.
+
+All code below is pure Dart and compiles with Dart 3.14. It was checked with `dart analyze`
+together with the skeleton's real `AppFailure`; see the LIO-6 result comment. Only
+`lib/core/errors/app_failure.dart` comes from the skeleton (PR #7):
 
 ```dart
 // lib/core/errors/app_failure.dart (already in PR #7, shown for reference, do not change)
@@ -152,7 +158,109 @@ class AppFailure implements Exception {
 }
 ```
 
-### 3.1 Auth (P-F01, LIO-8)
+Who implements what:
+
+| Contract | Sprint 01 implementation | Later implementation | Task |
+|---|---|---|---|
+| `AuthRepository` | `LocalAuthRepository` (`auth/data/local/`) | `data/supabase/` (Q-09) | LIO-8 |
+| `GateRepository` | `LocalGateRepository` (`community/data/local/`, reads the seed) | `data/supabase/` | LIO-8 (seed) |
+| `AiDraftService` | `GeminiDraftService` (`ai_draft/data/gemini/`, primary) + `LocalRuleBasedDraftService` (`ai_draft/data/local/`, fallback), combined by `FallbackAiDraftService` | `ProxyAiDraftService` (backend proxy, NFR-21) | LIO-19 (Gemini), LIO-9 (local, composite wiring) |
+| `DraftRepository` | `LocalDraftRepository` (`ai_draft/data/local/`, `shared_preferences` JSON) | stays local | LIO-9 |
+| `PermissionRepository` | — (P-F02, owned by Daniel/Avishag; proposal only) | `data/supabase/` | P-F02 owners |
+
+### 3.1 Shared core
+
+```dart
+// lib/core/config/ai_provider_config.dart
+
+/// Settings for the external AI provider, read at build time.
+///
+/// It is an interface so tests can pass a fake with or without a key.
+abstract interface class AiProviderConfig {
+  /// The Gemini API key, or `null` when none was given.
+  ///
+  /// With no key, `GeminiDraftService` returns "not configured" and the app
+  /// uses the local parser. Never print or log this value.
+  String? get geminiApiKey;
+}
+
+/// Reads [AiProviderConfig] from `--dart-define` flags.
+///
+/// Run with `--dart-define=GEMINI_API_KEY=...` (or
+/// `--dart-define-from-file=config/local.json`, which is git-ignored). The key
+/// is never written in the repository.
+class EnvironmentAiProviderConfig implements AiProviderConfig {
+  /// Creates the configuration.
+  const EnvironmentAiProviderConfig();
+
+  static const String _geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
+
+  @override
+  String? get geminiApiKey => _geminiApiKey.isEmpty ? null : _geminiApiKey;
+
+  @override
+  String toString() =>
+      'EnvironmentAiProviderConfig(geminiApiKey: '
+      '${_geminiApiKey.isEmpty ? 'absent' : 'present'})';
+}
+```
+
+```dart
+// lib/core/rules/permission_limits.dart
+
+/// The FR-06 and FR-07 limits, in one place.
+///
+/// P-F06 (draft sanitiser) and P-F02 (form and validation) both read these,
+/// so neither depends on the other. The backend enforces the same numbers
+/// independently (§7).
+abstract final class PermissionLimits {
+  /// Longest allowed guest name, in characters, after trimming.
+  static const int guestNameMaxLength = 60;
+
+  /// Smallest opening limit (one-time and recurring).
+  static const int minOpenings = 1;
+
+  /// Largest opening limit of a one-time permission (FR-06).
+  static const int oneTimeMaxOpenings = 20;
+
+  /// Default opening limit of a one-time permission (entry and exit).
+  static const int oneTimeDefaultOpenings = 2;
+
+  /// Longest one-time validity window (FR-06).
+  static const Duration oneTimeMaxWindow = Duration(days: 7);
+
+  /// Largest opening limit of a recurring permission (FR-07).
+  static const int recurringMaxOpenings = 500;
+
+  /// Default opening limit of a recurring permission (FR-07).
+  static const int recurringDefaultOpenings = 20;
+
+  /// Longest recurring date range, in days, both ends inclusive (FR-07).
+  static const int recurringMaxDays = 365;
+}
+```
+
+```dart
+// lib/core/ids/request_id.dart
+import 'dart:math';
+
+final Random _random = Random.secure();
+
+/// Returns a new random ID, such as `3f9c0a1b6d2e4f708192a3b4c5d6e7f8`
+/// (32 hex characters, 128 bits).
+///
+/// Used for local draft IDs and for idempotent create requests. It is not a
+/// secret.
+String newClientRequestId() {
+  final buffer = StringBuffer();
+  for (var i = 0; i < 16; i++) {
+    buffer.write(_random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+  }
+  return buffer.toString();
+}
+```
+
+### 3.2 Auth (P-F01, LIO-8)
 
 ```dart
 // lib/features/auth/domain/app_user.dart
@@ -187,7 +295,7 @@ enum MembershipStatus {
 /// The signed-in user as the app sees them (a subset of E-02).
 ///
 /// Credentials are never part of this object: the authentication service
-/// keeps them, and Porta never stores a password (E-02 notes).
+/// keeps them (E-02 notes).
 class AppUser {
   /// Creates a user. [communityId] is null until the user joins a community.
   const AppUser({
@@ -217,11 +325,10 @@ class AppUser {
   /// The user's community, or null before they join one.
   final String? communityId;
 
-  /// Whether this user may use resident features such as creating
-  /// permissions and AI drafts (FR-03, NFR-21).
+  /// Whether this user may use resident features (FR-03, NFR-21).
   ///
-  /// This is for showing the right screens only. The backend checks the same
-  /// rule again on every request (§7 of BACKEND_ARCHITECTURE.md).
+  /// For showing the right screens only. The backend checks the same rule
+  /// again on every request.
   bool get isApprovedResident =>
       role == UserRole.resident &&
       membershipStatus == MembershipStatus.approved;
@@ -248,6 +355,28 @@ class AppUser {
 ```
 
 ```dart
+// lib/features/auth/domain/auth_rules.dart
+
+/// The FR-01 account rules that the sign-up form checks before calling
+/// `AuthRepository`. The repository (and later the backend) checks them again.
+abstract final class AuthRules {
+  /// Shortest allowed password (FR-01).
+  static const int minPasswordLength = 8;
+
+  /// Longest allowed full name, in characters, after trimming.
+  static const int fullNameMaxLength = 80;
+
+  static final RegExp _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  /// Whether [email] looks like an email address (`name@domain.tld`).
+  ///
+  /// A shape check only: it cannot tell whether the address exists.
+  static bool isPlausibleEmail(String email) =>
+      _emailShape.hasMatch(email.trim());
+}
+```
+
+```dart
 // lib/features/auth/domain/auth_failure.dart
 import '../../../core/errors/app_failure.dart';
 
@@ -260,13 +389,37 @@ sealed class AuthFailure extends AppFailure {
   const AuthFailure(super.code, {super.detail});
 }
 
-/// The email or password is wrong, or the account does not exist.
+/// Sign-in: the email or password is wrong, or the account does not exist.
 ///
-/// It never says which of the two was wrong, so the screen cannot reveal
-/// whether an email is registered (P-F01 §11.2).
+/// It never says which of the two was wrong (P-F01 §11.2).
 final class InvalidCredentialsFailure extends AuthFailure {
   /// Creates the failure.
   const InvalidCredentialsFailure() : super('auth-invalid-credentials');
+}
+
+/// Sign-up: an account with this email already exists.
+final class EmailAlreadyRegisteredFailure extends AuthFailure {
+  /// Creates the failure.
+  const EmailAlreadyRegisteredFailure()
+    : super('auth-email-already-registered');
+}
+
+/// Sign-up: the email address is not valid.
+final class InvalidEmailFailure extends AuthFailure {
+  /// Creates the failure.
+  const InvalidEmailFailure() : super('auth-invalid-email');
+}
+
+/// Sign-up: the password is too short or otherwise too weak (FR-01).
+final class WeakPasswordFailure extends AuthFailure {
+  /// Creates the failure.
+  const WeakPasswordFailure() : super('auth-weak-password');
+}
+
+/// Sign-up: the full name is empty or longer than allowed.
+final class InvalidFullNameFailure extends AuthFailure {
+  /// Creates the failure.
+  const InvalidFullNameFailure() : super('auth-invalid-full-name');
 }
 
 /// The authentication service cannot be reached or did not answer in time.
@@ -281,51 +434,70 @@ final class AuthUnavailableFailure extends AuthFailure {
 import 'app_user.dart';
 import 'auth_failure.dart';
 
-/// Signs users in and out and reports who is signed in.
+/// Registers users, signs them in and out, and reports who is signed in.
 ///
 /// Screens and controllers use only this interface. Sprint 01 uses
-/// `LocalAuthRepository` (seeded demo users, no network). B later adds a
-/// Supabase implementation in `data/supabase/` without changing screens.
+/// `LocalAuthRepository` (seeded demo users plus local sign-up, no network).
+/// A backend implementation can replace it later without changing screens.
 abstract interface class AuthRepository {
-  /// Returns the user signed in right now, or `null` if nobody is.
+  /// The user signed in right now, or `null`. Reads memory only.
   ///
-  /// Never throws. If a stored session cannot be read or is no longer valid,
-  /// the method returns `null` (fail closed), so the app shows sign-in.
-  Future<AppUser?> currentUser();
+  /// It is `null` until [restoreSession] has finished.
+  AppUser? get currentUser;
+
+  /// Restores the session saved on this device, if any, and returns the user.
+  ///
+  /// Call it once at app start, before the first route is chosen. This is
+  /// what keeps a user signed in across restarts (FR-01). Never throws: a
+  /// missing, unreadable or expired session returns `null` (fail closed).
+  Future<AppUser?> restoreSession();
 
   /// A stream of the signed-in user, `null` meaning signed out.
   ///
-  /// A new listener first receives the current value, then one event per
-  /// change (sign-in, sign-out, session expiry). The route guard listens to
-  /// this through `SessionController`.
+  /// A new listener first receives [currentUser], then one event per change
+  /// (sign-up, sign-in, sign-out, session expiry). The route guard listens
+  /// to it through `SessionController`.
   Stream<AppUser?> authStateChanges();
+
+  /// Creates an account and signs the new user in (FR-01).
+  ///
+  /// The new user is a [UserRole.resident] with [MembershipStatus.none] and
+  /// no community, until they join one with a code (FR-02, Sprint 2).
+  ///
+  /// Throws [InvalidFullNameFailure], [InvalidEmailFailure],
+  /// [WeakPasswordFailure], [EmailAlreadyRegisteredFailure] or
+  /// [AuthUnavailableFailure].
+  Future<AppUser> signUpWithEmailAndPassword({
+    required String fullName,
+    required String email,
+    required String password,
+  });
 
   /// Signs in with [email] and [password] and returns the signed-in user.
   ///
-  /// The session is remembered, so the user stays signed in after an app
-  /// restart until they sign out (FR-01).
+  /// The session is saved, so the user stays signed in after a restart until
+  /// they sign out (FR-01).
   ///
-  /// Throws [InvalidCredentialsFailure] for a
-  /// wrong email or password, and [AuthUnavailableFailure] when the service
-  /// cannot be reached. Callers must not call this with an empty field; the
-  /// form checks that first (AC-14.10).
+  /// Throws [InvalidCredentialsFailure] or [AuthUnavailableFailure].
   Future<AppUser> signInWithEmailAndPassword({
     required String email,
     required String password,
   });
 
-  /// Signs out and removes the stored session on this device (NFR-08).
+  /// Signs out and removes the saved session on this device (NFR-08).
   ///
-  /// Never throws: the local session is always cleared, even if the backend
-  /// cannot be told.
+  /// Never throws: the local session is always cleared.
   Future<void> signOut();
 }
 ```
 
-### 3.2 Permissions (P-F02 Sprint 01 slice: create one-time, list mine)
+### 3.3 Community gates (shared, read-only)
+
+Both P-F06 (gate names for the AI) and P-F02 (the form) need the community's gates, and neither
+may depend on the other. So gates live in a small shared read model.
 
 ```dart
-// lib/features/permissions/domain/gate.dart
+// lib/features/community/domain/gate.dart
 
 /// A simulated community gate (a subset of E-03).
 ///
@@ -349,7 +521,7 @@ class Gate {
   /// Display name, 2–40 characters, unique in the community (FR-04).
   final String name;
 
-  /// Only active gates can be chosen for a new permission.
+  /// Only active gates can be chosen.
   final bool isActive;
 
   @override
@@ -366,21 +538,580 @@ class Gate {
 ```
 
 ```dart
+// lib/features/community/domain/gate_repository.dart
+import 'gate.dart';
+
+/// Reads the gates of a community.
+abstract interface class GateRepository {
+  /// The active gates of [communityId], sorted by name.
+  ///
+  /// Returns an empty list for an unknown community. Throws an `AppFailure`
+  /// with code `gates-unavailable` if the data cannot be read.
+  Future<List<Gate>> listActiveGates({required String communityId});
+}
+```
+
+### 3.4 AI draft and drafts (P-F06: LIO-9, LIO-19)
+
+P-F06 is **independent of P-F02**. It produces and stores drafts. It never calls
+`PermissionRepository` and never opens S-03. Turning a `PermissionDraft` into a real permission
+is P-F02 integration work (Daniel/Avishag), done later.
+
+```dart
+// lib/features/ai_draft/domain/permission_draft.dart
+
+/// One-time or recurring, as far as the draft knows.
+///
+/// P-F06's own enum, so P-F06 does not depend on P-F02. P-F02 maps it to its
+/// own permission type when it consumes a draft.
+enum DraftPermissionType {
+  /// Valid between two date-times (FR-06).
+  oneTime,
+
+  /// Valid on chosen weekdays and hours in a date range (FR-07).
+  recurring,
+}
+
+/// A field of a draft that can be flagged "please choose".
+enum DraftField {
+  /// [PermissionDraftFields.type].
+  type,
+
+  /// [PermissionDraftFields.guestName].
+  guestName,
+
+  /// [PermissionDraftFields.gateName].
+  gate,
+
+  /// [PermissionDraftFields.validFrom].
+  validFrom,
+
+  /// [PermissionDraftFields.validUntil].
+  validUntil,
+
+  /// [PermissionDraftFields.startDate].
+  startDate,
+
+  /// [PermissionDraftFields.endDate].
+  endDate,
+
+  /// [PermissionDraftFields.daysOfWeek].
+  daysOfWeek,
+
+  /// [PermissionDraftFields.startTime].
+  startTime,
+
+  /// [PermissionDraftFields.endTime].
+  endTime,
+
+  /// [PermissionDraftFields.maxOpenings].
+  maxOpenings,
+}
+
+/// Why a draft field is empty.
+enum DraftFlagReason {
+  /// The text did not say (the UI shows "please choose").
+  undetermined,
+
+  /// The text gave a value outside the FR-06/FR-07 limits; it was cleared.
+  outOfRange,
+
+  /// The gate name matched no active gate, or more than one; it was cleared.
+  gateNotMatched,
+}
+
+/// One flagged field: which one, and why it is empty.
+class DraftFlag {
+  /// Creates a flag for [field] with [reason].
+  const DraftFlag(this.field, this.reason);
+
+  /// The empty field.
+  final DraftField field;
+
+  /// Why it is empty.
+  final DraftFlagReason reason;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DraftFlag && other.field == field && other.reason == reason;
+
+  @override
+  int get hashCode => Object.hash(field, reason);
+
+  @override
+  String toString() => 'DraftFlag(${field.name}, ${reason.name})';
+}
+
+/// Which engine (or person) produced a draft's content.
+enum DraftSource {
+  /// The Gemini free-tier service.
+  gemini,
+
+  /// The offline rule-based parser.
+  localRules,
+
+  /// Typed or edited by the resident.
+  manual,
+}
+
+/// The content of a permission draft (Master PRD §11.4 output).
+///
+/// Every field is nullable: `null` means "not determined yet". Date-times are
+/// **wall-clock values in the community time zone** (`isUtc == false`).
+class PermissionDraftFields {
+  /// Creates draft content. Omitted fields are undetermined.
+  const PermissionDraftFields({
+    this.type,
+    this.guestName,
+    this.gateName,
+    this.validFrom,
+    this.validUntil,
+    this.startDate,
+    this.endDate,
+    this.daysOfWeek = const [],
+    this.startTime,
+    this.endTime,
+    this.maxOpenings,
+  });
+
+  /// One-time or recurring.
+  final DraftPermissionType? type;
+
+  /// The guest's name.
+  final String? guestName;
+
+  /// The gate's name, matching exactly one active gate of the community.
+  final String? gateName;
+
+  /// One-time: start (wall-clock, community time zone).
+  final DateTime? validFrom;
+
+  /// One-time: end (wall-clock, community time zone).
+  final DateTime? validUntil;
+
+  /// Recurring: first day, inclusive (only the date part is used).
+  final DateTime? startDate;
+
+  /// Recurring: last day, inclusive (only the date part is used).
+  final DateTime? endDate;
+
+  /// Recurring: weekdays, using [DateTime.monday] … [DateTime.sunday].
+  final List<int> daysOfWeek;
+
+  /// Recurring: daily start, as time since midnight.
+  final Duration? startTime;
+
+  /// Recurring: daily end, as time since midnight (exclusive).
+  final Duration? endTime;
+
+  /// Total openings allowed.
+  final int? maxOpenings;
+}
+
+/// A saved permission draft (P-F06), kept on this device by
+/// `DraftRepository`.
+///
+/// This is the object P-F02 consumes later to pre-fill its creation form.
+/// Nothing in a draft is a permission: no gate opens because of it.
+class PermissionDraft {
+  /// Creates a draft. Normally only a `DraftRepository` calls this.
+  const PermissionDraft({
+    required this.id,
+    required this.ownerUserId,
+    required this.fields,
+    required this.flags,
+    required this.source,
+    required this.createdAt,
+    required this.updatedAt,
+    this.sourceText,
+  });
+
+  /// Stable local ID.
+  final String id;
+
+  /// The user who created the draft. Drafts are listed per user.
+  final String ownerUserId;
+
+  /// The draft's content.
+  final PermissionDraftFields fields;
+
+  /// Fields that still need the resident's choice.
+  final List<DraftFlag> flags;
+
+  /// Which engine produced the content (or [DraftSource.manual]).
+  final DraftSource source;
+
+  /// The resident's original words, kept on this device only, or `null`.
+  final String? sourceText;
+
+  /// When the draft was first saved.
+  final DateTime createdAt;
+
+  /// When the draft was last saved.
+  final DateTime updatedAt;
+
+  /// Whether no field is flagged any more.
+  bool get isComplete => flags.isEmpty;
+
+  /// Returns a copy with new [fields], [flags] and/or [source]. The
+  /// repository sets [updatedAt] when it saves the copy.
+  PermissionDraft copyWith({
+    PermissionDraftFields? fields,
+    List<DraftFlag>? flags,
+    DraftSource? source,
+  }) {
+    return PermissionDraft(
+      id: id,
+      ownerUserId: ownerUserId,
+      fields: fields ?? this.fields,
+      flags: flags ?? this.flags,
+      source: source ?? this.source,
+      sourceText: sourceText,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+}
+```
+
+```dart
+// lib/features/ai_draft/domain/ai_draft_result.dart
+import 'permission_draft.dart';
+
+/// The outcome of `AiDraftService.createDraft`.
+enum AiDraftStatus {
+  /// Draft content was produced (some fields may be flagged).
+  ok,
+
+  /// No draft: this engine cannot help now. The caller falls back to the
+  /// next engine or to manual entry, with the text kept (FR-42).
+  unavailable,
+
+  /// No draft: the input text itself is not acceptable.
+  invalid,
+}
+
+/// Why an engine is unavailable. Each maps to a short message (AC-13.2,
+/// AC-13.5).
+enum AiUnavailableReason {
+  /// No API key or no approved provider (Gemini without a key).
+  notConfigured,
+
+  /// No answer within 8 seconds.
+  timeout,
+
+  /// The provider's free quota or rate limit is used up (e.g. HTTP 429).
+  quota,
+
+  /// No network connection, or the provider could not be reached.
+  network,
+
+  /// The provider's free offer or API changed; AI is switched off.
+  providerChanged,
+
+  /// The provider answered, but not with valid draft JSON (schema check).
+  invalidOutput,
+
+  /// Porta's own per-user or project daily cap is reached (E-13, later).
+  dailyLimitReached,
+
+  /// The text was understood as nothing at all ("couldn't understand").
+  notUnderstood,
+
+  /// Any other error.
+  error,
+}
+
+/// Why the input text was rejected before any parsing.
+enum AiInvalidReason {
+  /// The text is empty or only spaces.
+  empty,
+
+  /// The text is longer than `AiDraftService.maxTextLength`.
+  tooLong,
+}
+
+/// The result of asking for a draft. Exactly one of three shapes:
+///
+/// - [AiDraftStatus.ok]: [fields], [flags] and [source] are set;
+/// - [AiDraftStatus.unavailable]: [unavailableReason] is set;
+/// - [AiDraftStatus.invalid]: [invalidReason] is set.
+class AiDraftResult {
+  /// Draft content from [source], with its [flags] (possibly empty).
+  ///
+  /// [primaryUnavailableReason] is set by `FallbackAiDraftService` when the
+  /// primary engine was unavailable and the fallback produced this result,
+  /// so the UI can say "made offline".
+  const AiDraftResult.ok(
+    PermissionDraftFields this.fields, {
+    required DraftSource this.source,
+    this.flags = const [],
+    this.primaryUnavailableReason,
+  }) : status = AiDraftStatus.ok,
+       unavailableReason = null,
+       invalidReason = null;
+
+  /// This engine cannot help now.
+  const AiDraftResult.unavailable(AiUnavailableReason this.unavailableReason)
+    : status = AiDraftStatus.unavailable,
+      fields = null,
+      source = null,
+      flags = const [],
+      primaryUnavailableReason = null,
+      invalidReason = null;
+
+  /// The input text is not acceptable.
+  const AiDraftResult.invalid(AiInvalidReason this.invalidReason)
+    : status = AiDraftStatus.invalid,
+      fields = null,
+      source = null,
+      flags = const [],
+      primaryUnavailableReason = null,
+      unavailableReason = null;
+
+  /// Which of the three shapes this is.
+  final AiDraftStatus status;
+
+  /// The draft content, when [status] is [AiDraftStatus.ok].
+  final PermissionDraftFields? fields;
+
+  /// The engine that produced [fields], when [status] is ok.
+  final DraftSource? source;
+
+  /// Fields left empty, with the reason. Empty unless [status] is ok.
+  final List<DraftFlag> flags;
+
+  /// Set when [status] is [AiDraftStatus.unavailable].
+  final AiUnavailableReason? unavailableReason;
+
+  /// Set on an ok result that came from a fallback engine: why the primary
+  /// engine could not help.
+  final AiUnavailableReason? primaryUnavailableReason;
+
+  /// Set when [status] is [AiDraftStatus.invalid].
+  final AiInvalidReason? invalidReason;
+}
+```
+
+```dart
+// lib/features/ai_draft/domain/ai_draft_service.dart
+import 'ai_draft_result.dart';
+
+/// Turns a resident's free text into draft content (P-F06).
+///
+/// Implementations: `GeminiDraftService` (Gemini free tier, LIO-19),
+/// `LocalRuleBasedDraftService` (offline parser, LIO-9), and
+/// `FallbackAiDraftService`, which tries one and then the other. Later, a
+/// backend proxy implementation replaces the direct Gemini call (NFR-21).
+abstract interface class AiDraftService {
+  /// Longest accepted input, in characters (FR-35).
+  static const int maxTextLength = 300;
+
+  /// Reads [text] and returns draft content, or the reason there is none.
+  ///
+  /// - [text]: the resident's words, Hebrew or English, at most
+  ///   [maxTextLength] characters. Treated as untrusted data.
+  /// - [locale]: the app language, `'he'` or `'en'`.
+  /// - [now]: the current instant, used to resolve "today" and "tomorrow".
+  /// - [timeZone]: the community's IANA time zone, e.g. `'Asia/Jerusalem'`.
+  /// - [activeGateNames]: names of the active gates of the resident's own
+  ///   community. A gate is filled only if the text matches exactly one.
+  ///
+  /// Never throws. Empty or too-long text returns [AiDraftStatus.invalid].
+  /// Any failure, timeout, quota or missing key returns
+  /// [AiDraftStatus.unavailable], so manual entry is always possible (FR-42).
+  Future<AiDraftResult> createDraft({
+    required String text,
+    required String locale,
+    required DateTime now,
+    required String timeZone,
+    required List<String> activeGateNames,
+  });
+}
+```
+
+```dart
+// lib/features/ai_draft/domain/fallback_ai_draft_service.dart
+import 'ai_draft_result.dart';
+import 'ai_draft_service.dart';
+
+/// Tries a `primary` engine and, if it is unavailable, a `fallback` engine.
+///
+/// The composition root wires `GeminiDraftService` as primary and
+/// `LocalRuleBasedDraftService` as fallback. Without a Gemini key, the
+/// primary answers [AiUnavailableReason.notConfigured] at once, so the local
+/// parser is used.
+///
+/// Rules:
+/// - primary ok or invalid → returned as is (invalid input stays invalid);
+/// - primary unavailable → fallback is asked;
+/// - fallback ok → returned, with [AiDraftResult.primaryUnavailableReason];
+/// - fallback not ok → the fallback's result is returned.
+class FallbackAiDraftService implements AiDraftService {
+  /// Creates the composite.
+  FallbackAiDraftService({
+    required AiDraftService primary,
+    required AiDraftService fallback,
+  }) : _primary = primary,
+       _fallback = fallback;
+
+  final AiDraftService _primary;
+  final AiDraftService _fallback;
+
+  @override
+  Future<AiDraftResult> createDraft({
+    required String text,
+    required String locale,
+    required DateTime now,
+    required String timeZone,
+    required List<String> activeGateNames,
+  }) async {
+    AiDraftResult first;
+    try {
+      first = await _primary.createDraft(
+        text: text,
+        locale: locale,
+        now: now,
+        timeZone: timeZone,
+        activeGateNames: activeGateNames,
+      );
+    } catch (_) {
+      // The contract says engines never throw; this keeps FR-42 safe anyway.
+      first = const AiDraftResult.unavailable(AiUnavailableReason.error);
+    }
+    if (first.status != AiDraftStatus.unavailable) return first;
+
+    AiDraftResult second;
+    try {
+      second = await _fallback.createDraft(
+        text: text,
+        locale: locale,
+        now: now,
+        timeZone: timeZone,
+        activeGateNames: activeGateNames,
+      );
+    } catch (_) {
+      second = const AiDraftResult.unavailable(AiUnavailableReason.error);
+    }
+    if (second.status != AiDraftStatus.ok) return second;
+
+    return AiDraftResult.ok(
+      second.fields!,
+      source: second.source!,
+      flags: second.flags,
+      primaryUnavailableReason: first.unavailableReason,
+    );
+  }
+}
+```
+
+```dart
+// lib/features/ai_draft/domain/draft_failure.dart
+import '../../../core/errors/app_failure.dart';
+
+/// An expected failure from `DraftRepository`.
+sealed class DraftFailure extends AppFailure {
+  /// Creates a draft failure with a stable [code].
+  const DraftFailure(super.code, {super.detail});
+}
+
+/// No draft with this ID exists (for example, it was deleted).
+final class DraftNotFoundFailure extends DraftFailure {
+  /// Creates the failure.
+  const DraftNotFoundFailure() : super('draft-not-found');
+}
+
+/// The device storage could not be read or written.
+final class DraftStorageFailure extends DraftFailure {
+  /// Creates the failure; [detail] is for developers only.
+  const DraftStorageFailure({super.detail}) : super('draft-storage');
+}
+```
+
+```dart
+// lib/features/ai_draft/domain/draft_repository.dart
+import 'draft_failure.dart';
+import 'permission_draft.dart';
+
+/// Saves permission drafts on this device (P-F06).
+///
+/// Sprint 01 implementation: `LocalDraftRepository` (JSON in
+/// `shared_preferences`). Drafts never leave the device and are not
+/// permissions.
+abstract interface class DraftRepository {
+  /// Saves a new draft for [ownerUserId] and returns it with its ID and
+  /// timestamps.
+  ///
+  /// Throws [DraftStorageFailure].
+  Future<PermissionDraft> create({
+    required String ownerUserId,
+    required PermissionDraftFields fields,
+    required DraftSource source,
+    List<DraftFlag> flags = const [],
+    String? sourceText,
+  });
+
+  /// Saves changes to an existing draft (same [PermissionDraft.id]) and
+  /// returns it with a new `updatedAt`.
+  ///
+  /// Throws [DraftNotFoundFailure] or [DraftStorageFailure].
+  Future<PermissionDraft> update(PermissionDraft draft);
+
+  /// The draft with [id], or `null` if there is none.
+  ///
+  /// Throws [DraftStorageFailure].
+  Future<PermissionDraft?> get(String id);
+
+  /// All drafts of [ownerUserId], most recently updated first.
+  ///
+  /// Throws [DraftStorageFailure].
+  Future<List<PermissionDraft>> list({required String ownerUserId});
+
+  /// Deletes the draft with [id]. Deleting a missing draft does nothing.
+  ///
+  /// Throws [DraftStorageFailure].
+  Future<void> delete(String id);
+}
+```
+
+**Draft sanitiser (LIO-9 owns it).** Every `ok` result, whichever engine produced it, passes
+through one pure function in `ai_draft/domain/` before it is shown or saved. It clears values
+outside `PermissionLimits` and gate names that do not match exactly one entry of
+`activeGateNames`, and adds the matching `DraftFlag` (`outOfRange` / `gateNotMatched`). Limits
+are enforced by code, never by the model (Master PRD §11.4). Suggested signature:
+`AiDraftResult sanitizeAiDraft(AiDraftResult result, {required List<String> activeGateNames})`.
+
+**Gemini specifics (LIO-19).**
+- `GeminiDraftService` lives in `ai_draft/data/gemini/` and `implements AiDraftService`. Its constructor takes
+  `AiProviderConfig` (and an HTTP client, for tests).
+- No key → `unavailable(notConfigured)` without a network call. HTTP 429 → `quota`.
+  `SocketException` or no connection → `network`. More than 8 s → `timeout`. JSON that fails the
+  strict schema → `invalidOutput`.
+- Send the key in the `x-goog-api-key` header, never in the URL. Free tier only; never a paid
+  model (D-38). The text sent is the resident's input plus today's date, the time zone and gate
+  names, nothing else (§11.4).
+- No Gemini type appears in `domain/`.
+
+### 3.5 Permissions (P-F02: proposal for the P-F02 owners)
+
+P-F02 belongs to Daniel and Avishag. Nothing in Sprint 01 P-F06 depends on these contracts. They
+are a proposal, so P-F02 can consume `PermissionDraft` and the UI can stay backend-independent.
+The P-F02 owners may change them through §4.3 of the integration guide.
+
+```dart
 // lib/features/permissions/domain/permission.dart
 
-/// One-time or recurring (E-04 `type`). Sprint 01 creates only [oneTime].
+/// One-time or recurring (E-04 `type`).
 enum PermissionType {
   /// Valid between two instants (FR-06).
   oneTime,
 
-  /// Valid on chosen weekdays and hours in a date range (FR-07, Sprint 2).
+  /// Valid on chosen weekdays and hours in a date range (FR-07).
   recurring,
 }
 
-/// The stored state of a permission (E-04 `storedStatus`).
-///
-/// The status shown to the user is derived from this, the time window and
-/// the counter (FR-13). Only the backend changes it.
+/// The stored state of a permission (E-04 `storedStatus`). Only the backend
+/// changes it.
 enum PermissionStoredStatus {
   /// Not suspended or cancelled.
   active,
@@ -392,22 +1123,23 @@ enum PermissionStoredStatus {
   cancelled,
 }
 
-/// How the permission was created (E-04 `createdVia`), to measure P-F06 use.
+/// How the permission was created (E-04 `createdVia`).
 enum PermissionCreatedVia {
-  /// Filled in by hand in the S-03 form.
+  /// Filled in by hand.
   form,
 
-  /// Started from an AI draft and confirmed in S-03 (P-F06).
+  /// Started from a P-F06 draft and confirmed by the resident.
   aiDraft,
 }
 
-/// What a resident fills in to create a one-time permission (FR-06).
+/// What a resident submits to create a one-time permission (FR-06).
 ///
-/// It holds only the fields the resident chooses. Everything else (IDs,
-/// owner, community, counters, status, timestamps) is set by the backend.
-class PermissionDraft {
-  /// Creates a draft. [maxOpenings] defaults to 2 (FR-06: entry and exit).
-  const PermissionDraft({
+/// Built by P-F02's form, which may be pre-filled from a P-F06
+/// `PermissionDraft`. Owner, community, counters and timestamps are set by
+/// the backend.
+class NewOneTimePermission {
+  /// Creates the input. [maxOpenings] defaults to 2 (entry and exit).
+  const NewOneTimePermission({
     required this.guestName,
     required this.gateId,
     required this.validFrom,
@@ -420,18 +1152,16 @@ class PermissionDraft {
   /// The guest's name, 1–60 characters after trimming.
   final String guestName;
 
-  /// The one gate the permission is valid at (D-29). Must be active.
+  /// The one gate (D-29). Must be active.
   final String gateId;
 
-  /// Start of the validity window (an instant; shown in the community time
-  /// zone).
+  /// Start instant.
   final DateTime validFrom;
 
-  /// End of the validity window: after [validFrom], at most 7 days later,
-  /// and in the future.
+  /// End instant: after [validFrom], at most 7 days later, in the future.
   final DateTime validUntil;
 
-  /// Total number of gate openings allowed, 1–20.
+  /// Total openings allowed, 1–20.
   final int maxOpenings;
 
   /// Whether the resident wants an entry notification (FR-29, Should).
@@ -443,8 +1173,7 @@ class PermissionDraft {
 
 /// A guest permission as stored by the backend (E-04).
 ///
-/// The app never changes these fields directly. Counters and status change
-/// only through backend operations (NFR-04).
+/// The app never changes these fields directly (NFR-04).
 class Permission {
   /// Creates a permission. Used by repository implementations and tests.
   const Permission({
@@ -496,7 +1225,7 @@ class Permission {
   /// Openings used so far. Only ever increases (FR-08), only on the backend.
   final int usedOpenings;
 
-  /// Stored state; see [PermissionStoredStatus].
+  /// Stored state.
   final PermissionStoredStatus storedStatus;
 
   /// Whether the resident wants entry notifications.
@@ -520,56 +1249,30 @@ class Permission {
 }
 ```
 
-E-04 fields `startDate`, `endDate` (recurring local dates) and E-06 `RecurrenceRule` are
-**not** in the Sprint 01 entity. Sprint 2 adds them as nullable fields, which is a
-non-breaking change because `validFrom`/`validUntil` are already nullable.
-
-```dart
-// lib/features/permissions/domain/permission_limits.dart
-
-/// The FR-06 limits for a one-time permission, in one place.
-///
-/// The form, the AI draft sanitiser and the local repository all read these.
-/// The backend enforces the same numbers independently (§7).
-abstract final class PermissionLimits {
-  /// Longest allowed guest name, in characters, after trimming.
-  static const int guestNameMaxLength = 60;
-
-  /// Smallest allowed opening limit.
-  static const int minOpenings = 1;
-
-  /// Largest allowed opening limit.
-  static const int maxOpenings = 20;
-
-  /// The opening limit the form starts with (entry and exit).
-  static const int defaultOpenings = 2;
-
-  /// Longest allowed one-time validity window.
-  static const Duration maxOneTimeWindow = Duration(days: 7);
-}
-```
+E-04 `startDate`/`endDate` and E-06 `RecurrenceRule` are left out until P-F02 adds recurring
+permissions. Adding them as nullable fields is non-breaking.
 
 ```dart
 // lib/features/permissions/domain/permission_validation.dart
-import 'gate.dart';
+import '../../../core/rules/permission_limits.dart';
+import '../../community/domain/gate.dart';
 import 'permission.dart';
-import 'permission_limits.dart';
 
-/// A field of [PermissionDraft] that can be invalid.
+/// A field of [NewOneTimePermission] that can be invalid.
 enum PermissionField {
-  /// [PermissionDraft.guestName].
+  /// [NewOneTimePermission.guestName].
   guestName,
 
-  /// [PermissionDraft.gateId].
+  /// [NewOneTimePermission.gateId].
   gate,
 
-  /// [PermissionDraft.validFrom].
+  /// [NewOneTimePermission.validFrom].
   validFrom,
 
-  /// [PermissionDraft.validUntil].
+  /// [NewOneTimePermission.validUntil].
   validUntil,
 
-  /// [PermissionDraft.maxOpenings].
+  /// [NewOneTimePermission.maxOpenings].
   maxOpenings,
 }
 
@@ -587,7 +1290,7 @@ enum PermissionFieldErrorCode {
   /// The end is not after the start.
   endNotAfterStart,
 
-  /// The window is longer than [PermissionLimits.maxOneTimeWindow].
+  /// The window is longer than [PermissionLimits.oneTimeMaxWindow].
   windowTooLong,
 
   /// The end is not in the future.
@@ -621,22 +1324,20 @@ class PermissionFieldError {
   String toString() => 'PermissionFieldError(${field.name}, ${code.name})';
 }
 
-/// Checks [draft] against the FR-06 rules and returns every problem found.
+/// Checks [input] against the FR-06 rules and returns every problem found.
 ///
-/// An empty list means the draft is valid. [now] is the current time, passed
-/// in so tests are deterministic. [activeGates] are the active gates of the
-/// resident's community.
+/// An empty list means it is valid. [now] is passed in so tests are
+/// deterministic. [activeGates] are the active gates of the community.
 ///
-/// This gives the user fast feedback. It is **not** the security check: the
-/// backend runs the same rules again before saving (AGENTS.md §7).
-List<PermissionFieldError> validatePermissionDraft(
-  PermissionDraft draft, {
+/// Fast feedback only; the backend runs the same rules again (AGENTS.md §7).
+List<PermissionFieldError> validateNewOneTimePermission(
+  NewOneTimePermission input, {
   required DateTime now,
   required List<Gate> activeGates,
 }) {
   final errors = <PermissionFieldError>[];
 
-  final name = draft.guestName.trim();
+  final name = input.guestName.trim();
   if (name.isEmpty) {
     errors.add(
       const PermissionFieldError(
@@ -654,9 +1355,9 @@ List<PermissionFieldError> validatePermissionDraft(
   }
 
   final gateIsActive = activeGates.any(
-    (gate) => gate.id == draft.gateId && gate.isActive,
+    (gate) => gate.id == input.gateId && gate.isActive,
   );
-  if (draft.gateId.isEmpty) {
+  if (input.gateId.isEmpty) {
     errors.add(
       const PermissionFieldError(
         PermissionField.gate,
@@ -672,15 +1373,15 @@ List<PermissionFieldError> validatePermissionDraft(
     );
   }
 
-  if (!draft.validUntil.isAfter(draft.validFrom)) {
+  if (!input.validUntil.isAfter(input.validFrom)) {
     errors.add(
       const PermissionFieldError(
         PermissionField.validUntil,
         PermissionFieldErrorCode.endNotAfterStart,
       ),
     );
-  } else if (draft.validUntil.difference(draft.validFrom) >
-      PermissionLimits.maxOneTimeWindow) {
+  } else if (input.validUntil.difference(input.validFrom) >
+      PermissionLimits.oneTimeMaxWindow) {
     errors.add(
       const PermissionFieldError(
         PermissionField.validUntil,
@@ -688,7 +1389,7 @@ List<PermissionFieldError> validatePermissionDraft(
       ),
     );
   }
-  if (!draft.validUntil.isAfter(now)) {
+  if (!input.validUntil.isAfter(now)) {
     errors.add(
       const PermissionFieldError(
         PermissionField.validUntil,
@@ -697,8 +1398,8 @@ List<PermissionFieldError> validatePermissionDraft(
     );
   }
 
-  if (draft.maxOpenings < PermissionLimits.minOpenings ||
-      draft.maxOpenings > PermissionLimits.maxOpenings) {
+  if (input.maxOpenings < PermissionLimits.minOpenings ||
+      input.maxOpenings > PermissionLimits.oneTimeMaxOpenings) {
     errors.add(
       const PermissionFieldError(
         PermissionField.maxOpenings,
@@ -716,14 +1417,13 @@ List<PermissionFieldError> validatePermissionDraft(
 import '../../../core/errors/app_failure.dart';
 import 'permission_validation.dart';
 
-/// An expected failure from `PermissionRepository` (in
-/// `permission_repository.dart`).
+/// An expected failure from `PermissionRepository`.
 sealed class PermissionFailure extends AppFailure {
   /// Creates a permission failure with a stable [code].
   const PermissionFailure(super.code, {super.detail});
 }
 
-/// The backend rejected the draft. [errors] lists each invalid field.
+/// The backend rejected the input. [errors] lists each invalid field.
 final class PermissionValidationFailure extends PermissionFailure {
   /// Creates the failure with the field [errors] (never empty).
   const PermissionValidationFailure(this.errors) : super('permission-invalid');
@@ -732,15 +1432,13 @@ final class PermissionValidationFailure extends PermissionFailure {
   final List<PermissionFieldError> errors;
 }
 
-/// The signed-in user may not do this (not signed in, or not an approved
-/// resident, FR-03).
+/// The user is not a signed-in approved resident (FR-03).
 final class PermissionNotAllowedFailure extends PermissionFailure {
   /// Creates the failure.
   const PermissionNotAllowedFailure() : super('permission-not-allowed');
 }
 
-/// The backend cannot be reached. Nothing was saved, and the form keeps the
-/// entered data (NFR-14).
+/// The backend cannot be reached. Nothing was saved (NFR-14).
 final class PermissionUnavailableFailure extends PermissionFailure {
   /// Creates the failure; [detail] is for developers only.
   const PermissionUnavailableFailure({super.detail})
@@ -750,35 +1448,22 @@ final class PermissionUnavailableFailure extends PermissionFailure {
 
 ```dart
 // lib/features/permissions/domain/permission_repository.dart
-import 'gate.dart';
 import 'permission.dart';
 
-/// Creates and lists the signed-in resident's permissions.
+/// Creates and lists the signed-in resident's permissions (P-F02).
 ///
-/// The implementation knows who is signed in (it is given the
-/// `AuthRepository` or uses the backend session). Callers never pass a
-/// resident ID: the backend decides who the owner is.
+/// Callers never pass a resident ID: the backend decides who the owner is.
 abstract interface class PermissionRepository {
-  /// The active gates of the signed-in resident's community, sorted by name.
+  /// Creates a one-time permission from [input] and returns it.
   ///
-  /// Used by the S-03 form and as `activeGateNames` for `AiDraftService`.
-  /// Throws `PermissionNotAllowedFailure` or `PermissionUnavailableFailure`.
-  Future<List<Gate>> listActiveGates();
-
-  /// Creates a one-time permission from [draft] and returns it.
+  /// [clientRequestId] makes the call idempotent: the form creates one ID
+  /// (with `newClientRequestId()`) when it opens and sends the same ID on
+  /// every retry, so a retry never creates a second permission.
   ///
-  /// [clientRequestId] makes the call idempotent: the screen creates one ID
-  /// (with `newClientRequestId()`) when the form opens, and sends the same
-  /// ID on every retry. If a permission with this ID already exists for the
-  /// resident, it is returned and no second one is created (E-04
-  /// `createRequestId`).
-  ///
-  /// Throws `PermissionValidationFailure` if a rule in
-  /// `validatePermissionDraft` fails, `PermissionNotAllowedFailure` if the
-  /// user is not a signed-in approved resident, and
-  /// `PermissionUnavailableFailure` if the backend cannot be reached.
+  /// Throws `PermissionValidationFailure`, `PermissionNotAllowedFailure` or
+  /// `PermissionUnavailableFailure`.
   Future<Permission> createOneTimePermission({
-    required PermissionDraft draft,
+    required NewOneTimePermission input,
     required String clientRequestId,
   });
 
@@ -788,302 +1473,6 @@ abstract interface class PermissionRepository {
   Future<List<Permission>> listMyPermissions();
 }
 ```
-
-> `AiDraftService` in the DartDoc above is plain text on purpose (no brackets), so
-> `permissions/domain` does not import `ai_draft/domain`.
-
-```dart
-// lib/core/ids/request_id.dart
-import 'dart:math';
-
-final Random _random = Random.secure();
-
-/// Returns a new random ID for an idempotent create request, such as
-/// `3f9c0a1b6d2e4f708192a3b4c5d6e7f8` (32 hex characters, 128 bits).
-///
-/// It is not a secret. It only lets the backend recognise a retry of the
-/// same request.
-String newClientRequestId() {
-  final buffer = StringBuffer();
-  for (var i = 0; i < 16; i++) {
-    buffer.write(_random.nextInt(256).toRadixString(16).padLeft(2, '0'));
-  }
-  return buffer.toString();
-}
-```
-
-### 3.3 AI draft (P-F06, LIO-9)
-
-```dart
-// lib/features/ai_draft/domain/ai_permission_draft.dart
-import '../../permissions/domain/permission.dart';
-
-/// A field of an AI draft that can be flagged "please choose".
-enum AiDraftField {
-  /// One-time or recurring.
-  type,
-
-  /// [AiPermissionDraft.guestName].
-  guestName,
-
-  /// [AiPermissionDraft.gateName].
-  gate,
-
-  /// [AiPermissionDraft.validFrom].
-  validFrom,
-
-  /// [AiPermissionDraft.validUntil].
-  validUntil,
-
-  /// [AiPermissionDraft.startDate].
-  startDate,
-
-  /// [AiPermissionDraft.endDate].
-  endDate,
-
-  /// [AiPermissionDraft.daysOfWeek].
-  daysOfWeek,
-
-  /// [AiPermissionDraft.startTime].
-  startTime,
-
-  /// [AiPermissionDraft.endTime].
-  endTime,
-
-  /// [AiPermissionDraft.maxOpenings].
-  maxOpenings,
-}
-
-/// Why a draft field was left empty.
-enum AiFlagReason {
-  /// The text did not say (the form shows "please choose").
-  undetermined,
-
-  /// The text gave a value outside the FR-06/FR-07 limits; it was cleared.
-  outOfRange,
-
-  /// The gate name matched no active gate, or more than one; it was cleared.
-  gateNotMatched,
-}
-
-/// One flagged field: which one, and why it is empty.
-class AiDraftFlag {
-  /// Creates a flag for [field] with [reason].
-  const AiDraftFlag(this.field, this.reason);
-
-  /// The empty field.
-  final AiDraftField field;
-
-  /// Why it is empty.
-  final AiFlagReason reason;
-
-  @override
-  bool operator ==(Object other) =>
-      other is AiDraftFlag && other.field == field && other.reason == reason;
-
-  @override
-  int get hashCode => Object.hash(field, reason);
-
-  @override
-  String toString() => 'AiDraftFlag(${field.name}, ${reason.name})';
-}
-
-/// A structured permission draft read from free text (Master PRD §11.4).
-///
-/// Every field is nullable: `null` means "not determined", and the matching
-/// [AiDraftFlag] in the result says why. Nothing here is saved until the
-/// resident reviews it in S-03 and taps Save (FR-41).
-///
-/// Date-times are **wall-clock values in the community time zone** (local
-/// fields, `isUtc == false`); S-03 converts them to instants when it builds a
-/// `PermissionDraft`.
-class AiPermissionDraft {
-  /// Creates a draft. Omitted fields are undetermined.
-  const AiPermissionDraft({
-    this.type,
-    this.guestName,
-    this.gateName,
-    this.validFrom,
-    this.validUntil,
-    this.startDate,
-    this.endDate,
-    this.daysOfWeek = const [],
-    this.startTime,
-    this.endTime,
-    this.maxOpenings,
-  });
-
-  /// One-time or recurring, if the text made it clear.
-  final PermissionType? type;
-
-  /// The guest's name.
-  final String? guestName;
-
-  /// The gate's name, matching exactly one active gate of the community.
-  final String? gateName;
-
-  /// One-time: start (wall-clock, community time zone).
-  final DateTime? validFrom;
-
-  /// One-time: end (wall-clock, community time zone).
-  final DateTime? validUntil;
-
-  /// Recurring: first day, inclusive (only the date part is used).
-  final DateTime? startDate;
-
-  /// Recurring: last day, inclusive (only the date part is used).
-  final DateTime? endDate;
-
-  /// Recurring: weekdays, using [DateTime.monday] … [DateTime.sunday].
-  final List<int> daysOfWeek;
-
-  /// Recurring: daily start, as time since midnight.
-  final Duration? startTime;
-
-  /// Recurring: daily end, as time since midnight.
-  final Duration? endTime;
-
-  /// Total openings allowed.
-  final int? maxOpenings;
-}
-```
-
-```dart
-// lib/features/ai_draft/domain/ai_draft_result.dart
-import 'ai_permission_draft.dart';
-
-/// The outcome of `AiDraftService.createDraft` (in `ai_draft_service.dart`).
-enum AiDraftStatus {
-  /// A draft was produced (some fields may be flagged).
-  ok,
-
-  /// No draft: the service cannot help now. Open the manual form with the
-  /// text kept (FR-42).
-  unavailable,
-
-  /// No draft: the input text itself is not acceptable.
-  invalid,
-}
-
-/// Why the service is unavailable. Each maps to an AC-13.2 / AC-13.5 message.
-enum AiUnavailableReason {
-  /// No approved provider or the feature is switched off.
-  notConfigured,
-
-  /// No answer within 8 seconds.
-  timeout,
-
-  /// The provider's free quota is used up.
-  quotaExhausted,
-
-  /// The resident's or the project's daily cap is reached (E-13).
-  dailyLimitReached,
-
-  /// The provider's free offer changed and AI was switched off.
-  providerChanged,
-
-  /// Any other error.
-  error,
-
-  /// The text was understood as nothing at all ("couldn't understand").
-  notUnderstood,
-}
-
-/// Why the input text was rejected before any parsing.
-enum AiInvalidReason {
-  /// The text is empty or only spaces.
-  empty,
-
-  /// The text is longer than `AiDraftService.maxTextLength`.
-  tooLong,
-}
-
-/// The result of asking for a draft. Exactly one of the three shapes:
-///
-/// - [AiDraftStatus.ok]: [draft] is set, [flags] lists the empty fields;
-/// - [AiDraftStatus.unavailable]: [unavailableReason] is set;
-/// - [AiDraftStatus.invalid]: [invalidReason] is set.
-class AiDraftResult {
-  /// A successful draft with its [flags] (possibly empty).
-  const AiDraftResult.ok(AiPermissionDraft this.draft, {this.flags = const []})
-    : status = AiDraftStatus.ok,
-      unavailableReason = null,
-      invalidReason = null;
-
-  /// The service cannot help now; the form opens with the text kept.
-  const AiDraftResult.unavailable(AiUnavailableReason this.unavailableReason)
-    : status = AiDraftStatus.unavailable,
-      draft = null,
-      flags = const [],
-      invalidReason = null;
-
-  /// The input text is not acceptable.
-  const AiDraftResult.invalid(AiInvalidReason this.invalidReason)
-    : status = AiDraftStatus.invalid,
-      draft = null,
-      flags = const [],
-      unavailableReason = null;
-
-  /// Which of the three shapes this is.
-  final AiDraftStatus status;
-
-  /// The draft, when [status] is [AiDraftStatus.ok].
-  final AiPermissionDraft? draft;
-
-  /// Fields left empty, with the reason. Empty unless [status] is ok.
-  final List<AiDraftFlag> flags;
-
-  /// Set when [status] is [AiDraftStatus.unavailable].
-  final AiUnavailableReason? unavailableReason;
-
-  /// Set when [status] is [AiDraftStatus.invalid].
-  final AiInvalidReason? invalidReason;
-}
-```
-
-```dart
-// lib/features/ai_draft/domain/ai_draft_service.dart
-import 'ai_draft_result.dart';
-
-/// Turns a resident's free text into a permission draft (P-F06).
-///
-/// Sprint 01 uses `LocalRuleBasedDraftService` (offline, deterministic, no
-/// key, no cost). Sprint 3 adds `ProxyAiDraftService`, which calls only
-/// Porta's backend proxy; the app never holds an AI key (NFR-21).
-abstract interface class AiDraftService {
-  /// Longest accepted input, in characters (FR-35).
-  static const int maxTextLength = 300;
-
-  /// Reads [text] and returns a draft, or the reason there is none.
-  ///
-  /// - [text]: the resident's words, Hebrew or English, at most
-  ///   [maxTextLength] characters. Treated as untrusted data.
-  /// - [locale]: the app language, `'he'` or `'en'`.
-  /// - [now]: the current instant, used to resolve "today" and "tomorrow".
-  /// - [timeZone]: the community's IANA time zone, e.g. `'Asia/Jerusalem'`.
-  /// - [activeGateNames]: names of the active gates of the resident's own
-  ///   community. A gate is filled only if the text matches exactly one.
-  ///
-  /// Never throws. Empty or too-long text returns [AiDraftStatus.invalid];
-  /// any failure, timeout or cap returns [AiDraftStatus.unavailable], so the
-  /// manual form always remains available (FR-42).
-  Future<AiDraftResult> createDraft({
-    required String text,
-    required String locale,
-    required DateTime now,
-    required String timeZone,
-    required List<String> activeGateNames,
-  });
-}
-```
-
-**Draft sanitiser (LIO-9 owns it).** Every `ok` result, whichever implementation produced it,
-passes through one pure function in `ai_draft/domain/` before S-03 shows it. It clears any
-value outside `PermissionLimits` (and the FR-07 limits once recurring exists) or a gate name
-that does not match exactly one entry of `activeGateNames`, and adds the matching
-`AiDraftFlag` (`outOfRange` / `gateNotMatched`). Limits are enforced by code, never by the
-model (Master PRD §11.4). Suggested signature:
-`AiDraftResult sanitizeAiDraft(AiDraftResult result, {required List<String> activeGateNames})`.
 
 ---
 
