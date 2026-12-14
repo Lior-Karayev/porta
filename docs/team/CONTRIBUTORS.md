@@ -2,7 +2,7 @@
 
 Every AI agent reads this file at session start (`AGENTS.md`, Section 2). Update it whenever responsibilities change, and record the decision in `docs/decisions/DECISION_LOG.md`.
 
-**Status of this registry:** names, roles and GitHub accounts are **confirmed** (decision D-24; the accounts were confirmed by Lior Karayev as project coordinator on 26 Nov 2026, so Q-01 is resolved). Do not ask the contributors to confirm them again.
+**Status of this registry:** names, letters (A, B, C) and GitHub accounts are **confirmed** (decision D-24; the accounts were confirmed by Lior Karayev as project coordinator on 26 Nov 2026, so Q-01 is resolved). Do not ask the contributors to confirm them again. The **feature ownership** below (D-39) replaces D-24's layer-based areas. It is Proposed, and acknowledgement from Daniel and Avishag is pending.
 
 ## Contributors
 
@@ -10,7 +10,7 @@ Every AI agent reads this file at session start (`AGENTS.md`, Section 2). Update
 |---|---|---|---|
 | **Name** | **Daniel Benfusi** | **Avishag Yonatan** | **Lior Karayev** |
 | **GitHub username** | `XVortXx` | `avishagyonatan-design` | `Lior-Karayev` (repository owner) |
-| **Primary area** | Flutter and UX | Backend and Data | Guest experience, integration and QA |
+| **Feature ownership (D-39)** | P-F02–P-F05, together with Avishag (individual split open, Q-18) | P-F02–P-F05, together with Daniel (individual split open, Q-18) | Shared infrastructure, Home and navigation, P-F01, P-F06 |
 | **AI development tools** | Claude Code | Claude Code | Omnigent, using Claude Code, Codex and Antigravity through approved first-party accounts |
 | **Repository role** | Merge authority: none | Merge authority: none | **Sole merge authority for `main`** (`AGENTS.md`, Section 4) |
 
@@ -22,50 +22,24 @@ A GitHub account is a coordination fact recorded by the project coordinator. It 
 | `XVortXx` | write | Daniel Benfusi |
 | `avishagyonatan-design` | write | Avishag Yonatan |
 
-## Responsibilities by component
+## Feature ownership (D-39)
 
-Responsibility is assigned **by implementation component**, not by exclusive feature ownership. A feature (`P-F01`…`P-F06`) usually involves several contributors. Every contributor must understand the code they write and, at a high level, the complete execution flow of each feature they touch.
+Since 14 Dec 2026, Porta is developed **by feature**. This is a permanent, project-wide change to how the team works, introduced for the course. It is not a temporary collaboration. A feature owner builds their feature end to end (Flutter screens, backend logic, data, tests) and keeps its Feature PRD current. Every contributor must understand the code they write and, at a high level, the complete execution flow of each feature they touch.
 
-### Contributor A — Flutter and UX (Daniel Benfusi)
+**Status:** Proposed. Lior approved it in Paperclip on 14 Dec 2026 (LIO-2), and it is confirmed when Lior merges the PR that records it. **Acknowledgement pending (Daniel, Avishag).**
 
-- Resident-facing Flutter screens (S-01–S-06, S-12, S-13) and the small administrator approval screen S-08 (minimal administration, D-31)
-- Forms and input validation
-- Navigation and state management
-- UI-to-backend integration (calling the APIs defined by Contributor B)
-- Accessibility and Hebrew right-to-left support (NFR-15, NFR-17)
+| Owner | Owns |
+|---|---|
+| **Lior Karayev (C)** | Shared infrastructure (project skeleton, shared backend setup, CI, deployment, seed scripts) · Home screen and navigation · **P-F01** Authentication and user management · **P-F06** AI-assisted permission creation |
+| **Daniel Benfusi (A) and Avishag Yonatan (B), together** | **P-F02** Permission management · **P-F03** Guest invitations and sharing · **P-F04** Guest access and simulated gate · **P-F05** Activity history and notifications |
 
-### Contributor B — Backend and Data (Avishag Yonatan)
+- **Who owns which of P-F02–P-F05 is still open (Q-18).** Daniel and Avishag decide it together, and it is recorded here once agreed. Until then, no feature in P-F02–P-F05 is assigned to Daniel or Avishag alone.
+- A change to another owner's feature, or to shared infrastructure, follows `AGENTS.md` §2: name the feature owner, explain why, coordinate, and record any approved reassignment below.
+- Not changed by D-39: Lior's sole merge authority (`AGENTS.md` §4), and usability test coordination, which stays provisional with Lior (Q-02, still open).
 
-- Authentication and roles (server side)
-- Database, data models and security rules
-- Backend APIs, including gate-open validation (Diagram 3)
-- Atomic counters, idempotency and rate limiting
-- AI draft endpoint (server-side proxy for P-F06)
-- Backend tests
+### Previous model (superseded by D-39)
 
-### Contributor C — Guest experience, integration and QA (Lior Karayev)
-
-- Guest invitation page in the browser (W-01, W-02)
-- Sharing and QR integration
-- Simulated gate: gate state and the simulator screen S-10 (a Flutter screen built by C, with A reviewing for UI consistency)
-- Integration and end-to-end tests
-- CI
-- Cross-component compatibility (API contracts between A and B)
-- Project-wide coordination and scope monitoring
-- Usability test coordination (provisional, Q-02)
-
-## Feature coordination
-
-The **human coordinator** of a feature keeps its Feature PRD current and checks that the parts fit together. Coordinating a feature does not mean owning every part of it.
-
-| Feature | Human coordinator (proposed; confirm at Sprint 1 planning) | Contributing components |
-|---|---|---|
-| P-F01 Authentication and user management | Avishag (B) | B (auth, roles, rules) · A (sign-in, join, approval screens) |
-| P-F02 Permission management | Avishag (B) | B (model, validation, counters) · A (forms, list, details) |
-| P-F03 Guest invitations and sharing | Lior (C) | B (tokens) · A (share sheet, QR screen) · C (link format, QR integration, deep-link spike) |
-| P-F04 Guest access and simulated gate | Lior (C) | C (guest page, simulator) · B (gate-open endpoint) |
-| P-F05 Activity history and notifications | Daniel (A) | B (events, push sending) · A (activity screen, notification handling) |
-| P-F06 AI-assisted permission creation | Daniel (A) | A (describe screen, draft review) · B (AI proxy, validation) |
+Until 14 Dec 2026, responsibility was assigned by technology layer (D-24): A = Flutter and UX, B = backend and data, C = guest experience, integration and QA. Each feature had a "human coordinator", proposed for confirmation at Sprint 1 planning. That proposal was never confirmed, and feature ownership now replaces it, so it no longer applies. The full earlier text is in Git history.
 
 ## Current GitHub Issues
 
@@ -77,3 +51,4 @@ None have been created yet. Issues are created at the start of Sprint 1 (`docs/s
 |---|---|---|---|---|
 | 2026-11-26 | Roles A, B and C assigned to Daniel Benfusi, Avishag Yonatan and Lior Karayev | Team confirmation of the provisional allocation | Lior (for the team) | D-24 |
 | 2026-11-26 | GitHub accounts recorded: `XVortXx` (Daniel), `avishagyonatan-design` (Avishag), `Lior-Karayev` (Lior) | Confirmed by the project coordinator | Lior Karayev | D-24 (Q-01 resolved) |
+| 2026-12-14 | Technology-layer ownership (A Flutter/UX, B backend/data, C integration/QA) replaced by feature ownership: Lior owns shared infrastructure, Home and navigation, P-F01 and P-F06; Daniel and Avishag together own P-F02–P-F05 (individual split open, Q-18) | Course-driven, project-wide move to feature-based development | Lior (in Paperclip, LIO-2); **Proposed** until Lior merges the PR; acknowledgement pending (Daniel, Avishag) | D-39 |
