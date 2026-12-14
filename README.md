@@ -2,11 +2,11 @@
 
 Scheduled, controlled guest access to (simulated) community gates. A Flutter/Dart course project, Kinneret College, 2026–27.
 
-**Current checkpoint: CP0 — PRD and planning documentation only.** No application code exists yet. Flutter development starts only after Lior authorises the next checkpoint.
+**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when Daniel and Avishag pick up their features (D-39, Q-18).
 
 **AI agents:** read [`AGENTS.md`](AGENTS.md) before doing anything. Claude Code loads it through [`CLAUDE.md`](CLAUDE.md).
 
-## Scope (PRD v2.0)
+## Scope (PRD v2.2)
 
 Six major feature groups. Details are in PRD §7.
 
@@ -30,10 +30,10 @@ Milestones: **M0** PRD submission 28 Nov 2026 · **M1** first MVP 12 Dec 2026 ·
 | `docs/prd/Porta-PRD.pdf` | Submission-ready Master PRD (single PDF) |
 | `docs/prd/src/*.html` | PRD source, in parts (diagrams in Mermaid, wireframes in HTML/CSS) |
 | `docs/prd/build.sh` | Rebuilds the PDF (needs Google Chrome; loads Mermaid from jsDelivr) |
-| `docs/CP0_CHECKLIST.md` | Assignment requirements → PRD coverage |
+| `docs/CP0_CHECKLIST.md` | Assignment requirements → PRD coverage (CP0, closed) |
 | `docs/team/` | Contributor registry, workflow, GitHub protection guide |
 | `docs/decisions/DECISION_LOG.md` | Confirmed / proposed / open decisions |
-| `docs/features/` | Feature PRDs (template now; one per feature before it is built) |
+| `docs/features/` | Feature PRDs (15-section template, D-41; one per feature before it is built) |
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
 | `docs/worklogs/` | One work log per contributor |
 | `docs/reviews/` | Review log and detailed review findings |

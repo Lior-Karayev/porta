@@ -4,7 +4,8 @@ This document describes **how** the team and its AI agents work. The binding rul
 
 ## 1. Roles at a glance
 
-- **Three human contributors** (A, B, C), with responsibilities by component: [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
+- **Three human contributors** (A, B, C), each owning features rather than a technology layer (D-39): [`CONTRIBUTORS.md`](CONTRIBUTORS.md). Lior (C) owns shared infrastructure, Home and navigation, P-F01 and P-F06. Daniel (A) and Avishag (B) together own P-F02–P-F05; how they split them is still open (Q-18).
+- A **feature owner** builds the feature end to end (screens, backend, data, tests) and keeps its Feature PRD current.
 - **AI agents** assist each contributor: Claude Code (A and B); Omnigent coordinating Claude Code, Codex and Antigravity (C).
 - **Merging into `main`** follows the risk-based merge policy in `AGENTS.md` §4 (D-42). Only two parties may merge: **Lior**, and **the designated merge agent (see `AGENTS.md` §4)**, which may merge only Low and Medium PRs after the required reviews and checks. **Every other agent, and every AI tool used by any contributor, may not merge.** Lior may review PRs together with ChatGPT; ChatGPT advises, and Lior decides.
 
@@ -12,9 +13,9 @@ This document describes **how** the team and its AI agents work. The binding rul
 
 1. The agent asks who is directing the session (unless that person already said so in this session).
 2. The agent reads `CONTRIBUTORS.md` and identifies the task (feature `P-F0x` or GitHub Issue).
-3. If the task is outside the contributor's component, the agent says so and proposes one of:
-   - doing it as an approved collaboration (the component owner agrees in the Issue or PR),
-   - handing it to the component owner, or
+3. If the task is outside the contributor's features (or touches shared infrastructure they do not own), the agent says so and proposes one of:
+   - doing it as an approved collaboration (the feature owner agrees in the Issue or PR),
+   - handing it to the feature owner, or
    - recording a reassignment in `CONTRIBUTORS.md` once it is approved.
 4. The agent works only within that scope until the task is done or the human changes it.
 
@@ -122,9 +123,9 @@ Test layers (introduced from Sprint 1):
 |---|---|---|
 | `dart format --set-exit-if-changed`, `flutter analyze` | Everyone | CI on every PR |
 | Unit and widget tests | Author of the code | CI |
-| Backend tests (rules, validation, counters, concurrency) | Contributor B | CI or local emulator |
-| Integration tests (app ↔ backend ↔ guest page) | Contributor C | CI where possible, otherwise scripted locally |
-| End-to-end central scenario | Contributor C | Before each milestone |
+| Backend tests (rules, validation, counters, concurrency) | Feature owner | CI or local emulator |
+| Integration tests (app ↔ backend ↔ guest page) | Feature owner, for their feature | CI where possible, otherwise scripted locally |
+| End-to-end central scenario | Lior (C), as shared infrastructure; feature owners add their cases | Before each milestone |
 
 **Central scenario** (from Sprint 1, automated by Sprint 3): resident creates permission → database stores it → guest receives link → backend validates the opening → simulator responds → opening count and activity history update correctly. Negative variants: invalid link, expired, suspended, cancelled, exhausted, concurrent last opening.
 
@@ -148,7 +149,7 @@ The Definition of Done is in `AGENTS.md`, Section 10. Meeting it allows `READY_F
 | Who | When | What |
 |---|---|---|
 | Every contributor (with their agent) | Each significant task | Entry in `docs/worklogs/contributor-{a,b,c}.md` |
-| Feature coordinator | Before a feature's first implementation task | Feature PRD from `docs/features/FEATURE_PRD_TEMPLATE.md` |
+| Feature owner | Before a feature's first implementation task | Feature PRD from `docs/features/FEATURE_PRD_TEMPLATE.md` |
 | Author of the code | When a concept is first used | Entry in `docs/learning/CODE_CONCEPTS.md` |
 | Contributor C (Omnigent) | End of sprint | Sprint report, walkthrough, carryover, test report |
 | Whoever records a decision | When it is made | `docs/decisions/DECISION_LOG.md`, with a human decision maker |
@@ -157,6 +158,6 @@ The Definition of Done is in `AGENTS.md`, Section 10. Meeting it allows `READY_F
 
 The approved project budget is **$0** (D-38, `AGENTS.md` §6). Nothing is bought, enabled or linked to a billing account.
 
-- **Before adopting any external service,** record in the Feature PRD (section 8) that it is free and how the free-only limit is enforced: no payment method attached, and going over the quota fails with an error.
+- **Before adopting any external service,** record in the Feature PRD (section 11, Data and External Interfaces) that it is free and how the free-only limit is enforced: no payment method attached, and going over the quota fails with an error.
 - **If a capability cannot be delivered for free,** open a GitHub Issue labelled `zero-cost-blocker` describing the capability, why no free option works, the free alternatives considered, and a proposed scope decision. The team decides. An agent never enables a paid option in the meantime.
 - **Changing the $0 rule itself** needs a team decision through a policy-change PR (`AGENTS.md` §1). Only then could a `budget` Issue with the purpose, cost, benefits, free alternatives and the consequences of not buying be considered.
