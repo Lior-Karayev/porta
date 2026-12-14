@@ -42,7 +42,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newPermissionFillForm => 'Fill in the form';
 
   @override
-  String get describeInWords => 'Describe in words (AI)';
+  String get describeInWords => 'Describe in words';
 
   @override
   String get navHome => 'Home';
@@ -70,4 +70,238 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'Something went wrong. Please try again.';
+
+  @override
+  String get describeIntro =>
+      'Write who the guest is, when they may enter and how many times. For example: “Grant Dana access tomorrow from 16:00 to 18:00, 2 times”.';
+
+  @override
+  String get describeFieldLabel => 'Describe the permission';
+
+  @override
+  String get describeOfflineNotice =>
+      'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.';
+
+  @override
+  String get describePrivacyHint =>
+      'Please don\'t type phone numbers, addresses or other personal data.';
+
+  @override
+  String get createDraft => 'Create draft';
+
+  @override
+  String get startBlankDraft => 'Start a blank draft';
+
+  @override
+  String get preparingDraft => 'Preparing your draft…';
+
+  @override
+  String get describeNotUnderstood =>
+      'Couldn\'t understand the text. Please fill in the form.';
+
+  @override
+  String get describeUnavailable =>
+      'Drafting isn\'t available right now. Please fill in the form; your text is kept.';
+
+  @override
+  String get describeTooLong => 'The text is longer than 300 characters.';
+
+  @override
+  String get draftsTitle => 'My drafts';
+
+  @override
+  String get draftsEmptyTitle => 'No drafts yet';
+
+  @override
+  String get draftsEmptyBody =>
+      'Describe a permission in words, or start a blank draft. Drafts are saved on this device only.';
+
+  @override
+  String get draftsUnreadable => 'Some drafts couldn\'t be read.';
+
+  @override
+  String get draftsLoadFailed => 'Drafts couldn\'t be loaded.';
+
+  @override
+  String get draftsSeeAll => 'See all drafts';
+
+  @override
+  String get draftUntitled => 'Untitled draft';
+
+  @override
+  String draftIncomplete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Incomplete: $count fields to choose',
+      one: 'Incomplete: 1 field to choose',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get draftComplete => 'Ready: nothing left to choose';
+
+  @override
+  String get draftSourceLocal => 'Basic offline parser';
+
+  @override
+  String get draftSourceManual => 'Manual';
+
+  @override
+  String get draftSourceGemini => 'AI (Gemini)';
+
+  @override
+  String get draftDeleteTitle => 'Delete this draft?';
+
+  @override
+  String get draftDeleteBody => 'This can\'t be undone.';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get draftDeleted => 'Draft deleted.';
+
+  @override
+  String get draftDiscardTitle => 'Discard this draft?';
+
+  @override
+  String get draftDiscardBody => 'Your changes have not been saved.';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get draftEditorTitle => 'Draft';
+
+  @override
+  String get saveDraft => 'Save draft';
+
+  @override
+  String get draftSaved => 'Draft saved on this device.';
+
+  @override
+  String get draftSaveFailed =>
+      'The draft couldn\'t be saved. Please try again.';
+
+  @override
+  String get draftEditorYourWords => 'Your words';
+
+  @override
+  String draftEditorEngine(String engine) {
+    return 'Drafted by: $engine';
+  }
+
+  @override
+  String get draftEditorOfflineBanner =>
+      'Drafted by the basic offline parser. Please check every field.';
+
+  @override
+  String get draftEditorFellBackBanner =>
+      'AI is unavailable right now. A basic offline draft was used. Please check every field.';
+
+  @override
+  String get draftEditorBlankBanner =>
+      'Blank draft. Fill in the fields by hand.';
+
+  @override
+  String get draftEditorFilledLegend =>
+      '✦ means the parser filled this field. Please check it.';
+
+  @override
+  String get filledByParser => 'Filled by the parser';
+
+  @override
+  String get pleaseChoose => 'Please choose';
+
+  @override
+  String get reasonUndetermined => 'Not in your text. Please choose.';
+
+  @override
+  String get reasonOutOfRange => 'The value was out of range. Please choose.';
+
+  @override
+  String get reasonEndNotInFuture =>
+      'End must be in the future. Please choose.';
+
+  @override
+  String get reasonGateNotMatched => 'Gate not found. Please choose.';
+
+  @override
+  String get fieldType => 'Type';
+
+  @override
+  String get typeOneTime => 'One-time';
+
+  @override
+  String get typeRecurring => 'Recurring';
+
+  @override
+  String get fieldGuestName => 'Guest name';
+
+  @override
+  String get fieldGate => 'Gate';
+
+  @override
+  String get fieldValidFrom => 'Starts';
+
+  @override
+  String get fieldValidUntil => 'Ends';
+
+  @override
+  String get fieldStartDate => 'First day';
+
+  @override
+  String get fieldEndDate => 'Last day';
+
+  @override
+  String get fieldDays => 'Days of the week';
+
+  @override
+  String get fieldStartTime => 'Every day from';
+
+  @override
+  String get fieldEndTime => 'Every day until';
+
+  @override
+  String get fieldMaxOpenings => 'Number of openings';
+
+  @override
+  String get errGuestTooLong => 'At most 60 characters.';
+
+  @override
+  String get errOpeningsNumber => 'Enter a whole number.';
+
+  @override
+  String get errOpeningsOneTime => 'Choose 1 to 20 openings.';
+
+  @override
+  String get errOpeningsRecurring => 'Choose 1 to 500 openings.';
+
+  @override
+  String get errEndAfterStart => 'The end must be after the start.';
+
+  @override
+  String get errWindowTooLong => 'At most 7 days between start and end.';
+
+  @override
+  String get errEndNotFuture => 'The end must be in the future.';
+
+  @override
+  String get errRangeTooLong => 'At most 365 days.';
+
+  @override
+  String get errRangeEndBeforeStart =>
+      'The last day must not be before the first day.';
+
+  @override
+  String get errDailyEndAfterStart =>
+      'The end time must be after the start time.';
 }

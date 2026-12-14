@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../ai_draft/presentation/draft_card.dart';
+import '../../ai_draft/presentation/drafts_controller.dart';
 import '../../auth/presentation/session_controller.dart';
 
 /// S-02 Resident home: the resident's landing page.
@@ -119,9 +121,47 @@ class _EmptyPermissions extends StatelessWidget {
               label: Text(l10n.describeInWords),
               onPressed: () => context.pushNamed(AppRoutes.describePermission),
             ),
+            const SizedBox(height: 32),
+            const _MyDrafts(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "My drafts" on Home: the three most recent saved drafts (P-F06, D-48),
+/// with a link to the full list (S-13a). Drafts are not permissions: they
+/// live on this device only.
+class _MyDrafts extends StatelessWidget {
+  const _MyDrafts();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final drafts = context.watch<DraftsController>().drafts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.draftsTitle,
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.start,
+        ),
+        const SizedBox(height: 8),
+        for (final draft in drafts.take(3))
+          DraftCard(
+            draft: draft,
+            onOpen: () => context.pushNamed(
+              AppRoutes.draftEditor,
+              queryParameters: {'id': draft.id},
+            ),
+          ),
+        TextButton(
+          onPressed: () => context.pushNamed(AppRoutes.drafts),
+          child: Text(l10n.draftsSeeAll),
+        ),
+      ],
     );
   }
 }
