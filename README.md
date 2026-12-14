@@ -23,7 +23,7 @@ Milestones: **M0** PRD submission 28 Nov 2026 · **M1** first MVP 12 Dec 2026 ·
 
 ## Run the app and tests
 
-Flutter is installed in a project toolchain folder (see `docs/team/`); put it on your `PATH` first, then:
+Flutter **3.50.3** stable (Dart **3.14.3**) is required. Check with `flutter --version`; if older, run `flutter upgrade`, and point your IDE's Flutter SDK path to the same installation. Then:
 
 ```bash
 flutter pub get                      # install packages (also regenerates translations)
