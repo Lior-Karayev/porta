@@ -1,0 +1,23 @@
+{
+  "@@locale": "he",
+  "appTitle": "Porta",
+  "signInTitle": "התחברות",
+  "signInPlaceholderBody": "התחברות, הרשמה והצטרפות לקהילה יגיעו בקרוב.",
+  "signInDebugBypass": "המשך בלי להתחבר (מצב פיתוח בלבד)",
+  "homeTitle": "ההרשאות שלי",
+  "signOut": "התנתקות",
+  "homeEmptyTitle": "עדיין אין הרשאות",
+  "homeEmptyBody": "צרו הרשאה כדי לאפשר לאורח לפתוח את השער בזמנים שתבחרו. מלאו טופס, או תארו אותה במילים שלכם.",
+  "newPermission": "הרשאה חדשה",
+  "newPermissionFillForm": "מילוי טופס",
+  "describeInWords": "תיאור במילים (AI)",
+  "navHome": "בית",
+  "navActivity": "פעילות",
+  "navSettings": "הגדרות",
+  "createPermissionTitle": "הרשאה חדשה",
+  "describeTitle": "תיאור במילים",
+  "activityTitle": "פעילות",
+  "settingsTitle": "הגדרות",
+  "comingSoon": "המסך הזה יגיע במשימה מאוחרת יותר.",
+  "errorUnexpected": "משהו השתבש. נסו שוב."
+}
