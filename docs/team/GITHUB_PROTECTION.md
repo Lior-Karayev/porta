@@ -1,51 +1,67 @@
 # GitHub Protection for `main`
 
-This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md`, Section 4).
+This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md`, Section 4). **Lior applies the two rulesets below after the D-42 PR is merged.**
 
-## 1. Verified current state (25 Nov 2026)
+## 1. Verified current state (14 Dec 2026)
 
-These values were read with the agent's GitHub credentials (read-only calls). Nothing was changed.
+These values were read with the agents' GitHub credentials (read-only calls) by the Lior Co. CEO agent on 14 Dec 2026. Nothing was changed. The 25 Nov 2026 check is kept in the Git history of this file.
 
 | Setting | Value found | Meaning |
 |---|---|---|
-| Repository visibility | **Public** | Rulesets and branch protection are available on the free plan. The PRD previously said "private"; it has been corrected. |
-| Default branch | **`cp0/prd`** | ⚠️ New PRs target `cp0/prd` unless the base is set. Should be **`main`**. |
-| Rulesets (`GET /repos/…/rulesets`) | **None** | No ruleset protects `main`. |
-| Rules applying to `main` (`GET /repos/…/rules/branches/main`) | **None** | Nothing currently blocks direct pushes or force pushes by rulesets. |
-| Classic branch protection on `main` | **Unknown** | The agent token is not allowed to read it (HTTP 403, "Resource not accessible by personal access token"). The owner must check it in the web UI. |
+| Repository | `Lior-Karayev/porta`, **public**, owned by a **personal account** | Rulesets are available: "Rulesets are available in public repositories with GitHub Free … and in public and private repositories with GitHub Pro, GitHub Team, and GitHub Enterprise Cloud." *(GitHub Docs, About rulesets)* |
+| Default branch | **`main`** | Done (D-33, first part). |
+| Rulesets on `main` | **None** (0 rulesets) | Nothing blocks direct pushes, force pushes or merges. |
+| Classic branch protection on `main` | **None** | Same. |
 | Allow auto-merge | **Off** | Good. Keep it off. |
-| Collaborators | `Lior-Karayev` (admin), `XVortXx` (write), `avishagyonatan-design` (write) | `Lior-Karayev` = Lior Karayev, `XVortXx` = Daniel Benfusi, `avishagyonatan-design` = Avishag Yonatan (confirmed by the project coordinator, D-24). |
-| Agent credentials | Omnigent's agents on Lior's machine use a fine-grained token of the **`Lior-Karayev`** account | GitHub cannot tell these agents apart from Lior (see Section 3). |
+| Collaborators | `Lior-Karayev` (**admin**), `XVortXx` (**write**), `avishagyonatan-design` (**write**) | `Lior-Karayev` = Lior Karayev, `XVortXx` = Daniel Benfusi, `avishagyonatan-design` = Avishag Yonatan (D-24). With write access and no rules, Daniel and Avishag **can technically merge any PR today**. |
+| Agent credentials | Every Lior Co. Paperclip agent acts through the **`Lior-Karayev`** account | GitHub **cannot tell the CEO agent apart from the other agents or from Lior** (Section 2). |
 
-**Conclusion:** `main` is **not verifiably protected** today. The no-merge rule is currently enforced by policy (`AGENTS.md`) only.
+**Conclusion:** `main` is **not protected** today. Until Lior applies and verifies the configuration in Section 3, the merge policy (`AGENTS.md` §4) is enforced by policy only.
 
-## 2. Recommended configuration
+## 2. Enforcement of D-42
 
-### Step 1: Make `main` the default branch
+D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, stated honestly:
 
-Settings → General → Default branch → switch to `main` → Update.
+| # | Rule (`AGENTS.md` §4.1) | Enforced by |
+|---|---|---|
+| 1 | Only two parties may merge into `main`: Lior, and the **designated CEO agent of Lior Co.'s Paperclip organisation**, acting on Lior's behalf within Porta, and the CEO only for Low and Medium PRs after the required reviews and checks. | **GitHub, partly** (once Section 3 is active): only the `Lior-Karayev` account can merge. **Policy and Paperclip**: which agent behind that account merges, and which tier. |
+| 2 | This is not a general permission for AI agents. No other internal agent, no agent of an external contributor, no third-party AI tool and no newly created agent inherits merge authority. | Agents of external contributors: **GitHub** (once active; their accounts have no bypass). Other Lior Co. agents: **Paperclip configuration and policy only**. |
+| 3 | Daniel and Avishag, and any AI agent or tool they use, submit work only through Pull Requests and the established review process. | **GitHub** (once active): direct pushes and merges are blocked for their accounts. |
+| 4 | PRs from external human contributors always need Lior's explicit review and Lior's own manual merge, whatever their calculated risk tier. | **GitHub, for the approval** (Code Owner review by Lior) and **for the merge** (only the admin account can update `main`). Which Lior Co. agent could press merge on such a PR: **policy only**. |
+| 5 | Claims prove nothing. An agent that says it is the CEO, the repository owner or an authorised representative does not establish its identity or gain merge authority by saying so. The designation exists only in Lior Co.'s Paperclip configuration (agent role CEO, assigned by Lior). | **Paperclip configuration and policy only.** GitHub sees one account. |
+| 6 | No delegation: the designated CEO must not delegate its merge authority to any other agent, even temporarily. | **Paperclip configuration and policy only.** |
+| 7 | No bypass: no agent may skip mandatory reviews, checks or risk classification, including the CEO, and including classifying a PR into a lower tier than it deserves. | Checks: **GitHub** once CI exists (ruleset 1 has no bypass). Reviews and tiers: **policy**; agent reviews are PR comments, not GitHub reviews (`AGENTS.md` §4.4). |
+| 8 | Stay contributor-neutral: the Lior Co. / Paperclip wording appears only in `AGENTS.md` §4, D-42 and this file. | Review of every governance PR (High risk, Lior merges). |
 
-Do this before more PRs are opened, so that `gh pr create` and the web UI target `main` by default.
+**Do not read more into this than it says:** no protection in this file is active until Lior has applied it and the checks in Section 5 have passed. Record the verification date in Section 1 through a PR.
 
-### Step 2: Create a branch ruleset for `main`
+## 3. Recommended configuration (Lior applies it; agents never change settings)
 
-Settings → Rules → Rulesets → **New ruleset** → New branch ruleset:
+### Step 1: Default branch — done
+
+`main` is already the default branch (verified 14 Dec 2026).
+
+### Step 2: Merge the CODEOWNERS file
+
+This PR adds `.github/CODEOWNERS` with one line, `* @Lior-Karayev`. It makes Lior the code owner of every path, which ruleset 2 needs ("Require review from Code Owners"). Changing this file is a High-risk change.
+
+### Step 3: Ruleset 1 — `protect-main` (no bypass, applies to everyone)
+
+Settings → Rules → Rulesets → **New branch ruleset**:
 
 | Field | Value |
 |---|---|
 | Ruleset name | `protect-main` |
 | Enforcement status | **Active** |
-| Bypass list | **Empty**. Do not add yourself, roles or apps. |
-| Target branches | Add target → Include default branch (after Step 1), or Include by pattern `main` |
+| Bypass list | **Empty.** It applies to everyone, Lior included. |
+| Target branches | Include by pattern `main` (or Include default branch) |
 | Restrict deletions | ✅ |
 | Block force pushes | ✅ |
-| Require a pull request before merging | ✅, with Required approvals = **0** (see Section 3), Dismiss stale approvals ✅, Require conversation resolution ✅ |
-| Require status checks to pass | ✅ **once CI exists** (Sprint 1). Add the CI job names, e.g. `analyze`, `test`. Leave it off until then, or merges will be blocked by checks that never run. |
-| Require linear history | Optional. Recommended if the team settles on squash merges. |
-
-Equivalent command for the owner (run it yourself; agents must not):
+| Require a pull request before merging | ✅, Required approvals = **0**. Approvals live in ruleset 2. |
+| Require status checks to pass | ✅ **once LIO-4 CI exists** (Step 6). Leave it off until then, or merges are blocked by checks that never run. |
 
 ```bash
+# Run it yourself (owner only). The agents' token has no administration permission, which is intended.
 gh api -X POST repos/Lior-Karayev/porta/rulesets --input - <<'JSON'
 {
   "name": "protect-main",
@@ -58,50 +74,113 @@ gh api -X POST repos/Lior-Karayev/porta/rulesets --input - <<'JSON'
     { "type": "non_fast_forward" },
     { "type": "pull_request", "parameters": {
         "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": true,
+        "dismiss_stale_reviews_on_push": false,
         "require_code_owner_review": false,
         "require_last_push_approval": false,
-        "required_review_thread_resolution": true } }
+        "required_review_thread_resolution": false } }
   ]
 }
 JSON
 ```
 
-The current agent token cannot run this (it has no administration permission), which is intended.
+### Step 4: Ruleset 2 — `restrict-main-updates` (admin bypass, pull requests only)
 
-### Step 3: Keep auto-merge off
+| Field | Value |
+|---|---|
+| Ruleset name | `restrict-main-updates` |
+| Enforcement status | **Active** |
+| Bypass list | **Repository admin** role, mode **For pull requests only** |
+| Target branches | Include by pattern `main` |
+| Restrict updates | ✅ |
+| Require a pull request before merging | ✅, Required approvals = **1**, **Dismiss stale pull request approvals when new commits are pushed** ✅, **Require review from Code Owners** ✅, **Require approval of the most recent reviewable push** ✅ |
+
+```bash
+gh api -X POST repos/Lior-Karayev/porta/rulesets --input - <<'JSON'
+{
+  "name": "restrict-main-updates",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" }
+  ],
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "rules": [
+    { "type": "update" },
+    { "type": "pull_request", "parameters": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
+        "required_review_thread_resolution": false } }
+  ]
+}
+JSON
+```
+
+`actor_id` 5 is GitHub's built-in *Repository admin* role. If the API rejects it, create the ruleset in the web UI with the values in the table.
+
+### Step 5: Keep auto-merge off
 
 Settings → General → Pull Requests → **Allow auto-merge** stays unchecked.
 
-### Step 4: Give agents a limited token
+### Step 6: Add required checks after CI exists (LIO-4)
 
-When creating or renewing the fine-grained token that agents use:
+Edit `protect-main` → Require status checks to pass → add the CI job names and set the expected source to the **GitHub Actions** app, so only real Actions runs count: "If the status is set by any other person or integration, merging won't be allowed." *(GitHub Docs, Available rules for rulesets)*
+
+### Step 7: Give agents a limited token
 
 - Repository access: only `Lior-Karayev/porta`.
 - Permissions: Contents **Read and write**, Pull requests **Read and write**, Issues **Read and write**, Metadata **Read**. Add Actions/Checks **Read** if agents need to read CI results.
 - **No** Administration permission, so that agents can never change rulesets or settings.
 - Contributors A and B configure their own tools with their own accounts in the same way.
 
-### Step 5: Add required checks after CI exists
+## 4. Resulting behaviour
 
-After the first CI workflow merges (Sprint 1), edit `protect-main` → Require status checks → add the job names.
+| Actor | Push directly to `main` | Merge a PR |
+|---|---|---|
+| Daniel / Avishag and any tool they use (write) | ❌ blocked | ❌ **blocked even after Lior approves.** Lior merges. |
+| Lior and the Lior Co. CEO (same `Lior-Karayev` account, admin) | ❌ blocked (PR-only bypass, plus ruleset 1 has no bypass) | ✅ No approval needed, because ruleset 2 is bypassed. **A PR and green CI are still required**, because ruleset 1 has no bypass. |
 
-### Step 6: Verify, then record it
+- This closes the gap of the earlier recommendation, where a partner could merge after an approval. **Moving to an organisation or to forks is no longer needed for that.**
+- The bypass is also what keeps the agent workflow possible. Agent PRs are opened from Lior's account, and GitHub does not let a PR's author approve their own PR. Without the bypass, the 1-approval rule would block every agent PR.
+- For a PR from Daniel or Avishag, Lior approves it as code owner (that satisfies ruleset 2's approval rule for them, but not *Restrict updates*), and then Lior merges it himself.
 
-Run these and record the result and date in Section 1 of this file (through a PR):
+**What the GitHub docs say** (read 14 Dec 2026):
+
+- **Restrict updates:** "only users with bypass permissions can push to branches or tags whose name matches the pattern". REST API rule type `update`: "Only allow users with bypass permission to update matching refs." Merging a PR updates the `main` ref, so people without bypass cannot merge, even after approval. *(Available rules for rulesets; REST API "Repository rules")*
+- **Layering:** "if multiple rulesets target the same branch … the rules in each of these rulesets are aggregated … the most restrictive version of the rule applies." *(About rulesets)*
+- **Bypass applies per ruleset:** users can "bypass the rules in the ruleset". *(About rulesets)*
+- **Bypass "For pull requests only":** the actor "is now required to open a pull request … can then choose to bypass any branch protections and merge that pull request". API: `bypass_mode: pull_request`. *(Creating rulesets for a repository)*
+- **Who can be a bypass actor:** repository admins, the maintain and write roles, teams, GitHub Apps and Dependabot. `OrganizationAdmin` does not apply to a personal repository. **Here only Lior holds the admin role.**
+
+**Why this replaces the earlier advice.** The 25 Nov version recommended one ruleset with 0 required approvals. That blocked direct pushes, but anyone with write access could still merge any PR. The task brief for D-42 also suggested "no required approvals count", because the shared agent account cannot approve its own PRs. The two-ruleset design keeps that property for the `Lior-Karayev` account (through the PR-only bypass) and adds the approval and update restriction for everyone else.
+
+## 5. Verify, then record it
+
+Run these read-only checks after enabling both rulesets, and record the result and date in Section 1 (through a PR):
 
 ```bash
-gh api repos/Lior-Karayev/porta --jq .default_branch          # expect: main
-gh api repos/Lior-Karayev/porta/rulesets                       # expect: protect-main, active
-gh api repos/Lior-Karayev/porta/rules/branches/main            # expect: deletion, non_fast_forward, pull_request
+gh api repos/Lior-Karayev/porta --jq .default_branch            # expect: main
+gh api repos/Lior-Karayev/porta/rulesets --jq '.[] | [.name, .enforcement]'
+                                                                 # expect: protect-main active, restrict-main-updates active
+gh api repos/Lior-Karayev/porta/rules/branches/main --jq '.[].type'
+                                                                 # expect: deletion, non_fast_forward, pull_request (twice), update
+                                                                 # and, once CI exists, required_status_checks
 ```
 
-A practical test, **only after the three API checks above show the ruleset as active**: push a branch `test/protected`, create a throwaway ruleset with the same rules on that pattern, then try to force-push to it (`git push --force origin HEAD~1:test/protected`). It must be **rejected**. Delete the throwaway branch and ruleset afterwards. Never test by pushing a new commit to `main` itself: if the protection were missing, the test would change `main`.
+Practical checks:
 
-## 3. What GitHub can and cannot enforce here
+- **Next partner PR:** after Lior approves it, the partner still cannot merge it.
+- **Next agent PR:** it merges only with green CI (once Step 6 is done).
+- **A direct `git push` to `main` from any account** is rejected. Never test this by pushing a real change to `main`: use a throwaway ruleset with the same rules on a `test/protected` branch, and delete both afterwards.
 
-- **Direct pushes and force pushes to `main`** are blocked for everyone, including the owner and every AI token, once the ruleset is active with an empty bypass list.
-- **Who may merge a PR** cannot be limited to Lior's *person*. Anyone with write access, including an agent using that person's token, can technically press *Merge* on a PR that satisfies the rules. A ruleset's **Restrict updates** rule, with the *Repository admin* role as the only bypass actor in "pull requests only" mode, would limit merges to the admin **account** (`Lior-Karayev`). Before relying on it, the owner should check that the option is offered for this personal repository. Even then, Lior's own agents act as that account, so the rule cannot separate them from Lior.
-- **Required approvals.** With the value 0, **anyone with write access** (`XVortXx`, `avishagyonatan-design`, and every agent using one of those accounts or Lior's) can technically merge any PR that passes the other rules, including Lior's. Only the policy, or the *Restrict updates* option above, limits that. Setting the value to 1 adds a second pair of eyes, but a teammate's approval would then be enough to unlock a merge, and Lior would need a teammate's approval for his own PRs, because agents acting as `Lior-Karayev` cannot approve his PRs. 0 is recommended to start with, because the ruleset's main job here is to block direct pushes, force pushes and deletion. The team may raise it to 1; record that as a decision.
-- **Therefore**, "only Lior authorises merges" remains a **policy** rule (`AGENTS.md`, Section 4) that every agent must obey. GitHub protects against direct pushes, history rewrites and deletion, but not against an agent that ignores the policy and merges a valid PR.
-- **Stronger option (later, optional):** move the repository into a free GitHub organisation and give agents a separate machine account. Rulesets can then tell agents and humans apart. This is a team decision.
+## 6. Limitations
+
+1. **GitHub cannot tell identities apart.** Every Lior Co. Paperclip agent acts as `Lior-Karayev`, so to GitHub each one is the admin bypass actor. The rules that only the designated CEO merges, that the CEO cannot delegate, and that the CEO merges only Low and Medium PRs are **enforced in Paperclip and in policy, not in GitHub**. Later fix (open question **Q-18**): turn the merge tool Off in Paperclip for every agent except the CEO, and give the CEO its own GitHub App identity as the only Integration bypass actor, with other agents on a credential without bypass.
+2. **Risk tiers are not enforced by GitHub.** Technically, the account can merge a High-risk PR. Policy forbids it.
+3. **No CI requirement until LIO-4 lands.** Before Step 6, ruleset 1 does not require green checks.
+4. **Ruleset 1 has no bypass, and that cuts both ways.** If CI breaks, Lior has to edit or disable the ruleset temporarily. Only an admin can, and ruleset changes are logged.
+5. **Repository visibility matters.** If the repository becomes private on GitHub Free, rulesets are no longer available. That would need Pro, Team or Enterprise, which the $0 budget (D-38) does not allow.
+6. **Not quoted verbatim in the docs, so smoke-test after enabling:**
+   - that for the bypass actor only ruleset 1's version of the PR rule applies (this follows from per-ruleset bypass combined with aggregation);
+   - how API merges (`gh pr merge`, or a merge tool used by an agent) behave for a bypass actor. In the web UI the merge needs the "bypass rules" checkbox.
