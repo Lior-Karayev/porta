@@ -9,31 +9,16 @@ import 'package:porta/features/auth/data/local/local_user_store.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
 
-import '../../../helpers/fake_clock.dart';
-
-/// A "device": the two storages survive while repository objects are
-/// re-created, which models closing and reopening the app (AC-14.6).
-class Device {
-  final InMemoryStringStorage userStorage = InMemoryStringStorage();
-  final InMemoryStringStorage sessionStorage = InMemoryStringStorage();
-  final FakeClock clock = FakeClock();
-
-  LocalAuthRepository openApp() => LocalAuthRepository(
-    seed: LocalSeed.demo,
-    clock: clock,
-    users: LocalUserStore(userStorage),
-    session: LocalSessionStore(sessionStorage),
-  );
-}
+import '../../../helpers/test_device.dart';
 
 const _password = 'a-good-password';
 
 void main() {
-  late Device device;
+  late TestDevice device;
   late LocalAuthRepository repo;
 
   setUp(() {
-    device = Device();
+    device = TestDevice();
     repo = device.openApp();
   });
 

@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/auth/domain/auth_failure.dart';
+import 'package:porta/features/auth/domain/auth_repository.dart';
+
+/// A stand-in for a future **backend** `AuthRepository` (AC-14.20).
+///
+/// It shares nothing with `LocalAuthRepository`: different users, plain
+/// in-memory data, and a short delay like a network call. The adapter-swap
+/// test runs the same screen tests against it.
+class FakeBackendAuthRepository implements AuthRepository {
+  /// The resident that exists on the fake backend.
+  static const String residentEmail = 'backend.resident@example.com';
+
+  /// The administrator that exists on the fake backend.
+  static const String adminEmail = 'backend.admin@example.com';
+
+  /// The password of both users.
+  static const String password = 'backend-pass-1';
+
+  final Map<String, ({AppUser user, String password})> _users = {
+    residentEmail: (
+      user: const AppUser(
+        id: 'b-1',
+        fullName: 'Backend Resident',
+        email: residentEmail,
+        role: UserRole.resident,
+        membershipStatus: MembershipStatus.approved,
+        communityId: 'c-1',
+      ),
+      password: password,
+    ),
+    adminEmail: (
+      user: const AppUser(
+        id: 'b-2',
+        fullName: 'Backend Admin',
+        email: adminEmail,
+        role: UserRole.admin,
+        membershipStatus: MembershipStatus.approved,
+        communityId: 'c-1',
+      ),
+      password: password,
+    ),
+  };
+
+  final StreamController<AuthSession?> _changes =
+      StreamController<AuthSession?>.broadcast();
+  AuthSession? _current;
+
+  /// How many times [signIn] was called.
+  int signInCalls = 0;
+
+  /// How many times [signUp] was called.
+  int signUpCalls = 0;
+
+  Future<void> _networkDelay() =>
+      Future<void>.delayed(const Duration(milliseconds: 10));
+
+  void _set(AuthSession? session) {
+    _current = session;
+    _changes.add(session);
+  }
+
+  @override
+  Future<AuthSession> signIn({
+    required String email,
+    required String password,
+  }) async {
+    signInCalls++;
+    await _networkDelay();
+    final entry = _users[email.trim().toLowerCase()];
+    if (entry == null || entry.password != password) {
+      throw const InvalidCredentialsFailure();
+    }
+    final session = AuthSession(
+      user: entry.user,
+      lastAuthenticatedAt: DateTime.utc(2026, 12, 15),
+    );
+    _set(session);
+    return session;
+  }
+
+  @override
+  Future<AuthSession> signUp({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    signUpCalls++;
+    await _networkDelay();
+    final key = email.trim().toLowerCase();
+    if (_users.containsKey(key)) throw const EmailAlreadyUsedFailure();
+    final user = AppUser(
+      id: 'b-${_users.length + 1}',
+      fullName: fullName.trim(),
+      email: key,
+      role: UserRole.resident,
+      membershipStatus: MembershipStatus.approved,
+      communityId: 'c-1',
+    );
+    _users[key] = (user: user, password: password);
+    final session = AuthSession(
+      user: user,
+      lastAuthenticatedAt: DateTime.utc(2026, 12, 15),
+    );
+    _set(session);
+    return session;
+  }
+
+  @override
+  Future<void> signOut() async => _set(null);
+
+  @override
+  Future<AuthSession?> currentSession() async => _current;
+
+  @override
+  Stream<AuthSession?> sessionChanges() => Stream<AuthSession?>.multi((out) {
+    out.add(_current);
+    final sub = _changes.stream.listen(out.add);
+    out.onCancel = sub.cancel;
+  });
+}
+
+/// Wraps another [AuthRepository] and counts the calls, so a test can prove
+/// that a request was (or was not) made.
+class SpyAuthRepository implements AuthRepository {
+  /// Creates a spy around [inner].
+  SpyAuthRepository(this.inner);
+
+  /// The real repository that does the work.
+  final AuthRepository inner;
+
+  /// Number of [signIn] calls.
+  int signInCalls = 0;
+
+  /// Number of [signUp] calls.
+  int signUpCalls = 0;
+
+  /// Completes the next calls only when released (to test "in flight").
+  Completer<void>? gate;
+
+  @override
+  Future<AuthSession> signIn({
+    required String email,
+    required String password,
+  }) async {
+    signInCalls++;
+    await gate?.future;
+    return inner.signIn(email: email, password: password);
+  }
+
+  @override
+  Future<AuthSession> signUp({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    signUpCalls++;
+    await gate?.future;
+    return inner.signUp(fullName: fullName, email: email, password: password);
+  }
+
+  @override
+  Future<void> signOut() => inner.signOut();
+
+  @override
+  Future<AuthSession?> currentSession() => inner.currentSession();
+
+  @override
+  Stream<AuthSession?> sessionChanges() => inner.sessionChanges();
+}
