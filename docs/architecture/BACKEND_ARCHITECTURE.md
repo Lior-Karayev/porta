@@ -122,8 +122,8 @@ lib/
     home/presentation/home_screen.dart        # exists (PR #7)
     ai_draft/                                 # P-F06 — never imports permissions/ (AC-13.23)
       domain/draft.dart · permission_draft.dart · draft_result.dart · ai_draft_service.dart
-      domain/remote_draft_engine.dart         # port + RemoteDraftRequest + redactPersonalData        (LIO-19)
-      domain/fallback_draft_service.dart · draft_sanitizer.dart · draft_repository.dart       (LIO-9)
+      domain/remote_draft_engine.dart · fallback_draft_service.dart · draft_sanitizer.dart    (LIO-19)
+      domain/draft.dart … draft_repository.dart (copied verbatim by whichever of LIO-9/LIO-19 lands first)
       data/local/local_rule_based_draft_service.dart · local_draft_repository.dart            (LIO-9)
       presentation/                           # S-13 describe, S-13a drafts list, S-13b draft editor (LIO-9)
     permissions/                              # P-F02 — Daniel/Avishag (contracts in §3.5 are a proposal)
@@ -164,8 +164,8 @@ authentication and privacy boundaries are High.
 | `BuildFlavor`, `Clock` | as written below | — | LIO-8 · High |
 | `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Q-09) | LIO-8 · High |
 | `GateRepository` | `LocalGateRepository` (reads the demo seed) | backend adapter | LIO-8 · High (part of the auth/seed PR) |
-| `AiDraftService` | `FallbackDraftService` (screens depend on it) over `LocalRuleBasedDraftService` | + a `RemoteDraftEngine` | LIO-9 · High |
-| `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Firebase-backed Gemini path set up by Lior (D-50, Q-21) | LIO-19 (port + request builder) · High |
+| `AiDraftService` | `FallbackDraftService` (screens depend on it; LIO-19) over `LocalRuleBasedDraftService` (LIO-9) | + a `RemoteDraftEngine` | LIO-19 (composite, sanitiser) · LIO-9 (local engine) · High |
+| `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Firebase-backed Gemini path set up by Lior (D-50, Q-21) | LIO-19 (port, request builder, redaction) · High |
 | `DraftRepository` | `LocalDraftRepository` (app-private storage, versioned) | stays local | LIO-9 · High |
 | `PermissionRepository` | — (P-F02, Daniel/Avishag; proposal only) | backend adapter | P-F02 owners |
 
@@ -1052,7 +1052,7 @@ import 'draft.dart';
 import 'draft_result.dart';
 import 'remote_draft_engine.dart';
 
-/// The draft sanitiser's shape (LIO-9 writes the function). It clears and
+/// The draft sanitiser's shape (LIO-19 writes the function). It clears and
 /// flags values outside `PermissionLimits`, ends not in the future at
 /// [referenceInstant], and gate names that match no single entry of
 /// [activeGateNames] (Master PRD §11.4, AC-13.13, AC-13.27).
@@ -1247,13 +1247,13 @@ abstract interface class DraftRepository {
 }
 ```
 
-**Draft sanitiser (LIO-9).** It is a top-level function matching `DraftSanitizer`, in
+**Draft sanitiser (LIO-19).** It is a top-level function matching `DraftSanitizer`, in
 `ai_draft/domain/draft_sanitizer.dart`, and it runs on every draft, whichever engine produced
 it. It adds `DraftFlag`s (`outOfRange`, `endNotInFuture`, `gateNotMatched`) for every value it
 clears. Limits come from `PermissionLimits`, never from the model.
 
-**Remote engine (LIO-19, later Lior).** LIO-19 delivers the port, the request builder and their
-tests with a fake engine: the 429, 5xx, network, invalid JSON, more than 8 s and late-answer cases
+**Remote engine (LIO-19, later Lior).** LIO-19 delivers the port, the request builder, the
+sanitiser and `FallbackDraftService`, and their tests with a fake engine: the 429, 5xx, network, invalid JSON, more than 8 s and late-answer cases
 (AC-13.25, AC-13.26). No Gemini package, endpoint, key or AI `dart-define` exists in `lib/` or
 `pubspec.yaml` (AC-13.15). Lior sets up the real Firebase-backed implementation later (D-50, Q-21).
 
