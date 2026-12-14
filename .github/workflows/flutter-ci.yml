@@ -1,0 +1,103 @@
+# Flutter CI for Porta (Sprint 1, S1-05; updated by LIO-25 with Lior's decisions of 14 Dec 2026).
+# Two jobs on every PR to main and on pushes to s01/** branches:
+#   1. "Format, analyze, test"  - dart format, flutter analyze, flutter test
+#   2. "Android debug build"    - flutter build apk --debug (compile check only, nothing is published)
+# Free GitHub-hosted runners only (D-38). No deployment. Actions are pinned by major version (no SHA pinning for now).
+name: Flutter CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['s01/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned to the Flutter version used in development (Lior, 14 Dec 2026): 3.50.3 stable, framework revision 493b58a7f9.
+  # Changing it is a deliberate PR that also updates README.md and docs/team/WORKFLOW.md.
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  checks:
+    name: Format, analyze, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      # Passes with a notice only while neither main nor this branch has a pubspec.yaml.
+      # Once an app exists, a missing pubspec.yaml or a missing/empty test/ folder fails the job.
+      - name: Detect Flutter app (strict once the app exists)
+        id: detect
+        run: .github/scripts/detect-app.sh
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        if: steps.detect.outputs.app == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Show Flutter version
+        if: steps.detect.outputs.app == 'true'
+        run: flutter --version
+
+      - name: Install dependencies
+        if: steps.detect.outputs.app == 'true'
+        run: flutter pub get
+
+      - name: Check formatting
+        if: steps.detect.outputs.app == 'true'
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        if: steps.detect.outputs.app == 'true'
+        run: flutter analyze
+
+      - name: Run tests
+        if: steps.detect.outputs.app == 'true'
+        run: flutter test
+
+  android-build:
+    name: Android debug build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Detect Flutter app (strict once the app exists)
+        id: detect
+        run: .github/scripts/detect-app.sh
+
+      - name: Set up Java (Temurin 17, Gradle cache)
+        if: steps.detect.outputs.app == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        if: steps.detect.outputs.app == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        if: steps.detect.outputs.app == 'true'
+        run: flutter pub get
+
+      - name: Build debug APK
+        if: steps.detect.outputs.app == 'true'
+        run: flutter build apk --debug
