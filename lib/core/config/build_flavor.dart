@@ -1,4 +1,3 @@
-
 /// What kind of build is running. It decides whether demo-only code may run.
 ///
 /// It is resolved once at start-up from two facts: whether this is a release

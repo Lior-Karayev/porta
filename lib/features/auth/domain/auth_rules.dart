@@ -1,4 +1,3 @@
-
 /// The FR-01 / NFR-08 account rules. The sign-up form checks them for fast
 /// feedback; the repository (and later the backend) checks them again.
 abstract final class AuthRules {

@@ -1,4 +1,3 @@
-
 /// A simulated community gate (a subset of E-03). Created by the setup
 /// script (FR-04); the app only reads it.
 class Gate {

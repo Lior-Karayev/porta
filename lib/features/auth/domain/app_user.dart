@@ -1,4 +1,3 @@
-
 /// The role of a Porta user (Master PRD §4, E-02 `role`).
 enum UserRole {
   /// A resident who creates permissions for guests.
