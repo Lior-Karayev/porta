@@ -5,7 +5,7 @@
 **Revisions:** dated revisions are in **§10 Revision log** (Revision 1, 1.1 and 1.2, 14 Dec 2026, D-44–D-50 and D-55); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
 
 
-Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Proposed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
+Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Confirmed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
 
 Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). Rules for unfinished work: `SPRINT_CARRYOVER.md`.
 
@@ -280,7 +280,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 | S3-07 | S-13 Describe in words → draft opens in the regular form S-03 | **S-13 moves into the 15 Dec slice**; the draft opens in F06's own draft editor (S-13b). The S-03 hand-over is deferred to F02 integration | D-47, D-48 |
 | *(new)* | — | **Local draft store, Drafts list (S-13a) and Draft editor (S-13b)** (create / edit / save / list / delete), independent of P-F02 | D-48 |
 | S4-01, S4-02 | AI confirmation, validation, fallback; 20-sentence evaluation | Unchanged in content; the evaluation runs on **both** engines (Gemini and the local engine); a baseline run is proposed by 26 Dec | D-47 |
-| Owner columns, Sprint 2 onward | A, B, C by component (D-24) | **Feature-based** (D-39, Proposed in PR #3): Lior = shared infrastructure, Home, P-F01, P-F06; Daniel and Avishag together = P-F02–P-F05 | D-39 |
+| Owner columns, Sprint 2 onward | A, B, C by component (D-24) | **Feature-based** (D-39, merged in PR #3): Lior = shared infrastructure, Home, P-F01, P-F06; Daniel and Avishag together = P-F02–P-F05 | D-39 |
 
 **Effect on milestones and capacity.** Capacity assumptions of §2 are **not re-estimated** here. With P-F02–P-F05 on hold, **M2 as defined by D-22 (six feature groups) is at risk**; this is recorded as a risk (R-21) and is to be decided when scope is re-evaluated, not assumed away.
 
@@ -295,7 +295,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 **Open questions:** Q-19 (third-feature gap), ~~Q-20 (Gemini key handling, LIO-2)~~ *(superseded by Rev 1.1, D-50: resolved)*, ~~Q-21 (Firebase path)~~ *(resolved by Rev 1.2, D-55)*, Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
 
-**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41, merged) and PR #4 (D-42, D-43, Q-22; still open). PR #5 is merged, so these IDs are final; PR #8 (open) holds D-51..D-54, and D-55 below is the next free decision ID.
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41), PR #4 (D-42, D-43, Q-22) and PR #5, all merged into `main`, so these IDs are final. PR #8 (also merged) holds D-51..D-54, and D-55 is the newest decision ID. **Next free: D-56; next free question: Q-23.**
 
 
 ### Revision 1.1 — 14 Dec 2026 (later the same day)

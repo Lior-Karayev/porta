@@ -4,7 +4,7 @@
 >
 > **Revision 2 (14 Dec 2026)** answers the QA Lead's review of revision 1 (PR #5 review, commit `c2314f4`, B-1..B-3, N-1..N-7) and records Lior's scope decisions of 14 Dec 2026 (D-44..D-48). The PR description maps every change to its section.
 >
-> **Depends on PR #3**, now merged into `main` (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). The log entries of D-39..D-41 still read "Proposed … confirmed when Lior merges this PR"; this follow-up (LIO-22) does not change them, because Lior's approval of 14 Dec 2026 covers D-44..D-50 only.
+> **Depends on PR #3**, now merged into `main` (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). The log entries of D-39..D-41 were set to Confirmed after that merge (LIO-57), per the condition in their own status text ("confirmed when Lior merges this PR"); D-39 still has an acknowledgement pending from Daniel and Avishag.
 >
 > **Revision 2.1 (14 Dec 2026, after Lior's review comment on LIO-17)** changes the plan for the AI engine: **no Gemini key in the app, no `dart-define`**. The 15 Dec demo is a functional demo on the **local rule-based engine** only. Gemini (D-47) is connected **later through a secure Firebase-backed path that Lior sets up**, behind the same `AiDraftService` adapter, so screens and business logic do not change (D-50). Everything below reflects this.
 >
@@ -28,7 +28,7 @@
 
 **Terminology.** There is **one** sprint system: the internal sprints of the Sprint Plan (D-25, D-30). The deliverable due on **15 Dec 2026** is called **"the 15 Dec course submission (within internal Sprint 2, 13–26 Dec)"**; there is no separate academic sprint (D-44). The 15 Dec slice is a **CP1 increment toward M2**; it is not the M1 deliverable (M1 was 12 Dec 2026).
 
-**Owner (human coordinator): Lior Karayev (Contributor C)**, under D-39 (feature-based ownership; approved by Lior in Paperclip, LIO-2, 14 Dec 2026; PR #3 was merged on 14 Dec 2026, but the log entry still shows D-39 as Proposed until Daniel and Avishag acknowledge it). The owner keeps this Feature PRD current. `docs/team/CONTRIBUTORS.md` is updated by PR #3, not by this PRD.
+**Owner (human coordinator): Lior Karayev (Contributor C)**, under D-39 (feature-based ownership; approved by Lior in Paperclip, LIO-2, 14 Dec 2026; PR #3 was merged on 14 Dec 2026 and the log entry is Confirmed, with the acknowledgement of Daniel and Avishag still pending). The owner keeps this Feature PRD current. `docs/team/CONTRIBUTORS.md` is updated by PR #3, not by this PRD.
 
 **Contributing developers:**
 
@@ -490,4 +490,4 @@ Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (
 
 Ownership (formerly PD-F06-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34 is Proposed** and is relied on only as such.
+Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; Confirmed, D-39 acknowledgement pending); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34 is Proposed** and is relied on only as such.
