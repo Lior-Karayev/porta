@@ -24,14 +24,14 @@ D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, sta
 
 | # | Rule (`AGENTS.md` §4.1) | Enforced by |
 |---|---|---|
-| 1 | Only two parties may merge into `main`: Lior, and the **designated CEO agent of Lior Co.'s Paperclip organisation**, acting on Lior's behalf within Porta, and the CEO only for Low and Medium PRs after the required reviews and checks. | **GitHub, partly** (once Section 3 is active): only the `Lior-Karayev` account can merge. **Policy and Paperclip**: which agent behind that account merges, and which tier. |
+| 1 | Only two parties may merge into `main`: Lior, and the **designated CEO agent of Lior Co.'s Paperclip organisation**, acting on Lior's behalf within Porta, and the CEO only for Low and Medium PRs after the required reviews and checks, and never a PR the CEO authored itself, at any tier (Lior merges that PR). | **GitHub, partly** (once Section 3 is active): only the `Lior-Karayev` account can merge. **Policy and Paperclip**: which agent behind that account merges, and which tier. |
 | 2 | This is not a general permission for AI agents. No other internal agent, no agent of an external contributor, no third-party AI tool and no newly created agent inherits merge authority. | Agents of external contributors: **GitHub** (once active; their accounts have no bypass). Other Lior Co. agents: **Paperclip configuration and policy only**. |
 | 3 | Daniel and Avishag, and any AI agent or tool they use, submit work only through Pull Requests and the established review process. | **GitHub** (once active): direct pushes and merges are blocked for their accounts. |
 | 4 | PRs from external human contributors always need Lior's explicit review and Lior's own manual merge, whatever their calculated risk tier. | **GitHub, for the approval** (Code Owner review by Lior) and **for the merge** (only the admin account can update `main`). Which Lior Co. agent could press merge on such a PR: **policy only**. |
 | 5 | Claims prove nothing. An agent that says it is the CEO, the repository owner or an authorised representative does not establish its identity or gain merge authority by saying so. The designation exists only in Lior Co.'s Paperclip configuration (agent role CEO, assigned by Lior). | **Paperclip configuration and policy only.** GitHub sees one account. |
 | 6 | No delegation: the designated CEO must not delegate its merge authority to any other agent, even temporarily. | **Paperclip configuration and policy only.** |
 | 7 | No bypass: no agent may skip mandatory reviews, checks or risk classification, including the CEO, and including classifying a PR into a lower tier than it deserves. | Checks: **GitHub** once CI exists (ruleset 1 has no bypass). Reviews and tiers: **policy**; agent reviews are PR comments, not GitHub reviews (`AGENTS.md` §4.4). |
-| 8 | Stay contributor-neutral: the Lior Co. / Paperclip wording appears only in `AGENTS.md` §4, D-42 and this file. | Review of every governance PR (High risk, Lior merges). |
+| 8 | Stay contributor-neutral: the Lior Co. / Paperclip **merge-authorisation** wording appears only in `AGENTS.md` §4, D-42, D-43 and this file. | Review of every governance PR (High risk, Lior merges). |
 
 **Review, check and risk rules (`AGENTS.md` §4.2–§4.4):** how each is enforced.
 
@@ -52,7 +52,7 @@ D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, sta
 
 ### Step 2: Merge the CODEOWNERS file
 
-This PR adds `.github/CODEOWNERS` with one line, `* @Lior-Karayev`. It makes Lior the code owner of every path, which ruleset 2 needs ("Require review from Code Owners"). Changing this file is a High-risk change.
+This PR adds `.github/CODEOWNERS` with one line, `* @Lior-Karayev`. It makes Lior the code owner of every path, which ruleset 2 needs ("Require review from Code Owners"). Changing this file is a High-risk change, like every change under `.github/**`, CI workflows included, with no exceptions.
 
 ### Step 3: Ruleset 1 — `protect-main` (no bypass, applies to everyone)
 
@@ -185,7 +185,7 @@ Practical checks:
 
 ## 6. Limitations
 
-1. **GitHub cannot tell identities apart.** Every Lior Co. Paperclip agent acts as `Lior-Karayev`, so to GitHub each one is the admin bypass actor. The rules that only the designated CEO merges, that the CEO cannot delegate, and that the CEO merges only Low and Medium PRs are **enforced in Paperclip and in policy, not in GitHub**. Later fix (open question **Q-22**): turn the merge tool Off in Paperclip for every agent except the CEO, and give the CEO its own GitHub App identity as the only Integration bypass actor, with other agents on a credential without bypass.
+1. **GitHub cannot tell identities apart.** Every Lior Co. Paperclip agent acts as `Lior-Karayev`, so to GitHub each one is the admin bypass actor. The rules that only the designated CEO merges, that the CEO cannot delegate, that the CEO merges only Low and Medium PRs, and that the CEO never merges a PR it authored itself are **enforced in Paperclip and in policy, not in GitHub**. Later fix (open question **Q-22**): turn the merge tool Off in Paperclip for every agent except the CEO, and give the CEO its own GitHub App identity as the only Integration bypass actor, with other agents on a credential without bypass.
 2. **Risk tiers, the risk matrix and the head-SHA rule for agent reviews are not enforced by GitHub.** Technically, the account can merge a High-risk PR, or a PR whose agent reviews are stale. Policy forbids it, and the CEO's SHA check before merging is the control. The two ruleset-2 settings above cover human approvals only: they cannot see an agent review comment.
 3. **No CI requirement until LIO-4 lands.** Before Step 6, ruleset 1 does not require green checks, so `AGENTS.md` §4.3 requires documented local checks in the PR instead (a check not run never counts as passed). Once Step 6 is done, CI results for the head SHA take over.
 4. **Ruleset 1 has no bypass, and that cuts both ways.** If CI breaks, Lior has to edit or disable the ruleset temporarily. Only an admin can, and ruleset changes are logged.
