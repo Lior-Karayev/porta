@@ -1,0 +1,84 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../core/l10n/l10n.dart';
+import '../core/theme/app_theme.dart';
+import '../features/auth/presentation/session_controller.dart';
+import 'dependencies.dart';
+import 'router.dart';
+
+/// The root widget of Porta.
+///
+/// It registers the [AppDependencies] with `provider`, so every screen can
+/// read them, and configures the theme, the localisation (Hebrew default,
+/// right to left) and the router.
+class PortaApp extends StatefulWidget {
+  /// Creates the app from [dependencies].
+  ///
+  /// [locale] forces one language (used by tests). When it is null, the
+  /// device language decides, with Hebrew as the fallback.
+  /// [initialLocation] is the first route to open.
+  const PortaApp({
+    super.key,
+    required this.dependencies,
+    this.locale,
+    this.initialLocation = AppRoutes.homePath,
+  });
+
+  /// The objects created by the composition root.
+  final AppDependencies dependencies;
+
+  /// A forced locale, or null to follow the device.
+  final Locale? locale;
+
+  /// The first location the router opens.
+  final String initialLocation;
+
+  @override
+  State<PortaApp> createState() => _PortaAppState();
+}
+
+class _PortaAppState extends State<PortaApp> {
+  // Created once, so hot reload and rebuilds keep the navigation stack.
+  late final GoRouter _router = createRouter(
+    session: widget.dependencies.session,
+    initialLocation: widget.initialLocation,
+  );
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        Provider<AppDependencies>.value(value: widget.dependencies),
+        ChangeNotifierProvider<SessionController>.value(
+          value: widget.dependencies.session,
+        ),
+      ],
+      child: MaterialApp.router(
+        onGenerateTitle: (context) => context.l10n.appTitle,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        locale: widget.locale,
+        supportedLocales: AppLocales.supported,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        routerConfig: _router,
+      ),
+    );
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "@@locale": "en",
+  "appTitle": "Porta",
+  "@appTitle": {"description": "Application name shown in the task switcher and app bars."},
+
+  "signInTitle": "Sign in",
+  "@signInTitle": {"description": "Title of the sign-in screen (S-01)."},
+  "signInPlaceholderBody": "Sign in, sign up and joining a community are coming soon.",
+  "@signInPlaceholderBody": {"description": "Placeholder text on S-01 until authentication is built."},
+  "signInDebugBypass": "Continue without signing in (debug only)",
+  "@signInDebugBypass": {"description": "Debug-build-only button that marks the session as signed in."},
+
+  "homeTitle": "My permissions",
+  "@homeTitle": {"description": "App bar title of the resident home screen (S-02)."},
+  "signOut": "Sign out",
+  "@signOut": {"description": "Sign-out action (app bar on S-02, settings on S-12)."},
+  "homeEmptyTitle": "No permissions yet",
+  "@homeEmptyTitle": {"description": "Empty-state title on S-02."},
+  "homeEmptyBody": "Create a permission to let a guest open the gate at the times you choose. Fill in the form, or describe it in your own words.",
+  "@homeEmptyBody": {"description": "Empty-state explanation on S-02."},
+  "newPermission": "New permission",
+  "@newPermission": {"description": "Primary action that starts creating a permission."},
+  "newPermissionFillForm": "Fill in the form",
+  "@newPermissionFillForm": {"description": "Chooser option that opens the creation form (S-03)."},
+  "describeInWords": "Describe in words (AI)",
+  "@describeInWords": {"description": "Action that opens the AI description screen (S-13)."},
+
+  "navHome": "Home",
+  "@navHome": {"description": "Bottom navigation label for S-02."},
+  "navActivity": "Activity",
+  "@navActivity": {"description": "Bottom navigation label for S-06."},
+  "navSettings": "Settings",
+  "@navSettings": {"description": "Bottom navigation label for S-12."},
+
+  "createPermissionTitle": "New permission",
+  "@createPermissionTitle": {"description": "Title of the creation form (S-03)."},
+  "describeTitle": "Describe in words",
+  "@describeTitle": {"description": "Title of the AI description screen (S-13)."},
+  "activityTitle": "Activity",
+  "@activityTitle": {"description": "Title of the activity screen (S-06)."},
+  "settingsTitle": "Settings",
+  "@settingsTitle": {"description": "Title of the settings screen (S-12)."},
+  "comingSoon": "This screen is coming in a later task.",
+  "@comingSoon": {"description": "Body text of placeholder screens."},
+
+  "errorUnexpected": "Something went wrong. Please try again.",
+  "@errorUnexpected": {"description": "Generic error message for an unexpected failure."}
+}

@@ -1,0 +1,9 @@
+# Localisation code generation (flutter gen-l10n).
+# Edit the ARB files in lib/core/l10n/arb/, then run `flutter gen-l10n`
+# (it also runs automatically on `flutter pub get` / `flutter run`).
+arb-dir: lib/core/l10n/arb
+template-arb-file: app_en.arb
+output-dir: lib/core/l10n/generated
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

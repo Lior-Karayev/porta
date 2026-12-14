@@ -21,6 +21,23 @@ Six major feature groups. Details are in PRD §7.
 
 Milestones: **M0** PRD submission 28 Nov 2026 · **M1** first MVP 12 Dec 2026 · **M2** Porta v1.0 30 Jan 2027 (proposed). Work runs in 14-day sprints.
 
+## Run the app and tests
+
+Flutter **3.50.3** stable (Dart **3.14.3**) is required. Check with `flutter --version`; if older, run `flutter upgrade`, and point your IDE's Flutter SDK path to the same installation. Then:
+
+```bash
+flutter pub get                      # install packages (also regenerates translations)
+flutter run -d chrome                # run in the browser (or: -d <android/ios device>)
+flutter run -d chrome --dart-define=PORTA_DEBUG_SIGNED_IN=true   # skip sign-in (debug only)
+
+dart format --set-exit-if-changed .  # formatting check
+flutter analyze                      # static analysis (must report 0 issues)
+flutter test                         # unit and widget tests
+flutter build web                    # web build smoke check
+```
+
+Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition root), `lib/core/` (config, theme, l10n, errors), `lib/features/<feature>/{domain,data,presentation}/`, `lib/shared/widgets/`. `test/` mirrors `lib/`. To add a feature, create its folder under `lib/features/`, register its objects in `dependencies.dart` and its routes in `router.dart`. Hebrew is the default language (right to left); strings live in `lib/core/l10n/arb/`.
+
 ## Repository map
 
 | Path | Contents |

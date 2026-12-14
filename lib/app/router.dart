@@ -1,0 +1,131 @@
+import 'package:go_router/go_router.dart';
+
+import '../core/l10n/l10n.dart';
+import '../features/auth/presentation/session_controller.dart';
+import '../features/auth/presentation/sign_in_screen.dart';
+import '../features/home/presentation/home_screen.dart';
+import '../shared/widgets/placeholder_screen.dart';
+import 'main_shell.dart';
+
+/// Route names and paths, in one place.
+///
+/// Navigate by name (`context.goNamed(AppRoutes.home)`) so a path can change
+/// without touching every screen. Screen IDs refer to the Master PRD.
+abstract final class AppRoutes {
+  /// S-01 Sign in · Sign up · Join community.
+  static const String signIn = 'sign-in';
+
+  /// Path of [signIn].
+  static const String signInPath = '/sign-in';
+
+  /// S-02 Resident home.
+  static const String home = 'home';
+
+  /// Path of [home].
+  static const String homePath = '/home';
+
+  /// S-03 Create permission (also reviews AI drafts).
+  static const String newPermission = 'new-permission';
+
+  /// Path of [newPermission].
+  static const String newPermissionPath = '/permissions/new';
+
+  /// S-13 Describe in words (AI draft).
+  static const String describePermission = 'describe-permission';
+
+  /// Path of [describePermission].
+  static const String describePermissionPath = '/permissions/describe';
+
+  /// S-06 Activity.
+  static const String activity = 'activity';
+
+  /// Path of [activity].
+  static const String activityPath = '/activity';
+
+  /// S-12 Settings.
+  static const String settings = 'settings';
+
+  /// Path of [settings].
+  static const String settingsPath = '/settings';
+}
+
+/// Decides where a user may go, based on the session.
+///
+/// Returns the path to redirect to, or `null` to stay on [location]:
+/// - a signed-out user is sent to `/sign-in` from every other page;
+/// - a signed-in user who is on `/sign-in` is sent to `/home`.
+///
+/// It is a plain function so it can be unit-tested without a widget tree.
+String? redirectForSession({
+  required bool isSignedIn,
+  required String location,
+}) {
+  final onSignIn = location == AppRoutes.signInPath;
+  if (!isSignedIn) return onSignIn ? null : AppRoutes.signInPath;
+  if (onSignIn) return AppRoutes.homePath;
+  return null;
+}
+
+/// Builds the app's [GoRouter].
+///
+/// [session] is passed as `refreshListenable`: every time it notifies, the
+/// router re-runs [redirectForSession], so signing in or out moves the user
+/// automatically.
+///
+/// Home, Activity and Settings are tabs inside [MainShell] (bottom
+/// navigation). The creation screens open full screen above the shell.
+GoRouter createRouter({
+  required SessionController session,
+  String initialLocation = AppRoutes.homePath,
+}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    refreshListenable: session,
+    redirect: (context, state) => redirectForSession(
+      isSignedIn: session.isSignedIn,
+      location: state.matchedLocation,
+    ),
+    routes: [
+      GoRoute(
+        name: AppRoutes.signIn,
+        path: AppRoutes.signInPath,
+        builder: (context, state) => const SignInScreen(),
+      ),
+      ShellRoute(
+        builder: (context, state, child) =>
+            MainShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            name: AppRoutes.home,
+            path: AppRoutes.homePath,
+            builder: (context, state) => const HomeScreen(),
+          ),
+          GoRoute(
+            name: AppRoutes.activity,
+            path: AppRoutes.activityPath,
+            builder: (context, state) =>
+                PlaceholderScreen(title: context.l10n.activityTitle),
+          ),
+          GoRoute(
+            name: AppRoutes.settings,
+            path: AppRoutes.settingsPath,
+            builder: (context, state) =>
+                PlaceholderScreen(title: context.l10n.settingsTitle),
+          ),
+        ],
+      ),
+      GoRoute(
+        name: AppRoutes.newPermission,
+        path: AppRoutes.newPermissionPath,
+        builder: (context, state) =>
+            PlaceholderScreen(title: context.l10n.createPermissionTitle),
+      ),
+      GoRoute(
+        name: AppRoutes.describePermission,
+        path: AppRoutes.describePermissionPath,
+        builder: (context, state) =>
+            PlaceholderScreen(title: context.l10n.describeTitle),
+      ),
+    ],
+  );
+}
