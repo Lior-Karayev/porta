@@ -119,6 +119,8 @@
   "@draftEditorYourWords": {"description": "Heading in the editor banner."},
   "draftEditorEngine": "Drafted by: {engine}",
   "@draftEditorEngine": {"description": "Engine line in the editor banner.", "placeholders": {"engine": {"type": "String"}}},
+  "draftEditorRemoteBanner": "Drafted by an AI engine. Please check every field.",
+  "@draftEditorRemoteBanner": {"description": "Banner when a remote AI engine drafted (not used in the demo)."},
   "draftEditorOfflineBanner": "Drafted by the basic offline parser. Please check every field.",
   "@draftEditorOfflineBanner": {"description": "Banner when the local engine drafted (AC-13.5)."},
   "draftEditorFellBackBanner": "AI is unavailable right now. A basic offline draft was used. Please check every field.",

@@ -4,6 +4,7 @@ import '../../../core/time/clock.dart';
 import '../domain/ai_draft_service.dart';
 import '../domain/draft_context.dart';
 import '../domain/draft_result.dart';
+import '../domain/permission_draft.dart';
 import 'draft_editor_args.dart';
 
 /// What S-13 should do after the resident asked for a draft.
@@ -56,6 +57,17 @@ class DescribeController extends ChangeNotifier {
 
   bool _busy = false;
 
+  /// Which banner explains a draft. It depends on who drafted it first, then
+  /// on whether a remote engine failed before the parser took over.
+  DraftBanner _bannerFor(DraftResult result) {
+    if (result.source == DraftSource.gemini) return DraftBanner.remote;
+    final reason = result.fallbackReason;
+    if (reason == null || reason == AiUnavailableReason.notConfigured) {
+      return DraftBanner.parser;
+    }
+    return DraftBanner.fellBack;
+  }
+
   /// Whether a request is in flight. "Create draft" is disabled meanwhile.
   bool get isBusy => _busy;
 
@@ -92,12 +104,7 @@ class DescribeController extends ChangeNotifier {
             DraftEditorArgs(
               draft: result.draft!,
               source: result.source!,
-              banner:
-                  (result.fallbackReason == null ||
-                      result.fallbackReason ==
-                          AiUnavailableReason.notConfigured)
-                  ? DraftBanner.parser
-                  : DraftBanner.fellBack,
+              banner: _bannerFor(result),
               originalText: text,
             ),
           );

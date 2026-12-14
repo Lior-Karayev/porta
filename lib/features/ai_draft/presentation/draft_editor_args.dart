@@ -6,6 +6,9 @@ enum DraftBanner {
   /// The offline parser drafted it (the normal case in the demo, AC-13.5).
   parser,
 
+  /// A remote (AI) engine drafted it. Not used while no remote engine is wired.
+  remote,
+
   /// A remote engine was expected but failed, so the offline parser drafted
   /// (AC-13.2). Not used while no remote engine is wired.
   fellBack,

@@ -474,6 +474,11 @@ void main() {
       );
       expect(remote.calls, 1);
       expect(find.text('Drafted by: AI (Gemini)'), findsOneWidget);
+      expect(
+        find.text('Drafted by an AI engine. Please check every field.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('basic offline parser'), findsNothing);
       expect(find.text('Remote Plumber'), findsOneWidget);
     });
 

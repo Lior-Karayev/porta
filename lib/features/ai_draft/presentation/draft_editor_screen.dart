@@ -298,6 +298,7 @@ class _Banner extends StatelessWidget {
     final banner = controller.banner;
     final message = switch (banner) {
       DraftBanner.parser => l10n.draftEditorOfflineBanner,
+      DraftBanner.remote => l10n.draftEditorRemoteBanner,
       DraftBanner.fellBack => l10n.draftEditorFellBackBanner,
       DraftBanner.blank => l10n.draftEditorBlankBanner,
       DraftBanner.notUnderstood => l10n.describeNotUnderstood,
