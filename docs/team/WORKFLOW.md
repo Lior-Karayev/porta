@@ -29,7 +29,7 @@ Identity statements are a coordination safeguard, not authentication. Agents nev
 | Upstream | Push with `git push -u origin <branch>`. A task branch must never track `origin/main`. |
 | Commits | Small, focused, with a clear message (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). No unrelated changes. No secrets. |
 | PR | Target `main` explicitly (`gh pr create --base main`). Fill in the PR checklist below. Link the Issue (`Closes #12`). |
-| Checks | Format, analysis and tests must pass in CI once CI exists (Sprint 1). |
+| Checks | Format, analysis and tests must pass in CI (see [CI](#ci) in Section 6). |
 | Review | Proportional review (Section 5). Findings and fixes are recorded in the PR and, for critical logic, in `docs/reviews/REVIEW_LOG.md`. |
 | Ready | The agent sets the task status to `READY_FOR_HUMAN_REVIEW`, reports the PR URL, and **stops**. |
 | Merge | Lior reviews and merges the PR himself (`AGENTS.md` §4). Agents never merge. The status becomes `MERGED` only when the merge has actually happened. |
@@ -104,6 +104,30 @@ Test layers (introduced from Sprint 1):
 Results of milestone and sprint test runs are recorded in `docs/testing/TEST_REPORTS.md`. The usability test (Sprint 4) follows `docs/testing/USABILITY_TEST_PLAN.md`.
 
 **Platforms:** all tests run on **Android** (a physical device and the emulator) and on Chrome for Android for the guest page. There is currently no iOS test environment (D-36). A test report must never say a test passed on iOS unless it was actually run on iOS.
+
+### CI
+
+The workflow [`.github/workflows/flutter-ci.yml`](../../.github/workflows/flutter-ci.yml) runs on every PR to `main` and on every push to an `s01/**` branch. It uses free GitHub-hosted runners only (D-38) and has no deployment step.
+
+The check is called **Format, analyze, test**. It runs these steps in order, and stops at the first failure:
+
+1. `flutter pub get`
+2. `dart format --output=none --set-exit-if-changed .`
+3. `flutter analyze`
+4. `flutter test` (skipped with a notice if there is no `test/` directory yet)
+
+If a branch has no `pubspec.yaml` at the repository root (documentation-only work), the job passes with a notice and runs nothing else. A new run on the same PR or branch cancels the older one.
+
+Run the same checks locally from the repository root before you push:
+
+```bash
+flutter pub get
+dart format --output=none --set-exit-if-changed .   # use `dart format .` to fix formatting
+flutter analyze
+flutter test
+```
+
+Making this check required for merging into `main` is a repository setting that only Lior changes (D-33).
 
 The Definition of Done is in `AGENTS.md`, Section 10. Meeting it allows `READY_FOR_HUMAN_REVIEW`; it never authorises a merge.
 

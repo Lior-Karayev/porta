@@ -1,0 +1,65 @@
+# Minimal Flutter CI for Porta (Sprint 1, S1-05).
+# Runs format, analyze and test on every PR to main and on pushes to s01/** branches.
+# Free GitHub-hosted runners only (D-38). No deployment.
+name: Flutter CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['s01/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, analyze, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      # Documentation-only branches have no Flutter app yet. They pass with a notice.
+      - name: Detect Flutter app
+        id: detect
+        run: |
+          if [ -f pubspec.yaml ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Flutter CI skipped::No pubspec.yaml at the repository root, so there is no Flutter app to check on this branch."
+          fi
+
+      - name: Set up Flutter (stable)
+        if: steps.detect.outputs.app == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        if: steps.detect.outputs.app == 'true'
+        run: flutter pub get
+
+      - name: Check formatting
+        if: steps.detect.outputs.app == 'true'
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        if: steps.detect.outputs.app == 'true'
+        run: flutter analyze
+
+      - name: Run tests
+        if: steps.detect.outputs.app == 'true'
+        run: |
+          if [ -d test ]; then
+            flutter test
+          else
+            echo "::notice title=No tests::No test/ directory yet, so flutter test was skipped."
+          fi
