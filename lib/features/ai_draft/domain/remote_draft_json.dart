@@ -13,8 +13,8 @@ import 'permission_draft.dart';
 ///
 /// The expected shape is one JSON object with these optional keys:
 /// `type` (`"ONE_TIME"` or `"RECURRING"`), `guestName`, `gateName`,
-/// `validFrom`, `validUntil` (ISO-8601 date-times), `startDate`, `endDate`
-/// (ISO-8601 dates), `daysOfWeek` (list of 1–7), `startTime`, `endTime`
+/// `validFrom`, `validUntil` (ISO-8601 local date-times **without** `Z` or an
+/// offset), `startDate`, `endDate` (ISO-8601 dates), `daysOfWeek` (list of 1–7), `startTime`, `endTime`
 /// (`"HH:mm"`), `maxOpenings` (integer). An object without any key, or the
 /// key `"understood": false`, means "not understood".
 ///
@@ -139,12 +139,28 @@ DraftResult parseRemoteDraftJson(String body) {
   );
 }
 
-/// Reads an ISO-8601 string as a wall-clock value (a trailing `Z` or offset
-/// is dropped, because drafts hold community wall-clock time).
+/// A time-zone suffix after the time: `Z`, `+02:00`, `-0500`, `+02`.
+final RegExp _zoneSuffix = RegExp(
+  r'(Z|[+-]\d{2}(:?\d{2})?)$',
+  caseSensitive: false,
+);
+
+/// Reads an ISO-8601 string **without a time-zone suffix** as a wall-clock
+/// value in the community time zone (Master PRD §11.4: local date-times).
+///
+/// A value that ends in `Z` or an offset such as `+02:00` is **not** accepted:
+/// `DateTime.tryParse` would convert it to UTC, which silently moves a
+/// permission window by 2-3 hours in Israel, and the sanitiser cannot detect
+/// that. Such a value returns `null`, so the caller clears and flags the
+/// field. A date-only value (`2026-12-14`) is read as midnight.
 DateTime? _dateTime(Object value) {
   if (value is! String) return null;
-  final parsed = DateTime.tryParse(value);
-  if (parsed == null) return null;
+  final text = value.trim();
+  // Only a value with a time part can carry a zone; "2026-12-14" must not
+  // be mistaken for one.
+  if (text.contains('T') && _zoneSuffix.hasMatch(text)) return null;
+  final parsed = DateTime.tryParse(text);
+  if (parsed == null || parsed.isUtc) return null;
   return DateTime(
     parsed.year,
     parsed.month,

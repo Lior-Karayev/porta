@@ -1,6 +1,6 @@
 // ignore_for_file: prefer_initializing_formals
 // The class body below is the contract from BACKEND_ARCHITECTURE.md §3.4,
-// copied verbatim (LIO-19 owns this file; if it lands first, take its copy).
+// copied verbatim. This is the single copy (LIO-19 reviewed it against §3.4).
 import 'ai_draft_service.dart';
 import 'draft.dart';
 import 'draft_result.dart';

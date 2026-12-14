@@ -140,4 +140,47 @@ void main() {
       );
     });
   });
+
+  group('time zones and date-only values', () {
+    DateTime? validFromOf(String value) =>
+        parse({'guestName': 'Dana', 'validFrom': value}).draft!.validFrom;
+
+    bool flaggedOutOfRange(String value) =>
+        parse({'guestName': 'Dana', 'validFrom': value}).draft!.flags.contains(
+          const DraftFlag(DraftField.validFrom, DraftFlagReason.outOfRange),
+        );
+
+    test('no offset: read as written (wall-clock)', () {
+      expect(validFromOf('2026-12-15T10:00:00'), DateTime(2026, 12, 15, 10));
+      expect(validFromOf('2026-12-15T10:00'), DateTime(2026, 12, 15, 10));
+    });
+
+    for (final value in [
+      '2026-12-15T10:00:00Z',
+      '2026-12-15T10:00:00+02:00',
+      '2026-12-15T10:00:00-05:00',
+      '2026-12-15T10:00:00+0200',
+      '2026-12-15T10:00:00.000Z',
+    ]) {
+      test('"$value" is cleared and flagged, never converted to UTC', () {
+        expect(validFromOf(value), isNull);
+        expect(flaggedOutOfRange(value), isTrue);
+      });
+    }
+
+    test('date-only startDate and endDate are read as that day', () {
+      final d = parse({
+        'type': 'RECURRING',
+        'startDate': '2026-12-14',
+        'endDate': '2027-03-31',
+      }).draft!;
+      expect(d.startDate, DateTime(2026, 12, 14));
+      expect(d.endDate, DateTime(2027, 3, 31));
+      expect(d.flags, isEmpty);
+    });
+
+    test('a date-only value is not mistaken for one with an offset', () {
+      expect(validFromOf('2026-12-15'), DateTime(2026, 12, 15));
+    });
+  });
 }
