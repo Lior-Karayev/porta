@@ -10,9 +10,9 @@
 
 **Why this exists.** Sprint 01 must run with **no network backend and no cost** (D-38): the
 backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefore talks to
-**interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, Avishag (B)
-adds `data/supabase/` implementations of the same interfaces, and the only file that changes
-is the composition root, `lib/app/dependencies.dart`. No screen changes.
+**interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, each feature's
+owner (D-39) adds `data/supabase/` implementations of the same interfaces, and the only
+file that changes is the composition root, `lib/app/dependencies.dart`. No screen changes.
 
 > **For LIO-8 (auth), LIO-9 (AI draft, local) and LIO-19 (Gemini):** copy the code in [§3 Contracts](#3-contracts-copy-verbatim)
 > verbatim into the file paths shown above each block. Names, parameters and return types are the

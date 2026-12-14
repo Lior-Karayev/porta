@@ -31,19 +31,19 @@ flutter run                # runs on the local in-memory backend: no keys, no ne
 ## 2. Who owns which folder
 
 Folders follow features, so ownership follows the feature owner in `CONTRIBUTORS.md`.
+Ownership is **by feature** (D-39, on `main` since PR #3).
 
-| Path | Owner today (D-24, on `main`) | Owner if D-39 is merged (PR #3) |
-|---|---|---|
-| `lib/main.dart`, `lib/app/`, `lib/core/`, `lib/shared/widgets/` | Shared. Changes are coordinated by C (integration, cross-component contracts) | C (shared infrastructure, Home and navigation) |
-| `lib/features/home/` | A (screens), coordinated by C | C |
-| `lib/features/auth/` (P-F01) | `presentation/`: A · `data/`: B · `domain/` contract: C. Sprint 01 slice (sign-up, sign-in, session restore, sign-out) built by C under the pending collaboration (D-47) | C |
-| `lib/features/community/` (gates, read-only) | B (data) · `domain/` contract: C. Sprint 01 local version (seed) built by C | C (shared infrastructure, seed) |
-| `lib/features/permissions/` (P-F02) | `presentation/`: A · `data/` and validation: B. The `domain/` contract in architecture §3.5 is only a proposal; C builds no P-F02 code in Sprint 01 | A and B together (split open, Q-18) |
-| `lib/features/ai_draft/` (P-F06) | `presentation/`: A · `data/gemini/` and the later proxy: B · `domain/` contract: C. Sprint 01 built by C's agents under the pending collaboration (D-47): local parser, drafts, Gemini client (LIO-19) | C |
-| `lib/features/<feature>/data/supabase/` | B (backend and data) | The feature's owner |
-| `docs/architecture/` | C (cross-component contracts) | C (shared infrastructure) |
-| `.github/workflows/` | C (CI) | C (shared infrastructure) |
-| `test/` | Same owner as the `lib/` file it tests | Same |
+| Path | Owner |
+|---|---|
+| `lib/main.dart`, `lib/app/`, `lib/core/`, `lib/shared/widgets/` | Lior (C): shared infrastructure, Home and navigation |
+| `lib/features/home/` | Lior (C) |
+| `lib/features/auth/` (P-F01) | Lior (C). Sprint 01: sign-up, sign-in, session restore, sign-out on the local backend (LIO-8) |
+| `lib/features/community/` (gates, read-only) | Lior (C): shared infrastructure and seed data |
+| `lib/features/ai_draft/` (P-F06) | Lior (C). Sprint 01: local parser and drafts (LIO-9), Gemini client (LIO-19) |
+| `lib/features/permissions/` (P-F02) and the folders of P-F03–P-F05 | Daniel (A) and Avishag (B) together; who takes which is open (Q-18). The P-F02 `domain/` contract in architecture §3.5 is only a proposal; Lior builds no P-F02 code |
+| `lib/features/<feature>/data/supabase/` | The feature's owner. The shared Supabase project setup (once D-34 is confirmed) is shared infrastructure (Lior) |
+| `docs/architecture/`, `.github/workflows/` | Lior (C): shared infrastructure, cross-feature contracts, CI |
+| `test/` | Same owner as the `lib/` file it tests |
 
 Changing a file you do not own is fine **when it is coordinated**. Say so in the PR, tag the
 owner, and keep the change small (AGENTS.md §2). Never rewrite or merge someone else's PR.
@@ -90,7 +90,10 @@ ask for the interface change first (§4.3).
 
 ---
 
-## 4. How B plugs in a `data/supabase/` implementation
+## 4. How B (or any feature owner) plugs in a `data/supabase/` implementation
+
+Under D-39, each feature owner writes their feature's backend implementation. For P-F02–P-F05 that
+is Daniel and Avishag. The steps are the same for everyone.
 
 Only after D-34 (Supabase Free) is confirmed (Q-09). Until then, the `local` backend is the only
 one, and nothing provider-specific is added.
