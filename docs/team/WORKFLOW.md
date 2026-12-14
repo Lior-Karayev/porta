@@ -28,11 +28,11 @@ Identity statements are a coordination safeguard, not authentication. Agents nev
 | Branch | One branch per task, created from the latest `main`: `<type>/<issue-number>-<short-name>`, e.g. `feat/12-permission-form`, `fix/30-dst-window`, `docs/41-sprint-2-report`. Documentation checkpoints may use `cp<N>/<name>`. |
 | Upstream | Push with `git push -u origin <branch>`. A task branch must never track `origin/main`. |
 | Commits | Small, focused, with a clear message (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). No unrelated changes. No secrets. |
-| PR | Target `main` explicitly (`gh pr create --base main`). Fill in the PR checklist below. Link the Issue (`Closes #12`). Declare the risk tier (`Risk tier: Low`, `Medium` or `High`, `AGENTS.md` §4.2); if in doubt, pick the higher tier. |
-| Checks | Format, analysis and tests must pass in CI once CI exists (Sprint 1). |
-| Review | Proportional review (Section 5). Findings and fixes are recorded in the PR and, for critical logic, in `docs/reviews/REVIEW_LOG.md`. |
+| PR | Target `main` explicitly (`gh pr create --base main`). Fill in the PR checklist below. Link the Issue (`Closes #12`). Declare the risk score and final tier: score severity × probability (1–3 each), the minimum tier for the type of change, and the higher of the two (`Risk: severity 2 × probability 2 = 4 → Medium; type of change: … → minimum Medium; final tier: Medium`, `AGENTS.md` §4.2). If in doubt, pick the higher tier. |
+| Checks | Once CI is required on `main`, CI results for the head SHA are the checks, and local checks stay recommended. **Until then, every PR with code documents its local checks** in the description or a PR comment: exact commands (`dart format`, `flutter analyze`, `flutter test`, plus anything specific to the change), their output or result summary, and the head SHA. A check that was not run is `not run` with the reason, and never counts as passed (`AGENTS.md` §4.3). |
+| Review | Proportional review (Section 5). Findings and fixes are recorded in the PR and, for critical logic, in `docs/reviews/REVIEW_LOG.md`. **Every review and check must be valid for the PR's latest commit:** each agent review records the head SHA it reviewed (`Reviewed-SHA:`), and any later push, a merge-base update included, needs a fresh review and fresh checks (`AGENTS.md` §4.3). |
 | Ready | The agent sets the task status to `READY_FOR_HUMAN_REVIEW`, reports the PR URL, and **stops**. It does not merge. |
-| Merge | By risk tier (`AGENTS.md` §4, D-42). **High** risk, and **every PR authored by an external human contributor whatever its tier:** Lior reviews and merges it himself. **Low and Medium:** the designated merge agent (see `AGENTS.md` §4) may merge after the preconditions in `AGENTS.md` §4.3, or Lior merges. No other agent and no contributor's AI tool may merge. The status becomes `MERGED` only when the merge has actually happened. |
+| Merge | By risk tier (`AGENTS.md` §4, D-42). **High** risk, and **every PR authored by an external human contributor whatever its tier:** Lior reviews and merges it himself. **Low and Medium:** the designated merge agent (see `AGENTS.md` §4) may merge after the preconditions in `AGENTS.md` §4.3, and **verifies the head SHA before merging**; or Lior merges. If there are not enough independent reviewers left for the tier (for example the author is a required reviewer), the PR goes to Lior. No other agent and no contributor's AI tool may merge. The status becomes `MERGED` only when the merge has actually happened. |
 
 **Merge rules in short** (the binding text is `AGENTS.md` §4.1; these points say the same):
 
@@ -50,12 +50,13 @@ Lior can move any PR to Lior-only with the `needs-lior` label or his own PR comm
 **PR checklist** (copy into each PR description):
 
 - [ ] Linked Issue and feature (`P-F0x`)
-- [ ] Risk tier declared (`AGENTS.md` §4.2)
+- [ ] Risk score and final tier declared: severity × probability = score, minimum tier by type of change, final = the higher (`AGENTS.md` §4.2)
+- [ ] Current head SHA (full 40 characters): `<sha>`
 - [ ] Within the contributor's component, or coordination is recorded
 - [ ] Feature PRD acceptance criteria covered by this PR are listed
-- [ ] `dart format` / `flutter analyze` / tests pass (or N/A for docs)
+- [ ] Local checks documented (until CI is required on `main`): exact commands, result or output summary and head SHA for `dart format`, `flutter analyze`, `flutter test` and anything specific to the change. A check not run is written `not run` with the reason. N/A for docs-only PRs, which list their consistency check instead
 - [ ] Documentation updated (work log, Code Concepts Index if relevant, decisions)
-- [ ] Review done at the required level (Section 5)
+- [ ] Review done at the required level (Section 5), each review naming the head SHA it reviewed. A push after a review means a fresh review
 - [ ] Implementing agent and reviewing agent named (delegated work)
 
 ## 4. Instruction discovery per tool
@@ -104,8 +105,8 @@ Review effort is proportional (`AGENTS.md`, Section 9).
 | QA Lead | Functional and requirements verification: Feature PRD acceptance criteria, tests, scope | Low (QA Lead **or** CTO), Medium (always) |
 | CTO | Technical and architectural review: design, API contracts, security and cost impact, and **confirmation of the risk tier** | Low (QA Lead **or** CTO), Medium (always); confirms the tier on every PR the designated merge agent may merge |
 
-- There is **no dedicated Code Reviewer agent**. The author of a PR never reviews it.
-- Agent reviews are PR comments, not GitHub "Approve" reviews (all of Lior's agents act as `Lior-Karayev`). Format: first line `Agent: <role> (<platform>, <contributor>)`, last line `Verdict: APPROVE` or `Verdict: CHANGES_REQUESTED`, plus the reviewed commit and, for the CTO, `Tier: …` (`AGENTS.md` §4.4).
+- There is **no dedicated Code Reviewer agent**. The author of a PR never reviews it. **Substitution when a required reviewer is the author** (`AGENTS.md` §4.3): for Low, the other of QA Lead and CTO reviews; for Medium, the other of the two takes the vacated perspective and the designated merge agent supplies the second, functional review (never the technical one, and never on its own PR); the QA Lead confirms the tier if the CTO is the author. If there are not enough independent reviewers left for the tier, **the PR goes to Lior**, and the designated merge agent may not merge it.
+- Agent reviews are PR comments, not GitHub "Approve" reviews (all of Lior's agents act as `Lior-Karayev`). Format: first line `Agent: <role> (<platform>, <contributor>)`, then, as the last two lines, `Reviewed-SHA: <full head SHA>` and `Verdict: APPROVE` or `Verdict: CHANGES_REQUESTED`; the CTO also states `Tier: …` (`AGENTS.md` §4.4). A review whose `Reviewed-SHA` is not the PR's current head SHA does not count.
 - Agent PRs and agent comments are always labelled with that `Agent: …` first line.
 - An automated GitHub review bot is **deferred**. Its absence never blocks delivery.
 

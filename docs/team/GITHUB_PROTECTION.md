@@ -33,6 +33,15 @@ D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, sta
 | 7 | No bypass: no agent may skip mandatory reviews, checks or risk classification, including the CEO, and including classifying a PR into a lower tier than it deserves. | Checks: **GitHub** once CI exists (ruleset 1 has no bypass). Reviews and tiers: **policy**; agent reviews are PR comments, not GitHub reviews (`AGENTS.md` §4.4). |
 | 8 | Stay contributor-neutral: the Lior Co. / Paperclip wording appears only in `AGENTS.md` §4, D-42 and this file. | Review of every governance PR (High risk, Lior merges). |
 
+**Review, check and risk rules (`AGENTS.md` §4.2–§4.4):** how each is enforced.
+
+| Rule | Enforced by |
+|---|---|
+| Final risk tier = the higher of the risk-matrix tier (severity × probability) and the minimum tier for the type of change; significant architectural changes and breaking changes to shared interfaces are High. | **Policy only.** GitHub does not see tiers. The CTO confirms the tier in a review comment. |
+| Until CI is required on `main`, every PR with code documents its local checks; a check not run is `not run` and never counts as passed. | **Policy only** until CI exists. Once CI is required, **GitHub** enforces the CI checks (ruleset 1, "Require status checks to pass") and local checks stay recommended. |
+| A required reviewer who is the PR's author cannot review it; substitutes are defined, and when too few independent reviewers remain the PR goes to Lior. | **Policy and Paperclip.** GitHub cannot tell the agents apart, and agent reviews are comments. |
+| Every required review and check is valid for the PR's latest commit (head SHA); any later push, a merge-base update included, needs fresh reviews and checks; the CEO verifies the SHA before merging. | **Human approvals: GitHub**, through ruleset 2's "Dismiss stale pull request approvals when new commits are pushed" and "Require approval of the most recent reviewable push". **Agent review comments and local checks: policy**, through the `Reviewed-SHA:` line (`AGENTS.md` §4.4) and the CEO's SHA verification. **CI checks:** GitHub reports status checks per commit, so a check is valid only for the commit it ran on. |
+
 **Do not read more into this than it says:** no protection in this file is active until Lior has applied it and the checks in Section 5 have passed. Record the verification date in Section 1 through a PR.
 
 ## 3. Recommended configuration (Lior applies it; agents never change settings)
@@ -177,8 +186,8 @@ Practical checks:
 ## 6. Limitations
 
 1. **GitHub cannot tell identities apart.** Every Lior Co. Paperclip agent acts as `Lior-Karayev`, so to GitHub each one is the admin bypass actor. The rules that only the designated CEO merges, that the CEO cannot delegate, and that the CEO merges only Low and Medium PRs are **enforced in Paperclip and in policy, not in GitHub**. Later fix (open question **Q-18**): turn the merge tool Off in Paperclip for every agent except the CEO, and give the CEO its own GitHub App identity as the only Integration bypass actor, with other agents on a credential without bypass.
-2. **Risk tiers are not enforced by GitHub.** Technically, the account can merge a High-risk PR. Policy forbids it.
-3. **No CI requirement until LIO-4 lands.** Before Step 6, ruleset 1 does not require green checks.
+2. **Risk tiers, the risk matrix and the head-SHA rule for agent reviews are not enforced by GitHub.** Technically, the account can merge a High-risk PR, or a PR whose agent reviews are stale. Policy forbids it, and the CEO's SHA check before merging is the control. The two ruleset-2 settings above cover human approvals only: they cannot see an agent review comment.
+3. **No CI requirement until LIO-4 lands.** Before Step 6, ruleset 1 does not require green checks, so `AGENTS.md` §4.3 requires documented local checks in the PR instead (a check not run never counts as passed). Once Step 6 is done, CI results for the head SHA take over.
 4. **Ruleset 1 has no bypass, and that cuts both ways.** If CI breaks, Lior has to edit or disable the ruleset temporarily. Only an admin can, and ruleset changes are logged.
 5. **Repository visibility matters.** If the repository becomes private on GitHub Free, rulesets are no longer available. That would need Pro, Team or Enterprise, which the $0 budget (D-38) does not allow.
 6. **Not quoted verbatim in the docs, so smoke-test after enabling:**

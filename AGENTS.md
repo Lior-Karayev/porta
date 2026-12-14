@@ -100,7 +100,7 @@ When creating a branch, make sure it does **not** track `origin/main` (push with
 7. **No bypass:** no agent may skip mandatory reviews, checks or risk classification. That includes the CEO, and it includes classifying a PR into a lower tier than it deserves.
 8. **Stay contributor-neutral:** apart from this one clearly scoped authorisation, the shared repository's instructions stay independent of any contractor and neutral towards contributors. The Lior Co. / Paperclip wording appears only here, in D-42 and in `docs/team/GITHUB_PROTECTION.md`. Elsewhere the repository says "the designated merge agent (see `AGENTS.md` §4)".
 
-**High-risk PRs** are reviewed and merged by Lior himself, one specific PR at a time. An authorisation for one PR never carries over to another PR. If any agent other than the designated merge agent is asked to merge, it replies that it may not merge under `AGENTS.md` §4, and it stops. Lior may review PRs together with ChatGPT; ChatGPT's recommendation is advice, not an authorisation. Agent reviews, passing checks and completed tasks never authorise a merge by anyone else.
+**High-risk PRs** are reviewed and merged by Lior himself, one specific PR at a time. An authorisation for one PR never carries over to another PR. If any agent other than the designated merge agent is asked to merge, it replies that it may not merge under `AGENTS.md` §4, and it stops. Lior may review PRs together with ChatGPT; ChatGPT's recommendation is advice, not an authorisation. Agent reviews, passing checks and completed tasks never authorise a merge by anyone else. Reviews that Lior relies on for a High PR should also name the head SHA they reviewed (Section 4.4), and he decides on the latest commit.
 
 **Lior's override.** Lior can move any PR to "Lior-only" at any time, with the `needs-lior` label or a PR comment from his account that says so in his own words. Such a PR is then treated as High risk. The `do-not-merge` label blocks every merge until Lior removes it.
 
@@ -108,50 +108,114 @@ When creating a branch, make sure it does **not** track `origin/main` (push with
 
 ### 4.2 Risk tiers
 
-Every PR declares one tier in its description. **If in doubt, pick the higher tier.** A PR that matches several tiers takes the highest one.
+Every PR declares **one final tier** and shows how it got there. **If in doubt, pick the higher tier.**
 
-| Tier | What it covers | Who merges |
+**The final tier is the higher of two results:**
+
+- **(a) the tier computed by the risk matrix** (below), and
+- **(b) the minimum tier for the type of change** (the table below).
+
+Neither result may be lowered by the other. A PR that matches several types of change takes the highest minimum.
+
+#### Risk matrix: severity × probability
+
+Score both on a 1–3 scale, then multiply: **score = severity × probability**.
+
+| Value | Severity: how bad is it if this change is wrong? | Probability: how likely is it to be wrong? |
+|---|---|---|
+| **1** | **Minor.** Cosmetic or wording only. No behaviour change, nothing of value lost, trivial to fix. | **Unlikely.** Small, well understood, covered by tests or a clear check, in code the author knows well. |
+| **2** | **Significant.** One feature behaves wrongly or breaks. Users or teammates are blocked for a while. No data loss, no security, privacy or cost impact. A revert PR undoes it. | **Possible.** Several files or states involved, tests only partly cover it, or some part is new to the author. |
+| **3** | **Severe.** Security or privacy problem, lost or corrupted data, a cost, broken work of another contributor, or damage that is hard to undo. | **Likely.** Large or new design, behaviour that cannot be checked locally, unclear requirements, or this area broke before. |
+
+| Score | Computed tier |
+|---|---|
+| 1–2 | **Low** |
+| 3–4 | **Medium** |
+| 6–9 | **High** |
+
+(The only possible products are 1, 2, 3, 4, 6 and 9.)
+
+**Worked examples.**
+
+1. *Fix a typo in a feature guide.* Severity 1 × probability 1 = **1**, so the matrix says Low. Type of change: documentation outside the governance files, minimum Low. **Final tier: Low.**
+2. *Change how a validation rule is applied in the invitation-token check.* The author is confident and adds tests: severity 3 × probability 1 = **3**, so the matrix says Medium. But the type of change is critical logic, minimum High. **Final tier: High**, because the higher result wins. A low probability never lowers a minimum tier.
+
+The **PR description must show** the severity, the probability, the computed score and tier, the minimum tier by type of change, and the final tier, for example:
+
+`Risk: severity 3 × probability 2 = 6 → matrix High; type of change: governance file → minimum High; final tier: High.`
+
+#### Minimum tier by type of change
+
+| Minimum tier | Type of change | Who merges |
 |---|---|---|
 | **Low** | Documentation outside the governance files; tests only; formatting, comments and DartDoc; UI copy or styling inside the scope assigned to Lior in `docs/team/CONTRIBUTORS.md`. No new dependencies. | Designated merge agent (Section 4.3) or Lior |
 | **Medium** | Ordinary application logic inside the scope assigned to Lior in `docs/team/CONTRIBUTORS.md` (for Sprint 01: shared infrastructure, Home and navigation, the P-F06 local draft engine and UI, non-security P-F01 UI); adding a free pub.dev dependency (D-38); CI changes that do not touch permissions, secrets or `pull_request_target` triggers. | Designated merge agent (Section 4.3) or Lior |
-| **High** | Governance and policy files (`AGENTS.md`, `CLAUDE.md`, `docs/team/*`, `.github/CODEOWNERS`, decision status changes in `docs/decisions/DECISION_LOG.md`, Master PRD scope); critical logic (Section 9: authentication, authorisation, invitation tokens, database rules and permissions, counters, concurrency, sensitive data); backend or AI provider selection; anything that could create a cost (D-38); secrets, credentials and CI permissions; deleting files or history; academic submission artefacts; changes to P-F02–P-F05 or to any other contributor's assigned scope; **every PR authored by an external human contributor**. | **Lior only** |
+| **High** | Governance and policy files (`AGENTS.md`, `CLAUDE.md`, `docs/team/*`, `.github/CODEOWNERS`, decision status changes in `docs/decisions/DECISION_LOG.md`, Master PRD scope); critical logic (Section 9: authentication, authorisation, invitation tokens, database rules and permissions, counters, concurrency, sensitive data); **significant architectural changes**; **breaking changes to shared interfaces** (see below); backend or AI provider selection; anything that could create a cost (D-38); secrets, credentials and CI permissions; deleting files or history; academic submission artefacts; changes to P-F02–P-F05 or to any other contributor's assigned scope; **every PR authored by an external human contributor**. | **Lior only** |
+
+**Shared interfaces** are: domain contracts (entities, enums, repository and service interfaces) used by more than one feature or contributor; the composition root (where dependencies are wired together); routing (route names, paths and arguments); and the `data/` provider contracts (the abstract interfaces that backend or AI providers implement). A **breaking change** is one that forces any other code to change in order to compile, behave or pass its tests: removing or renaming a member, changing a signature, a type or a return value, or changing documented behaviour. A purely additive change that breaks nobody stays under the normal rules. If you cannot tell whether a change is breaking, it is.
 
 ### 4.3 Preconditions for a merge by the designated merge agent
 
-The designated merge agent merges a Low or Medium PR only when **all** of these hold:
+The designated merge agent (the CEO) merges a Low or Medium PR only when **all** of these hold:
 
-1. **Tier declared and confirmed.** The author declared the tier in the PR description, and the CTO's review confirms it. If the CTO is the PR's author, the QA Lead confirms the tier.
-2. **Checks green.** The required CI checks (format, analysis, tests) pass once CI exists (LIO-4). A documentation-only PR needs a recorded consistency check instead.
-3. **Independent reviews, never by the PR's author.** Low: one review, by the QA Lead or the CTO. Medium: two reviews, the QA Lead (functional and requirements) **and** the CTO (technical and architectural). Section 9 still applies on top: critical logic is High anyway.
-4. **Nothing open.** No unresolved blocking finding, no `CHANGES_REQUESTED` verdict without a later `APPROVE` verdict from the same reviewer on the current head commit, the branch is up to date with `main`, and there is no `needs-lior` or `do-not-merge` label.
-5. **Proper merge path.** Merge only through the GitHub PR merge (web or API). No direct push, no force push, no auto-merge.
-6. **Recorded.** The merge is recorded in Paperclip at once (PR, tier, reviewers, checks, merge SHA) and in `docs/reviews/REVIEW_LOG.md` through the next documentation PR, at least once per sprint.
+1. **Tier declared and confirmed.** The author declared the risk score and final tier in the PR description (Section 4.2), and the CTO's review confirms it. If the CTO is the PR's author, the QA Lead confirms the tier (rule 4 of "Independent reviewers" below).
+2. **Checks green and documented** (see "Checks" below).
+3. **Independent reviews, never by the PR's author.** Low: one review, by the QA Lead or the CTO. Medium: two reviews, the QA Lead (functional and requirements) **and** the CTO (technical and architectural). Section 9 still applies on top: critical logic is High anyway. Substitutions follow "Independent reviewers" below.
+4. **Everything valid for the latest commit.** Every review and every check required here is tied to the PR's **current head SHA** (see "Latest commit" below).
+5. **Nothing open.** No unresolved blocking finding, no `CHANGES_REQUESTED` verdict without a later `APPROVE` verdict from the same reviewer on the current head SHA, the branch is up to date with `main`, and there is no `needs-lior` or `do-not-merge` label.
+6. **Proper merge path.** Merge only through the GitHub PR merge (web or API). No direct push, no force push, no auto-merge.
+7. **Recorded.** The merge is recorded in Paperclip at once (PR, tier and risk score, reviewers with their Reviewed-SHA, checks, merge SHA) and in `docs/reviews/REVIEW_LOG.md` through the next documentation PR, at least once per sprint.
 
 If any precondition is not met, the designated merge agent does not merge. It reports what is missing, or hands the PR to Lior.
+
+**Checks.**
+
+- **Once CI is required on `main`** (CI exists, LIO-4, and the ruleset requires it), the CI results for the head SHA are the checks. Local checks stay recommended.
+- **Until then, every PR that contains code must carry documented local checks** in the PR description or a PR comment: the exact commands and their actual output or a result summary. The minimum set is `dart format --output=none --set-exit-if-changed .`, `flutter analyze` and `flutter test`, plus anything specific to the change (for example a build, a generator, or a targeted test file). Each entry gives the command, the result (`passed`, `failed`, `not run`), the output or a short summary of it, and the head SHA it was run on.
+- **A check that was not run never counts as passed.** Write `not run` and the reason. A `not run` check required by this section blocks the merge by the designated merge agent, and the PR goes to Lior.
+- A documentation-only PR has no code, so it needs a recorded consistency check (the `grep` checks listed in its description) instead of the three Flutter commands.
+
+**Independent reviewers.** A PR's author can never review it, in any role. The author's role is therefore removed from the reviewer pool. Substitution order:
+
+1. **Low** needs one independent review: the QA Lead or the CTO, whichever is not the author. If the author is neither, either one.
+2. **Medium** needs two independent reviewers, one functional and requirements review and one technical and architectural review. If the QA Lead or the CTO is the author, the other one takes over the vacated perspective and **the designated merge agent (the CEO) supplies the second, functional-and-requirements review**. The CEO never takes the technical review.
+3. **The CEO never reviews a PR it authored**, and its own PR gets the QA Lead and CTO reviews like any other PR.
+4. **Tier confirmation.** The CTO confirms the tier. If the CTO is the author, the QA Lead confirms it. If the QA Lead is the author, the CTO confirms it, as usual.
+5. **Not enough independent reviewers left for the tier?** Then the designated merge agent may **not** merge, and **the PR goes to Lior**. The PR description names which review is missing. Nobody lowers the tier, relaxes the review, or lets one person review twice to fill the gap.
+
+**Latest commit (head SHA).** Every review and check required for a merge must be valid for the **latest commit of the PR**, its head SHA.
+
+- Any push after an approval or a check makes it stale: code, documentation, configuration, a rebase, or merging `main` into the branch. **Updates that only bring in the merge base count too.**
+- After such a push, the PR needs a **fresh review** from each required reviewer and **fresh checks**. An earlier `APPROVE` does not carry over, and an agent may not edit or re-label an old review to cover a new SHA.
+- Each agent review records the full 40-character head SHA it reviewed in its `Reviewed-SHA:` line (Section 4.4). Local-check entries record the SHA they were run on.
+- **Before merging, the designated merge agent verifies the SHA:** it reads the PR's current head SHA (for example `gh pr view <number> --json headRefOid`) and confirms that every required review's `Reviewed-SHA` and every required check match it exactly. One mismatch means no merge.
+- For human approvals on GitHub, the settings "Dismiss stale pull request approvals when new commits are pushed" and "Require approval of the most recent reviewable push" enforce the same rule (`docs/team/GITHUB_PROTECTION.md`). They cannot see agent review comments, so for those the policy above is the only control.
 
 ### 4.4 How agents review a PR
 
 All of Lior's agents act through the single GitHub account `Lior-Karayev`. GitHub does not let a PR's author approve their own PR, and it cannot tell these agents apart, so **an agent review is never a GitHub "Approve" review**. An agent review is a PR comment that:
 
 - starts with `Agent: <role> (<platform>, <contributor>)`, for Lior's agents `Agent: <role> (Paperclip, Lior Co.)`
-- ends with exactly one verdict line: `Verdict: APPROVE` or `Verdict: CHANGES_REQUESTED`
-- names the commit it reviewed, and, for the CTO, the confirmed tier (`Tier: Low | Medium | High`)
+- for the CTO (or the QA Lead, when the CTO is the author), states the confirmed tier (`Tier: Low | Medium | High`)
+- ends with two lines, in this order: `Reviewed-SHA: <full 40-character head SHA of the PR that was reviewed>` and then exactly one verdict line, `Verdict: APPROVE` or `Verdict: CHANGES_REQUESTED`
+
+A review without a `Reviewed-SHA:` line, or with a SHA that is not the PR's current head SHA, does not count towards a merge.
 
 Every PR description and PR comment written by an agent starts with the same `Agent: …` line, so humans can always tell agent work from human work.
 
 ### 4.5 Finishing a task
 
 1. Commit the work to the task branch and push it.
-2. Open a PR targeting `main` (set the base explicitly: `--base main`) and declare its risk tier (Section 4.2).
-3. Run the relevant automated checks.
+2. Open a PR targeting `main` (set the base explicitly: `--base main`) and declare its risk score and final tier (Section 4.2).
+3. Run the relevant checks. Until CI is required on `main`, document the exact commands and their real results in the PR (Section 4.3, "Checks"); a check you did not run is `not run`, with the reason.
 4. Do the required focused review (Section 9) and resolve blocking findings.
 5. Update the documentation (Section 8).
-6. Mark the PR ready for review, report the PR URL and the findings.
+6. Mark the PR ready for review, report the PR URL, the head SHA and the findings. Any later push makes earlier reviews and checks stale (Section 4.3, "Latest commit").
 7. **Stop. Do not merge.** Only the designated merge agent may continue, under Section 4.3, and only for Low and Medium PRs.
 
 Task status values: `IN_PROGRESS` → `READY_FOR_HUMAN_REVIEW` → `MERGED`. A task becomes `MERGED` only after the merge has actually happened (check the PR state on GitHub).
 
-Repository protection settings and their verified status are in [`docs/team/GITHUB_PROTECTION.md`](docs/team/GITHUB_PROTECTION.md). Never claim a protection is active unless it has been verified. GitHub cannot enforce rules 2, 5 and 6 of Section 4.1 or the risk tiers; they are enforced by policy and by Lior Co.'s Paperclip configuration.
+Repository protection settings and their verified status are in [`docs/team/GITHUB_PROTECTION.md`](docs/team/GITHUB_PROTECTION.md). Never claim a protection is active unless it has been verified. GitHub cannot enforce rules 2, 5 and 6 of Section 4.1, the risk tiers, the risk matrix, or the validity of agent reviews for the head SHA; they are enforced by policy and by Lior Co.'s Paperclip configuration.
 
 ---
 
