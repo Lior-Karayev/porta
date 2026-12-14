@@ -54,8 +54,15 @@ class FakeBackendAuthRepository implements AuthRepository {
   /// How many times [signUp] was called.
   int signUpCalls = 0;
 
-  Future<void> _networkDelay() =>
-      Future<void>.delayed(const Duration(milliseconds: 10));
+  /// Simulated network time of each call, or null for none. A test body
+  /// must not `await` a call while this is set (fake time does not move
+  /// until the widget tester pumps); taps in the UI are fine.
+  Duration? latency = const Duration(milliseconds: 10);
+
+  Future<void> _networkDelay() async {
+    final wait = latency;
+    if (wait != null) await Future<void>.delayed(wait);
+  }
 
   void _set(AuthSession? session) {
     _current = session;
