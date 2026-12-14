@@ -77,3 +77,11 @@ None have been created yet. Issues are created at the start of Sprint 1 (`docs/s
 |---|---|---|---|---|
 | 2026-11-26 | Roles A, B and C assigned to Daniel Benfusi, Avishag Yonatan and Lior Karayev | Team confirmation of the provisional allocation | Lior (for the team) | D-24 |
 | 2026-11-26 | GitHub accounts recorded: `XVortXx` (Daniel), `avishagyonatan-design` (Avishag), `Lior-Karayev` (Lior) | Confirmed by the project coordinator | Lior Karayev | D-24 (Q-01 resolved) |
+
+## Pending collaboration agreements
+
+These are proposed and **not yet approved**. They become approved only when the affected contributors agree and the agreement is recorded in "Approved responsibility changes" above.
+
+| Date proposed | Collaboration | Components affected | Status | Decision ID |
+|---|---|---|---|---|
+| 2026-12-14 | Sprint 01: C (Lior, with his agents) delivers the shared Flutter infrastructure, the P-F01 auth MVP, the P-F06 AI MVP and the minimal P-F02 create/list slice on the local backend. A and B keep ownership of their components. They may review, replace or extend this code, and the real backend implementations (`data/supabase/`) stay with B. Folder-level details: `docs/team/INTEGRATION_GUIDE.md` §2. | A (Flutter screens), B (data and backend) | **Pending A/B agreement** (Daniel, Avishag). If D-39 is merged first, only the P-F02 slice still needs this agreement. | D-47 (Proposed) |
