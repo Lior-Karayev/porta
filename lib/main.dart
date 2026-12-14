@@ -1,12 +1,28 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/dependencies.dart';
+import 'core/config/build_flavor.dart';
 
 /// Starts Porta.
 ///
-/// The composition root ([AppDependencies.create]) builds every long-lived
-/// object from the build-time configuration, then [PortaApp] shows the UI.
-void main() {
-  runApp(PortaApp(dependencies: AppDependencies.create()));
+/// 1. Decides the [BuildFlavor] from the build mode and the explicit demo
+///    flag (`--dart-define=PORTA_DEMO=true`). This is the only place that
+///    reads `PORTA_DEMO`.
+/// 2. The composition root ([AppDependencies.create]) builds every
+///    long-lived object. In a production build it refuses to start (the
+///    demo-only backend must not run there, AC-14.17).
+/// 3. The saved session is restored **before** the first route is shown, so
+///    a signed-in user lands on Home without a flash of the sign-in screen.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final flavor = BuildFlavor.resolve(
+    isReleaseBuild: kReleaseMode,
+    demoFlag: const bool.fromEnvironment('PORTA_DEMO'),
+  );
+  final dependencies = await AppDependencies.create(flavor: flavor);
+  await dependencies.session.restore();
+  runApp(PortaApp(dependencies: dependencies));
 }

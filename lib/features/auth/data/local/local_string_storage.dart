@@ -80,3 +80,11 @@ class SecureStringStorage implements LocalStringStorage {
   @override
   Future<void> remove(String key) => storage.delete(key: key);
 }
+
+/// Opens the app's `shared_preferences` as a [LocalStringStorage].
+Future<LocalStringStorage> openSharedPreferencesStorage() async =>
+    SharedPreferencesStringStorage(await SharedPreferences.getInstance());
+
+/// Creates the platform secure storage as a [LocalStringStorage].
+LocalStringStorage createSecureStorage() =>
+    const SecureStringStorage(FlutterSecureStorage());

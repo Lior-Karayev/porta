@@ -16,10 +16,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInTitle => 'Sign in';
 
   @override
-  String get signInPlaceholderBody =>
-      'Sign in, sign up and joining a community are coming soon.';
-
-  @override
   String get signInDebugBypass => 'Continue without signing in (debug only)';
 
   @override
@@ -70,4 +66,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'Something went wrong. Please try again.';
+
+  @override
+  String get signInSubtitle => 'Sign in to manage guest access.';
+
+  @override
+  String get signInButton => 'Sign in';
+
+  @override
+  String get signUpTitle => 'Create account';
+
+  @override
+  String get signUpButton => 'Create account';
+
+  @override
+  String get goToSignUp => 'New here? Create an account';
+
+  @override
+  String get goToSignIn => 'Already have an account? Sign in';
+
+  @override
+  String get fullNameLabel => 'Full name';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get passwordHelper => 'At least 8 characters';
+
+  @override
+  String get authBusy => 'Please wait…';
+
+  @override
+  String get errorFieldRequired => 'This field is required.';
+
+  @override
+  String get errorEmailInvalid => 'Enter a valid email address.';
+
+  @override
+  String get errorPasswordTooShort => 'Use at least 8 characters.';
+
+  @override
+  String get errorNameInvalid => 'Enter your full name (up to 80 characters).';
+
+  @override
+  String get errorInvalidCredentials => 'Email or password is incorrect.';
+
+  @override
+  String get errorEmailAlreadyUsed =>
+      'This email already has an account. Sign in instead.';
+
+  @override
+  String get errorAuthUnavailable =>
+      'Sign-in is not available right now. Please try again.';
+
+  @override
+  String get demoModeLabel => 'Demo Mode';
+
+  @override
+  String get demoModeSemantics =>
+      'Demo Mode. This is a demonstration build. Accounts are stored only on this device and are not secure.';
+
+  @override
+  String get demoCredentialsHint =>
+      'Demo accounts: resident@porta.local or admin@porta.local, password porta-demo';
+
+  @override
+  String get adminTitle => 'Community admin';
+
+  @override
+  String settingsSignedInAs(String name) {
+    return 'Signed in as $name';
+  }
 }
