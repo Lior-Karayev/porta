@@ -716,7 +716,7 @@ List<PermissionFieldError> validatePermissionDraft(
 import '../../../core/errors/app_failure.dart';
 import 'permission_validation.dart';
 
-/// An expected failure from [PermissionRepository] (in
+/// An expected failure from `PermissionRepository` (in
 /// `permission_repository.dart`).
 sealed class PermissionFailure extends AppFailure {
   /// Creates a permission failure with a stable [code].
@@ -761,7 +761,7 @@ import 'permission.dart';
 abstract interface class PermissionRepository {
   /// The active gates of the signed-in resident's community, sorted by name.
   ///
-  /// Used by the S-03 form and as `activeGateNames` for [AiDraftService].
+  /// Used by the S-03 form and as `activeGateNames` for `AiDraftService`.
   /// Throws `PermissionNotAllowedFailure` or `PermissionUnavailableFailure`.
   Future<List<Gate>> listActiveGates();
 
@@ -952,7 +952,7 @@ class AiPermissionDraft {
 // lib/features/ai_draft/domain/ai_draft_result.dart
 import 'ai_permission_draft.dart';
 
-/// The outcome of [AiDraftService.createDraft] (in `ai_draft_service.dart`).
+/// The outcome of `AiDraftService.createDraft` (in `ai_draft_service.dart`).
 enum AiDraftStatus {
   /// A draft was produced (some fields may be flagged).
   ok,
