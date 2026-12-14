@@ -1,4 +1,4 @@
-# Work Log — Contributor B (Backend and Data)
+# Work Log — Contributor B (Avishag Yonatan)
 
 Name: **Avishag Yonatan** (confirmed, D-24). GitHub: `avishagyonatan-design` (confirmed, D-24).
 
