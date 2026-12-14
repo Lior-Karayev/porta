@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
+import '../core/config/build_flavor.dart';
+import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
 import '../features/ai_draft/data/local/local_draft_repository.dart';
 import '../features/ai_draft/data/local/local_rule_based_draft_service.dart';
@@ -9,7 +13,15 @@ import '../features/ai_draft/domain/draft_context.dart';
 import '../features/ai_draft/domain/draft_repository.dart';
 import '../features/ai_draft/domain/draft_sanitizer.dart';
 import '../features/ai_draft/domain/fallback_draft_service.dart';
+import '../features/auth/data/local/local_auth_repository.dart';
+import '../features/auth/data/local/local_session_store.dart';
+import '../features/auth/data/local/local_string_storage.dart';
+import '../features/auth/data/local/local_user_store.dart';
+import '../features/auth/domain/app_user.dart';
+import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/local/local_gate_repository.dart';
+import '../features/community/domain/gate_repository.dart';
 
 /// The composition root: the one place that creates the app's long-lived
 /// objects and decides which implementation of each dependency is used.
@@ -17,7 +29,8 @@ import '../features/auth/presentation/session_controller.dart';
 /// Screens never create repositories or controllers themselves. They read
 /// them from the widget tree (`context.read<T>()`), where `PortaApp`
 /// registers them with `provider`. Tests build their own [AppDependencies]
-/// with fakes, so every screen can be tested without a backend.
+/// with fakes, so every screen can be tested without a backend. Replacing
+/// the authentication backend means changing only this file (AC-14.20).
 ///
 /// To add a feature: create its repositories and controllers here, add a
 /// field for each, and register them in `PortaApp`.
@@ -25,24 +38,67 @@ class AppDependencies {
   /// Creates the dependencies from explicit parts (used by tests).
   AppDependencies({
     required this.config,
+    required this.authRepository,
+    required this.gateRepository,
     required this.session,
     required this.clock,
     required this.aiDraftService,
     required this.draftRepository,
     required this.draftContext,
+    this.isDemoMode = false,
+    this.debugCredentials,
+    this.onDispose,
   });
 
-  /// Creates the dependencies for a real app run, based on [config].
-  static Future<AppDependencies> create({AppConfig? config}) async {
-    final appConfig = config ?? AppConfig.fromEnvironment();
+  /// Creates the dependencies for a real app run.
+  ///
+  /// Throws [UnsupportedError] in a production build: the demo-only local
+  /// backend must never run there, and no real backend exists yet (AC-14.17).
+  ///
+  /// [userStorage] and [sessionStorage] default to `shared_preferences` and
+  /// the platform's secure storage; tests pass in-memory storage.
+  static Future<AppDependencies> create({
+    required BuildFlavor flavor,
+    AppConfig? config,
+    LocalStringStorage? userStorage,
+    LocalStringStorage? sessionStorage,
+    SharedPreferences? draftStorage,
+    Clock clock = const SystemClock(),
+    LocalSeed seed = LocalSeed.demo,
+  }) async {
+    final appConfig = config ?? AppConfig.fromEnvironment(flavor);
     switch (appConfig.backendKind) {
       case BackendKind.local:
-        const clock = SystemClock();
+        if (!flavor.allowsLocalBackend) {
+          throw UnsupportedError(
+            'Production build without a backend: refusing to start (AC-14.17).',
+          );
+        }
+        final resident = seed.users.firstWhere(
+          (user) => user.role == UserRole.resident,
+        );
+        final auth = LocalAuthRepository(
+          seed: seed,
+          clock: clock,
+          users: LocalUserStore(
+            userStorage ?? await openSharedPreferencesStorage(),
+          ),
+          session: LocalSessionStore(sessionStorage ?? createSecureStorage()),
+        );
+        if (appConfig.debugStartSignedIn && flavor.allowsDebugSignInBypass) {
+          await auth.signIn(email: resident.email, password: resident.password);
+        }
+        final gateRepository = LocalGateRepository(seed: seed);
+        final session = SessionController(authRepository: auth);
         return AppDependencies(
           config: appConfig,
-          session: SessionController(
-            initiallySignedIn: appConfig.debugStartSignedIn,
-          ),
+          isDemoMode: true,
+          debugCredentials: flavor.allowsDebugSignInBypass
+              ? (email: resident.email, password: resident.password)
+              : null,
+          authRepository: auth,
+          gateRepository: gateRepository,
+          session: session,
           clock: clock,
           // No remote engine: the local parser drafts and no network call is
           // made (AC-13.28). A free AI engine is added here later (D-50).
@@ -51,16 +107,15 @@ class AppDependencies {
             sanitize: sanitizeDraft,
           ),
           draftRepository: LocalDraftRepository(
-            storage: await SharedPreferences.getInstance(),
+            storage: draftStorage ?? await SharedPreferences.getInstance(),
             clock: clock,
           ),
-          // TODO(LIO-8): read the user from AuthRepository and the gates from
-          // GateRepository. These are the demo seed values (BACKEND_ARCHITECTURE §6).
-          draftContext: () => const DraftContext(
-            ownerUserId: 'user-resident',
-            timeZone: 'Asia/Jerusalem',
-            activeGateNames: ['Main gate'],
+          draftContext: await sessionDraftContext(
+            session: session,
+            gateRepository: gateRepository,
+            community: seed.community,
           ),
+          onDispose: () => unawaited(auth.dispose()),
         );
     }
   }
@@ -68,10 +123,13 @@ class AppDependencies {
   /// Build-time configuration.
   final AppConfig config;
 
-  /// The signed-in flag the router's redirect listens to.
-  ///
-  /// LIO-8 replaces the body of [SessionController] (or this field) with the
-  /// real authentication state.
+  /// Registers, signs in and out, and restores users.
+  final AuthRepository authRepository;
+
+  /// Reads the gates of a community.
+  final GateRepository gateRepository;
+
+  /// Who is signed in; the router's redirect listens to it.
   final SessionController session;
 
   /// Tells the time. Drafts judge "today" against this, not the device.
@@ -87,8 +145,58 @@ class AppDependencies {
   /// The signed-in user, time zone and active gates that drafts need.
   final DraftContextProvider draftContext;
 
+  /// Whether the demo-only backend is in use, so S-01 and S-02 show the
+  /// "Demo Mode" label (AC-14.18).
+  final bool isDemoMode;
+
+  /// The demo resident's credentials for the debug sign-in button, or null.
+  /// Set only in a development build (`BuildFlavor.allowsDebugSignInBypass`).
+  final ({String email, String password})? debugCredentials;
+
+  /// Releases implementation resources, or null when there are none.
+  final void Function()? onDispose;
+
   /// Releases resources held by the dependencies.
   void dispose() {
     session.dispose();
+    onDispose?.call();
   }
+}
+
+/// Builds the [DraftContextProvider] for the local backend.
+///
+/// The owner is **the signed-in user's real ID**, read from the session each
+/// time the context is asked for, so a different user gets a different set of
+/// drafts (AC-13.21). When nobody is signed in it throws
+/// [NoSignedInUser]; there is no placeholder user. The gate names and time
+/// zone are those of the user's community.
+///
+/// The gates are read once here, because [DraftContextProvider] is
+/// synchronous. The local backend has a single demo [community]; a backend
+/// adapter would look the gates up per community.
+Future<DraftContextProvider> sessionDraftContext({
+  required SessionController session,
+  required GateRepository gateRepository,
+  required SeedCommunity community,
+}) async {
+  List<String> gateNames;
+  try {
+    final gates = await gateRepository.listActiveGates(
+      communityId: community.id,
+    );
+    gateNames = [for (final gate in gates) gate.name];
+  } on Object {
+    // Drafting still works without gate names: the resident picks the gate.
+    gateNames = const [];
+  }
+  return () {
+    final user = session.session?.user;
+    if (user == null) throw const NoSignedInUser();
+    final inCommunity = user.communityId == community.id;
+    return DraftContext(
+      ownerUserId: user.id,
+      timeZone: community.timeZone,
+      activeGateNames: inCommunity ? gateNames : const [],
+    );
+  };
 }

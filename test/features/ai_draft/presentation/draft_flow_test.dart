@@ -113,7 +113,7 @@ void main() {
       expect(find.text('Incomplete: 1 field to choose'), findsOneWidget);
       // Nothing is stored before "Save draft".
       expect(
-        (await deps.draftRepository.list(ownerUserId: 'user-a')).drafts,
+        (await deps.draftRepository.list(ownerUserId: residentId)).drafts,
         isEmpty,
       );
       // No permission action exists (AC-13.23).
@@ -126,7 +126,7 @@ void main() {
       expect(find.text('Dana'), findsOneWidget);
       expect(find.text('Incomplete: 1 field to choose'), findsOneWidget);
       expect(find.text('Basic offline parser'), findsOneWidget);
-      final stored = (await deps.draftRepository.list(ownerUserId: 'user-a'))
+      final stored = (await deps.draftRepository.list(ownerUserId: residentId))
           .drafts;
       expect(stored, hasLength(1));
       expect(stored.single.source, DraftSource.localEngine);
@@ -160,8 +160,7 @@ void main() {
     final service = FakeService(
       (_) => const DraftResult.unavailable(AiUnavailableReason.network),
     );
-    final deps = await fakeDependencies(aiDraftService: service);
-    await pumpPortaApp(tester, dependencies: deps);
+    final deps = await pumpPortaApp(tester, aiDraftService: service);
     await openDescribe(tester);
     await typeAndCreate(tester, 'Plumber tomorrow 10-12');
 
@@ -182,7 +181,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Plumber');
     await tester.pump();
     await save(tester);
-    final stored = (await deps.draftRepository.list(ownerUserId: 'user-a'))
+    final stored = (await deps.draftRepository.list(ownerUserId: residentId))
         .drafts;
     expect(stored.single.draft.guestName, 'Plumber');
     expect(stored.single.source, DraftSource.manual);
@@ -208,8 +207,7 @@ void main() {
   ) async {
     useTallScreen(tester);
     final service = FakeService((_) => const DraftResult.notUnderstood());
-    final deps = await fakeDependencies(aiDraftService: service);
-    await pumpPortaApp(tester, dependencies: deps);
+    await pumpPortaApp(tester, aiDraftService: service);
     await openDescribe(tester);
 
     await tester.tap(find.text('Start a blank draft')); // even with no text
@@ -249,8 +247,7 @@ void main() {
       useTallScreen(tester);
       final completer = Completer<DraftResult>();
       final service = FakeService((_) => completer.future);
-      final deps = await fakeDependencies(aiDraftService: service);
-      await pumpPortaApp(tester, dependencies: deps);
+      await pumpPortaApp(tester, aiDraftService: service);
       await openDescribe(tester);
       await tester.enterText(find.byType(TextField), 'Plumber tomorrow 10-12');
       await tester.pump();
@@ -376,7 +373,7 @@ void main() {
       expect(find.text('Electrician'), findsOneWidget);
       expect(find.text('Plumber'), findsNothing);
       expect(
-        (await deps.draftRepository.list(ownerUserId: 'user-a')).drafts,
+        (await deps.draftRepository.list(ownerUserId: residentId)).drafts,
         hasLength(1),
       );
 
@@ -395,7 +392,7 @@ void main() {
       expect(find.text('Electrician'), findsNothing);
       expect(find.text('No drafts yet'), findsOneWidget);
       expect(
-        (await deps.draftRepository.list(ownerUserId: 'user-a')).drafts,
+        (await deps.draftRepository.list(ownerUserId: residentId)).drafts,
         isEmpty,
       );
     },
@@ -405,42 +402,82 @@ void main() {
     tester,
   ) async {
     useTallScreen(tester);
-    final deps = await fakeDependencies();
+    final deps = await buildDependencies(signedIn: true);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('porta.drafts.user-a', 'garbage{');
-    await pumpPortaApp(tester, dependencies: deps);
+    await prefs.setString('porta.drafts.$residentId', 'garbage{');
+    await pumpAppWith(tester, deps);
     await tester.tap(find.text('See all drafts'));
     await tester.pumpAndSettle();
     expect(find.text("Some drafts couldn't be read."), findsOneWidget);
     expect(find.text('No drafts yet'), findsOneWidget);
   });
 
-  testWidgets('AC-13.21 another user does not see the drafts', (tester) async {
-    useTallScreen(tester);
-    final deps = await fakeDependencies();
-    await deps.draftRepository.save(
-      PermissionDraft(
-        id: 'd1',
-        ownerUserId: 'user-a',
-        source: DraftSource.manual,
-        draft: const Draft(guestName: 'Secret'),
-        createdAt: testNow,
-        updatedAt: testNow,
-      ),
-    );
-    final other = await fakeDependencies(
-      owner: 'user-b',
-      draftRepository: deps.draftRepository,
-    );
-    await pumpPortaApp(tester, dependencies: other);
-    expect(find.text('Secret'), findsNothing);
-  });
+  testWidgets(
+    'AC-13.21 drafts belong to the signed-in user: user B never sees user '
+    "A's drafts, and A gets them back after signing in again",
+    (tester) async {
+      useTallScreen(tester);
+      // User A is the demo resident, signed in through the real session.
+      final deps = await buildDependencies(signedIn: true);
+      await deps.draftRepository.save(
+        PermissionDraft(
+          id: 'd1',
+          ownerUserId: residentId,
+          source: DraftSource.manual,
+          draft: const Draft(guestName: 'Secret'),
+          createdAt: testNow,
+          updatedAt: testNow,
+        ),
+      );
+      await pumpAppWith(tester, deps);
+      expect(find.text('Secret'), findsOneWidget);
+
+      // A signs out; user B signs up on the same device (same draft store).
+      await deps.session.signOut();
+      await tester.pumpAndSettle();
+      expect(find.text('Secret'), findsNothing);
+      expect(
+        await deps.session.signUp(
+          fullName: 'Bea Newcomer',
+          email: 'bea@example.com',
+          password: 'a-long-password-1',
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      final beaId = deps.session.session!.userId;
+      expect(beaId, isNot(residentId));
+      expect(find.text('Secret'), findsNothing);
+      await tester.tap(find.text('See all drafts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Secret'), findsNothing);
+      expect(find.text('No drafts yet'), findsOneWidget);
+      // Even asked directly for A's draft, the store gives B nothing.
+      expect(
+        await deps.draftRepository.get(id: 'd1', ownerUserId: beaId),
+        isNull,
+      );
+      expect(
+        (await deps.draftRepository.list(ownerUserId: beaId)).drafts,
+        isEmpty,
+      );
+
+      // B signs out, A signs in again: the draft is still there.
+      await deps.session.signOut();
+      await tester.pumpAndSettle();
+      expect(
+        await deps.session.signIn(email: residentEmail, password: demoPassword),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Secret'), findsOneWidget);
+    },
+  );
 
   group('swapping the engine changes no screen (AC-13.26)', () {
     Future<void> runWith(WidgetTester tester, AiDraftService service) async {
       useTallScreen(tester);
-      final deps = await fakeDependencies(aiDraftService: service);
-      await pumpPortaApp(tester, dependencies: deps);
+      await pumpPortaApp(tester, aiDraftService: service);
       await openDescribe(tester);
       await typeAndCreate(
         tester,

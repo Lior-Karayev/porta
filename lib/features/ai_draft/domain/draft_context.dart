@@ -25,3 +25,13 @@ class DraftContext {
 /// Returns the current [DraftContext]; called each time it is needed, so a
 /// change of user or gate list is picked up.
 typedef DraftContextProvider = DraftContext Function();
+
+/// Thrown by a [DraftContextProvider] when nobody is signed in. Drafts always
+/// belong to a real user, so there is no placeholder owner to fall back to.
+class NoSignedInUser implements Exception {
+  /// Creates the exception.
+  const NoSignedInUser();
+
+  @override
+  String toString() => 'NoSignedInUser: drafts need a signed-in user';
+}

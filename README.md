@@ -2,11 +2,11 @@
 
 Scheduled, controlled guest access to (simulated) community gates. A Flutter/Dart course project, Kinneret College, 2026–27.
 
-**Current checkpoint: CP0 — PRD and planning documentation only.** No application code exists yet. Flutter development starts only after Lior authorises the next checkpoint.
+**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when Daniel and Avishag pick up their features (D-39, Q-18).
 
 **AI agents:** read [`AGENTS.md`](AGENTS.md) before doing anything. Claude Code loads it through [`CLAUDE.md`](CLAUDE.md).
 
-## Scope (PRD v2.0)
+## Scope (PRD v2.2)
 
 Six major feature groups. Details are in PRD §7.
 
@@ -23,18 +23,21 @@ Milestones: **M0** PRD submission 28 Nov 2026 · **M1** first MVP 12 Dec 2026 ·
 
 ## Run the app and tests
 
-Flutter is installed in a project toolchain folder (see `docs/team/`); put it on your `PATH` first, then:
+Flutter **3.50.3** stable (Dart **3.14.3**) is required. Check with `flutter --version`; if older, run `flutter upgrade`, and point your IDE's Flutter SDK path to the same installation. Then:
 
 ```bash
 flutter pub get                      # install packages (also regenerates translations)
 flutter run -d chrome                # run in the browser (or: -d <android/ios device>)
-flutter run -d chrome --dart-define=PORTA_DEBUG_SIGNED_IN=true   # skip sign-in (debug only)
+flutter run -d chrome --dart-define=PORTA_DEBUG_SIGNED_IN=true   # start signed in as the demo resident (debug only)
+flutter build apk --release --dart-define=PORTA_DEMO=true         # a demo release build (shows "Demo Mode")
 
 dart format --set-exit-if-changed .  # formatting check
 flutter analyze                      # static analysis (must report 0 issues)
 flutter test                         # unit and widget tests
 flutter build web                    # web build smoke check
 ```
+
+**Demo accounts and Demo Mode.** Sprint 01 has no network backend: users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it refuses to start, because the demo-only backend must never run there (AC-14.17). Only `lib/main.dart` reads `PORTA_DEMO`.
 
 Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition root), `lib/core/` (config, theme, l10n, errors), `lib/features/<feature>/{domain,data,presentation}/`, `lib/shared/widgets/`. `test/` mirrors `lib/`. To add a feature, create its folder under `lib/features/`, register its objects in `dependencies.dart` and its routes in `router.dart`. Hebrew is the default language (right to left); strings live in `lib/core/l10n/arb/`.
 
@@ -47,10 +50,10 @@ Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition roo
 | `docs/prd/Porta-PRD.pdf` | Submission-ready Master PRD (single PDF) |
 | `docs/prd/src/*.html` | PRD source, in parts (diagrams in Mermaid, wireframes in HTML/CSS) |
 | `docs/prd/build.sh` | Rebuilds the PDF (needs Google Chrome; loads Mermaid from jsDelivr) |
-| `docs/CP0_CHECKLIST.md` | Assignment requirements → PRD coverage |
+| `docs/CP0_CHECKLIST.md` | Assignment requirements → PRD coverage (CP0, closed) |
 | `docs/team/` | Contributor registry, workflow, GitHub protection guide |
 | `docs/decisions/DECISION_LOG.md` | Confirmed / proposed / open decisions |
-| `docs/features/` | Feature PRDs (template now; one per feature before it is built) |
+| `docs/features/` | Feature PRDs (15-section template, D-41; one per feature before it is built) |
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
 | `docs/worklogs/` | One work log per contributor |
 | `docs/reviews/` | Review log and detailed review findings |

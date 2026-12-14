@@ -1,190 +1,474 @@
 {
   "@@locale": "en",
   "appTitle": "Porta",
-  "@appTitle": {"description": "Application name shown in the task switcher and app bars."},
-
+  "@appTitle": {
+    "description": "Application name shown in the task switcher and app bars."
+  },
   "signInTitle": "Sign in",
-  "@signInTitle": {"description": "Title of the sign-in screen (S-01)."},
+  "@signInTitle": {
+    "description": "Title of the sign-in screen (S-01)."
+  },
   "signInPlaceholderBody": "Sign in, sign up and joining a community are coming soon.",
-  "@signInPlaceholderBody": {"description": "Placeholder text on S-01 until authentication is built."},
+  "@signInPlaceholderBody": {
+    "description": "Placeholder text on S-01 until authentication is built."
+  },
   "signInDebugBypass": "Continue without signing in (debug only)",
-  "@signInDebugBypass": {"description": "Debug-build-only button that marks the session as signed in."},
-
+  "@signInDebugBypass": {
+    "description": "Debug-build-only button that marks the session as signed in."
+  },
   "homeTitle": "My permissions",
-  "@homeTitle": {"description": "App bar title of the resident home screen (S-02)."},
+  "@homeTitle": {
+    "description": "App bar title of the resident home screen (S-02)."
+  },
   "signOut": "Sign out",
-  "@signOut": {"description": "Sign-out action (app bar on S-02, settings on S-12)."},
+  "@signOut": {
+    "description": "Sign-out action (app bar on S-02, settings on S-12)."
+  },
   "homeEmptyTitle": "No permissions yet",
-  "@homeEmptyTitle": {"description": "Empty-state title on S-02."},
+  "@homeEmptyTitle": {
+    "description": "Empty-state title on S-02."
+  },
   "homeEmptyBody": "Create a permission to let a guest open the gate at the times you choose. Fill in the form, or describe it in your own words.",
-  "@homeEmptyBody": {"description": "Empty-state explanation on S-02."},
+  "@homeEmptyBody": {
+    "description": "Empty-state explanation on S-02."
+  },
   "newPermission": "New permission",
-  "@newPermission": {"description": "Primary action that starts creating a permission."},
+  "@newPermission": {
+    "description": "Primary action that starts creating a permission."
+  },
   "newPermissionFillForm": "Fill in the form",
-  "@newPermissionFillForm": {"description": "Chooser option that opens the creation form (S-03)."},
+  "@newPermissionFillForm": {
+    "description": "Chooser option that opens the creation form (S-03)."
+  },
   "describeInWords": "Describe in words",
-  "@describeInWords": {"description": "Action that opens the describe-in-words screen (S-13)."},
-
+  "@describeInWords": {
+    "description": "Action that opens the describe-in-words screen (S-13)."
+  },
   "navHome": "Home",
-  "@navHome": {"description": "Bottom navigation label for S-02."},
+  "@navHome": {
+    "description": "Bottom navigation label for S-02."
+  },
   "navActivity": "Activity",
-  "@navActivity": {"description": "Bottom navigation label for S-06."},
+  "@navActivity": {
+    "description": "Bottom navigation label for S-06."
+  },
   "navSettings": "Settings",
-  "@navSettings": {"description": "Bottom navigation label for S-12."},
-
+  "@navSettings": {
+    "description": "Bottom navigation label for S-12."
+  },
   "createPermissionTitle": "New permission",
-  "@createPermissionTitle": {"description": "Title of the creation form (S-03)."},
+  "@createPermissionTitle": {
+    "description": "Title of the creation form (S-03)."
+  },
   "describeTitle": "Describe in words",
-  "@describeTitle": {"description": "Title of the AI description screen (S-13)."},
+  "@describeTitle": {
+    "description": "Title of the AI description screen (S-13)."
+  },
   "activityTitle": "Activity",
-  "@activityTitle": {"description": "Title of the activity screen (S-06)."},
+  "@activityTitle": {
+    "description": "Title of the activity screen (S-06)."
+  },
   "settingsTitle": "Settings",
-  "@settingsTitle": {"description": "Title of the settings screen (S-12)."},
+  "@settingsTitle": {
+    "description": "Title of the settings screen (S-12)."
+  },
   "comingSoon": "This screen is coming in a later task.",
-  "@comingSoon": {"description": "Body text of placeholder screens."},
-
+  "@comingSoon": {
+    "description": "Body text of placeholder screens."
+  },
   "errorUnexpected": "Something went wrong. Please try again.",
-  "@errorUnexpected": {"description": "Generic error message for an unexpected failure."},
+  "@errorUnexpected": {
+    "description": "Generic error message for an unexpected failure."
+  },
   "describeIntro": "Write who the guest is, when they may enter and how many times. For example: “Grant Dana access tomorrow from 16:00 to 18:00, 2 times”.",
-  "@describeIntro": {"description": "Explanation above the text field on S-13."},
+  "@describeIntro": {
+    "description": "Explanation above the text field on S-13."
+  },
   "describeFieldLabel": "Describe the permission",
-  "@describeFieldLabel": {"description": "Label of the text field on S-13."},
+  "@describeFieldLabel": {
+    "description": "Label of the text field on S-13."
+  },
   "describeOfflineNotice": "Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.",
-  "@describeOfflineNotice": {"description": "Honest label under the text field on S-13 (AC-13.28, AC-13.30)."},
+  "@describeOfflineNotice": {
+    "description": "Honest label under the text field on S-13 (AC-13.28, AC-13.30)."
+  },
   "describePrivacyHint": "Please don't type phone numbers, addresses or other personal data.",
-  "@describePrivacyHint": {"description": "Privacy hint on S-13."},
+  "@describePrivacyHint": {
+    "description": "Privacy hint on S-13."
+  },
   "createDraft": "Create draft",
-  "@createDraft": {"description": "Primary button on S-13."},
+  "@createDraft": {
+    "description": "Primary button on S-13."
+  },
   "startBlankDraft": "Start a blank draft",
-  "@startBlankDraft": {"description": "Secondary button on S-13; always available."},
+  "@startBlankDraft": {
+    "description": "Secondary button on S-13; always available."
+  },
   "preparingDraft": "Preparing your draft…",
-  "@preparingDraft": {"description": "Progress text on S-13, announced to screen readers."},
+  "@preparingDraft": {
+    "description": "Progress text on S-13, announced to screen readers."
+  },
   "describeNotUnderstood": "Couldn't understand the text. Please fill in the form.",
-  "@describeNotUnderstood": {"description": "Shown when the engine understood nothing (AC-13.2)."},
+  "@describeNotUnderstood": {
+    "description": "Shown when the engine understood nothing (AC-13.2)."
+  },
   "describeUnavailable": "Drafting isn't available right now. Please fill in the form; your text is kept.",
-  "@describeUnavailable": {"description": "Shown when the engine is unavailable (FR-42)."},
+  "@describeUnavailable": {
+    "description": "Shown when the engine is unavailable (FR-42)."
+  },
   "describeTooLong": "The text is longer than 300 characters.",
-  "@describeTooLong": {"description": "Shown for invalid input (too long)."},
+  "@describeTooLong": {
+    "description": "Shown for invalid input (too long)."
+  },
   "draftsTitle": "My drafts",
-  "@draftsTitle": {"description": "Title of the drafts list (S-13a) and the Home section."},
+  "@draftsTitle": {
+    "description": "Title of the drafts list (S-13a) and the Home section."
+  },
   "draftsEmptyTitle": "No drafts yet",
-  "@draftsEmptyTitle": {"description": "Empty state of S-13a."},
+  "@draftsEmptyTitle": {
+    "description": "Empty state of S-13a."
+  },
   "draftsEmptyBody": "Describe a permission in words, or start a blank draft. Drafts are saved on this device only.",
-  "@draftsEmptyBody": {"description": "Empty state explanation of S-13a."},
+  "@draftsEmptyBody": {
+    "description": "Empty state explanation of S-13a."
+  },
   "draftsUnreadable": "Some drafts couldn't be read.",
-  "@draftsUnreadable": {"description": "Shown when stored drafts are damaged (AC-13.24)."},
+  "@draftsUnreadable": {
+    "description": "Shown when stored drafts are damaged (AC-13.24)."
+  },
   "draftsLoadFailed": "Drafts couldn't be loaded.",
-  "@draftsLoadFailed": {"description": "Error on S-13a."},
+  "@draftsLoadFailed": {
+    "description": "Error on S-13a."
+  },
   "draftsSeeAll": "See all drafts",
-  "@draftsSeeAll": {"description": "Link on Home to S-13a."},
+  "@draftsSeeAll": {
+    "description": "Link on Home to S-13a."
+  },
   "draftUntitled": "Untitled draft",
-  "@draftUntitled": {"description": "Title of a draft without guest name."},
+  "@draftUntitled": {
+    "description": "Title of a draft without guest name."
+  },
   "draftIncomplete": "{count, plural, =1{Incomplete: 1 field to choose} other{Incomplete: {count} fields to choose}}",
-  "@draftIncomplete": {"description": "Chip on an incomplete draft (AC-13.22).", "placeholders": {"count": {"type": "int"}}},
+  "@draftIncomplete": {
+    "description": "Chip on an incomplete draft (AC-13.22).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "draftComplete": "Ready: nothing left to choose",
-  "@draftComplete": {"description": "Chip on a complete draft."},
+  "@draftComplete": {
+    "description": "Chip on a complete draft."
+  },
   "draftSourceLocal": "Basic offline parser",
-  "@draftSourceLocal": {"description": "Engine label (AC-13.30)."},
+  "@draftSourceLocal": {
+    "description": "Engine label (AC-13.30)."
+  },
   "draftSourceManual": "Manual",
-  "@draftSourceManual": {"description": "Engine label (AC-13.30)."},
+  "@draftSourceManual": {
+    "description": "Engine label (AC-13.30)."
+  },
   "draftSourceGemini": "AI (Gemini)",
-  "@draftSourceGemini": {"description": "Engine label (AC-13.30); not used in the demo."},
+  "@draftSourceGemini": {
+    "description": "Engine label (AC-13.30); not used in the demo."
+  },
   "draftDeleteTitle": "Delete this draft?",
-  "@draftDeleteTitle": {"description": "Dialog title."},
+  "@draftDeleteTitle": {
+    "description": "Dialog title."
+  },
   "draftDeleteBody": "This can't be undone.",
-  "@draftDeleteBody": {"description": "Dialog body."},
+  "@draftDeleteBody": {
+    "description": "Dialog body."
+  },
   "delete": "Delete",
-  "@delete": {"description": "Button."},
+  "@delete": {
+    "description": "Button."
+  },
   "cancel": "Cancel",
-  "@cancel": {"description": "Button."},
+  "@cancel": {
+    "description": "Button."
+  },
   "draftDeleted": "Draft deleted.",
-  "@draftDeleted": {"description": "Snackbar."},
+  "@draftDeleted": {
+    "description": "Snackbar."
+  },
   "draftDiscardTitle": "Discard this draft?",
-  "@draftDiscardTitle": {"description": "Dialog title when leaving the editor with unsaved changes (AC-13.14)."},
+  "@draftDiscardTitle": {
+    "description": "Dialog title when leaving the editor with unsaved changes (AC-13.14)."
+  },
   "draftDiscardBody": "Your changes have not been saved.",
-  "@draftDiscardBody": {"description": "Dialog body."},
+  "@draftDiscardBody": {
+    "description": "Dialog body."
+  },
   "discard": "Discard",
-  "@discard": {"description": "Button."},
+  "@discard": {
+    "description": "Button."
+  },
   "keepEditing": "Keep editing",
-  "@keepEditing": {"description": "Button."},
+  "@keepEditing": {
+    "description": "Button."
+  },
   "draftEditorTitle": "Draft",
-  "@draftEditorTitle": {"description": "Title of the draft editor (S-13b)."},
+  "@draftEditorTitle": {
+    "description": "Title of the draft editor (S-13b)."
+  },
   "saveDraft": "Save draft",
-  "@saveDraft": {"description": "Button on S-13b."},
+  "@saveDraft": {
+    "description": "Button on S-13b."
+  },
   "draftSaved": "Draft saved on this device.",
-  "@draftSaved": {"description": "Snackbar."},
+  "@draftSaved": {
+    "description": "Snackbar."
+  },
   "draftSaveFailed": "The draft couldn't be saved. Please try again.",
-  "@draftSaveFailed": {"description": "Error on S-13b."},
+  "@draftSaveFailed": {
+    "description": "Error on S-13b."
+  },
   "draftEditorYourWords": "Your words",
-  "@draftEditorYourWords": {"description": "Heading in the editor banner."},
+  "@draftEditorYourWords": {
+    "description": "Heading in the editor banner."
+  },
   "draftEditorEngine": "Drafted by: {engine}",
-  "@draftEditorEngine": {"description": "Engine line in the editor banner.", "placeholders": {"engine": {"type": "String"}}},
+  "@draftEditorEngine": {
+    "description": "Engine line in the editor banner.",
+    "placeholders": {
+      "engine": {
+        "type": "String"
+      }
+    }
+  },
   "draftEditorRemoteBanner": "Drafted by an AI engine. Please check every field.",
-  "@draftEditorRemoteBanner": {"description": "Banner when a remote AI engine drafted (not used in the demo)."},
+  "@draftEditorRemoteBanner": {
+    "description": "Banner when a remote AI engine drafted (not used in the demo)."
+  },
   "draftEditorOfflineBanner": "Drafted by the basic offline parser. Please check every field.",
-  "@draftEditorOfflineBanner": {"description": "Banner when the local engine drafted (AC-13.5)."},
+  "@draftEditorOfflineBanner": {
+    "description": "Banner when the local engine drafted (AC-13.5)."
+  },
   "draftEditorFellBackBanner": "AI is unavailable right now. A basic offline draft was used. Please check every field.",
-  "@draftEditorFellBackBanner": {"description": "Banner after a fallback (AC-13.2)."},
+  "@draftEditorFellBackBanner": {
+    "description": "Banner after a fallback (AC-13.2)."
+  },
   "draftEditorBlankBanner": "Blank draft. Fill in the fields by hand.",
-  "@draftEditorBlankBanner": {"description": "Banner for a blank draft."},
+  "@draftEditorBlankBanner": {
+    "description": "Banner for a blank draft."
+  },
   "draftEditorFilledLegend": "✦ means the parser filled this field. Please check it.",
-  "@draftEditorFilledLegend": {"description": "Legend in the editor."},
+  "@draftEditorFilledLegend": {
+    "description": "Legend in the editor."
+  },
   "filledByParser": "Filled by the parser",
-  "@filledByParser": {"description": "Screen-reader label of the ✦ marker."},
+  "@filledByParser": {
+    "description": "Screen-reader label of the ✦ marker."
+  },
   "pleaseChoose": "Please choose",
-  "@pleaseChoose": {"description": "Placeholder of an empty draft field."},
+  "@pleaseChoose": {
+    "description": "Placeholder of an empty draft field."
+  },
   "reasonUndetermined": "Not in your text. Please choose.",
-  "@reasonUndetermined": {"description": "Reason a field is empty."},
+  "@reasonUndetermined": {
+    "description": "Reason a field is empty."
+  },
   "reasonOutOfRange": "The value was out of range. Please choose.",
-  "@reasonOutOfRange": {"description": "Reason a field is empty."},
+  "@reasonOutOfRange": {
+    "description": "Reason a field is empty."
+  },
   "reasonEndNotInFuture": "End must be in the future. Please choose.",
-  "@reasonEndNotInFuture": {"description": "Reason a field is empty (AC-13.16)."},
+  "@reasonEndNotInFuture": {
+    "description": "Reason a field is empty (AC-13.16)."
+  },
   "reasonGateNotMatched": "Gate not found. Please choose.",
-  "@reasonGateNotMatched": {"description": "Reason a field is empty (AC-13.10)."},
+  "@reasonGateNotMatched": {
+    "description": "Reason a field is empty (AC-13.10)."
+  },
   "fieldType": "Type",
-  "@fieldType": {"description": "Field label."},
+  "@fieldType": {
+    "description": "Field label."
+  },
   "typeOneTime": "One-time",
-  "@typeOneTime": {"description": "Permission type."},
+  "@typeOneTime": {
+    "description": "Permission type."
+  },
   "typeRecurring": "Recurring",
-  "@typeRecurring": {"description": "Permission type."},
+  "@typeRecurring": {
+    "description": "Permission type."
+  },
   "fieldGuestName": "Guest name",
-  "@fieldGuestName": {"description": "Field label."},
+  "@fieldGuestName": {
+    "description": "Field label."
+  },
   "fieldGate": "Gate",
-  "@fieldGate": {"description": "Field label."},
+  "@fieldGate": {
+    "description": "Field label."
+  },
   "fieldValidFrom": "Starts",
-  "@fieldValidFrom": {"description": "Field label (one-time)."},
+  "@fieldValidFrom": {
+    "description": "Field label (one-time)."
+  },
   "fieldValidUntil": "Ends",
-  "@fieldValidUntil": {"description": "Field label (one-time)."},
+  "@fieldValidUntil": {
+    "description": "Field label (one-time)."
+  },
   "fieldStartDate": "First day",
-  "@fieldStartDate": {"description": "Field label (recurring)."},
+  "@fieldStartDate": {
+    "description": "Field label (recurring)."
+  },
   "fieldEndDate": "Last day",
-  "@fieldEndDate": {"description": "Field label (recurring)."},
+  "@fieldEndDate": {
+    "description": "Field label (recurring)."
+  },
   "fieldDays": "Days of the week",
-  "@fieldDays": {"description": "Field label (recurring)."},
+  "@fieldDays": {
+    "description": "Field label (recurring)."
+  },
   "fieldStartTime": "Every day from",
-  "@fieldStartTime": {"description": "Field label (recurring)."},
+  "@fieldStartTime": {
+    "description": "Field label (recurring)."
+  },
   "fieldEndTime": "Every day until",
-  "@fieldEndTime": {"description": "Field label (recurring)."},
+  "@fieldEndTime": {
+    "description": "Field label (recurring)."
+  },
   "fieldMaxOpenings": "Number of openings",
-  "@fieldMaxOpenings": {"description": "Field label."},
+  "@fieldMaxOpenings": {
+    "description": "Field label."
+  },
   "errGuestTooLong": "At most 60 characters.",
-  "@errGuestTooLong": {"description": "Inline error."},
+  "@errGuestTooLong": {
+    "description": "Inline error."
+  },
   "errOpeningsNumber": "Enter a whole number.",
-  "@errOpeningsNumber": {"description": "Inline error."},
+  "@errOpeningsNumber": {
+    "description": "Inline error."
+  },
   "errOpeningsOneTime": "Choose 1 to 20 openings.",
-  "@errOpeningsOneTime": {"description": "Inline error."},
+  "@errOpeningsOneTime": {
+    "description": "Inline error."
+  },
   "errOpeningsRecurring": "Choose 1 to 500 openings.",
-  "@errOpeningsRecurring": {"description": "Inline error."},
+  "@errOpeningsRecurring": {
+    "description": "Inline error."
+  },
   "errEndAfterStart": "The end must be after the start.",
-  "@errEndAfterStart": {"description": "Inline error."},
+  "@errEndAfterStart": {
+    "description": "Inline error."
+  },
   "errWindowTooLong": "At most 7 days between start and end.",
-  "@errWindowTooLong": {"description": "Inline error."},
+  "@errWindowTooLong": {
+    "description": "Inline error."
+  },
   "errEndNotFuture": "The end must be in the future.",
-  "@errEndNotFuture": {"description": "Inline error."},
+  "@errEndNotFuture": {
+    "description": "Inline error."
+  },
   "errRangeTooLong": "At most 365 days.",
-  "@errRangeTooLong": {"description": "Inline error."},
+  "@errRangeTooLong": {
+    "description": "Inline error."
+  },
   "errRangeEndBeforeStart": "The last day must not be before the first day.",
-  "@errRangeEndBeforeStart": {"description": "Inline error."},
+  "@errRangeEndBeforeStart": {
+    "description": "Inline error."
+  },
   "errDailyEndAfterStart": "The end time must be after the start time.",
-  "@errDailyEndAfterStart": {"description": "Inline error."}
+  "@errDailyEndAfterStart": {
+    "description": "Inline error."
+  },
+  "signInSubtitle": "Sign in to manage guest access.",
+  "@signInSubtitle": {
+    "description": "Subtitle under the S-01 title."
+  },
+  "signInButton": "Sign in",
+  "@signInButton": {
+    "description": "Primary button on the sign-in form."
+  },
+  "signUpTitle": "Create account",
+  "@signUpTitle": {
+    "description": "Title of the sign-up screen and its primary button."
+  },
+  "signUpButton": "Create account",
+  "@signUpButton": {
+    "description": "Primary button on the sign-up form."
+  },
+  "goToSignUp": "New here? Create an account",
+  "@goToSignUp": {
+    "description": "Link from sign-in to sign-up."
+  },
+  "goToSignIn": "Already have an account? Sign in",
+  "@goToSignIn": {
+    "description": "Link from sign-up to sign-in."
+  },
+  "fullNameLabel": "Full name",
+  "@fullNameLabel": {
+    "description": "Label of the full-name field."
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Label of the email field."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Label of the password field."
+  },
+  "passwordHelper": "At least 8 characters",
+  "@passwordHelper": {
+    "description": "Hint under the sign-up password field."
+  },
+  "authBusy": "Please wait…",
+  "@authBusy": {
+    "description": "Screen-reader announcement and progress label while a sign-in or sign-up request runs."
+  },
+  "errorFieldRequired": "This field is required.",
+  "@errorFieldRequired": {
+    "description": "Inline error for an empty field."
+  },
+  "errorEmailInvalid": "Enter a valid email address.",
+  "@errorEmailInvalid": {
+    "description": "Inline error for an email that is not shaped like an address."
+  },
+  "errorPasswordTooShort": "Use at least 8 characters.",
+  "@errorPasswordTooShort": {
+    "description": "Inline error for a password shorter than 8 characters."
+  },
+  "errorNameInvalid": "Enter your full name (up to 80 characters).",
+  "@errorNameInvalid": {
+    "description": "Inline error for an empty or too long name."
+  },
+  "errorInvalidCredentials": "Email or password is incorrect.",
+  "@errorInvalidCredentials": {
+    "description": "Shown when sign-in fails. It never says which of the two was wrong."
+  },
+  "errorEmailAlreadyUsed": "This email already has an account. Sign in instead.",
+  "@errorEmailAlreadyUsed": {
+    "description": "Shown when sign-up uses an existing email."
+  },
+  "errorAuthUnavailable": "Sign-in is not available right now. Please try again.",
+  "@errorAuthUnavailable": {
+    "description": "Shown when the authentication service or device storage fails."
+  },
+  "demoModeLabel": "Demo Mode",
+  "@demoModeLabel": {
+    "description": "Visible label on S-01 and S-02 in the demo build (AC-14.18)."
+  },
+  "demoModeSemantics": "Demo Mode. This is a demonstration build. Accounts are stored only on this device and are not secure.",
+  "@demoModeSemantics": {
+    "description": "Screen-reader label of the Demo Mode label."
+  },
+  "demoCredentialsHint": "Demo accounts: resident@porta.local or admin@porta.local, password porta-demo",
+  "@demoCredentialsHint": {
+    "description": "Developer hint on S-01 in debug builds only. Fake credentials."
+  },
+  "adminTitle": "Community admin",
+  "@adminTitle": {
+    "description": "Title of the administrator-only screen (S-08 placeholder)."
+  },
+  "settingsSignedInAs": "Signed in as {name}",
+  "@settingsSignedInAs": {
+    "description": "Settings line that shows who is signed in.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

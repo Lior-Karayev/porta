@@ -22,6 +22,18 @@ Detailed findings of a round may live in their own file in `docs/reviews/` (for 
 
 ## Entries
 
+### R4 · 2026-12-14 · Feature PRDs P-F01 and P-F06 (PR #5, LIO-5)
+
+| Field | Value |
+|---|---|
+| Subject | `docs/features/P-F01-authentication.md` and `docs/features/P-F06-ai-permission-creation.md` at `ab24738` (PR #5) |
+| Review level | focused (requirements validation, documents only, no code run) |
+| Implementing agent | Full-Stack Developer agent (Paperclip, Lior Co.), LIO-5 |
+| Reviewing agent(s) | QA Lead agent (Paperclip, Lior Co.), LIO-10. Review comment on PR #5, not an approval |
+| Findings | 10 (3 blocking, 7 non-blocking). Blocking: B-1 P-F06 slice needs an S-03 form and save path that no Sprint 01 task owns; B-2 "Sprint 01" is undefined and its dates and the M1/G9 claims contradict the Master PRD; B-3 P-F01 lists D-37 (Proposed) as a decision taken. Non-blocking: D-39/D-41 not cited (PR #3), template mapping of ACs and edge cases, AC-10.4 was retired in v2.0, local session trust boundary, reference time in `AiDraftService`, AC testability, housekeeping |
+| Resolution | Open. The PM fixes the PRDs in a separate task. B-1 to B-3 need a quick re-review of the diff |
+| Open after review | Blocking findings B-1 to B-3. Verified: 15 headings verbatim and in order, all cited IDs exist and are quoted correctly, D-38 and D-32 respected, deviations marked Proposed |
+
 ### R3 · 2026-11-26 · PR #2 completion (PRD v2.1)
 
 | Field | Value |

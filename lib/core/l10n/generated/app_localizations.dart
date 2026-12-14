@@ -640,6 +640,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The end time must be after the start time.'**
   String get errDailyEndAfterStart;
+
+  /// Subtitle under the S-01 title.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to manage guest access.'**
+  String get signInSubtitle;
+
+  /// Primary button on the sign-in form.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInButton;
+
+  /// Title of the sign-up screen and its primary button.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get signUpTitle;
+
+  /// Primary button on the sign-up form.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get signUpButton;
+
+  /// Link from sign-in to sign-up.
+  ///
+  /// In en, this message translates to:
+  /// **'New here? Create an account'**
+  String get goToSignUp;
+
+  /// Link from sign-up to sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account? Sign in'**
+  String get goToSignIn;
+
+  /// Label of the full-name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullNameLabel;
+
+  /// Label of the email field.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// Label of the password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// Hint under the sign-up password field.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get passwordHelper;
+
+  /// Screen-reader announcement and progress label while a sign-in or sign-up request runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait…'**
+  String get authBusy;
+
+  /// Inline error for an empty field.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required.'**
+  String get errorFieldRequired;
+
+  /// Inline error for an email that is not shaped like an address.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get errorEmailInvalid;
+
+  /// Inline error for a password shorter than 8 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get errorPasswordTooShort;
+
+  /// Inline error for an empty or too long name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name (up to 80 characters).'**
+  String get errorNameInvalid;
+
+  /// Shown when sign-in fails. It never says which of the two was wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Email or password is incorrect.'**
+  String get errorInvalidCredentials;
+
+  /// Shown when sign-up uses an existing email.
+  ///
+  /// In en, this message translates to:
+  /// **'This email already has an account. Sign in instead.'**
+  String get errorEmailAlreadyUsed;
+
+  /// Shown when the authentication service or device storage fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is not available right now. Please try again.'**
+  String get errorAuthUnavailable;
+
+  /// Visible label on S-01 and S-02 in the demo build (AC-14.18).
+  ///
+  /// In en, this message translates to:
+  /// **'Demo Mode'**
+  String get demoModeLabel;
+
+  /// Screen-reader label of the Demo Mode label.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo Mode. This is a demonstration build. Accounts are stored only on this device and are not secure.'**
+  String get demoModeSemantics;
+
+  /// Developer hint on S-01 in debug builds only. Fake credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo accounts: resident@porta.local or admin@porta.local, password porta-demo'**
+  String get demoCredentialsHint;
+
+  /// Title of the administrator-only screen (S-08 placeholder).
+  ///
+  /// In en, this message translates to:
+  /// **'Community admin'**
+  String get adminTitle;
+
+  /// Settings line that shows who is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name}'**
+  String settingsSignedInAs(String name);
 }
 
 class _AppLocalizationsDelegate
