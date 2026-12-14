@@ -8,9 +8,9 @@ import 'session_controller.dart';
 /// S-01 Sign in (placeholder).
 ///
 /// The authentication task (LIO-8) replaces the body with the real sign-in,
-/// sign-up and join-community flow. Until then, debug and profile builds show
+/// sign-up and join-community flow. Until then, debug builds show
 /// a button that marks the session as signed in, so the rest of the app can
-/// be used. Release builds never show that button.
+/// be used. Profile and release builds never show that button.
 class SignInScreen extends StatelessWidget {
   /// Creates the sign-in screen.
   const SignInScreen({super.key});

@@ -26,12 +26,12 @@ class AppConfig {
   ///
   /// `--dart-define=PORTA_DEBUG_SIGNED_IN=true` starts the app signed in, so
   /// screens behind the sign-in redirect can be tried before authentication
-  /// exists. The flag is ignored in release builds ([kReleaseMode]).
+  /// exists. The flag is honoured in debug builds only ([kDebugMode]).
   factory AppConfig.fromEnvironment() {
     const startSignedIn = bool.fromEnvironment('PORTA_DEBUG_SIGNED_IN');
     return const AppConfig(
       backendKind: BackendKind.local,
-      debugStartSignedIn: startSignedIn && !kReleaseMode,
+      debugStartSignedIn: startSignedIn && kDebugMode,
     );
   }
 
@@ -42,6 +42,6 @@ class AppConfig {
   final bool debugStartSignedIn;
 
   /// Whether debug-only shortcuts (such as the sign-in bypass button) are
-  /// shown. True in debug and profile builds, false in release builds.
-  bool get debugShortcutsEnabled => !kReleaseMode;
+  /// shown. True in debug builds only; profile and release builds never show them.
+  bool get debugShortcutsEnabled => kDebugMode;
 }
