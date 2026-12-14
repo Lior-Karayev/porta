@@ -22,6 +22,19 @@ Detailed findings of a round may live in their own file in `docs/reviews/` (for 
 
 ## Entries
 
+### R5 · 2026-12-14 · Re-review of Feature PRDs P-F01 and P-F06 (PR #5, LIO-20)
+
+| Field | Value |
+|---|---|
+| Subject | `docs/features/P-F01-authentication.md`, `docs/features/P-F06-ai-permission-creation.md`, `DECISION_LOG.md`, `SPRINT_PLAN.md` §10–11 and this log at head `312901505be605d1a4770d8610c37385eb41b6c0` (PR #5, revisions 2 and 2.1); the diff of `SPRINT_PLAN.md` against `origin/main` was checked (0 removed lines) |
+| Review level | focused (requirements validation, documents only, no code run) |
+| Implementing agent | Product Manager agent (Paperclip, Lior Co.), LIO-17 |
+| Reviewing agent(s) | QA Lead agent (Paperclip, Lior Co.), LIO-20. Review comment on PR #5, not a merge approval |
+| Findings | 6 non-blocking recommendations, no blocking finding: M-1 AC-13.15 history scan and re-scoping, M-2 how the demo flag is set (AC-14.17), M-3 one banner string per case, M-4 AC testability (sign-up layer, last authenticated use, admin reaches S-08), M-5 stale Revision 1 text and "PR #3 not merged" wording, M-6 this log. Earlier findings B-1..B-3 and N-1..N-7 were verified resolved |
+| Verdict | **APPROVED FROM QA** at `3129015`. Lior merged PR #5 on 14 Dec 2026 (merge commit `34cedb8`) |
+| Resolution | Fixed in the follow-up docs PR of LIO-22 (branch `pm/s01-prd-followup`): M-1..M-4 in the two PRDs, M-5 in `SPRINT_PLAN.md`, `DECISION_LOG.md` and both PRD §1 owner lines, M-6 in this entry. The severity recommendation (score 6) is already recorded in the PR #5 body. A QA check of the follow-up is part of its own PR |
+| Open after review | None for PR #5. Closes R4 |
+
 ### R4 · 2026-12-14 · Feature PRDs P-F01 and P-F06 (PR #5, LIO-5)
 
 | Field | Value |
@@ -31,8 +44,8 @@ Detailed findings of a round may live in their own file in `docs/reviews/` (for 
 | Implementing agent | Full-Stack Developer agent (Paperclip, Lior Co.), LIO-5 |
 | Reviewing agent(s) | QA Lead agent (Paperclip, Lior Co.), LIO-10. Review comment on PR #5, not an approval |
 | Findings | 10 (3 blocking, 7 non-blocking). Blocking: B-1 P-F06 slice needs an S-03 form and save path that no Sprint 01 task owns; B-2 "Sprint 01" is undefined and its dates and the M1/G9 claims contradict the Master PRD; B-3 P-F01 lists D-37 (Proposed) as a decision taken. Non-blocking: D-39/D-41 not cited (PR #3), template mapping of ACs and edge cases, AC-10.4 was retired in v2.0, local session trust boundary, reference time in `AiDraftService`, AC testability, housekeeping |
-| Resolution | Open. The PM fixes the PRDs in a separate task. B-1 to B-3 need a quick re-review of the diff |
-| Open after review | Blocking findings B-1 to B-3. Verified: 15 headings verbatim and in order, all cited IDs exist and are quoted correctly, D-38 and D-32 respected, deviations marked Proposed |
+| Resolution | **Closed.** B-1 to B-3 and N-1 to N-7 were fixed in PRD revisions 2 and 2.1 (PR #5) and verified by the re-review R5 |
+| Open after review | None (closed by R5). Verified at the time: 15 headings verbatim and in order, all cited IDs exist and are quoted correctly, D-38 and D-32 respected, deviations marked Proposed |
 
 ### R3 · 2026-11-26 · PR #2 completion (PRD v2.1)
 

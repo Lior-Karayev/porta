@@ -1,12 +1,14 @@
 # P-F01 — Authentication and user management
 
-> Feature PRD, 15-section structure (same headings as the Master PRD, D-41). It cites Master PRD v2.2 (`docs/prd/`) instead of repeating it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. Every deviation is listed in §15.3 as a **Proposed** decision.
+> Feature PRD, 15-section structure (same headings as the Master PRD, D-41). It cites Master PRD v2.2 (`docs/prd/`) instead of repeating it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. Every deviation is listed in §15.3 (decisions D-44..D-50 and D-55 are Confirmed by Lior; the others stay Proposed).
 >
 > **Revision 2 (14 Dec 2026)** answers the QA Lead's review of revision 1 (PR #5 review, commit `c2314f4`, B-1..B-3, N-1..N-7) and records Lior's scope decisions of 14 Dec 2026 (D-44..D-48). The PR description maps every change to its section.
 >
-> **Depends on PR #3**, now merged into `main` (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). Their log entries still read "confirmed when Lior merges"; that merge satisfies it, and refreshing the status text is a follow-up.
+> **Depends on PR #3**, now merged into `main` (D-39 feature-based ownership, D-40 CP1, D-41 15-section template). The log entries of D-39..D-41 still read "Proposed … confirmed when Lior merges this PR"; this follow-up (LIO-22) does not change them, because Lior's approval of 14 Dec 2026 covers D-44..D-50 only.
 >
 > **Revision 2.1 (14 Dec 2026, after Lior's review comment on LIO-17):** PD-F01-3 is **approved** (D-49): locally registered users become approved residents of the demo community, with a visible **Demo Mode** indication, no way to register as administrator, and no such mechanism in Production. The architecture keeps `AuthRepository` replaceable by an adapter (backend) without rewriting screens or business logic (AC-14.20).
+>
+> **Revision 2.2 (14 Dec 2026, follow-up LIO-22 after PR #5 merged):** D-44..D-50 are **Confirmed** by Lior. The QA Lead's non-blocking findings M-2 and M-4 are applied: how the demo flag is set (AC-14.17, §12), the layer at which sign-up cannot receive a role or community (AC-14.13, AC-14.19), what refreshes "last authenticated use" and the exact 30-day boundary (AC-14.16), and the positive case "an administrator reaches S-08" (AC-14.21). No requirement is added beyond these.
 
 ---
 
@@ -18,7 +20,7 @@
 | Feature title | Authentication and user management |
 | Old feature IDs covered | F-07 Role-based access control (Master PRD §7.6) |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 2 (awaiting the QA Lead's re-review and Lior's merge of PR #5) |
+| Status | `DRAFT`, revision 2.2 (PR #5 merged by Lior on 14 Dec 2026 after the QA Lead's approval at `3129015`; revision 2.2 is the follow-up LIO-22) |
 | Scope of this version | **Full feature**, with the **15 Dec slice** marked separately (§7.2) |
 | Depends on | PR #3 (merged: D-39, D-40, D-41) |
 | GitHub Issues | None yet (`docs/team/CONTRIBUTORS.md`, "Current GitHub Issues") |
@@ -26,7 +28,7 @@
 
 **Terminology.** There is **one** sprint system: the internal sprints of the Sprint Plan (D-25, D-30). The deliverable due on **15 Dec 2026** is called **"the 15 Dec course submission (within internal Sprint 2, 13–26 Dec)"**; there is no separate academic sprint (D-44). The 15 Dec slice is a **CP1 increment toward M2**; it is not the M1 deliverable (M1 was 12 Dec 2026).
 
-**Owner (human coordinator): Lior Karayev (Contributor C)**, under D-39 (feature-based ownership, **Proposed**: approved by Lior in Paperclip, LIO-2, 14 Dec 2026; confirmed when Lior merges PR #3). The owner keeps this Feature PRD current and checks that the parts fit together. `docs/team/CONTRIBUTORS.md` is updated by PR #3, not by this PRD.
+**Owner (human coordinator): Lior Karayev (Contributor C)**, under D-39 (feature-based ownership; approved by Lior in Paperclip, LIO-2, 14 Dec 2026; PR #3 was merged on 14 Dec 2026, but the log entry still shows D-39 as Proposed until Daniel and Avishag acknowledge it). The owner keeps this Feature PRD current and checks that the parts fit together. `docs/team/CONTRIBUTORS.md` is updated by PR #3, not by this PRD.
 
 **Contributing developers:**
 
@@ -112,7 +114,7 @@ For the 15 Dec slice, authentication sits behind a provider-independent `AuthRep
 
 ### 7.2 15 Dec slice (the 15 Dec course submission, within internal Sprint 2, 13–26 Dec)
 
-Decision D-46 (Lior, 14 Dec 2026; **Proposed** until Lior merges): the 15 Dec submission includes **registration (sign-up), sign-in, sign-out and persistent sign-in (session restore)**, implemented locally until the backend provider is chosen (Q-09).
+Decision D-46 (Lior, 14 Dec 2026; **Confirmed**): the 15 Dec submission includes **registration (sign-up), sign-in, sign-out and persistent sign-in (session restore)**, implemented locally until the backend provider is chosen (Q-09).
 
 **In the 15 Dec slice:**
 
@@ -183,14 +185,15 @@ Self-service community creation, gate management in the app, removing residents 
 | AC-14.10 *(new)* | X | Given the sign-in form, when the email or password field is empty, then an inline error is shown and `AuthRepository.signIn` is not called. | widget |
 | AC-14.11 *(new)* | X | Given a sign-in or sign-up request is in flight, when the user taps the button again, then only one request is made (button disabled while loading). | widget |
 | AC-14.12 *(new)* | X | Given the stored session data is missing or unreadable at launch, when the app starts, then the user is sent to S-01 and no crash occurs (fail closed). | unit |
-| AC-14.13 *(new)* | H | Given the local demo store and a new email, when sign-up succeeds, then the new user has role RESIDENT, the demo community and membershipStatus APPROVED (Demo Mode rule, D-49), and the app offers no way to choose another role. A sign-up call that tries to pass role ADMIN is ignored or rejected, and the user is still RESIDENT. | unit |
+| AC-14.13 *(new)* | H | Given the local demo store and a new email, when sign-up succeeds, then the new user has role RESIDENT, the demo community and membershipStatus APPROVED (Demo Mode rule, D-49), and the app offers no way to choose another role. **Two checks at two layers:** (a) *interface level:* `AuthRepository.signUp` has exactly the parameters `fullName`, `email`, `password` and no role, community or status parameter (a unit test on the interface, for example a compile-time call with exactly these three arguments plus a review of the signature), so a role cannot be passed through it; (b) *store level:* given the local store's own write function (the DTO / record the repository saves), when it is called with role ADMIN or another community id through the demo sign-up path, then the stored user is still RESIDENT in the demo community, or the call is rejected. | unit (interface) + unit (store / DTO) |
 | AC-14.14 *(new)* | E | Given a signed-in resident whose stored session data is edited so that it claims role ADMIN, when the app restarts, then the role and status in use are those read from the repository for the stored user id, and the admin route stays refused (AC-14.9). If the stored user id no longer exists, the user is sent to S-01. | unit + widget |
 | AC-14.15 *(new)* | E | Given the local `AuthRepository`, when the persisted data is inspected, then no password is stored in plaintext (only a salted hash) and the session record contains only the user id and the last-authenticated time. | unit |
-| AC-14.16 *(new)* | X | Given an injected clock, when 30 days and one second have passed since the last authenticated use, then session restore returns no session and S-01 is shown; at 29 days it restores (NFR-08). | unit |
-| AC-14.17 *(new)* | E | Given a production release build, when the app is built and started, then the local `AuthRepository`, the Demo Mode auto-approval rule and the debug-only sign-in bypass of the app skeleton (PR #7) are not reachable: the build fails or the app refuses to start unless an explicit demo flag is set (§12). | CI check + code review |
+| AC-14.16 *(new)* | X | **"Last authenticated use"** is the time of the last successful `signUp`, `signIn` or session restore **that found a valid session** (the same time is rewritten to the session record each time). Merely opening the app on S-01, a failed sign-in, or a view that does not call restore does not refresh it. **Boundary:** with an injected clock, the session is valid while `now − lastAuthenticatedAt ≤ 30 × 24 h` (exactly 30 days still restores) and expired when it is greater (30 days and one second). Cases: 29 days restores; exactly 30 days restores; 30 days + 1 s returns no session and S-01 is shown; a successful restore at day 29 moves `lastAuthenticatedAt` to that instant, so a restore at day 58 (29 days later) restores again (NFR-08). | unit |
+| AC-14.17 *(new)* | E | Given a production release build, when the app is built and started, then the local `AuthRepository`, the Demo Mode auto-approval rule and the debug-only sign-in bypass of the app skeleton (PR #7) are not reachable: the build fails or the app refuses to start unless the explicit demo flag is set. **How the flag is set:** it is a non-secret **boolean build-time flag, `PORTA_DEMO=true`, passed as `--dart-define=PORTA_DEMO=true`** to a release build made on purpose for a demo (read with `bool.fromEnvironment`; the name matches the implementation in PR #9). **D-50's "no `dart-define`" covers keys and secrets, not this flag**; the flag carries no secret and is the only build-time define allowed besides the debug-only `PORTA_DEBUG_SIGNED_IN` (honoured in development builds only). In a debug or profile build the local repository is available without the flag. P-F06 AC-13.15(b) is written so that it does not match these two names. | CI check (a release build without the flag cannot reach the local repository: widget/unit test with the flavor resolver) + code review |
 | AC-14.18 *(new)* | H | Given the demo build with the local `AuthRepository`, when S-01 or S-02 is shown, then a visible **Demo Mode** indication (text, not colour alone, with a screen-reader label) is present; in a build without the local repository it is absent. | widget |
-| AC-14.19 *(new)* | E | Given the demo build, when any sign-up input is crafted to obtain the ADMIN role or another community (extra fields, a role value, a community code), then the created user is RESIDENT in the demo community, or the request is rejected; the admin route stays refused (AC-14.9). | unit |
+| AC-14.19 *(new)* | E | Given the demo build, when any sign-up input is crafted to obtain the ADMIN role or another community, then the created user is RESIDENT in the demo community, or the request is rejected; the admin route stays refused (AC-14.9). **Layer:** `signUp(fullName, email, password)` cannot carry a role or community (AC-14.13a), so the crafted inputs are applied (a) in the **form layer**: the S-01 sign-up form and its controller ignore or reject any extra field, a role value or a community code (for example a hidden field or a deep-link / route parameter such as `?role=ADMIN`), and (b) at the **store / DTO layer** (AC-14.13b). The test fails if either layer lets ADMIN or another community through. | unit + widget |
 | AC-14.20 *(new)* | H | Given a fake backend implementation of `AuthRepository`, when it replaces `LocalAuthRepository` in the composition root, then the same S-01, S-02, S-12 and route-guard tests pass **without any change in a screen or business-logic class** (adapter swap). | widget + unit |
+| AC-14.21 *(new, positive case of AC-14.9)* | H | Given a signed-in **administrator** (the seeded demo administrator, signed in through `signIn`; an administrator cannot be created by sign-up, AC-14.13), when the admin route (S-08) is opened directly, then access is granted and S-08 (placeholder in the 15 Dec slice) is shown; the same route stays refused for a resident (AC-14.9). | widget (router guard) |
 
 **Later (Master PRD ACs, unchanged)**
 
@@ -372,15 +375,15 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 
 *Closed:* OQ-F01-3 (AC-10.4 gap) — intentionally retired in Master PRD v2.0 (§7.6).
 
-### 15.3 Decisions for Lior (Proposed; not recorded as Confirmed)
+### 15.3 Decisions for Lior
 
-Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by this PR: **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope, local implementation), **D-47** (F06 Gemini free tier; Q-04), **D-48** (F06 local draft store), **D-49** (Demo Mode rule for locally registered users; PD-F01-3 approved), **D-50** (Gemini key handling and adapter; Q-20). All are *Proposed: approved by Lior in Paperclip (LIO-2, 14 Dec 2026); confirmed when Lior merges*. Their numbers may change on merge if PR #3 or PR #4 changes the D-39..D-43 range.
+Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (merged): **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope, local implementation), **D-47** (F06 Gemini free tier; Q-04), **D-48** (F06 local draft store), **D-49** (Demo Mode rule for locally registered users; PD-F01-3 approved), **D-50** (Gemini key handling and adapter; Q-20). All are **Confirmed** (approved by Lior in Paperclip, LIO-2, 14 Dec 2026; PR #5 merged by Lior; status changed to Confirmed on Lior's instruction of 14 Dec 2026, LIO-22). Their numbers do not change: PR #4 (open) uses D-42, D-43 and Q-22; PR #8 (open) uses D-51..D-54.
 
 | ID | Proposed decision | Why |
 |---|---|---|
 | PD-F01-2 | The slice uses a **local `AuthRepository`** instead of "the backend's built-in authentication" named in S1-07 of the sprint plan | The backend decision (Q-09) is still open; the interface keeps the later swap to a configuration change. Now part of **D-46** |
-| PD-F01-3 | **Approved by Lior on 14 Dec 2026 (D-49):** demo-only auto-approval — a locally registered user is created as RESIDENT, APPROVED, in the demo community; a visible Demo Mode indication is shown; no registration as administrator; not available in Production (AC-14.13, 14.17–14.19) | Join and approval (FR-02, FR-05) are not in the slice, but a signed-up user needs a usable home screen. Removed when join and approval land. *Recorded as Proposed until Lior merges, like the other decisions* |
+| PD-F01-3 | **Approved by Lior on 14 Dec 2026 (D-49):** demo-only auto-approval — a locally registered user is created as RESIDENT, APPROVED, in the demo community; a visible Demo Mode indication is shown; no registration as administrator; not available in Production (AC-14.13, 14.17–14.19) | Join and approval (FR-02, FR-05) are not in the slice, but a signed-up user needs a usable home screen. Removed when join and approval land. *Confirmed (D-49)* |
 
 Ownership (formerly PD-F01-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, Proposed); **D-44, D-46, D-49** (this PR, Proposed). **D-34 and D-37 are Proposed** and are relied on only as such.
+Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-46, D-49** (PR #5, Confirmed). **D-34 and D-37 are Proposed** and are relied on only as such.
