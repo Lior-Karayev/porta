@@ -35,7 +35,7 @@ Since 14 Dec 2026, Porta is developed **by feature**. This is a permanent, proje
 
 - **Who owns which of P-F02–P-F05 is still open (Q-18).** Daniel and Avishag decide it together, and it is recorded here once agreed. Until then, no feature in P-F02–P-F05 is assigned to Daniel or Avishag alone.
 - A change to another owner's feature, or to shared infrastructure, follows `AGENTS.md` §2: name the feature owner, explain why, coordinate, and record any approved reassignment below.
-- Not changed by D-39: Lior's sole merge authority (`AGENTS.md` §4), and usability test coordination, which stays provisional with Lior (Q-02, still open).
+- Not changed by D-39: merge authority (`AGENTS.md` §4, D-42), and usability test coordination, which stays provisional with Lior (Q-02, still open).
 
 ### Previous model (superseded by D-39)
 
