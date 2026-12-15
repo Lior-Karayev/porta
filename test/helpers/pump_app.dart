@@ -116,6 +116,7 @@ Future<AppDependencies> buildDependencies({
               clock: effectiveClock,
               currentUser: () => session.session?.user,
               gates: gateRepository,
+              community: const LocalCommunityContext(seed: draftTestSeed),
             )
       : null;
   return AppDependencies(

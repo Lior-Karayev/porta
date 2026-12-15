@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/gate.dart';
 import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
@@ -8,6 +9,7 @@ import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_status.dart';
 import 'package:porta/features/permissions/domain/permission_validation.dart';
+import 'package:porta/features/permissions/domain/recurring_schedule.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/fake_clock.dart';
@@ -85,6 +87,7 @@ void main() {
     clock: clock,
     currentUser: () => signedIn,
     gates: const LocalGateRepository(seed: seed),
+    community: const LocalCommunityContext(seed: seed),
     newId: () => 'perm-${++ids}',
   );
 
@@ -529,6 +532,165 @@ void main() {
     test('damaged storage gives an empty list, not a crash', () async {
       await storage.setString('porta.permissions.user-a', '{not json');
       expect(await open().listMyPermissions(), isEmpty);
+    });
+  });
+
+  group('recurring (FR-07)', () {
+    // Tuesdays 08:00–12:00 local, 1 Dec 2026 – 31 Mar 2027.
+    NewRecurringPermission cleaner({
+      int maxOpenings = 40,
+      bool notify = true,
+    }) => NewRecurringPermission(
+      guestName: 'Cleaner',
+      gateId: 'gate-main',
+      schedule: RecurringSchedule(
+        firstDate: DateTime.utc(2026, 12, 1),
+        lastDate: DateTime.utc(2027, 3, 31),
+        daysOfWeek: const [DateTime.tuesday],
+        startMinute: 8 * 60,
+        endMinute: 12 * 60,
+      ),
+      maxOpenings: maxOpenings,
+      notifyOnEntry: notify,
+    );
+
+    test(
+      'saved with its schedule; next window from the community clock',
+      () async {
+        // Tue 15 Dec 2026, 11:00 local: inside today's window.
+        final view = await repository.createRecurringPermission(
+          input: cleaner(),
+          clientRequestId: 'req-1',
+        );
+        expect(view.permission.type, PermissionType.recurring);
+        expect(view.status, PermissionStatus.active);
+        expect(view.remainingOpenings, 40);
+        expect(view.nextWindowStart, DateTime.utc(2026, 12, 15, 6));
+        expect(view.nextWindowEnd, DateTime.utc(2026, 12, 15, 10));
+
+        final reloaded = (await open().listMyPermissions()).single;
+        expect(
+          reloaded.permission.schedule!.canonical,
+          view.permission.schedule!.canonical,
+        );
+        expect(reloaded.nextWindowStart, view.nextWindowStart);
+      },
+    );
+
+    test(
+      'idempotent like one-time; another payload → request-reused',
+      () async {
+        final first = await repository.createRecurringPermission(
+          input: cleaner(),
+          clientRequestId: 'req-1',
+        );
+        final again = await repository.createRecurringPermission(
+          input: cleaner(),
+          clientRequestId: 'req-1',
+        );
+        expect(again.id, first.id);
+        await expectLater(
+          repository.createRecurringPermission(
+            input: cleaner(maxOpenings: 41),
+            clientRequestId: 'req-1',
+          ),
+          throwsA(isA<PermissionRequestReusedFailure>()),
+        );
+        // A one-time input with the same ID is a different payload too.
+        await expectLater(
+          repository.createOneTimePermission(
+            input: input(),
+            clientRequestId: 'req-1',
+          ),
+          throwsA(isA<PermissionRequestReusedFailure>()),
+        );
+      },
+    );
+
+    test('invalid input → permission-invalid, nothing saved', () async {
+      await expectLater(
+        repository.createRecurringPermission(
+          input: cleaner(maxOpenings: 501),
+          clientRequestId: 'req-1',
+        ),
+        throwsA(isA<PermissionValidationFailure>()),
+      );
+      expect(await repository.listMyPermissions(), isEmpty);
+    });
+
+    test('suspend, resume and cancel work the same way', () async {
+      final id = (await repository.createRecurringPermission(
+        input: cleaner(),
+        clientRequestId: 'req-1',
+      )).id;
+      expect(
+        (await repository.suspendPermission(id)).status,
+        PermissionStatus.suspended,
+      );
+      expect(
+        (await repository.resumePermission(id)).status,
+        PermissionStatus.active,
+      );
+      expect(
+        (await repository.cancelPermission(id)).status,
+        PermissionStatus.cancelled,
+      );
+    });
+  });
+
+  group('notify on entry (FR-29, AC-F02.1–3)', () {
+    test('AC-F02.1 on by default, off when the resident chose so', () async {
+      final on = await repository.createOneTimePermission(
+        input: input(),
+        clientRequestId: 'req-1',
+      );
+      expect(on.permission.notifyOnEntry, isTrue);
+      final off = await repository.createOneTimePermission(
+        input: NewOneTimePermission(
+          guestName: 'Dan',
+          gateId: 'gate-main',
+          validFrom: clock.now(),
+          validUntil: clock.now().add(const Duration(hours: 2)),
+          notifyOnEntry: false,
+        ),
+        clientRequestId: 'req-2',
+      );
+      expect(off.permission.notifyOnEntry, isFalse);
+    });
+
+    test('AC-F02.2 turning it off persists; nothing else changes', () async {
+      final created = await repository.createOneTimePermission(
+        input: input(),
+        clientRequestId: 'req-1',
+      );
+      final off = await repository.setNotifyOnEntry(created.id, false);
+      expect(off.permission.notifyOnEntry, isFalse);
+      expect(off.status, created.status);
+      expect(off.permission.validUntil, created.permission.validUntil);
+      final reloaded = await open().getPermission(created.id);
+      expect(reloaded.permission.notifyOnEntry, isFalse);
+      // The same value again: success, no change.
+      clock.advance(const Duration(minutes: 1));
+      final again = await repository.setNotifyOnEntry(created.id, false);
+      expect(again.permission.updatedAt, off.permission.updatedAt);
+    });
+
+    test('AC-F02.3 cancelled → invalid transition; another resident\'s ID → '
+        'not found', () async {
+      final created = await repository.createOneTimePermission(
+        input: input(),
+        clientRequestId: 'req-1',
+      );
+      await repository.cancelPermission(created.id);
+      await expectLater(
+        repository.setNotifyOnEntry(created.id, false),
+        throwsA(isA<PermissionInvalidTransitionFailure>()),
+      );
+      signedIn = user('user-b');
+      await expectLater(
+        repository.setNotifyOnEntry(created.id, false),
+        throwsA(isA<PermissionNotFoundFailure>()),
+      );
     });
   });
 }

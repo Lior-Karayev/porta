@@ -66,6 +66,8 @@ class PermissionDetailsController extends ChangeNotifier {
   PermissionAction? _running;
   PermissionAction? _failedAction;
   PermissionFailure? _failure;
+  bool _savingNotify = false;
+  bool _notifyFailed = false;
   bool _disposed = false;
 
   /// The confirmed permission, or null before it is loaded.
@@ -82,6 +84,13 @@ class PermissionDetailsController extends ChangeNotifier {
 
   /// Why loading or the last action failed, or null.
   PermissionFailure? get failure => _failure;
+
+  /// Whether the entry-notification switch is being saved.
+  bool get isSavingNotify => _savingNotify;
+
+  /// Whether the last change of the entry-notification switch failed. The
+  /// switch then still shows the stored value (FD-02.14).
+  bool get notifyFailed => _notifyFailed;
 
   /// Reads the permission again.
   Future<void> load() async {
@@ -124,6 +133,31 @@ class PermissionDetailsController extends ChangeNotifier {
       return false;
     } finally {
       _running = null;
+      _notify();
+    }
+  }
+
+  /// Turns the entry notification on or off (FR-29, AC-F02.2). The switch
+  /// changes only after the repository confirms it.
+  Future<void> setNotifyOnEntry(bool value) async {
+    if (_savingNotify || _running != null) return;
+    _savingNotify = true;
+    _notifyFailed = false;
+    _failure = null;
+    _failedAction = null;
+    _notify();
+    try {
+      final updated = await _repository.setNotifyOnEntry(permissionId, value);
+      _view = updated;
+      _onChanged?.call(updated);
+    } on PermissionInvalidTransitionFailure catch (failure) {
+      // Cancelled in the meantime (AC-F02.3): show the current state.
+      await load();
+      _failure = failure;
+    } on PermissionFailure {
+      _notifyFailed = true;
+    } finally {
+      _savingNotify = false;
       _notify();
     }
   }

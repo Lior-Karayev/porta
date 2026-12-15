@@ -1,3 +1,5 @@
+import 'package:timezone/timezone.dart' as tz;
+
 import 'permission.dart';
 import 'permission_status.dart';
 
@@ -19,10 +21,16 @@ class PermissionView {
     this.nextWindowEnd,
   });
 
-  /// Builds the view of [permission] at the instant [now].
-  factory PermissionView.at(Permission permission, DateTime now) {
-    final status = derivePermissionStatus(permission, now);
-    final window = nextWindow(permission, status);
+  /// Builds the view of [permission] at the instant [now]. [location] is
+  /// the community time zone; it is required for recurring permissions,
+  /// which are evaluated on the community's wall clock (FD-02.07).
+  factory PermissionView.at(
+    Permission permission,
+    DateTime now, {
+    tz.Location? location,
+  }) {
+    final status = derivePermissionStatus(permission, now, location: location);
+    final window = nextWindow(permission, status, now: now, location: location);
     return PermissionView(
       permission: permission,
       status: status,

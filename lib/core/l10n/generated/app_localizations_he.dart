@@ -516,4 +516,43 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get permissionInvalidTransition =>
       'הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה.';
+
+  @override
+  String get errWindowCrossesMidnight =>
+      'החלון חייב להתחיל ולהסתיים באותו יום. חלון שעובר את חצות עדיין לא נתמך.';
+
+  @override
+  String get errRangeEnded => 'החלון האחרון כבר הסתיים.';
+
+  @override
+  String get errNoWindowInRange =>
+      'אף אחד מהימים שנבחרו לא נופל בין התאריכים האלה.';
+
+  @override
+  String get errDaysRequired => 'יש לבחור לפחות יום אחד.';
+
+  @override
+  String get errStartTimeInvalid => 'יש לבחור שעת התחלה לפני 24:00.';
+
+  @override
+  String get fieldEndOfDay => 'עד סוף היום (24:00)';
+
+  @override
+  String get fieldNotifyOnEntry => 'הודע לי כשהאורח נכנס';
+
+  @override
+  String get permissionNotifyFailed => 'לא שונה: אין חיבור.';
+
+  @override
+  String get permissionFieldSchedule => 'לוח זמנים';
+
+  @override
+  String permissionSchedule(String days, String start, String end) {
+    return '$days · $start–$end';
+  }
+
+  @override
+  String permissionDateRange(String first, String last) {
+    return '$first – $last';
+  }
 }

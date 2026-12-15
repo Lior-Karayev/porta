@@ -155,5 +155,16 @@
   "permissionSuspendFailed": "לא הושהתה: אין חיבור.",
   "permissionResumeFailed": "לא חודשה: אין חיבור.",
   "permissionCancelFailed": "לא בוטלה: אין חיבור.",
-  "permissionInvalidTransition": "הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה."
+  "permissionInvalidTransition": "הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה.",
+  "errWindowCrossesMidnight": "החלון חייב להתחיל ולהסתיים באותו יום. חלון שעובר את חצות עדיין לא נתמך.",
+  "errRangeEnded": "החלון האחרון כבר הסתיים.",
+  "errNoWindowInRange": "אף אחד מהימים שנבחרו לא נופל בין התאריכים האלה.",
+  "errDaysRequired": "יש לבחור לפחות יום אחד.",
+  "errStartTimeInvalid": "יש לבחור שעת התחלה לפני 24:00.",
+  "fieldEndOfDay": "עד סוף היום (24:00)",
+  "fieldNotifyOnEntry": "הודע לי כשהאורח נכנס",
+  "permissionNotifyFailed": "לא שונה: אין חיבור.",
+  "permissionFieldSchedule": "לוח זמנים",
+  "permissionSchedule": "{days} · {start}–{end}",
+  "permissionDateRange": "{first} – {last}"
 }

@@ -1,6 +1,11 @@
 import '../../../core/rules/permission_limits.dart';
+
+import 'package:timezone/timezone.dart' as tz;
+
 import '../../community/domain/gate.dart';
+import 'local_time.dart';
 import 'permission.dart';
+import 'recurring_schedule.dart';
 
 /// A field of the permission form that can be invalid.
 ///
@@ -126,42 +131,9 @@ List<PermissionFieldError> validateNewOneTimePermission(
   required DateTime now,
   required List<Gate> activeGates,
 }) {
-  final errors = <PermissionFieldError>[];
-
-  final nameLength = guestNameLength(input.guestName);
-  if (nameLength == 0) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.guestName,
-        PermissionFieldErrorCode.required,
-      ),
-    );
-  } else if (nameLength > PermissionLimits.guestNameMaxLength) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.guestName,
-        PermissionFieldErrorCode.tooLong,
-      ),
-    );
-  }
-
-  if (input.gateId.isEmpty) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.gate,
-        PermissionFieldErrorCode.required,
-      ),
-    );
-  } else if (!activeGates.any(
-    (gate) => gate.id == input.gateId && gate.isActive,
-  )) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.gate,
-        PermissionFieldErrorCode.gateInactive,
-      ),
-    );
-  }
+  final errors = <PermissionFieldError>[
+    ..._guestAndGateErrors(input.guestName, input.gateId, activeGates),
+  ];
 
   // Elapsed time between two instants, so a clock change counts as the
   // real hour it is (PD-F02-4: 7 days = 168 hours).
@@ -201,5 +173,132 @@ List<PermissionFieldError> validateNewOneTimePermission(
     );
   }
 
+  return errors;
+}
+
+/// Checks [input] against the FR-07 rules (FD-02.05) and returns every
+/// problem found. An empty list means it is valid.
+///
+/// - Guest name and gate: as for one-time permissions.
+/// - First date ≤ last date, at most 365 dates (both ends included). The
+///   first date may be in the past (PD-F02-24).
+/// - At least one weekday, each 1–7 (ISO).
+/// - Start before end on the same day; the end may be 24:00, the start may
+///   not (PD-F02-14). Overnight windows are not supported (Q-08).
+/// - Limit 1–500.
+/// - At least one window falls in the range, and the last window ends after
+///   now on the community's wall clock in [location] (PD-F02-5).
+///
+/// Without a [location] the last rule cannot be checked, so the input is
+/// refused with `timeZoneUnavailable` (FD-02.06).
+List<PermissionFieldError> validateNewRecurringPermission(
+  NewRecurringPermission input, {
+  required DateTime now,
+  required List<Gate> activeGates,
+  required tz.Location? location,
+}) {
+  final errors = <PermissionFieldError>[
+    ..._guestAndGateErrors(input.guestName, input.gateId, activeGates),
+  ];
+  final schedule = input.schedule;
+  void add(PermissionField field, PermissionFieldErrorCode code) =>
+      errors.add(PermissionFieldError(field, code));
+
+  final rangeOk = schedule.dayCount > 0;
+  if (!rangeOk) {
+    add(PermissionField.endDate, PermissionFieldErrorCode.endNotAfterStart);
+  } else if (schedule.dayCount > PermissionLimits.recurringMaxDays) {
+    add(PermissionField.endDate, PermissionFieldErrorCode.rangeTooLong);
+  }
+
+  final daysOk =
+      schedule.daysOfWeek.isNotEmpty &&
+      schedule.daysOfWeek.every(
+        (day) => day >= DateTime.monday && day <= DateTime.sunday,
+      );
+  if (schedule.daysOfWeek.isEmpty) {
+    add(PermissionField.daysOfWeek, PermissionFieldErrorCode.required);
+  } else if (!daysOk) {
+    add(PermissionField.daysOfWeek, PermissionFieldErrorCode.outOfRange);
+  }
+
+  if (schedule.startMinute < 0 ||
+      schedule.startMinute >= RecurringSchedule.minutesPerDay) {
+    // 24:00 is an end, never a start (AC-02.12).
+    add(PermissionField.startTime, PermissionFieldErrorCode.outOfRange);
+  } else if (schedule.endMinute > RecurringSchedule.minutesPerDay) {
+    add(PermissionField.endTime, PermissionFieldErrorCode.outOfRange);
+  } else if (schedule.endMinute <= schedule.startMinute) {
+    add(
+      PermissionField.endTime,
+      PermissionFieldErrorCode.windowCrossesMidnight,
+    );
+  }
+
+  if (input.maxOpenings < PermissionLimits.minOpenings ||
+      input.maxOpenings > PermissionLimits.recurringMaxOpenings) {
+    add(PermissionField.maxOpenings, PermissionFieldErrorCode.outOfRange);
+  }
+
+  // The window rules need a well-formed range, days and times.
+  if (rangeOk &&
+      schedule.dayCount <= PermissionLimits.recurringMaxDays &&
+      daysOk &&
+      schedule.hasValidTimes) {
+    final last = schedule.lastWindow;
+    if (last == null) {
+      add(PermissionField.daysOfWeek, PermissionFieldErrorCode.noWindowInRange);
+    } else if (location == null) {
+      add(
+        PermissionField.startDate,
+        PermissionFieldErrorCode.timeZoneUnavailable,
+      );
+    } else if (!last.end.isAfter(wallClockAt(now, location))) {
+      add(PermissionField.endDate, PermissionFieldErrorCode.rangeEnded);
+    }
+  }
+
+  return errors;
+}
+
+/// The guest-name and gate rules shared by both types (FD-02.04): a name of
+/// 1–60 code points, and an active gate of the caller's community.
+List<PermissionFieldError> _guestAndGateErrors(
+  String guestName,
+  String gateId,
+  List<Gate> activeGates,
+) {
+  final errors = <PermissionFieldError>[];
+  final nameLength = guestNameLength(guestName);
+  if (nameLength == 0) {
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.guestName,
+        PermissionFieldErrorCode.required,
+      ),
+    );
+  } else if (nameLength > PermissionLimits.guestNameMaxLength) {
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.guestName,
+        PermissionFieldErrorCode.tooLong,
+      ),
+    );
+  }
+  if (gateId.isEmpty) {
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.gate,
+        PermissionFieldErrorCode.required,
+      ),
+    );
+  } else if (!activeGates.any((gate) => gate.id == gateId && gate.isActive)) {
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.gate,
+        PermissionFieldErrorCode.gateInactive,
+      ),
+    );
+  }
   return errors;
 }

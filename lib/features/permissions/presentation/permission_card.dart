@@ -40,6 +40,7 @@ class PermissionCard extends StatelessWidget {
         ? l10n.typeOneTime
         : l10n.typeRecurring;
     final window = permissionWindowText(context, view, location);
+    final schedule = permission.schedule;
     return Card(
       child: ListTile(
         onTap: onOpen,
@@ -49,6 +50,15 @@ class PermissionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('$type · $gateName'),
+            if (schedule != null)
+              Text(
+                formatSchedule(
+                  l10n,
+                  schedule,
+                  Localizations.localeOf(context).toLanguageTag(),
+                  MaterialLocalizations.of(context).firstDayOfWeekIndex,
+                ),
+              ),
             ?window,
             Text(
               l10n.permissionOpeningsLeft(

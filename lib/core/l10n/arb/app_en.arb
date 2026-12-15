@@ -659,5 +659,68 @@
   "permissionInvalidTransition": "This action is no longer possible. The permission was refreshed.",
   "@permissionInvalidTransition": {
     "description": "S-04: the status changed in the meantime (FD-02.10)."
+  },
+  "errWindowCrossesMidnight": "The window must start and end on the same day. Overnight windows are not supported yet.",
+  "@errWindowCrossesMidnight": {
+    "description": "S-03: recurring daily window crosses midnight (AC-02.3)"
+  },
+  "errRangeEnded": "The last window has already ended.",
+  "@errRangeEnded": {
+    "description": "S-03: recurring range already over (AC-02.7)"
+  },
+  "errNoWindowInRange": "None of the chosen days falls between these dates.",
+  "@errNoWindowInRange": {
+    "description": "S-03: no selected weekday in the range (AC-02.7)"
+  },
+  "errDaysRequired": "Choose at least one day.",
+  "@errDaysRequired": {
+    "description": "S-03: no weekday chosen (AC-02.3)"
+  },
+  "errStartTimeInvalid": "Choose a start time before 24:00.",
+  "@errStartTimeInvalid": {
+    "description": "S-03: start time 24:00 (AC-02.12)"
+  },
+  "fieldEndOfDay": "Until the end of the day (24:00)",
+  "@fieldEndOfDay": {
+    "description": "S-03: daily window ends at 24:00"
+  },
+  "fieldNotifyOnEntry": "Notify me when the guest enters",
+  "@fieldNotifyOnEntry": {
+    "description": "S-03 and S-04: per-permission entry notification (FR-29)"
+  },
+  "permissionNotifyFailed": "Not changed: no connection.",
+  "@permissionNotifyFailed": {
+    "description": "S-04: the notification switch failed"
+  },
+  "permissionFieldSchedule": "Schedule",
+  "@permissionFieldSchedule": {
+    "description": "S-04: label of the recurring schedule"
+  },
+  "permissionSchedule": "{days} · {start}–{end}",
+  "@permissionSchedule": {
+    "description": "Recurring schedule: weekdays and daily hours",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionDateRange": "{first} – {last}",
+  "@permissionDateRange": {
+    "description": "Recurring date range",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
   }
 }

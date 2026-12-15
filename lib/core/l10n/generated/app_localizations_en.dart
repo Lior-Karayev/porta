@@ -525,4 +525,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionInvalidTransition =>
       'This action is no longer possible. The permission was refreshed.';
+
+  @override
+  String get errWindowCrossesMidnight =>
+      'The window must start and end on the same day. Overnight windows are not supported yet.';
+
+  @override
+  String get errRangeEnded => 'The last window has already ended.';
+
+  @override
+  String get errNoWindowInRange =>
+      'None of the chosen days falls between these dates.';
+
+  @override
+  String get errDaysRequired => 'Choose at least one day.';
+
+  @override
+  String get errStartTimeInvalid => 'Choose a start time before 24:00.';
+
+  @override
+  String get fieldEndOfDay => 'Until the end of the day (24:00)';
+
+  @override
+  String get fieldNotifyOnEntry => 'Notify me when the guest enters';
+
+  @override
+  String get permissionNotifyFailed => 'Not changed: no connection.';
+
+  @override
+  String get permissionFieldSchedule => 'Schedule';
+
+  @override
+  String permissionSchedule(String days, String start, String end) {
+    return '$days · $start–$end';
+  }
+
+  @override
+  String permissionDateRange(String first, String last) {
+    return '$first – $last';
+  }
 }

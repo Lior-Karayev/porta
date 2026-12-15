@@ -1,10 +1,12 @@
+import 'recurring_schedule.dart';
+
 /// One-time or recurring (E-04 `type`).
 enum PermissionType {
   /// Valid between two instants (FR-06).
   oneTime,
 
-  /// Valid on chosen weekdays and hours in a date range (FR-07). Not built
-  /// in the S2 slice; the value exists so stored data can name it.
+  /// Valid on chosen weekdays and hours in a date range (FR-07), evaluated
+  /// on the community's wall clock (FD-02.07).
   recurring,
 }
 
@@ -86,7 +88,55 @@ class NewOneTimePermission {
   ].join('|');
 }
 
-/// A guest permission as stored (E-04, one-time part).
+/// What a resident submits to create a recurring permission (FR-07).
+///
+/// The dates and times stay **local** wall-clock values in the community
+/// time zone; they are never converted to instants (FD-02.07).
+class NewRecurringPermission {
+  /// Creates the input. [maxOpenings] defaults to 20 (FR-07) and
+  /// [notifyOnEntry] to on (FR-29).
+  const NewRecurringPermission({
+    required this.guestName,
+    required this.gateId,
+    required this.schedule,
+    this.maxOpenings = 20,
+    this.notifyOnEntry = true,
+    this.createdVia = PermissionCreatedVia.form,
+  });
+
+  /// The guest's name, 1–60 characters after trimming.
+  final String guestName;
+
+  /// The one gate (D-29). Must be active in the caller's community.
+  final String gateId;
+
+  /// Dates, weekdays and daily window.
+  final RecurringSchedule schedule;
+
+  /// Total openings allowed over the whole range, 1–500. Never resets
+  /// (FR-08).
+  final int maxOpenings;
+
+  /// Whether the resident wants an entry notification (FR-29).
+  final bool notifyOnEntry;
+
+  /// Form or AI draft.
+  final PermissionCreatedVia createdVia;
+
+  /// A stable text form of every field (FD-02.16). It starts with the type,
+  /// so it never equals a one-time payload.
+  String get canonicalPayload => [
+    PermissionType.recurring.name,
+    guestName.trim(),
+    gateId,
+    schedule.canonical,
+    maxOpenings,
+    notifyOnEntry,
+    createdVia.name,
+  ].join('|');
+}
+
+/// A guest permission as stored (E-04).
 ///
 /// Immutable: the app never changes these fields directly (NFR-04). The
 /// repository returns a new object after every action.
@@ -109,6 +159,7 @@ class Permission {
     required this.createRequestId,
     required this.createdAt,
     required this.updatedAt,
+    this.schedule,
   });
 
   /// Stable permission ID.
@@ -134,6 +185,10 @@ class Permission {
 
   /// End instant, inclusive (PD-F02-6). Non-null for one-time permissions.
   final DateTime? validUntil;
+
+  /// Dates, weekdays and window. Non-null when [type] is
+  /// [PermissionType.recurring].
+  final RecurringSchedule? schedule;
 
   /// Total openings allowed.
   final int maxOpenings;
@@ -169,6 +224,17 @@ class Permission {
   Permission withStoredStatus(
     PermissionStoredStatus status, {
     required DateTime updatedAt,
+  }) => _copy(storedStatus: status, updatedAt: updatedAt);
+
+  /// A copy with a new entry-notification preference and update time
+  /// (FR-29). Used only by the repository.
+  Permission withNotifyOnEntry(bool notify, {required DateTime updatedAt}) =>
+      _copy(notifyOnEntry: notify, updatedAt: updatedAt);
+
+  Permission _copy({
+    PermissionStoredStatus? storedStatus,
+    bool? notifyOnEntry,
+    required DateTime updatedAt,
   }) => Permission(
     id: id,
     residentId: residentId,
@@ -178,10 +244,11 @@ class Permission {
     type: type,
     validFrom: validFrom,
     validUntil: validUntil,
+    schedule: schedule,
     maxOpenings: maxOpenings,
     usedOpenings: usedOpenings,
-    storedStatus: status,
-    notifyOnEntry: notifyOnEntry,
+    storedStatus: storedStatus ?? this.storedStatus,
+    notifyOnEntry: notifyOnEntry ?? this.notifyOnEntry,
     createdVia: createdVia,
     createRequestId: createRequestId,
     createdAt: createdAt,

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/permissions/domain/local_time.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_repository.dart';
@@ -15,6 +16,7 @@ import '../../../helpers/pump_app.dart';
 class RecordingRepository implements PermissionRepository {
   final requestIds = <String>[];
   final inputs = <NewOneTimePermission>[];
+  final recurringInputs = <NewRecurringPermission>[];
   PermissionFailure? failWith;
 
   @override
@@ -46,6 +48,40 @@ class RecordingRepository implements PermissionRepository {
         updatedAt: now,
       ),
       now,
+    );
+  }
+
+  @override
+  Future<PermissionView> createRecurringPermission({
+    required NewRecurringPermission input,
+    required String clientRequestId,
+  }) async {
+    requestIds.add(clientRequestId);
+    recurringInputs.add(input);
+    if (failWith case final failure?) throw failure;
+    final now = DateTime.utc(2026, 12, 15, 9);
+    return PermissionView.at(
+      Permission(
+        id: 'perm-2',
+        residentId: 'user-resident',
+        communityId: 'community-demo',
+        gateId: input.gateId,
+        guestName: input.guestName.trim(),
+        type: PermissionType.recurring,
+        validFrom: null,
+        validUntil: null,
+        schedule: input.schedule,
+        maxOpenings: input.maxOpenings,
+        usedOpenings: 0,
+        storedStatus: PermissionStoredStatus.active,
+        notifyOnEntry: input.notifyOnEntry,
+        createdVia: input.createdVia,
+        createRequestId: clientRequestId,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      now,
+      location: locationFor('Asia/Jerusalem'),
     );
   }
 
@@ -170,5 +206,79 @@ void main() {
       controller.errorFor(PermissionField.gate),
       PermissionFieldErrorCode.gateInactive,
     );
+  });
+
+  group('recurring (FR-07)', () {
+    void fillRecurring() {
+      controller
+        ..setType(PermissionType.recurring)
+        ..setGuestName('Cleaner')
+        ..setStartDate(DateTime.utc(2026, 12, 1))
+        ..setEndDate(DateTime.utc(2027, 3, 31))
+        ..toggleDay(DateTime.tuesday)
+        ..setStartTime(8, 0)
+        ..setEndTime(12, 0);
+    }
+
+    test('the default limit follows the type unless it was edited', () {
+      controller.setType(PermissionType.recurring);
+      expect(controller.openingsText, '20');
+      controller.setType(PermissionType.oneTime);
+      expect(controller.openingsText, '2');
+      controller
+        ..setOpeningsText('5')
+        ..setType(PermissionType.recurring);
+      expect(controller.openingsText, '5');
+    });
+
+    test('saves local dates and times, not instants (FD-02.07)', () async {
+      fillRecurring();
+      controller
+        ..setEndOfDay(true)
+        ..setNotifyOnEntry(false);
+      expect(await controller.save(), isNotNull);
+      final input = repository.recurringInputs.single;
+      expect(input.schedule.firstDate, DateTime.utc(2026, 12, 1));
+      expect(input.schedule.lastDate, DateTime.utc(2027, 3, 31));
+      expect(input.schedule.daysOfWeek, [DateTime.tuesday]);
+      expect(input.schedule.startMinute, 8 * 60);
+      expect(input.schedule.endMinute, 24 * 60);
+      expect(input.maxOpenings, 20);
+      expect(input.notifyOnEntry, isFalse);
+    });
+
+    test(
+      'AC-02.3 an overnight window shows at once; no day after Save',
+      () async {
+        fillRecurring();
+        controller
+          ..setStartTime(22, 0)
+          ..setEndTime(2, 0);
+        expect(
+          controller.errorFor(PermissionField.endTime),
+          PermissionFieldErrorCode.windowCrossesMidnight,
+        );
+        controller
+          ..setEndTime(23, 0)
+          ..toggleDay(DateTime.tuesday);
+        expect(controller.errorFor(PermissionField.daysOfWeek), isNull);
+        await controller.save();
+        expect(
+          controller.errorFor(PermissionField.daysOfWeek),
+          PermissionFieldErrorCode.required,
+        );
+        expect(repository.recurringInputs, isEmpty);
+      },
+    );
+
+    test('AC-02.7 a range that has ended shows at once', () {
+      fillRecurring();
+      controller.setEndDate(DateTime.utc(2026, 12, 8));
+      expect(
+        controller.errorFor(PermissionField.endDate),
+        PermissionFieldErrorCode.rangeEnded,
+      );
+      expect(controller.canSave, isFalse);
+    });
   });
 }

@@ -14,13 +14,28 @@ import '../domain/permission_failure.dart';
 import '../domain/permission_repository.dart';
 import '../domain/permission_validation.dart';
 import '../domain/permission_view.dart';
+import '../domain/recurring_schedule.dart';
 
-/// The state of S-03 for a one-time permission (FR-06, FD-02.03–FD-02.06).
+/// A calendar date chosen on S-03.
+typedef FormDate = ({int year, int month, int day});
+
+/// A time of day chosen on S-03.
+typedef FormTime = ({int hour, int minute});
+
+/// The state of S-03 for both permission types (FR-06, FR-07,
+/// FD-02.03–FD-02.07).
 ///
 /// The resident enters **wall-clock** dates and times in the community time
-/// zone. Before saving, they are converted to instants with
-/// [localToInstant] (FD-02.06), and the result is checked with the same
-/// [validateNewOneTimePermission] the repository uses (FD-02.02).
+/// zone. The two types use them differently:
+///
+/// - **One-time:** start and end are converted to instants with
+///   [localToInstant] before saving (FD-02.06).
+/// - **Recurring:** the first and last date, the weekdays and the daily
+///   hours stay local values in a [RecurringSchedule] (FD-02.07).
+///
+/// The start and end date and time fields are shared, so switching the type
+/// keeps what the resident entered. The values are checked with the same
+/// validators the repository uses (FD-02.02).
 ///
 /// Error display:
 /// - errors about a value the resident entered (end before start, more than
@@ -63,13 +78,17 @@ class CreatePermissionController extends ChangeNotifier {
   String? _zoneName;
   List<Gate> _activeGates = const [];
 
+  PermissionType _type = PermissionType.oneTime;
   String _guestName = '';
   String? _gateId;
-  ({int year, int month, int day})? _startDate;
-  ({int hour, int minute})? _startTime;
-  ({int year, int month, int day})? _endDate;
-  ({int hour, int minute})? _endTime;
+  FormDate? _startDate;
+  FormTime? _startTime;
+  FormDate? _endDate;
+  FormTime? _endTime;
+  bool _endOfDay = false;
+  Set<int> _daysOfWeek = const {};
   String _openingsText = '${PermissionLimits.oneTimeDefaultOpenings}';
+  bool _notifyOnEntry = true;
 
   // --- read-only state -----------------------------------------------------
 
@@ -99,19 +118,24 @@ class CreatePermissionController extends ChangeNotifier {
     final now = _clock.now();
     final location = _location;
     if (location == null) return now.toLocal();
-    final local = instantToLocal(now, location);
-    // UTC only so the device's own zone cannot shift the wall-clock fields.
+    final wall = wallClockAt(now, location);
     return DateTime.utc(
-      local.year,
-      local.month,
-      local.day,
-      local.hour,
-      local.minute,
+      wall.year,
+      wall.month,
+      wall.day,
+      wall.hour,
+      wall.minute,
     );
   }
 
   /// The active gates of the community, sorted by name.
   List<Gate> get activeGates => _activeGates;
+
+  /// One-time or recurring.
+  PermissionType get type => _type;
+
+  /// Whether the recurring form is shown.
+  bool get isRecurring => _type == PermissionType.recurring;
 
   /// The entered guest name.
   String get guestName => _guestName;
@@ -119,20 +143,29 @@ class CreatePermissionController extends ChangeNotifier {
   /// The chosen gate ID, or null for "please choose".
   String? get gateId => _gateId;
 
-  /// The chosen start date.
-  ({int year, int month, int day})? get startDate => _startDate;
+  /// One-time: the start date. Recurring: the first date.
+  FormDate? get startDate => _startDate;
 
-  /// The chosen start time.
-  ({int hour, int minute})? get startTime => _startTime;
+  /// One-time: the start time. Recurring: the daily start time.
+  FormTime? get startTime => _startTime;
 
-  /// The chosen end date.
-  ({int year, int month, int day})? get endDate => _endDate;
+  /// One-time: the end date. Recurring: the last date.
+  FormDate? get endDate => _endDate;
 
-  /// The chosen end time.
-  ({int hour, int minute})? get endTime => _endTime;
+  /// One-time: the end time. Recurring: the daily end time.
+  FormTime? get endTime => _endTime;
+
+  /// Recurring: whether the daily window lasts until 24:00.
+  bool get endOfDay => _endOfDay;
+
+  /// Recurring: the chosen ISO weekdays (Monday = 1).
+  Set<int> get daysOfWeek => _daysOfWeek;
 
   /// The opening-limit text as typed.
   String get openingsText => _openingsText;
+
+  /// Whether the resident wants an entry notification (FR-29, default on).
+  bool get notifyOnEntry => _notifyOnEntry;
 
   /// The error to show under [field], or null.
   PermissionFieldErrorCode? errorFor(PermissionField field) {
@@ -148,32 +181,56 @@ class CreatePermissionController extends ChangeNotifier {
 
   // --- edits ---------------------------------------------------------------
 
+  /// Switches between one-time and recurring. Shared fields are kept. If
+  /// the opening limit still has the old type's default, it becomes the new
+  /// type's default (2 or 20).
+  void setType(PermissionType type) => _edit(() {
+    if (type == _type) return;
+    final oldDefault = _defaultOpenings(_type);
+    if (_openingsText.trim() == '$oldDefault') {
+      _openingsText = '${_defaultOpenings(type)}';
+    }
+    _type = type;
+  });
+
   /// Sets the guest name.
   void setGuestName(String value) => _edit(() => _guestName = value);
 
   /// Chooses the gate.
   void setGate(String? gateId) => _edit(() => _gateId = gateId);
 
-  /// Sets the start date (only year, month and day are used).
-  void setStartDate(DateTime date) => _edit(
-    () => _startDate = (year: date.year, month: date.month, day: date.day),
-  );
+  /// Sets the start (or first) date; only year, month and day are used.
+  void setStartDate(DateTime date) => _edit(() => _startDate = _date(date));
 
   /// Sets the start time.
   void setStartTime(int hour, int minute) =>
       _edit(() => _startTime = (hour: hour, minute: minute));
 
-  /// Sets the end date (only year, month and day are used).
-  void setEndDate(DateTime date) => _edit(
-    () => _endDate = (year: date.year, month: date.month, day: date.day),
-  );
+  /// Sets the end (or last) date; only year, month and day are used.
+  void setEndDate(DateTime date) => _edit(() => _endDate = _date(date));
 
-  /// Sets the end time.
-  void setEndTime(int hour, int minute) =>
-      _edit(() => _endTime = (hour: hour, minute: minute));
+  /// Sets the end time. For a recurring permission this also turns off
+  /// "until the end of the day".
+  void setEndTime(int hour, int minute) => _edit(() {
+    _endTime = (hour: hour, minute: minute);
+    _endOfDay = false;
+  });
+
+  /// Recurring: the daily window ends at 24:00 (PD-F02-14).
+  void setEndOfDay(bool value) => _edit(() => _endOfDay = value);
+
+  /// Recurring: selects or clears the ISO weekday [isoDay].
+  void toggleDay(int isoDay) => _edit(() {
+    final days = {..._daysOfWeek};
+    if (!days.remove(isoDay)) days.add(isoDay);
+    _daysOfWeek = days;
+  });
 
   /// Sets the opening limit as typed.
   void setOpeningsText(String value) => _edit(() => _openingsText = value);
+
+  /// Turns the entry notification on or off (FR-29).
+  void setNotifyOnEntry(bool value) => _edit(() => _notifyOnEntry = value);
 
   // --- save ----------------------------------------------------------------
 
@@ -187,19 +244,24 @@ class CreatePermissionController extends ChangeNotifier {
       _notify();
       return null;
     }
-    final input = _buildInput();
-    if (input == null) {
+    final oneTime = isRecurring ? null : _buildOneTime();
+    final recurring = isRecurring ? _buildRecurring() : null;
+    if (oneTime == null && recurring == null) {
       _notify();
       return null;
     }
     _saving = true;
     _notify();
     try {
-      final view = await _repository.createOneTimePermission(
-        input: input,
-        clientRequestId: _requestId,
-      );
-      return view;
+      return oneTime != null
+          ? await _repository.createOneTimePermission(
+              input: oneTime,
+              clientRequestId: _requestId,
+            )
+          : await _repository.createRecurringPermission(
+              input: recurring!,
+              clientRequestId: _requestId,
+            );
     } on PermissionValidationFailure catch (failure) {
       _serverErrors = failure.errors;
       _newIdOnNextEdit = true;
@@ -247,11 +309,16 @@ class CreatePermissionController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// The wall-clock start and end, when both date and time are chosen.
-  LocalDateTime? _local(
-    ({int year, int month, int day})? date,
-    ({int hour, int minute})? time,
-  ) {
+  static FormDate _date(DateTime d) =>
+      (year: d.year, month: d.month, day: d.day);
+
+  static int _defaultOpenings(PermissionType type) => switch (type) {
+    PermissionType.oneTime => PermissionLimits.oneTimeDefaultOpenings,
+    PermissionType.recurring => PermissionLimits.recurringDefaultOpenings,
+  };
+
+  /// The wall-clock value of a date and time, when both are chosen.
+  static LocalDateTime? _local(FormDate? date, FormTime? time) {
     if (date == null || time == null) return null;
     return LocalDateTime(
       date.year,
@@ -265,9 +332,16 @@ class CreatePermissionController extends ChangeNotifier {
   /// The opening limit, or null when the text is not a whole number.
   int? get _openings => int.tryParse(_openingsText.trim());
 
-  /// Converts the form into input for the repository, or null when a value
+  /// The daily end in minutes: 1440 for "end of day", else the chosen time.
+  int? get _endMinute {
+    if (_endOfDay) return RecurringSchedule.minutesPerDay;
+    final end = _endTime;
+    return end == null ? null : end.hour * 60 + end.minute;
+  }
+
+  /// Converts the one-time form into repository input, or null when a value
   /// is missing or cannot be converted.
-  NewOneTimePermission? _buildInput() {
+  NewOneTimePermission? _buildOneTime() {
     final location = _location;
     final start = _local(_startDate, _startTime);
     final end = _local(_endDate, _endTime);
@@ -284,11 +358,63 @@ class CreatePermissionController extends ChangeNotifier {
       validFrom: validFrom,
       validUntil: validUntil,
       maxOpenings: openings,
+      notifyOnEntry: _notifyOnEntry,
+    );
+  }
+
+  /// The schedule the recurring form describes, or null when a date or time
+  /// is missing.
+  RecurringSchedule? get _schedule {
+    final first = _startDate;
+    final last = _endDate;
+    final start = _startTime;
+    final endMinute = _endMinute;
+    if (first == null || last == null || start == null || endMinute == null) {
+      return null;
+    }
+    return RecurringSchedule(
+      firstDate: DateTime.utc(first.year, first.month, first.day),
+      lastDate: DateTime.utc(last.year, last.month, last.day),
+      daysOfWeek: _daysOfWeek,
+      startMinute: start.hour * 60 + start.minute,
+      endMinute: endMinute,
+    );
+  }
+
+  /// Converts the recurring form into repository input, or null when a
+  /// value is missing.
+  NewRecurringPermission? _buildRecurring() {
+    final schedule = _schedule;
+    final openings = _openings;
+    if (schedule == null || openings == null) return null;
+    return NewRecurringPermission(
+      guestName: _guestName,
+      gateId: _gateId ?? '',
+      schedule: schedule,
+      maxOpenings: openings,
+      notifyOnEntry: _notifyOnEntry,
     );
   }
 
   /// Every current problem, before the "required" filter.
   List<PermissionFieldError> _allErrors() {
+    final errors = <PermissionFieldError>[];
+    final openings = _openings;
+    if (openings == null) {
+      errors.add(
+        const PermissionFieldError(
+          PermissionField.maxOpenings,
+          PermissionFieldErrorCode.outOfRange,
+        ),
+      );
+    }
+    errors.addAll(
+      isRecurring ? _recurringErrors(openings) : _oneTimeErrors(openings),
+    );
+    return [...errors, ..._serverErrors];
+  }
+
+  List<PermissionFieldError> _oneTimeErrors(int? openings) {
     final errors = <PermissionFieldError>[];
     final location = _location;
 
@@ -321,16 +447,6 @@ class CreatePermissionController extends ChangeNotifier {
       PermissionField.validUntil,
     );
 
-    final openings = _openings;
-    if (openings == null) {
-      errors.add(
-        const PermissionFieldError(
-          PermissionField.maxOpenings,
-          PermissionFieldErrorCode.outOfRange,
-        ),
-      );
-    }
-
     // The shared validator needs both instants. When one is missing, it runs
     // with a harmless window and its window errors are ignored, so the name,
     // gate and limit are still checked.
@@ -354,7 +470,58 @@ class CreatePermissionController extends ChangeNotifier {
       if (isWindowField && !haveWindow) continue;
       errors.add(error);
     }
-    return [...errors, ..._serverErrors];
+    return errors;
+  }
+
+  List<PermissionFieldError> _recurringErrors(int? openings) {
+    final errors = <PermissionFieldError>[];
+    void requireValue(Object? value, PermissionField field) {
+      if (value == null) {
+        errors.add(
+          PermissionFieldError(field, PermissionFieldErrorCode.required),
+        );
+      }
+    }
+
+    requireValue(_startDate, PermissionField.startDate);
+    requireValue(_endDate, PermissionField.endDate);
+    requireValue(_startTime, PermissionField.startTime);
+    requireValue(_endMinute, PermissionField.endTime);
+
+    // As for one-time: with a date or time missing, a harmless schedule is
+    // validated and only the fields that do not depend on it are kept.
+    final schedule = _schedule;
+    final today = localNow;
+    final shared = validateNewRecurringPermission(
+      NewRecurringPermission(
+        guestName: _guestName,
+        gateId: _gateId ?? '',
+        schedule:
+            schedule ??
+            RecurringSchedule(
+              firstDate: today,
+              lastDate: today.add(const Duration(days: 6)),
+              daysOfWeek: _daysOfWeek,
+              startMinute: 0,
+              endMinute: RecurringSchedule.minutesPerDay,
+            ),
+        maxOpenings: openings ?? PermissionLimits.minOpenings,
+      ),
+      now: _clock.now(),
+      activeGates: _activeGates,
+      location: _location,
+    );
+    for (final error in shared) {
+      final independent =
+          error.field == PermissionField.guestName ||
+          error.field == PermissionField.gate ||
+          error.field == PermissionField.maxOpenings ||
+          (error.field == PermissionField.daysOfWeek &&
+              error.code != PermissionFieldErrorCode.noWindowInRange);
+      if (schedule == null && !independent) continue;
+      errors.add(error);
+    }
+    return errors;
   }
 
   /// The errors to show now: "required" ones only after a Save attempt.

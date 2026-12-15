@@ -5,12 +5,13 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../domain/permission.dart';
 import '../domain/permission_validation.dart';
 import 'create_permission_controller.dart';
 import 'permission_labels.dart';
 import 'permissions_controller.dart';
 
-/// S-03 Create permission, one-time part (FR-06, P-F02 §10).
+/// S-03 Create permission, one-time or recurring (FR-06, FR-07, P-F02 §10).
 ///
 /// The form keeps everything the resident entered when a save fails, and
 /// Save is disabled while saving, so a double tap sends one request
@@ -32,6 +33,12 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
   late final CreatePermissionController _controller =
       widget.controller ?? _build(context.read<AppDependencies>());
 
+  // The limit field is changed by the type switch too (2 ↔ 20), so it needs
+  // a text controller rather than an initial value.
+  late final TextEditingController _openings = TextEditingController(
+    text: _controller.openingsText,
+  );
+
   static CreatePermissionController _build(AppDependencies deps) =>
       CreatePermissionController(
         repository: deps.permissionRepository!,
@@ -42,6 +49,7 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
 
   @override
   void dispose() {
+    _openings.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -54,6 +62,13 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
       AppRoutes.permissionDetails,
       pathParameters: {'permissionId': view.id},
     );
+  }
+
+  void _setType(PermissionType type) {
+    _controller.setType(type);
+    if (_openings.text != _controller.openingsText) {
+      _openings.text = _controller.openingsText;
+    }
   }
 
   @override
@@ -70,7 +85,13 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
           }
           String? error(PermissionField field) {
             final code = c.errorFor(field);
-            return code == null ? null : l10n.permissionFieldError(code);
+            return code == null
+                ? null
+                : l10n.permissionFieldError(
+                    code,
+                    field: field,
+                    recurring: c.isRecurring,
+                  );
           }
 
           return ListView(
@@ -80,6 +101,22 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
                 _Banner(text: l10n.errTimeZoneUnavailable)
               else if (c.zoneName case final zone?)
                 Text(l10n.permissionTimeZoneNote(zone)),
+              const SizedBox(height: 12),
+              SegmentedButton<PermissionType>(
+                key: const Key('permissionType'),
+                segments: [
+                  ButtonSegment(
+                    value: PermissionType.oneTime,
+                    label: Text(l10n.typeOneTime),
+                  ),
+                  ButtonSegment(
+                    value: PermissionType.recurring,
+                    label: Text(l10n.typeRecurring),
+                  ),
+                ],
+                selected: {c.type},
+                onSelectionChanged: (selection) => _setType(selection.single),
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('guestName'),
@@ -107,31 +144,35 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
                 onChanged: c.setGate,
               ),
               const SizedBox(height: 12),
-              _DateTimeRow(
-                keyPrefix: 'start',
-                label: l10n.fieldValidFrom,
-                date: c.startDate,
-                time: c.startTime,
-                errorText: error(PermissionField.validFrom),
-                onDate: c.setStartDate,
-                onTime: c.setStartTime,
-                now: c.localNow,
-              ),
-              const SizedBox(height: 12),
-              _DateTimeRow(
-                keyPrefix: 'end',
-                label: l10n.fieldValidUntil,
-                date: c.endDate,
-                time: c.endTime,
-                errorText: error(PermissionField.validUntil),
-                onDate: c.setEndDate,
-                onTime: c.setEndTime,
-                now: c.localNow,
-              ),
+              if (c.isRecurring)
+                ..._recurringFields(context, c, error)
+              else ...[
+                _DateTimeRow(
+                  keyPrefix: 'start',
+                  label: l10n.fieldValidFrom,
+                  date: c.startDate,
+                  time: c.startTime,
+                  errorText: error(PermissionField.validFrom),
+                  onDate: c.setStartDate,
+                  onTime: c.setStartTime,
+                  now: c.localNow,
+                ),
+                const SizedBox(height: 12),
+                _DateTimeRow(
+                  keyPrefix: 'end',
+                  label: l10n.fieldValidUntil,
+                  date: c.endDate,
+                  time: c.endTime,
+                  errorText: error(PermissionField.validUntil),
+                  onDate: c.setEndDate,
+                  onTime: c.setEndTime,
+                  now: c.localNow,
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('maxOpenings'),
-                initialValue: c.openingsText,
+                controller: _openings,
                 decoration: InputDecoration(
                   labelText: l10n.fieldMaxOpenings,
                   errorText: error(PermissionField.maxOpenings),
@@ -139,7 +180,15 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
                 keyboardType: TextInputType.number,
                 onChanged: c.setOpeningsText,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
+              SwitchListTile(
+                key: const Key('notifyOnEntry'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.fieldNotifyOnEntry),
+                value: c.notifyOnEntry,
+                onChanged: c.setNotifyOnEntry,
+              ),
+              const SizedBox(height: 8),
               if (c.failure case final failure?)
                 _Banner(text: _failureText(l10n, failure.code)),
               const SizedBox(height: 8),
@@ -162,6 +211,112 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
     );
   }
 
+  /// The recurring part of the form (FR-07): first and last day, weekdays,
+  /// and the daily hours. All values are local to the community.
+  List<Widget> _recurringFields(
+    BuildContext context,
+    CreatePermissionController c,
+    String? Function(PermissionField) error,
+  ) {
+    final l10n = context.l10n;
+    final localeName = Localizations.localeOf(context).toLanguageTag();
+    final firstDay = MaterialLocalizations.of(context).firstDayOfWeekIndex;
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _Field(
+              label: l10n.fieldStartDate,
+              errorText: error(PermissionField.startDate),
+              child: _DateButton(
+                buttonKey: const Key('firstDate'),
+                date: c.startDate,
+                now: c.localNow,
+                onDate: c.setStartDate,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _Field(
+              label: l10n.fieldEndDate,
+              errorText: error(PermissionField.endDate),
+              child: _DateButton(
+                buttonKey: const Key('lastDate'),
+                date: c.endDate,
+                now: c.localNow,
+                onDate: c.setEndDate,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      _Field(
+        label: l10n.fieldDays,
+        errorText: error(PermissionField.daysOfWeek),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final day in weekdayOrder(firstDay))
+              FilterChip(
+                key: Key('day-$day'),
+                label: Text(weekdayName(day, localeName)),
+                selected: c.daysOfWeek.contains(day),
+                onSelected: (_) => c.toggleDay(day),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _Field(
+              label: l10n.fieldStartTime,
+              errorText: error(PermissionField.startTime),
+              child: _TimeButton(
+                buttonKey: const Key('dailyStart'),
+                time: c.startTime,
+                now: c.localNow,
+                onTime: c.setStartTime,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _Field(
+              label: l10n.fieldEndTime,
+              errorText: error(PermissionField.endTime),
+              child: c.endOfDay
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('24:00', textDirection: TextDirection.ltr),
+                    )
+                  : _TimeButton(
+                      buttonKey: const Key('dailyEnd'),
+                      time: c.endTime,
+                      now: c.localNow,
+                      onTime: c.setEndTime,
+                    ),
+            ),
+          ),
+        ],
+      ),
+      CheckboxListTile(
+        key: const Key('endOfDay'),
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(l10n.fieldEndOfDay),
+        value: c.endOfDay,
+        onChanged: (value) => c.setEndOfDay(value ?? false),
+      ),
+    ];
+  }
+
   static String _failureText(AppLocalizations l10n, String code) =>
       switch (code) {
         'permission-not-allowed' => l10n.permissionNotAllowed,
@@ -171,7 +326,26 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
       };
 }
 
-/// A date button and a time button for one end of the window.
+/// A labelled field with an error line, around any child.
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.child, this.errorText});
+
+  final String label;
+  final String? errorText;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+    decoration: InputDecoration(
+      labelText: label,
+      errorText: errorText,
+      errorMaxLines: 3,
+    ),
+    child: child,
+  );
+}
+
+/// A date and a time button for one end of a one-time window.
 class _DateTimeRow extends StatelessWidget {
   const _DateTimeRow({
     required this.keyPrefix,
@@ -186,8 +360,8 @@ class _DateTimeRow extends StatelessWidget {
 
   final String keyPrefix;
   final String label;
-  final ({int year, int month, int day})? date;
-  final ({int hour, int minute})? time;
+  final FormDate? date;
+  final FormTime? time;
   final String? errorText;
   final ValueChanged<DateTime> onDate;
   final void Function(int hour, int minute) onTime;
@@ -197,66 +371,116 @@ class _DateTimeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final localizations = MaterialLocalizations.of(context);
-    final date = this.date;
-    final time = this.time;
-    final dateText = date == null
-        ? l10n.pickDate
-        : localizations.formatCompactDate(
-            DateTime(date.year, date.month, date.day),
-          );
-    final timeText = time == null
-        ? l10n.pickTime
-        : localizations.formatTimeOfDay(
-            TimeOfDay(hour: time.hour, minute: time.minute),
-            alwaysUse24HourFormat: true,
-          );
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, errorText: errorText),
+    return _Field(
+      label: label,
+      errorText: errorText,
       child: Row(
         children: [
           Expanded(
-            child: TextButton.icon(
-              key: Key('${keyPrefix}Date'),
-              icon: const Icon(Icons.calendar_today),
-              label: Text(dateText),
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: date == null
-                      ? now
-                      : DateTime(date.year, date.month, date.day),
-                  firstDate: now.subtract(const Duration(days: 7)),
-                  lastDate: now.add(const Duration(days: 366)),
-                );
-                if (picked != null) onDate(picked);
-              },
+            child: _DateButton(
+              buttonKey: Key('${keyPrefix}Date'),
+              date: date,
+              now: now,
+              onDate: onDate,
             ),
           ),
           Expanded(
-            child: TextButton.icon(
-              key: Key('${keyPrefix}Time'),
-              icon: const Icon(Icons.schedule),
-              label: Text(timeText, textDirection: TextDirection.ltr),
-              onPressed: () async {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: time == null
-                      ? TimeOfDay.fromDateTime(now)
-                      : TimeOfDay(hour: time.hour, minute: time.minute),
-                  builder: (context, child) => MediaQuery(
-                    data: MediaQuery.of(context)
-                        .copyWith(alwaysUse24HourFormat: true),
-                    child: child!,
-                  ),
-                );
-                if (picked != null) onTime(picked.hour, picked.minute);
-              },
+            child: _TimeButton(
+              buttonKey: Key('${keyPrefix}Time'),
+              time: time,
+              now: now,
+              onTime: onTime,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Opens a date picker that starts at [now] (community wall clock).
+class _DateButton extends StatelessWidget {
+  const _DateButton({
+    required this.buttonKey,
+    required this.date,
+    required this.now,
+    required this.onDate,
+  });
+
+  final Key buttonKey;
+  final FormDate? date;
+  final DateTime now;
+  final ValueChanged<DateTime> onDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = this.date;
+    final text = date == null
+        ? context.l10n.pickDate
+        : MaterialLocalizations.of(context)
+              .formatCompactDate(DateTime(date.year, date.month, date.day));
+    return TextButton.icon(
+      key: buttonKey,
+      icon: const Icon(Icons.calendar_today),
+      label: Text(text),
+      onPressed: () async {
+        final today = DateTime(now.year, now.month, now.day);
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: date == null
+              ? today
+              : DateTime(date.year, date.month, date.day),
+          // A recurring range may start in the past (PD-F02-24); the
+          // validators decide what is allowed.
+          firstDate: today.subtract(const Duration(days: 366)),
+          lastDate: today.add(const Duration(days: 2 * 366)),
+        );
+        if (picked != null) onDate(picked);
+      },
+    );
+  }
+}
+
+/// Opens a 24-hour time picker that starts at [now] (community wall clock).
+class _TimeButton extends StatelessWidget {
+  const _TimeButton({
+    required this.buttonKey,
+    required this.time,
+    required this.now,
+    required this.onTime,
+  });
+
+  final Key buttonKey;
+  final FormTime? time;
+  final DateTime now;
+  final void Function(int hour, int minute) onTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = this.time;
+    final text = time == null
+        ? context.l10n.pickTime
+        : MaterialLocalizations.of(context).formatTimeOfDay(
+            TimeOfDay(hour: time.hour, minute: time.minute),
+            alwaysUse24HourFormat: true,
+          );
+    return TextButton.icon(
+      key: buttonKey,
+      icon: const Icon(Icons.schedule),
+      label: Text(text, textDirection: TextDirection.ltr),
+      onPressed: () async {
+        final picked = await showTimePicker(
+          context: context,
+          initialTime: time == null
+              ? TimeOfDay(hour: now.hour, minute: now.minute)
+              : TimeOfDay(hour: time.hour, minute: time.minute),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+            child: child!,
+          ),
+        );
+        if (picked != null) onTime(picked.hour, picked.minute);
+      },
     );
   }
 }

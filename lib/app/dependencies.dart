@@ -125,6 +125,7 @@ class AppDependencies {
             clock: clock,
             currentUser: () => session.session?.user,
             gates: gateRepository,
+            community: LocalCommunityContext(seed: seed),
           ),
           communityContext: LocalCommunityContext(seed: seed),
           draftContext: await sessionDraftContext(

@@ -1030,6 +1030,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This action is no longer possible. The permission was refreshed.'**
   String get permissionInvalidTransition;
+
+  /// S-03: recurring daily window crosses midnight (AC-02.3)
+  ///
+  /// In en, this message translates to:
+  /// **'The window must start and end on the same day. Overnight windows are not supported yet.'**
+  String get errWindowCrossesMidnight;
+
+  /// S-03: recurring range already over (AC-02.7)
+  ///
+  /// In en, this message translates to:
+  /// **'The last window has already ended.'**
+  String get errRangeEnded;
+
+  /// S-03: no selected weekday in the range (AC-02.7)
+  ///
+  /// In en, this message translates to:
+  /// **'None of the chosen days falls between these dates.'**
+  String get errNoWindowInRange;
+
+  /// S-03: no weekday chosen (AC-02.3)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one day.'**
+  String get errDaysRequired;
+
+  /// S-03: start time 24:00 (AC-02.12)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a start time before 24:00.'**
+  String get errStartTimeInvalid;
+
+  /// S-03: daily window ends at 24:00
+  ///
+  /// In en, this message translates to:
+  /// **'Until the end of the day (24:00)'**
+  String get fieldEndOfDay;
+
+  /// S-03 and S-04: per-permission entry notification (FR-29)
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me when the guest enters'**
+  String get fieldNotifyOnEntry;
+
+  /// S-04: the notification switch failed
+  ///
+  /// In en, this message translates to:
+  /// **'Not changed: no connection.'**
+  String get permissionNotifyFailed;
+
+  /// S-04: label of the recurring schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get permissionFieldSchedule;
+
+  /// Recurring schedule: weekdays and daily hours
+  ///
+  /// In en, this message translates to:
+  /// **'{days} · {start}–{end}'**
+  String permissionSchedule(String days, String start, String end);
+
+  /// Recurring date range
+  ///
+  /// In en, this message translates to:
+  /// **'{first} – {last}'**
+  String permissionDateRange(String first, String last);
 }
 
 class _AppLocalizationsDelegate

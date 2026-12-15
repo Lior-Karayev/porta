@@ -5,6 +5,7 @@ import '../../../app/dependencies.dart';
 import '../../../core/l10n/l10n.dart';
 import '../domain/permission.dart';
 import '../domain/permission_failure.dart';
+import '../domain/permission_status.dart';
 import '../domain/permission_view.dart';
 import 'permission_card.dart';
 import 'permission_details_controller.dart';
@@ -101,6 +102,20 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                 gateName: list.gateName(view.permission.gateId),
                 list: list,
               ),
+              // A preference, not a lifecycle change; hidden once cancelled
+              // (FD-02.13, AC-F02.3).
+              if (view.status != PermissionStatus.cancelled)
+                SwitchListTile(
+                  key: const Key('notifyOnEntry'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.fieldNotifyOnEntry),
+                  value: view.permission.notifyOnEntry,
+                  onChanged: c.isSavingNotify || c.running != null
+                      ? null
+                      : c.setNotifyOnEntry,
+                ),
+              if (c.notifyFailed)
+                _ActionMessage(text: l10n.permissionNotifyFailed),
               const SizedBox(height: 16),
               if (c.failure case final failure?)
                 _ActionMessage(
@@ -162,7 +177,9 @@ class _Details extends StatelessWidget {
     final localeName = Localizations.localeOf(context).toLanguageTag();
     final validFrom = permission.validFrom;
     final validUntil = permission.validUntil;
+    final schedule = permission.schedule;
     final window = permissionWindowText(context, view, location);
+    final firstDay = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -198,6 +215,17 @@ class _Details extends StatelessWidget {
               formatPermissionTime(validUntil, location, localeName),
             ),
           ),
+        if (schedule != null) ...[
+          _Fact(
+            label: l10n.permissionFieldValidity,
+            ltr: true,
+            value: formatDateRange(l10n, schedule, localeName),
+          ),
+          _Fact(
+            label: l10n.permissionFieldSchedule,
+            value: formatSchedule(l10n, schedule, localeName, firstDay),
+          ),
+        ],
         if (window != null)
           _Fact(label: l10n.permissionFieldNextWindow, child: window),
         _Fact(

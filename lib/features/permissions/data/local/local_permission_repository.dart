@@ -2,19 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/ids/request_id.dart';
 import '../../../../core/time/clock.dart';
 import '../../../auth/domain/app_user.dart';
+import '../../../community/domain/community_context.dart';
 import '../../../community/domain/gate.dart';
 import '../../../community/domain/gate_repository.dart';
+import '../../domain/local_time.dart';
 import '../../domain/permission.dart';
 import '../../domain/permission_failure.dart';
 import '../../domain/permission_repository.dart';
 import '../../domain/permission_status.dart';
 import '../../domain/permission_validation.dart';
 import '../../domain/permission_view.dart';
+import '../../domain/recurring_schedule.dart';
 
 /// **Demo-only** [PermissionRepository] that keeps permissions as JSON in
 /// the app's private storage (`shared_preferences`), with no network
@@ -47,13 +51,15 @@ class LocalPermissionRepository implements PermissionRepository {
   /// Creates the repository.
   ///
   /// `currentUser` returns the signed-in user, or null. `gates` lists the
-  /// active gates of a community. `newId` makes new permission IDs; tests
-  /// pass a predictable one.
+  /// active gates of a community. `community` gives the community time zone,
+  /// in which recurring permissions are evaluated (FD-02.07). `newId` makes
+  /// new permission IDs; tests pass a predictable one.
   LocalPermissionRepository({
     required this._storage,
     required this._clock,
     required this._currentUser,
     required this._gates,
+    required this._community,
     this._newId = newClientRequestId,
   });
 
@@ -61,6 +67,7 @@ class LocalPermissionRepository implements PermissionRepository {
   final Clock _clock;
   final AppUser? Function() _currentUser;
   final GateRepository _gates;
+  final CommunityContext _community;
   final String Function() _newId;
 
   /// The version of the stored record format. A record with another version
@@ -78,74 +85,62 @@ class LocalPermissionRepository implements PermissionRepository {
   Future<PermissionView> createOneTimePermission({
     required NewOneTimePermission input,
     required String clientRequestId,
-  }) => _serialized(() async {
-    final user = _requireApprovedResident();
-    final records = _read(user.id);
-
-    // A repeat of an earlier request: return the first result, or refuse
-    // if the input differs (FD-02.16). Checked before validation, so a
-    // retry after the end has passed still returns the saved permission.
-    for (final record in records) {
-      if (record.permission.createRequestId == clientRequestId) {
-        if (record.payload != input.canonicalPayload) {
-          throw const PermissionRequestReusedFailure();
-        }
-        return _view(record.permission);
-      }
-    }
-
-    final now = _clock.now();
-    final List<Gate> activeGates;
-    try {
-      activeGates = await _gates.listActiveGates(
-        communityId: user.communityId!,
-      );
-    } on AppFailure catch (failure) {
-      throw PermissionUnavailableFailure(detail: failure.code);
-    }
-    final errors = validateNewOneTimePermission(
-      input,
-      now: now,
-      activeGates: activeGates,
-    );
-    if (errors.isNotEmpty) throw PermissionValidationFailure(errors);
-
-    final permission = Permission(
-      id: _newId(),
-      residentId: user.id,
-      communityId: user.communityId!,
-      gateId: input.gateId,
-      guestName: input.guestName.trim(),
+  }) => _create(
+    clientRequestId: clientRequestId,
+    payload: input.canonicalPayload,
+    validate: (now, activeGates, location) =>
+        validateNewOneTimePermission(input, now: now, activeGates: activeGates),
+    build: (base) => base(
       type: PermissionType.oneTime,
+      guestName: input.guestName,
+      gateId: input.gateId,
       validFrom: input.validFrom.toUtc(),
       validUntil: input.validUntil.toUtc(),
       maxOpenings: input.maxOpenings,
-      usedOpenings: 0,
-      storedStatus: PermissionStoredStatus.active,
       notifyOnEntry: input.notifyOnEntry,
       createdVia: input.createdVia,
-      createRequestId: clientRequestId,
-      createdAt: now.toUtc(),
-      updatedAt: now.toUtc(),
-    );
-    records.add(_Record(permission, input.canonicalPayload));
-    await _write(user.id, records);
-    return _view(permission);
-  });
+    ),
+  );
+
+  @override
+  Future<PermissionView> createRecurringPermission({
+    required NewRecurringPermission input,
+    required String clientRequestId,
+  }) => _create(
+    clientRequestId: clientRequestId,
+    payload: input.canonicalPayload,
+    validate: (now, activeGates, location) => validateNewRecurringPermission(
+      input,
+      now: now,
+      activeGates: activeGates,
+      location: location,
+    ),
+    build: (base) => base(
+      type: PermissionType.recurring,
+      guestName: input.guestName,
+      gateId: input.gateId,
+      schedule: input.schedule,
+      maxOpenings: input.maxOpenings,
+      notifyOnEntry: input.notifyOnEntry,
+      createdVia: input.createdVia,
+    ),
+  );
 
   @override
   Future<List<PermissionView>> listMyPermissions() => _serialized(() async {
     final user = _requireApprovedResident();
     final permissions = [for (final record in _read(user.id)) record.permission]
       ..sort(newestFirst);
-    return [for (final permission in permissions) _view(permission)];
+    final location = await _location();
+    return [for (final permission in permissions) _view(permission, location)];
   });
 
   @override
   Future<PermissionView> getPermission(String permissionId) =>
       _serialized(() async {
         final user = _requireApprovedResident();
-        return _view(_find(_read(user.id), permissionId).permission);
+        final permission = _find(_read(user.id), permissionId).permission;
+        return _view(permission, await _location());
       });
 
   /// Suspend (FR-10, FD-02.10): accepted when the derived status is active
@@ -190,6 +185,31 @@ class LocalPermissionRepository implements PermissionRepository {
         : PermissionStoredStatus.cancelled,
   );
 
+  /// Entry notification on or off (FR-29). Any status except cancelled; the
+  /// same value again succeeds and changes nothing (FD-02.13).
+  @override
+  Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify) =>
+      _serialized(() async {
+        final user = _requireApprovedResident();
+        final records = _read(user.id);
+        final record = _find(records, permissionId);
+        final permission = record.permission;
+        final location = await _location();
+        if (permission.storedStatus == PermissionStoredStatus.cancelled) {
+          throw const PermissionInvalidTransitionFailure();
+        }
+        if (permission.notifyOnEntry == notify) {
+          return _view(permission, location);
+        }
+        final updated = permission.withNotifyOnEntry(
+          notify,
+          updatedAt: _clock.now().toUtc(),
+        );
+        records[records.indexOf(record)] = _Record(updated, record.payload);
+        await _write(user.id, records);
+        return _view(updated, location);
+      });
+
   /// Orders permissions newest first: `createdAt` descending, then `id`
   /// descending when two were created at the same instant (FD-02.12).
   static int newestFirst(Permission a, Permission b) {
@@ -198,6 +218,97 @@ class LocalPermissionRepository implements PermissionRepository {
   }
 
   // --- helpers -------------------------------------------------------------
+
+  /// The shared create flow of both types (FD-02.16, FD-02.01):
+  ///
+  /// 1. a repeat of an earlier request returns the first result, or is
+  ///    refused if the input differs. This is checked before validation, so
+  ///    a retry after the end has passed still returns the saved permission;
+  /// 2. the active gates and the community time zone are read;
+  /// 3. [validate] runs the rules of the type;
+  /// 4. [build] fills in the type's fields; owner, community, counter,
+  ///    status and times come from here, never from the input.
+  Future<PermissionView> _create({
+    required String clientRequestId,
+    required String payload,
+    required List<PermissionFieldError> Function(
+      DateTime now,
+      List<Gate> activeGates,
+      tz.Location? location,
+    )
+    validate,
+    required Permission Function(_PermissionBuilder base) build,
+  }) => _serialized(() async {
+    final user = _requireApprovedResident();
+    final records = _read(user.id);
+    final location = await _location();
+
+    for (final record in records) {
+      if (record.permission.createRequestId == clientRequestId) {
+        if (record.payload != payload) {
+          throw const PermissionRequestReusedFailure();
+        }
+        return _view(record.permission, location);
+      }
+    }
+
+    final now = _clock.now();
+    final List<Gate> activeGates;
+    try {
+      activeGates = await _gates.listActiveGates(
+        communityId: user.communityId!,
+      );
+    } on AppFailure catch (failure) {
+      throw PermissionUnavailableFailure(detail: failure.code);
+    }
+    final errors = validate(now, activeGates, location);
+    if (errors.isNotEmpty) throw PermissionValidationFailure(errors);
+
+    final permission = build(
+      ({
+        required type,
+        required guestName,
+        required gateId,
+        validFrom,
+        validUntil,
+        schedule,
+        required maxOpenings,
+        required notifyOnEntry,
+        required createdVia,
+      }) => Permission(
+        id: _newId(),
+        residentId: user.id,
+        communityId: user.communityId!,
+        gateId: gateId,
+        guestName: guestName.trim(),
+        type: type,
+        validFrom: validFrom,
+        validUntil: validUntil,
+        schedule: schedule,
+        maxOpenings: maxOpenings,
+        usedOpenings: 0,
+        storedStatus: PermissionStoredStatus.active,
+        notifyOnEntry: notifyOnEntry,
+        createdVia: createdVia,
+        createRequestId: clientRequestId,
+        createdAt: now.toUtc(),
+        updatedAt: now.toUtc(),
+      ),
+    );
+    records.add(_Record(permission, payload));
+    await _write(user.id, records);
+    return _view(permission, location);
+  });
+
+  /// The community time zone, or null if it cannot be read or is unknown.
+  /// Only recurring permissions need it; see [_view].
+  Future<tz.Location?> _location() async {
+    try {
+      return locationFor((await _community.current()).timeZone);
+    } on AppFailure {
+      return null;
+    }
+  }
 
   /// Runs [action] after every call that started before it has finished.
   ///
@@ -220,11 +331,13 @@ class LocalPermissionRepository implements PermissionRepository {
     final records = _read(user.id);
     final record = _find(records, permissionId);
     final now = _clock.now();
+    final location = await _location();
+    _requireZoneFor(record.permission, location);
     final target = decide(
       record.permission,
-      derivePermissionStatus(record.permission, now),
+      derivePermissionStatus(record.permission, now, location: location),
     );
-    if (target == null) return _view(record.permission);
+    if (target == null) return _view(record.permission, location);
 
     final updated = record.permission.withStoredStatus(
       target,
@@ -232,7 +345,7 @@ class LocalPermissionRepository implements PermissionRepository {
     );
     records[records.indexOf(record)] = _Record(updated, record.payload);
     await _write(user.id, records);
-    return _view(updated);
+    return _view(updated, location);
   });
 
   /// The signed-in user if they may use P-F02, otherwise throws
@@ -255,8 +368,19 @@ class LocalPermissionRepository implements PermissionRepository {
     throw const PermissionNotFoundFailure();
   }
 
-  PermissionView _view(Permission permission) =>
-      PermissionView.at(permission, _clock.now());
+  /// The view at the clock's now. A recurring permission without a known
+  /// time zone cannot be evaluated, so that is reported as unavailable
+  /// rather than guessed.
+  PermissionView _view(Permission permission, tz.Location? location) {
+    _requireZoneFor(permission, location);
+    return PermissionView.at(permission, _clock.now(), location: location);
+  }
+
+  static void _requireZoneFor(Permission permission, tz.Location? location) {
+    if (permission.type == PermissionType.recurring && location == null) {
+      throw const PermissionUnavailableFailure(detail: 'time-zone');
+    }
+  }
 
   // --- storage -------------------------------------------------------------
 
@@ -317,6 +441,7 @@ class _Record {
     'type': permission.type.name,
     'validFrom': permission.validFrom?.toUtc().toIso8601String(),
     'validUntil': permission.validUntil?.toUtc().toIso8601String(),
+    'schedule': permission.schedule?.toJson(),
     'maxOpenings': permission.maxOpenings,
     'usedOpenings': permission.usedOpenings,
     'storedStatus': permission.storedStatus.name,
@@ -342,6 +467,17 @@ class _Record {
         return value == null ? null : DateTime.parse(value);
       }
 
+      final type = PermissionType.values.byName(item['type'] as String);
+      final schedule = item['schedule'] is Map
+          ? RecurringSchedule.fromJson(item['schedule'] as Map)
+          : null;
+      // Each type needs its own fields; a record without them is damaged.
+      if (type == PermissionType.recurring && schedule == null) return null;
+      if (type == PermissionType.oneTime &&
+          (item['validFrom'] == null || item['validUntil'] == null)) {
+        return null;
+      }
+
       return _Record(
         Permission(
           id: item['id'] as String,
@@ -349,9 +485,10 @@ class _Record {
           communityId: item['communityId'] as String,
           gateId: item['gateId'] as String,
           guestName: item['guestName'] as String,
-          type: PermissionType.values.byName(item['type'] as String),
+          type: type,
           validFrom: instant('validFrom'),
           validUntil: instant('validUntil'),
+          schedule: schedule,
           maxOpenings: item['maxOpenings'] as int,
           usedOpenings: item['usedOpenings'] as int,
           storedStatus: PermissionStoredStatus.values.byName(
@@ -372,3 +509,17 @@ class _Record {
     }
   }
 }
+
+/// Builds a new [Permission] from the fields that differ between the types;
+/// [LocalPermissionRepository._create] fills in the rest.
+typedef _PermissionBuilder = Permission Function({
+  required PermissionType type,
+  required String guestName,
+  required String gateId,
+  DateTime? validFrom,
+  DateTime? validUntil,
+  RecurringSchedule? schedule,
+  required int maxOpenings,
+  required bool notifyOnEntry,
+  required PermissionCreatedVia createdVia,
+});

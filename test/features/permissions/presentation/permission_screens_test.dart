@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:porta/app/dependencies.dart';
 import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
@@ -26,6 +27,19 @@ class OfflineActions implements PermissionRepository {
   );
 
   @override
+  Future<PermissionView> createRecurringPermission({
+    required NewRecurringPermission input,
+    required String clientRequestId,
+  }) => _inner.createRecurringPermission(
+    input: input,
+    clientRequestId: clientRequestId,
+  );
+
+  @override
+  Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify) =>
+      Future.error(const PermissionUnavailableFailure());
+
+  @override
   Future<List<PermissionView>> listMyPermissions() =>
       _inner.listMyPermissions();
 
@@ -44,6 +58,17 @@ class OfflineActions implements PermissionRepository {
   @override
   Future<PermissionView> cancelPermission(String permissionId) =>
       Future.error(const PermissionUnavailableFailure());
+}
+
+/// Scrolls the form until [finder] is built and visible. A ListView builds
+/// only what is near the screen, so `ensureVisible` alone may not find it.
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    150,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -129,7 +154,7 @@ void main() {
     // The only active gate is chosen for the resident (FD-02.03).
     expect(find.text('Main'), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('savePermission')));
+    await reveal(tester, find.byKey(const Key('savePermission')));
     await tester.tap(find.byKey(const Key('savePermission')));
     await tester.pumpAndSettle();
     // Guest name, start and end.
@@ -245,6 +270,216 @@ void main() {
       );
       expect(find.text('This permission no longer exists.'), findsOneWidget);
       expect(find.byKey(const Key('action-cancel')), findsNothing);
+    });
+  });
+
+  group('recurring on S-03 (FR-07)', () {
+    testWidgets('switching to recurring shows its fields and a limit of 20', (
+      tester,
+    ) async {
+      await pumpPortaApp(
+        tester,
+        withPermissions: true,
+        clock: clock,
+        initialLocation: '/permissions/new',
+      );
+      await tester.tap(find.text('Recurring'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('firstDate')), findsOneWidget);
+      expect(find.byKey(const Key('day-2')), findsOneWidget);
+      expect(find.byKey(const Key('startDate')), findsNothing);
+      await reveal(tester, find.byKey(const Key('maxOpenings')));
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(const Key('maxOpenings')),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        '20',
+      );
+
+      await reveal(tester, find.byKey(const Key('savePermission')));
+      await tester.tap(find.byKey(const Key('savePermission')));
+      await tester.pumpAndSettle();
+      // AC-02.3: no weekday → "choose a day".
+      expect(find.text('Choose at least one day.'), findsOneWidget);
+    });
+
+    testWidgets('AC-02.3 an overnight window is explained at once', (
+      tester,
+    ) async {
+      await pumpPortaApp(
+        tester,
+        withPermissions: true,
+        clock: clock,
+        initialLocation: '/permissions/new',
+      );
+      await tester.tap(find.text('Recurring'));
+      await tester.pumpAndSettle();
+
+      // Daily start: the picker opens at 11:00 (community time); keep it.
+      await reveal(tester, find.byKey(const Key('dailyStart')));
+      await tester.tap(find.byKey(const Key('dailyStart')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      // Daily end: also 11:00, so the window is empty or crosses midnight.
+      await tester.tap(find.byKey(const Key('dailyEnd')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      // Dates: today for both.
+      for (final key in ['firstDate', 'lastDate']) {
+        await reveal(tester, find.byKey(Key(key)));
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      expect(
+        find.textContaining('must start and end on the same day'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a recurring permission is created through the form', (
+      tester,
+    ) async {
+      final deps = await pumpPortaApp(
+        tester,
+        withPermissions: true,
+        clock: clock,
+        initialLocation: '/permissions/new',
+      );
+      await tester.tap(find.text('Recurring'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('guestName')), 'Cleaner');
+      for (final key in ['firstDate', 'lastDate']) {
+        await reveal(tester, find.byKey(Key(key)));
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+      // Tue 15 Dec 2026 is weekday 2.
+      await reveal(tester, find.byKey(const Key('day-2')));
+      await tester.tap(find.byKey(const Key('day-2')));
+      await reveal(tester, find.byKey(const Key('dailyStart')));
+      await tester.tap(find.byKey(const Key('dailyStart')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const Key('endOfDay')));
+      await tester.tap(find.byKey(const Key('endOfDay')));
+      await reveal(tester, find.byKey(const Key('notifyOnEntry')));
+      await tester.tap(find.byKey(const Key('notifyOnEntry')));
+      await tester.pumpAndSettle();
+
+      await reveal(tester, find.byKey(const Key('savePermission')));
+      await tester.tap(find.byKey(const Key('savePermission')));
+      await tester.pumpAndSettle();
+
+      // S-04 opened with the schedule.
+      expect(find.text('Cleaner'), findsOneWidget);
+      expect(find.textContaining('11:00–24:00'), findsOneWidget);
+      expect(find.text('20 of 20 openings left'), findsOneWidget);
+      final saved = (await deps.permissionRepository!.listMyPermissions())
+          .single
+          .permission;
+      expect(saved.schedule!.daysOfWeek, [DateTime.tuesday]);
+      expect(saved.schedule!.endMinute, 24 * 60);
+      expect(saved.notifyOnEntry, isFalse);
+    });
+  });
+
+  testWidgets('the recurring form works right to left in Hebrew', (
+    tester,
+  ) async {
+    await pumpPortaApp(
+      tester,
+      withPermissions: true,
+      clock: clock,
+      locale: const Locale('he'),
+      initialLocation: '/permissions/new',
+    );
+    await tester.tap(find.text('חוזרת'));
+    await tester.pumpAndSettle();
+    // The week starts on Sunday in Hebrew.
+    final chips = tester
+        .widgetList<FilterChip>(find.byType(FilterChip))
+        .map((chip) => chip.key)
+        .toList();
+    expect(chips.first, const Key('day-7'));
+    await reveal(tester, find.byKey(const Key('savePermission')));
+    await tester.tap(find.byKey(const Key('savePermission')));
+    await tester.pumpAndSettle();
+    expect(find.text('יש לבחור לפחות יום אחד.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('notify on entry on S-04 (AC-F02.2, AC-F02.3)', () {
+    Future<AppDependencies> seed(
+      WidgetTester tester, {
+      bool cancel = false,
+      bool offline = false,
+    }) async {
+      final deps = await buildDependencies(
+        signedIn: true,
+        withPermissions: true,
+        clock: clock,
+      );
+      final repository = deps.permissionRepository!;
+      final view = await repository.createOneTimePermission(
+        input: input('Noa'),
+        clientRequestId: 'r1',
+      );
+      if (cancel) await repository.cancelPermission(view.id);
+      final used = offline
+          ? await buildDependencies(
+              signedIn: true,
+              clock: clock,
+              permissionRepository: OfflineActions(repository),
+              draftRepository: deps.draftRepository,
+            )
+          : deps;
+      if (offline) addTearDown(deps.dispose);
+      await pumpAppWith(
+        tester,
+        used,
+        initialLocation: '/permission/${view.id}',
+      );
+      return deps;
+    }
+
+    SwitchListTile toggle(WidgetTester tester) =>
+        tester.widget(find.byKey(const Key('notifyOnEntry')));
+
+    testWidgets('turning it off is saved', (tester) async {
+      final deps = await seed(tester);
+      expect(toggle(tester).value, isTrue);
+      await tester.tap(find.byKey(const Key('notifyOnEntry')));
+      await tester.pumpAndSettle();
+      expect(toggle(tester).value, isFalse);
+      final stored =
+          (await deps.permissionRepository!.listMyPermissions()).single;
+      expect(stored.permission.notifyOnEntry, isFalse);
+    });
+
+    testWidgets('hidden for a cancelled permission', (tester) async {
+      await seed(tester, cancel: true);
+      expect(find.byKey(const Key('notifyOnEntry')), findsNothing);
+    });
+
+    testWidgets('a failure keeps the stored value and says so', (tester) async {
+      await seed(tester, offline: true);
+      await tester.tap(find.byKey(const Key('notifyOnEntry')));
+      await tester.pumpAndSettle();
+      expect(toggle(tester).value, isTrue);
+      expect(find.text('Not changed: no connection.'), findsOneWidget);
     });
   });
 }

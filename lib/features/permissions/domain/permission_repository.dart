@@ -27,6 +27,14 @@ abstract interface class PermissionRepository {
     required String clientRequestId,
   });
 
+  /// Creates a recurring permission from [input] (FR-07). The dates and
+  /// times stay local to the community time zone (FD-02.07). Idempotency
+  /// and failures are the same as for [createOneTimePermission].
+  Future<PermissionView> createRecurringPermission({
+    required NewRecurringPermission input,
+    required String clientRequestId,
+  });
+
   /// The caller's own permissions, newest first (FD-02.12).
   Future<List<PermissionView>> listMyPermissions();
 
@@ -47,4 +55,11 @@ abstract interface class PermissionRepository {
   /// Cancels a permission for good, from any status (FR-11). Cancelling a
   /// cancelled permission succeeds and changes nothing.
   Future<PermissionView> cancelPermission(String permissionId);
+
+  /// Turns the entry notification of one permission on or off (FR-29,
+  /// PD-F02-18). It is a preference: the window, the limit and the status do
+  /// not change (FD-02.13). Setting the value it already has succeeds and
+  /// changes nothing. A cancelled permission throws
+  /// `PermissionInvalidTransitionFailure`.
+  Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify);
 }

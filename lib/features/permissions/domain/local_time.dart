@@ -111,3 +111,74 @@ DateTime? localToInstant(LocalDateTime local, tz.Location location) {
 /// the community time zone (S-04).
 tz.TZDateTime instantToLocal(DateTime instant, tz.Location location) =>
     tz.TZDateTime.from(instant, location);
+
+/// The wall-clock reading of [instant] in [location], as a plain value for
+/// comparing with other wall-clock values (FD-02.07).
+///
+/// The result is built with `DateTime.utc` only so that the computer's own
+/// zone can never shift it; it is **not** a UTC instant. Seconds and
+/// milliseconds are kept, so window edges such as 11:59:59.999 are exact.
+DateTime wallClockAt(DateTime instant, tz.Location location) {
+  final local = tz.TZDateTime.from(instant, location);
+  return DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+    local.second,
+    local.millisecond,
+  );
+}
+
+/// Converts a wall-clock value (as returned by [wallClockAt]) to an instant
+/// **for display only**, such as the next window on S-02 and S-04.
+///
+/// Unlike [localToInstant] it never fails: a time that does not exist
+/// becomes the moment the clocks jump past it (on 26 Mar 2027 in Jerusalem,
+/// 02:30 becomes the instant shown as 03:00). Rules never use this: a
+/// recurring window is evaluated on the wall clock (FD-02.07).
+DateTime displayInstantFor(DateTime wallClock, tz.Location location) {
+  final exact = localToInstant(
+    LocalDateTime(
+      wallClock.year,
+      wallClock.month,
+      wallClock.day,
+      wallClock.hour,
+      wallClock.minute,
+    ),
+    location,
+  );
+  if (exact != null) return exact;
+  // A skipped time: find the first instant whose wall-clock reading is at
+  // or after it, which is the moment the clocks jump. Reading the value
+  // with the offset after the jump gives an instant before the jump; with
+  // the offset before the jump, one after it. Binary search between them.
+  final asIfUtc = DateTime.utc(
+    wallClock.year,
+    wallClock.month,
+    wallClock.day,
+    wallClock.hour,
+    wallClock.minute,
+  ).millisecondsSinceEpoch;
+  const day = Duration.millisecondsPerDay;
+  var low = asIfUtc - location.timeZone(asIfUtc + day).offset;
+  var high = asIfUtc - location.timeZone(asIfUtc - day).offset;
+  final target = DateTime.utc(
+    wallClock.year,
+    wallClock.month,
+    wallClock.day,
+    wallClock.hour,
+    wallClock.minute,
+  );
+  DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  while (high - low > 1) {
+    final middle = low + (high - low) ~/ 2;
+    if (wallClockAt(at(middle), location).isBefore(target)) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return at(high);
+}
