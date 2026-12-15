@@ -2,7 +2,7 @@
 
 > Feature PRD with the Master PRD's 15 section headings (D-41, `FEATURE_PRD_TEMPLATE.md`). It cites Master PRD v2.2 (`docs/prd/`) by ID instead of copying it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both.
 >
-> **Revision 3 (15 Dec 2026)** answers the second review of PR #17 (B-1–B-3, M-1–M-17, m-1–m-20, Q-1–Q-7). Revision 2 answered the first review; revision 1 was a PDF.
+> **Revision 4 (15 Dec 2026)** answers the CEO's consolidated follow-up review of PR #17 (findings N-1–N-6 and N-m1–N-m21; the answer to each is listed in the corrective PR's description). Revision 3 answered the second review (B-1–B-3, M-1–M-17, m-1–m-20, Q-1–Q-7), revision 2 the first one; revision 1 was a PDF.
 >
 > **Proposed decisions (§15.3) are not confirmed by merging this PRD.** Each one stays `Proposed` until Lior approves it individually and it is recorded in `docs/decisions/DECISION_LOG.md` through a separate PR (High tier, `AGENTS.md` §4.2).
 
@@ -12,9 +12,9 @@
 | Feature title | Permission management |
 | Old feature IDs covered | F-01–F-04 (Master PRD §7.1, §7.6) |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 3. **On hold under D-45** (SPRINT_PLAN §10, Revision 1: S2-04–S2-10 "On hold, not cancelled"). Implementation starts only after three things: Lior lifts D-45 for P-F02 (PD-F02-1), Q-18 is recorded, and this PRD is approved |
+| Status | `DRAFT`, revision 4. **Implementation authorised** by Lior's comment on PR #17 (15 Dec 2026) for the full P-F02 and P-F04 scope. This is not an approval of the PRD, and every PD-F02-n stays `Proposed`. The local implementation of P-F02 is in PR #20 |
 | Approval | Written by the feature owner, reviewed by at least one other contributor (Avishag Yonatan is asked to review), and merged by Lior (SPRINT_PLAN §2; `AGENTS.md` §4.1 rule 4) |
-| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** Avishag's P-F03 and P-F05 drafts in PR #18 record the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). A written confirmation from both is linked in the PR conversation. Until Lior records Q-18, D-39 applies, and P-F02 belongs to Daniel and Avishag together |
+| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** Avishag's P-F03 and P-F05 drafts in PR #18 record the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). **Written confirmations from Daniel and Avishag are still to be posted on PR #17 (review N-1); this line will link them.** Until Lior records Q-18, D-39 applies, and P-F02 belongs to Daniel and Avishag together |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
 
@@ -75,7 +75,7 @@ Master PRD §5: none of the reviewed products documents recurring weekly days an
 
 | Goal | Success metric for P-F02 |
 |---|---|
-| G1 | Done is measured per slice (§9, "Earliest" column):<br>• **S2 slice done** = every criterion whose earliest level is "local" and that is in the S2 slice passes.<br>• **Feature done** = every criterion passes, at its earliest level or later. |
+| G1 | Done is measured per slice (§9, "Earliest" column, which names the slice):<br>• **S2 slice done** = every criterion, or part of a criterion, marked "local (S2)" passes.<br>• **S3 slice done** = the same for "local (S3)".<br>• **Feature done** = every criterion passes, at its earliest level or later. |
 | G2 | The P-F02 checks of Master Diagram 3 (2, 3, 5, 6, 7 and 9) and the window vectors (AC-02.10) are in P-F04's backend suite, with 0 incorrect grants (P-F04 §13.1) |
 | G3 | Median ≤ 90 s, n ≥ 5, for a participant to create a recurring permission and share its link (Sprint 4). Needs P-F03 |
 | G6 | 0 open critical or high findings on the P-F02 functions, the row-level rules and the local repository's authorisation logic |
@@ -101,6 +101,8 @@ Milestone: **M2 (Porta v1.0, 30 Jan 2027, proposed)**. D-45 put the original Spr
 | Backend: SQL create (with the invitation, PD-F02-17), lifecycle, window and status functions, row-level rules, unique request key | Must | Later: after Q-09 (earliest S3) |
 | S-05 share sheet after create | Must | Later: with P-F03 and the backend (§8.4) |
 | Counter increases on grants | Must | Not P-F02: P-F04 (FR-20) |
+
+**Implementation status (15 Dec 2026).** PR #20 (not merged) implements every local item above: the contract, `CommunityContext`, the local repository, one-time **and recurring** permissions with the DST rules, the status functions, S-02's panel, S-04, the lifecycle, the draft hand-off and `notifyOnEntry`. Still open: the backend items (Q-09), S-05 (P-F03) and counter increases (P-F04).
 
 **Out of scope:**
 
@@ -141,15 +143,15 @@ These rules implement the FRs above and add no new requirement. The **PD-F02** i
 | FD-02.06 | **One-time: local time to instant.**<br>• The resident enters wall-clock times in the community time zone, from `CommunityContext.timeZone` (PD-F02-20).<br>• The app converts them to instants with the pinned `timezone` package before calling the repository.<br>• A local time that does not exist is a field error.<br>• A local time that occurs twice becomes its **first** occurrence.<br>• The backend receives instants only, so the database never converts local time to an instant.<br>• If the zone is missing or unknown, S-03 refuses to save ("Time zone not available"). | FR-06, R-07, M-10 |
 | FD-02.07 | **Recurring: local wall-clock evaluation only** (PD-F02-15).<br>• Recurring dates and times are stored as local values.<br>• To evaluate, the system converts **now** to the community's local date and time, and never converts a local time to an instant.<br>• A moment is **inside a window** when its local weekday is selected, its local date is in the range, and window start ≤ local time < window end.<br>• On a spring-forward day, window times that do not exist are simply never reached. On an autumn day, a repeated local hour is inside both times it occurs.<br>• In SQL: `(t AT TIME ZONE community.time_zone)` with `isodow`. In Dart: `TZDateTime.from(t, location)`. | FR-07, M-12 |
 | FD-02.08 | **Status: start and end.**<br>• **One-time:** start = `validFrom`, end = `validUntil`, and the **end is inclusive**: at exactly `validUntil` the permission is valid, one millisecond later it is `EXPIRED` (PD-F02-6).<br>• **Recurring:** start = the local start of the first window; end = the local end of the last window, and the **end is exclusive**, like the windows themselves (PD-F02-15). `EXPIRED` when local(now) ≥ the end of the last window, so at 29 Dec 12:00:00 it is `EXPIRED`, not "active with no next window". `SCHEDULED` when local(now) < the start of the first window.<br>• Master Diagram 3 check 6 ("now is not after the end") reads the same way: for recurring permissions, reaching the exclusive end counts as "after the end", so the status and the denial reason agree.<br>• **Precedence:** `CANCELLED` → `SUSPENDED` → `EXPIRED` → `EXHAUSTED` → `SCHEDULED` → `ACTIVE`. | FR-13, Master Diagram 2, Diagram 3 |
-| FD-02.09 | **Next window and remaining openings.**<br>• `nextWindow` returns the window that is open now, or else the next one that starts inside the validity period, or none.<br>• It returns none for `SUSPENDED`, `EXPIRED`, `EXHAUSTED` and `CANCELLED`.<br>• Remaining = limit − used, never below 0.<br>• With the backend, the server computes these values (FD-02.17). | FR-14, FR-19 |
-| FD-02.10 | **Lifecycle transitions** (PD-F02-7).<br>• Suspend: when the derived status is `ACTIVE` or `SCHEDULED`.<br>• Resume: when the stored status is `SUSPENDED`; it sets `ACTIVE`.<br>• Cancel: from any status.<br>• **Same target as now:** success, nothing changes (suspend on suspended, resume on active, cancel on cancelled).<br>• **Anything else** (for example resume on cancelled, or suspend on expired) → `permission-invalid-transition`, with the status and the counter unchanged.<br>• Each action is atomic: the local repository serialises writes, and the backend locks the permission row. | FR-10, FR-11, AC-04.2 |
+| FD-02.09 | **Next window and remaining openings.**<br>• **One-time:** the next window is [`validFrom`, `validUntil`] while the status is `SCHEDULED` or `ACTIVE` (review N-5).<br>• **Recurring:** the window that is open now, or else the next one that starts inside the validity period, or none. A window that starts inside the spring clock gap is **shown** from the moment the clocks jump (display only; FD-02.07 still decides).<br>• Both types: none for `SUSPENDED`, `EXPIRED`, `EXHAUSTED` and `CANCELLED`.<br>• Remaining = limit − used, never below 0.<br>• With the backend, the server computes these values (FD-02.17). | FR-14, FR-19 |
+| FD-02.10 | **Lifecycle transitions** (PD-F02-7). Suspend decides on the **derived** status, resume on the **stored** status, cancel on nothing. Each action is atomic: the local repository runs calls one after another, and the backend locks the permission row.<br><br>**Matrix** (row = status before the call; review N-m2):<br>• `ACTIVE` or `SCHEDULED`: suspend → `SUSPENDED`; resume → success, no change (the stored status is already active); cancel → `CANCELLED`.<br>• `SUSPENDED`: suspend → success, no change; resume → stored `ACTIVE`, and the status is derived again (it may become `SCHEDULED`, `ACTIVE`, `EXPIRED` or `EXHAUSTED`); cancel → `CANCELLED`.<br>• `EXPIRED` or `EXHAUSTED` (stored active): suspend → `permission-invalid-transition`; resume → success, no change; cancel → `CANCELLED`.<br>• `CANCELLED`: suspend and resume → `permission-invalid-transition`; cancel → success, no change.<br>• Every refused call leaves the status and the counter unchanged. | FR-10, FR-11, AC-04.2 |
 | FD-02.11 | **The counter and the status belong to the server.** The app never writes `usedOpenings` or `storedStatus`. Row-level rules deny those writes | FR-08, NFR-04 |
-| FD-02.12 | **List.**<br>• The list holds only the caller's permissions, newest first. Ties are broken by `createdAt`, then by `id`.<br>• The filter opens on **Active**.<br>• Active = `ACTIVE` + `SCHEDULED`; Suspended = `SUSPENDED`; Ended = `EXPIRED` + `EXHAUSTED` + `CANCELLED`. | FR-14 |
+| FD-02.12 | **List.**<br>• The list holds only the caller's permissions.<br>• **Order:** `createdAt` descending (newest first); when two are equal, `id` descending (review N-m15).<br>• The filter opens on **Active**.<br>• Active = `ACTIVE` + `SCHEDULED`; Suspended = `SUSPENDED`; Ended = `EXPIRED` + `EXHAUSTED` + `CANCELLED`. | FR-14 |
 | FD-02.13 | **No editing.**<br>• Guest, gate, dates, days, hours and limit never change after saving.<br>• The only changes are suspend, resume, cancel, and `setNotifyOnEntry`, which is a preference (FR-29).<br>• The toggle is hidden for cancelled permissions, and the server rejects it there with `permission-invalid-transition`. | FR-11, FR-29, D-29 |
-| FD-02.14 | **Offline.** The cached list and details are read-only, with the banner "Offline: last updated hh:mm". Every action is blocked with a message, the entered data is kept, and Retry is offered. The status shown changes only after a confirmed result | NFR-14 |
+| FD-02.14 | **Offline.** With the backend, the cached list and details are read-only, with the banner "Offline: last updated hh:mm". Every action is blocked with a message, the entered data is kept, and Retry is offered. The status shown changes only after a confirmed result.<br>• **The cache belongs to the backend adapter** (review N-m18). The adapter writes it after each successful read, keyed by owner; the connectivity signal is the adapter's own request failure (`permission-unavailable`). The local repository is never offline, so AC-01.26 is `+backend`.<br>• In every slice, a failed action keeps the status shown and offers Retry (AC-01.4, AC-03.2). | NFR-14 |
 | FD-02.15 | **Later changes to the gate or the owner.** An inactive gate leaves the permission unchanged, and P-F04 denies requests with `GATE_INACTIVE`. A `REMOVED` owner's permissions are denied with `SUSPENDED` (check 4), and the owner cannot call P-F02 at all | FR-04, FR-05, AC-10.6 |
-| FD-02.16 | **Idempotent create** (PD-F02-16).<br>• The key is (`residentId`, `createRequestId`), so two residents never collide.<br>• Same key and **same payload** → the first result.<br>• Same key and a **different payload** → `permission-request-reused`, and nothing changes. The server stores a canonical hash of the payload to tell them apart.<br>• The form creates a **new** request ID whenever a field changes after a failed save.<br>• **Drafts:** the key is the draft ID (PD-F02-12). If a permission already exists for it, the existing permission is returned whatever the payload; the app shows "This draft was already turned into a permission", deletes the draft and opens S-04. | FR-16, AC-01.5, M-13 |
-| FD-02.17 | **Server-computed view** (PD-F02-19).<br>• Every read and write returns a `PermissionView`: the `Permission`, plus `status`, `nextWindowStart`, `nextWindowEnd`, `remainingOpenings` and `serverTime`.<br>• With the backend, a SQL function computes them using `now()` in the community time zone. A plain table select cannot do this.<br>• In the local slice, `derivePermissionStatus(clock.now())` computes them, and `status` may be null until the backend exists. | FR-13, NFR-12, M-9 |
+| FD-02.16 | **Idempotent create** (PD-F02-16).<br>• The key is (`residentId`, `createRequestId`), so two residents never collide.<br>• Same key and **same payload** → the first result.<br>• Same key and a **different payload** → `permission-request-reused`, and nothing changes. The server stores a canonical hash of the payload to tell them apart, in a **server-only** column `create_payload_hash` on E-04. This is an E-04 amendment, declared in PD-F02-16; clients never read the column (review N-m8). **Payload fields**, in this order: type; the guest name trimmed of whitespace on both sides; the gate ID; for one-time, `validFrom` and `validUntil` as UTC ISO-8601; for recurring, the first and last date (`yyyy-MM-dd`), the sorted ISO weekdays, and the start and end minute of the day; the limit; `notifyOnEntry`; `createdVia`.<br>• The form creates a **new** request ID whenever a field changes after a failed save.<br>• **Drafts:** the key is the draft ID (PD-F02-12). If a permission already exists for it, the existing permission is returned whatever the payload; the app shows "This draft was already turned into a permission", deletes the draft and opens S-04. | FR-16, AC-01.5, M-13 |
+| FD-02.17 | **Server-computed view** (PD-F02-19).<br>• Every read and write returns a `PermissionView`: the `Permission`, plus `status` (**never null**, review N-m7), `nextWindowStart`, `nextWindowEnd`, `remainingOpenings` and `serverTime`.<br>• With the backend, SQL functions compute them. **Every time-dependent SQL function takes the instant `t` as an explicit parameter**, and its callers pass `porta_now()` (P-F04 §13.1). The test clock then drives P-F02 logic, and the status instant equals the decision instant (review N-3). A plain table select cannot do this.<br>• In the local repository, `derivePermissionStatus` and `nextWindow` compute them with the injected `Clock`. | FR-13, NFR-12, M-9 |
 | FD-02.18 | **Invitation together with the permission** (PD-F02-17).<br>• With the backend, `create_*_permission` calls P-F03's SQL routine `create_invitation(permission_id)` **inside the same transaction**. There is exactly one invitation per permission, unique on `permissionId`.<br>• Either both rows exist or neither does.<br>• The owner reads the link only through P-F03's `linkFor`.<br>• **The local slice creates no invitation and no link.** A token made in the app would be for demos only and never reaches a guest page (NFR-05, architecture §7). | FR-15, AC-01.4, M-3 |
 
 ### 8.2 Notifications: who owns what (PD-F02-18)
@@ -208,38 +210,46 @@ Types: **H** happy path · **E** error · **X** edge case.
 - **+P-F03**;
 - **+P-F04**.
 
+**Slice** (review N-4): "local (S2)" and "local (S3)" name the sprint slice a local criterion belongs to. Where one criterion has parts in both, each part is named.
+
+**Vectors** (review N-m20): criteria written as arrows (input → result) are test vectors; where a row exists in the shared fixture (§13.2) the test reads it from there. Rewriting them as Given/When/Then is deferred to a later revision.
+
 Master criteria keep their full text (Master PRD §9.1). If part of one cannot run in the local slice, that part is marked *deferred*, and the criterion that carries it is named. New criteria are marked *new*. Tests assert error **codes and message keys**, not English text (architecture §4).
 
 **US-01** — As a resident, I want to create a one-time permission for my guests, so that they can enter on the evening of the visit without me opening the gate.
 
 | ID | Type | Criterion | Test layer | Earliest |
 |---|---|---|---|---|
-| AC-01.1 | H | Given an approved resident and an active gate "Main", when they create a one-time permission for "Noa" on Fri 19:00–23:59 at "Main" with limit 2, then it is saved and displayed as `SCHEDULED` (or `ACTIVE` if the start has already passed), its link is generated, and it appears in the list (S-02) with "2 of 2 openings left". *Deferred part:* "its link is generated" is carried by AC-01.20 | unit + widget | local (link: +backend +P-F03) |
-| AC-01.2 | E | Given the creation form, when the end time is before or equal to the start, or more than 7 days after it, then the form shows an inline error on the end field, the Save button stays disabled, and nothing is saved | unit + widget | local |
-| AC-01.3 | X | Given the creation form, when the guest name is empty or only spaces, or no gate is selected, then an inline "required" message is shown and nothing is saved | widget | local |
-| AC-01.4 | E | Given no internet connection, when the resident taps Save, then the app shows "No connection. Your permission was not saved.", keeps everything entered, and offers Retry. No link exists until the save succeeds. *(Local slice: simulated with a fake repository that throws `permission-unavailable`. The "no link" part is carried by AC-01.20)* | widget | local |
-| AC-01.5 | X | Given a slow connection, when the resident taps Save twice quickly, then exactly one permission is created: the button is disabled while the save is in progress, and a repeated save with the same request ID returns the first result without creating another permission or link (FR-16) | widget + unit; backend for the unique key | local |
-| AC-01.6 *new* | X | Start Sun 17 Jan 2027 10:00, end Sun 24 Jan 2027 10:00 (168 h, no clock change) → saves. End 10:00:00.001 → `validUntil` / `windowTooLong` | unit | local |
-| AC-01.7 *new* | X | Asia/Jerusalem:<br>• Sun 24 Oct 2027 10:00 → Sun 31 Oct 2027 10:00 is **169 h** → `windowTooLong`, nothing saved.<br>• Sun 24 Oct 10:00 → Sun 31 Oct **09:00** (exactly 168 h across the change) → saves.<br>• Tue 23 Mar → Tue 30 Mar 2027 10:00 (167 h) → saves. | unit | local |
-| AC-01.8 *new* | E | Local start Fri 26 Mar 2027 02:30 → `validFrom` / `timeDoesNotExist`. No request is sent | unit + widget | local |
-| AC-01.9 *new* | X | Local start Sun 31 Oct 2027 01:30 → the stored instant is the first one (22:30Z on 30 Oct); S-04 shows 01:30 | unit | local |
-| AC-01.10 *new* | X | **Limits:** 0, 21 and 2.5 are rejected (`outOfRange`); 1 and 20 save.<br>**Guest name:** 60 code points saves, 61 is rejected (`tooLong`). The vectors include Hebrew with niqqud (each mark counts) and an emoji (one code point = 1). | unit | local |
-| AC-01.11 *new* | X | One active gate → pre-selected. Two → none pre-selected, and Save shows "required" until one is chosen | widget | local |
-| AC-01.12 *new* | E | A caller with role `ADMIN`, or with membership `NONE`, `PENDING`, `REJECTED` or `REMOVED`, calls any of the operations below, also directly on the repository or server → `permission-not-allowed`, nothing changes:<br>• create, list, get<br>• `setNotifyOnEntry`<br>• suspend, resume, cancel | unit; backend | local |
-| AC-01.13 *new* | E | Resident B uses resident A's permission ID, and separately an ID that does not exist → both give `permission-not-found` with the same response shape; nothing changes | unit; backend | local |
+| AC-01.1 | H | Given an approved resident and an active gate "Main", when they create a one-time permission for "Noa" on Fri 19:00–23:59 at "Main" with limit 2, then it is saved and displayed as `SCHEDULED` (or `ACTIVE` if the start has already passed), its link is generated, and it appears in the list (S-02) with "2 of 2 openings left". *Deferred part:* "its link is generated" is carried by AC-01.20 | unit + widget | local (S2; link: +backend +P-F03) |
+| AC-01.2 | E | Given the creation form, when the end time is before or equal to the start, or more than 7 days after it, then the form shows an inline error on the end field, the Save button stays disabled, and nothing is saved | unit + widget | local (S2) |
+| AC-01.3 | X | Given the creation form, when the guest name is empty or only spaces, or no gate is selected, then an inline "required" message is shown and nothing is saved | widget | local (S2) |
+| AC-01.4 | E | Given no internet connection, when the resident taps Save, then the app shows "No connection. Your permission was not saved.", keeps everything entered, and offers Retry. No link exists until the save succeeds. *(Local slice: simulated with a fake repository that throws `permission-unavailable`. The "no link" part is carried by AC-01.20)* | widget | local (S2) |
+| AC-01.5 | X | Given a slow connection, when the resident taps Save twice quickly, then exactly one permission is created: the button is disabled while the save is in progress, and a repeated save with the same request ID returns the first result without creating another permission or link (FR-16) | widget + unit; backend for the unique key | local (S2) |
+| AC-01.6 *new* | X | Start Sun 17 Jan 2027 10:00, end Sun 24 Jan 2027 10:00 (168 h, no clock change) → saves. End 10:00:00.001 → `validUntil` / `windowTooLong` | unit | local (S2) |
+| AC-01.7 *new* | X | Asia/Jerusalem:<br>• Sun 24 Oct 2027 10:00 → Sun 31 Oct 2027 10:00 is **169 h** → `windowTooLong`, nothing saved.<br>• Sun 24 Oct 10:00 → Sun 31 Oct **09:00** (exactly 168 h across the change) → saves.<br>• Tue 23 Mar → Tue 30 Mar 2027 10:00 (167 h) → saves. | unit | local (S2) |
+| AC-01.8 *new* | E | Local start Fri 26 Mar 2027 02:30 → `validFrom` / `timeDoesNotExist`. No request is sent | unit + widget | local (S2) |
+| AC-01.9 *new* | X | Local start Sun 31 Oct 2027 01:30 → the stored instant is the first one (22:30Z on 30 Oct); S-04 shows 01:30 | unit | local (S2) |
+| AC-01.10 *new* | X | **Limits:** 0, 21 and 2.5 are rejected (`outOfRange`); 1 and 20 save.<br>**Guest name:** 60 code points saves, 61 is rejected (`tooLong`). The vectors include Hebrew with niqqud (each mark counts) and an emoji (one code point = 1). | unit | local (S2) |
+| AC-01.11 *new* | X | One active gate → pre-selected. Two → none pre-selected, and Save shows "required" until one is chosen | widget | local (S2) |
+| AC-01.12 *new* | E | A caller with role `ADMIN`, or with membership `NONE`, `PENDING`, `REJECTED` or `REMOVED`, calls any of the operations below, also directly on the repository or server → `permission-not-allowed`, nothing changes:<br>• create, list, get<br>• `setNotifyOnEntry`<br>• suspend, resume, cancel | unit; backend | local (S2; the `setNotifyOnEntry` row: S3) |
+| AC-01.13 *new* | E | Resident B uses resident A's permission ID, and separately an ID that does not exist → both give `permission-not-found` with the same response shape; nothing changes | unit; backend | local (S2) |
 | AC-01.14 *new* | E | A client writes `usedOpenings` or `storedStatus` directly → denied | backend | +backend |
 | AC-01.15 *new* | H | A complete draft (source `LOCAL_ENGINE`, gate "Main gate") → "Create permission" → S-03 → Save → exactly one permission with `createdVia = AI_DRAFT`, the draft deleted, S-04 opened. A `MANUAL`-source draft gives `FORM`. Uses P-F06's real `LocalDraftRepository` over in-memory storage | integration | local (S3) |
 | AC-01.16 *new* | X | A draft whose gate name matches no active gate → gate "please choose"; Save disabled until a gate is chosen | widget | local (S3) |
 | AC-01.17 *new* | X | A draft that was already converted (its deletion failed) is converted again → the existing permission is returned, "This draft was already turned into a permission" is shown, the draft is deleted, S-04 opens; there is still one permission | unit + widget | local (S3) |
 | AC-01.18 *new* | X | An incomplete draft → no "Create permission". In a composition without the hook → no button at all (AC-13.23) | widget | local (S3) |
-| AC-01.19 *new* | H | One permission in each derived status:<br>• S-02 opens on **Active**, which shows `ACTIVE` and `SCHEDULED`.<br>• Suspended shows `SUSPENDED`. Ended shows `EXPIRED`, `EXHAUSTED` and `CANCELLED`.<br>• Order is newest first; equal `createdAt` values are ordered by `id`.<br>• With no permissions, the empty state explains how to create the first one. | widget | local |
-| AC-01.20 *new* | E | Backend, with the fault hook after the permission insert and before the invitation insert:<br>• nothing is stored and no link exists;<br>• a retry with the same request ID gives exactly one permission and one invitation (unique on `permissionId`). | backend | +backend +P-F03 |
-| AC-01.21 *new* | X | FakeClock: end = now → `validUntil` / `endInPast`. End = now + 1 ms → saves | unit | local |
-| AC-01.22 *new* | E | A save that committed but whose answer was lost, then the resident edits a field and retries:<br>• the form uses a **new** request ID, so a second permission is created on purpose.<br>A crafted retry with the **same** ID and a different payload → `permission-request-reused`, nothing changes. | unit + widget; backend | local |
-| AC-01.23 *new* | X | Residents A and B use the same request ID → two independent permissions | unit; backend | local |
-| AC-01.24 *new* | E | A crafted `gateId` sent directly to the repository → `permission-invalid` (`gate` / `gateInactive`), nothing saved. Cases:<br>• unknown<br>• inactive<br>• another community's | unit; backend | local |
-| AC-01.25 *new* | X | Two concurrent creates with the same request ID on the local repository → one permission | unit | local |
-| AC-01.26 *new* | E | Offline:<br>• S-02 and S-04 show the cached data read-only, with the banner message key and the last update time.<br>• Create, suspend, resume, cancel and the toggle are blocked with a message.<br>• Entered data is kept. | widget | local |
+| AC-01.19 *new* | H | One permission in each derived status:<br>• S-02 opens on **Active**, which shows `ACTIVE` and `SCHEDULED`.<br>• Suspended shows `SUSPENDED`. Ended shows `EXPIRED`, `EXHAUSTED` and `CANCELLED`.<br>• Order is newest first; equal `createdAt` values are ordered by `id`.<br>• With no permissions, the empty state explains how to create the first one. | widget | local (S2) |
+| AC-01.20 *new* | E | Backend. **Without a fault:** a create gives exactly one permission and one invitation, and `linkFor` returns its link (the positive part of AC-01.1, review N-m9). **With the fault hook** after the permission insert and before the invitation insert:<br>• nothing is stored and no link exists;<br>• a retry with the same request ID gives exactly one permission and one invitation (unique on `permissionId`). | backend | +backend +P-F03 |
+| AC-01.21 *new* | X | FakeClock: end = now → `validUntil` / `endInPast`. End = now + 1 ms → saves | unit | local (S2) |
+| AC-01.22 *new* | E | A save that committed but whose answer was lost, then the resident edits a field and retries:<br>• the form uses a **new** request ID, so a second permission is created on purpose.<br>A crafted retry with the **same** ID and a different payload → `permission-request-reused`, nothing changes. | unit + widget; backend | local (S2) |
+| AC-01.23 *new* | X | Residents A and B use the same request ID → two independent permissions | unit; backend | local (S2) |
+| AC-01.24 *new* | E | A crafted `gateId` sent directly to the repository → `permission-invalid` (`gate` / `gateInactive`), nothing saved. Cases:<br>• unknown<br>• inactive<br>• another community's | unit; backend | local (S2) |
+| AC-01.25 *new* | X | Two concurrent creates with the same request ID on the local repository → one permission | unit | local (S2) |
+| AC-01.26 *new* | E | Offline:<br>• S-02 and S-04 show the cached data read-only, with the banner message key and the last update time.<br>• Create, suspend, resume, cancel and the toggle are blocked with a message.<br>• Entered data is kept. | widget | +backend (FD-02.14) |
+| AC-01.27 *new* | E | A production release build with the local backend refuses to start, so `LocalPermissionRepository` is never reachable there (the guard of AC-14.17, review N-m3) | unit (composition root) | local (S2) |
+| AC-01.28 *new* | E | One stored record is unreadable (damaged JSON or another schema version) → it is skipped and the other permissions load. Damaged storage as a whole → an empty list, not a crash (like P-F06's AC-13.24, review N-m3) | unit | local (S2) |
+| AC-01.29 *new* | E | A draft is converted, but deleting the draft fails → the permission stays, "Permission created; the draft could not be removed" is shown, and converting the draft again returns the same permission (§8.3 step 8, review N-m16) | unit + widget | local (S3) |
+| AC-01.30 *new* | X | Routes (review N-m17):<br>• `/permission/:permissionId` opens S-04; an unknown or foreign ID shows "This permission no longer exists".<br>• After a successful create on `/permissions/new`, S-04 replaces S-03.<br>• `/permissions/new?draftId=…` opens S-03 filled from that draft; a missing draft shows "This draft no longer exists" and a blank form.<br>• Without P-F02 in the composition root, `/permission/:permissionId` does not exist and S-03 is a placeholder | widget | local (S2; `draftId`: S3) |
 
 **US-02** — As a resident, I want to give my cleaner recurring access on Tuesdays 08:00–12:00, so that I don't have to be home to let them in.
 
@@ -257,30 +267,30 @@ Master criteria keep their full text (Master PRD §9.1). If part of one cannot r
 | AC-02.10 *new* | X | **DST window vectors** (§13.2) for windows 01:30–02:30 and 02:00–04:00. Expected results:<br>**Fri 26 Mar 2027:**<br>• local 01:59 → inside 01:30–02:30<br>• the next instant is local 03:00 → inside 02:00–04:00<br>• 04:00 → inside neither<br>**Sun 31 Oct 2027:**<br>• first 01:30 → inside 01:30–02:30<br>• second 01:30 → inside 01:30–02:30<br>• 02:00 → inside both<br>• 02:30 → inside 02:00–04:00 only<br>• 04:00 → inside neither | unit; backend | local (S3) |
 | AC-02.11 *new* | X | A range whose first date was yesterday and whose last window is in the future → saves; the status follows FD-02.08 | unit | local (S3) |
 | AC-02.12 *new* | X | Window 20:00–24:00: local 23:59:59.999 → inside; 00:00 the next day → outside. A start of 24:00 is rejected | unit | local (S3) |
-| AC-02.13 *new* | X | `nextWindow` and remaining openings, table-driven:<br>• inside a window → the current one<br>• Wednesday → Tue 8 Dec 08:00–12:00<br>• last window passed → none<br>• suspended → none<br>• used 9 of 40 → 31 | unit | local |
+| AC-02.13 *new* | X | `nextWindow` and remaining openings, table-driven:<br>**One-time** (S2):<br>• `SCHEDULED` or `ACTIVE` → [`validFrom`, `validUntil`]<br>• `EXHAUSTED`, `SUSPENDED`, `CANCELLED`, `EXPIRED` → none<br>**Recurring**, Tuesdays 08:00–12:00, 1 Dec 2026 – 31 Mar 2027, limit 40 (S3):<br>• inside a window → the current one<br>• Wednesday → Tue 8 Dec 08:00–12:00<br>• last window passed → none<br>• suspended, exhausted or cancelled → none<br>• used 9 of 40 → 31<br>• a window 02:30–04:00 on Fri 26 Mar 2027 (spring gap) → shown from 03:00 (00:00Z) | unit | local (one-time rows: S2; recurring rows: S3) |
 
 **US-03** — As a resident, I want to suspend a permission and resume it later, so that I can block access temporarily without recreating anything.
 
 | ID | Type | Criterion | Test layer | Earliest |
 |---|---|---|---|---|
-| AC-03.1 | H | Given an `ACTIVE` permission with 3 of 5 openings used, when the resident suspends it, then any request is denied with `SUSPENDED`. After the resident resumes it, a request inside the window is granted and the count becomes 4 of 5. The count was not reset. *(Lifecycle part: local. Grants: P-F04)* | unit; backend | local (grants: +P-F04) |
-| AC-03.2 | E | Given the resident suspends a permission while the device is offline, when the action fails, then the status shown does not change, "Not suspended: no connection" is displayed, and Retry is offered | widget | local |
-| AC-03.3 *new* | H | `SCHEDULED` → suspend → `SUSPENDED` → resume before the start → `SCHEDULED` | unit | local |
-| AC-03.4 *new* | X | Resume after the end → `EXPIRED`. Resume with used = limit → `EXHAUSTED`. The counter is unchanged | unit | local |
-| AC-03.5 *new* | E | Rejected with `permission-invalid-transition`, with the status and the counter unchanged:<br>• suspend on `EXPIRED`, `EXHAUSTED` or `CANCELLED`;<br>• **resume on `CANCELLED`**. | unit; backend | local |
-| AC-03.6 *new* | X | Suspend on `SUSPENDED`, or resume on `ACTIVE` → success, no change | unit | local |
-| AC-03.7 *new* | E | A `REMOVED` resident calls resume (AC-10.6), suspend or cancel → `permission-not-allowed` | unit; backend | local |
-| AC-03.8 *new* | X | Precedence table for the status function:<br>• cancelled + expired → `CANCELLED`<br>• suspended + expired → `SUSPENDED`<br>• expired + used = limit → `EXPIRED`<br>• used = limit + before start → `EXHAUSTED`<br>• before start → `SCHEDULED`<br>• otherwise → `ACTIVE`<br>One-time at exactly `validUntil` → `ACTIVE`; 1 ms later → `EXPIRED` | unit | local |
+| AC-03.1 | H | Given an `ACTIVE` permission with 3 of 5 openings used, when the resident suspends it, then any request is denied with `SUSPENDED`. After the resident resumes it, a request inside the window is granted and the count becomes 4 of 5. The count was not reset. *(Lifecycle part: local. Grants: P-F04)* | unit; backend | local (S2; grants: +P-F04) |
+| AC-03.2 | E | Given the resident suspends a permission while the device is offline, when the action fails, then the status shown does not change, "Not suspended: no connection" is displayed, and Retry is offered | widget | local (S2) |
+| AC-03.3 *new* | H | `SCHEDULED` → suspend → `SUSPENDED` → resume before the start → `SCHEDULED` | unit | local (S2) |
+| AC-03.4 *new* | X | Resume after the end → `EXPIRED`. Resume with used = limit → `EXHAUSTED`. The counter is unchanged | unit | local (S2) |
+| AC-03.5 *new* | E | Rejected with `permission-invalid-transition`, with the status and the counter unchanged:<br>• suspend on `EXPIRED`, `EXHAUSTED` or `CANCELLED`;<br>• **resume on `CANCELLED`**. | unit; backend | local (S2) |
+| AC-03.6 *new* | X | Suspend on `SUSPENDED`, or resume on `ACTIVE` → success, no change | unit | local (S2) |
+| AC-03.7 *new* | E | A `REMOVED` resident calls resume (AC-10.6), suspend or cancel → `permission-not-allowed` | unit; backend | local (S2) |
+| AC-03.8 *new* | X | Precedence table for the status function:<br>• cancelled + expired → `CANCELLED`<br>• suspended + expired → `SUSPENDED`<br>• expired + used = limit → `EXPIRED`<br>• used = limit + before start → `EXHAUSTED`<br>• before start → `SCHEDULED`<br>• otherwise → `ACTIVE`<br>One-time at exactly `validUntil` → `ACTIVE`; 1 ms later → `EXPIRED` | unit | local (S2) |
 | AC-03.9 *new* | X | Device clock two days ahead → the statuses on S-02 and S-04 match the server's `status` and `serverTime` | backend + widget | +backend |
-| AC-03.10 *new* | X | A suspend and a cancel arrive at the same moment on the local repository → the final state is `CANCELLED`, and each call returns a consistent view | unit | local |
+| AC-03.10 *new* | X | A suspend and a cancel arrive at the same moment on the local repository. The calls run one after the other, so the final state is always `CANCELLED`:<br>• suspend first → both calls succeed;<br>• cancel first → the suspend returns `permission-invalid-transition`.<br>Each call returns a consistent view | unit | local (S2) |
 
 **US-04** — As a resident, I want to cancel a permission permanently, so that a guest I no longer trust can't get in.
 
 | ID | Type | Criterion | Test layer | Earliest |
 |---|---|---|---|---|
-| AC-04.1 | H | Given an active permission, when the resident confirms Cancel, then the status becomes `CANCELLED` within 2 s. Its link page shows "This invitation was cancelled by your host", and any open request is denied with `CANCELLED`. **Measurement:**<br>• from the tap on the dialog's confirm button to S-04 showing `CANCELLED`;<br>• on the NFR-01 device, whose model is recorded in `TEST_REPORTS.md`, with the NFR-01 network profile;<br>• 95th percentile of 50 trials.<br>*(The link page and denial parts are carried by P-F04 AC-08.8)* | widget (local); manual timing | local (timing: +backend; link page: +P-F04) |
-| AC-04.2 | X | Given a cancelled permission, when the resident looks at it, then the Suspend and Resume actions are not available. A repeated cancel request (e.g. from a second device) changes nothing and returns success | widget + unit | local |
-| AC-04.3 | X | Given the resident taps Cancel, when the confirmation dialog appears and they tap "Keep", then nothing changes | widget | local |
+| AC-04.1 | H | Given an active permission, when the resident confirms Cancel, then the status becomes `CANCELLED` within 2 s. Its link page shows "This invitation was cancelled by your host", and any open request is denied with `CANCELLED`. **Measurement:**<br>• from the tap on the dialog's confirm button to S-04 showing `CANCELLED`;<br>• on the NFR-01 device, whose model is recorded in `TEST_REPORTS.md`, with the NFR-01 network profile;<br>• 95th percentile of 50 trials.<br>*(The link page and denial parts are carried by P-F04 AC-08.8)* | widget (local); manual timing | local (S2; timing: +backend; link page: +P-F04) |
+| AC-04.2 | X | Given a cancelled permission, when the resident looks at it, then the Suspend and Resume actions are not available. A repeated cancel request (e.g. from a second device) changes nothing and returns success | widget + unit | local (S2) |
+| AC-04.3 | X | Given the resident taps Cancel, when the confirmation dialog appears and they tap "Keep", then nothing changes | widget | local (S2) |
 | AC-04.4 *new* | X | A cancel and a gate-open request race (P-F04 concurrency harness, ≥ 100 repeats). Either the grant commits first and is counted once, or the request is denied with `CANCELLED`. No grant is counted after the cancel has committed | backend | +backend +P-F04 |
 
 **FR-29, P-F02's part** (story US-06 belongs to P-F05; these criteria are feature-scoped, like PR #18's `AC-F0x`):
@@ -370,7 +380,7 @@ P-F02 extends it **additively** in one contract PR. That PR changes §3.5 and `d
 | `getPermission` *(added)* | `permissionId` | `PermissionView` | `permission-not-found` *(added)*, `permission-not-allowed`, `permission-unavailable` | S-04 |
 | `suspendPermission`, `resumePermission`, `cancelPermission` *(added)* | `permissionId` | `PermissionView` | `permission-invalid-transition` *(added)*, `permission-not-found`, `permission-not-allowed`, `permission-unavailable` | S-04 |
 | `setNotifyOnEntry` *(added, S3)* | `permissionId`, `bool` | `PermissionView` | the same as suspend | S-04 |
-| `PermissionView` *(added type)* | — | `permission`, `status` (nullable in the local slice), `nextWindowStart`, `nextWindowEnd`, `remainingOpenings`, `serverTime` | — | all of the above |
+| `PermissionView` *(added type)* | — | `permission`, `status` (never null), `nextWindowStart`, `nextWindowEnd`, `remainingOpenings`, `serverTime` | — | all of the above |
 | `derivePermissionStatus`, `nextWindow`, `isInsideWindow` *(added, pure functions in `permissions/domain/`)* | permission, recurrence rule, `now`, time-zone location | status / window / bool | — | local repository; tests. SQL twins in the backend (§11.3) |
 | `CommunityContext.current` *(added, shared, PD-F02-20)* | — | `id`, `name`, `timeZone` | `community-unavailable` | S-03, the mapper, status display |
 | `GateRepository.listActiveGates` (§3.3, unchanged) | `communityId` | active gates | `gates-unavailable` | S-03, the mapper |
@@ -395,10 +405,11 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
   - **Storage.** `shared_preferences`, keyed by owner.
   - **No invitation and no link.** `usedOpenings` stays 0: gate opening never runs in the app (architecture §7). `EXHAUSTED` is tested with fixtures.
   - **Not security.** It is a stand-in. Every rule is enforced again by the server.
+  - **Test seams** (review N-m19). The repository receives its collaborators: storage, `Clock`, a `currentUser` function, the `GateRepository`, the `CommunityContext` and a permission-ID source. S-03's controller receives the request-ID source (`newClientRequestId` by default). Fault doubles are plain test classes: a repository whose actions fail with `permission-unavailable` (AC-03.2), and a draft repository whose delete fails (AC-01.29). AC-01.22's "committed but the answer was lost" is modelled by a double that saves through the real repository and then throws `permission-unavailable`.
 - **Backend (after Q-09; Supabase if D-34 is confirmed).**
   - One RPC per operation, and the owner from `auth.uid()`.
   - The create functions call `create_invitation` in the same transaction.
-  - The window, status and next-window SQL functions mirror the Dart ones. They are **owned by P-F02** and also called by P-F04's gate-open function. Both versions are checked against the shared vectors.
+  - The window, status and next-window SQL functions mirror the Dart ones. Each takes the instant `t` explicitly, and callers pass `porta_now()` (FD-02.17, review N-3). They are **owned by P-F02** and also called by P-F04's gate-open function. Both versions are checked against the shared vectors.
   - Row-level rules deny client writes to the counter and the status.
   - The swap changes only `lib/app/dependencies.dart`.
 
@@ -429,6 +440,8 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 3. **S-02:** Home embeds `PermissionListPanel`.
 4. **Router:** the route `/permission/:permissionId` and the `draftId` query parameter on `/permissions/new`.
 5. **Integration guide §2:** register `lib/features/permissions/` with its owner.
+
+**Status (15 Dec 2026).** All five are written in PR #20, as small additive changes that Lior reviews there (his implementation approval on PR #17). Q-5, who writes them, is still for Lior to record.
 
 ---
 
@@ -507,8 +520,13 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 - **Weekdays:** `{"monday": 1, …, "sunday": 7}`. SQL must use `isodow`.
 - **One-time cases:** {`zone`, `startLocal`, `endLocal`, `expect`: `ok` | error code}. These are AC-01.6–AC-01.9 and AC-01.21, including the exact-168 h autumn case (Sun 24 Oct 2027 10:00 → Sun 31 Oct 09:00, which is 07:00Z → 07:00Z).
 - **Name cases:** strings with their code-point counts, including Hebrew with niqqud and an emoji (AC-01.10).
-- **Window cases:** {`days`, `start`, `end`, `nowUtc`, `inside`}. These are the AC-02.10 rows at the UTC instants 25 Mar 23:59Z, 26 Mar 00:00Z, 00:59Z and 01:00Z, and 30 Oct 22:30Z, 23:30Z, 31 Oct 00:00Z, 00:30Z, 01:59Z and 02:00Z, plus the 12:00:00 and 12:00:00.001 edges and the 24:00 end.
+- **Window cases:** {`id`, `zone`, `firstDate`, `lastDate`, `days`, `start`, `end`, `nowUtc`, `inside`}. These are the AC-02.10 rows at the UTC instants 25 Mar 23:59Z, 26 Mar 00:00Z, 00:59Z and 01:00Z, and 30 Oct 22:30Z, 23:30Z, 31 Oct 00:00Z, 00:30Z, 01:59Z and 02:00Z, plus the 12:00:00 and 12:00:00.001 edges and the 24:00 end.
 - **A time-zone canary:** 2027-03-26T00:00Z must be 03:00 (+03:00) in Asia/Jerusalem.
+- **Formats** (review N-m16):
+  - dates `yyyy-MM-dd`; local date-times `yyyy-MM-ddTHH:mm` with no zone; instants UTC ISO-8601 with `Z`;
+  - time of day `HH:mm`, 24-hour, from `00:00` to `24:00`; `24:00` is valid only as an end (PD-F02-14);
+  - a start equal to the end → `endTime` / `windowCrossesMidnight`; a start of `24:00` → `startTime` / `outOfRange`;
+  - **trim** = remove Unicode whitespace on both sides. Dart's `String.trim()` and a Postgres `regexp_replace` on `[[:space:]]` must agree on every name vector; the exact definition waits for Q-7.
 
 ---
 
@@ -521,9 +539,10 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 | Assumption | A-10 | Demo communities use Asia/Jerusalem, stored per community | `CommunityContext` (PD-F02-20) |
 | Constraint | D-38 | $0 | §11.4 |
 | Constraint | D-36 | Android only | No iOS claims |
-| Constraint | D-45 | P-F02 on hold | No code before PD-F02-1 |
+| Constraint | D-45 | P-F02 was on hold | Lifted for implementation by Lior's comment on PR #17 (15 Dec 2026); PD-F02-1 still to be recorded |
 | Dependency | Q-09 | Backend not chosen | Local repository (§11.3) |
 | Dependency | Q-18 | Owner not recorded | §1 |
+| Dependency | P-F04 §13.1 | P-F02's backend tests (row-level rules, SQL twins, the create and lifecycle functions) run on P-F04's test harness: test clock, fault hook, concurrency runner (review N-m4) | Build the harness with the first backend PR |
 | Dependency | P-F03 (PR #18) | `create_invitation` runs inside P-F02's create transaction. The token is server-side only. `findByToken` is not an app call. `linkFor` is for owners only | Cross-PR notes for PR #18; PD-F02-17 |
 | Dependency | P-F05 (PR #18) | P-F05 reads the E-04 flag and keeps no per-permission copy | PD-F02-18 |
 | Dependency | Shared code (Lior) | §11.5 | Small coordinated PRs |
@@ -556,8 +575,8 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| S2 (13–26 Dec) | This PRD approved. If D-45 is lifted for P-F02: the contract PR, `CommunityContext`, the local repository, one-time create, status functions, S-02 panel, S-04, lifecycle. **S2 slice done** = its "local" criteria pass | Waiting for PD-F02-1, Q-18, approval |
-| S3 (27 Dec–9 Jan) | Recurring permissions and DST, the draft hand-off, `notifyOnEntry`. The backend adapter if Q-09 is decided | Planned |
+| S2 (13–26 Dec) | The contract, `CommunityContext`, the local repository, one-time create, the status functions, S-02 panel, S-04, lifecycle | **Implemented locally in PR #20** (awaiting Lior's review); PRD still `DRAFT` |
+| S3 (27 Dec–9 Jan) | Recurring permissions and DST, the draft hand-off, `notifyOnEntry`. The backend adapter if Q-09 is decided | Local parts **implemented early in PR #20** (Lior's authorisation); backend adapter waits for Q-09 |
 | S4 (10–23 Jan) | Hardening, the security review (G6), usability (G3). Feature freeze 23 Jan | Planned |
 | M2 (30 Jan 2027, proposed) | **Feature done** (G1) | At risk (R-21) |
 
@@ -569,6 +588,9 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-09 | Which free backend (D-34, Proposed) | Team · overdue |
 | Q-08 | Overnight windows: same-day only for v1.0 (24:00 allowed as an end, PD-F02-14) | Team |
+| Q-7 (review) | Guest-name length unit and the definition of "trim" (PD-F02-22). The local implementation counts code points and trims with Dart's `trim()` | Lior |
+| Q-8 (review) | A recurring permission whose last window ends inside the repeated autumn hour: does `EXPIRED` latch, or can the second occurrence of that hour make it valid again? The local implementation does **not** latch (it re-evaluates the wall clock). Recommendation: latch, with vectors | Lior / Daniel |
+| Q-9 (review) | After an unconfirmed save, an edited retry creates a second permission on purpose (AC-01.22). Recommendation: accept, and warn "An earlier attempt may have been saved" before an edited retry | Lior |
 
 Closed in this revision (as proposals in §15.3):
 
@@ -597,7 +619,7 @@ Each stays **Proposed** until Lior approves it **individually** and it is record
 | PD-F02-13 | OQ-F06-5: a mapper fills S-03; the F06 editor stays F06's | P-F06 stays independent |
 | PD-F02-14 | A recurring window may end at 24:00 (end of day); a start may not | Windows such as 20:00–24:00 without losing the last minute; Postgres `time` supports 24:00 |
 | PD-F02-15 | Recurring permissions are evaluated in local wall-clock time only; the recurring end is exclusive; a repeated autumn hour is inside both times | No local-to-instant conversion in the database; status and denial reason agree at the end boundary |
-| PD-F02-16 | Idempotency key (resident, request ID); a different payload with the same ID → `permission-request-reused`; an edited retry uses a new ID; a draft returns the existing permission | No silently dropped edits |
+| PD-F02-16 | Idempotency key (resident, request ID); **E-04 amendment:** a server-only column `create_payload_hash` (FD-02.16); a different payload with the same ID → `permission-request-reused`; an edited retry uses a new ID; a draft returns the existing permission | No silently dropped edits |
 | PD-F02-17 | The server create function creates the invitation in the same transaction, unique on `permissionId`; the local slice has no link | FR-15, AC-01.4 |
 | PD-F02-18 | P-F02 owns the per-permission `notifyOnEntry` flag on E-04 (`setNotifyOnEntry`); P-F05 owns the global switch and reads the flag | One source of truth |
 | PD-F02-19 | Every read and write returns a `PermissionView` computed by the server | NFR-12 needs a contract |

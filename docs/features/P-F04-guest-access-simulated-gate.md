@@ -1,8 +1,10 @@
 # P-F04 — Guest access and simulated gate
 
-> Feature PRD with the Master PRD's 15 section headings (D-41, `FEATURE_PRD_TEMPLATE.md`). It cites Master PRD v2.2 (`docs/prd/`) by ID instead of copying it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. The known conflicts are raised as decisions: NFR-05/NFR-19 against FR-19 (PD-F04-1) and the per-IP summary in FR-26 (PD-F04-4).
+> Feature PRD with the Master PRD's 15 section headings (D-41, `FEATURE_PRD_TEMPLATE.md`). It cites Master PRD v2.2 (`docs/prd/`) by ID instead of copying it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. The known conflicts are raised as decisions: NFR-05/NFR-19 against FR-19 (PD-F04-1), the per-IP summary in FR-26 (PD-F04-4), and the "no event for an invalid link under the limit" rule against FR-26 (PD-F04-17).
 >
-> **Revision 3 (15 Dec 2026)** answers the second review of PR #17 (B-1–B-3, M-1–M-17, m-1–m-20, Q-1–Q-7). Revision 2 answered the first review; revision 1 was a PDF.
+> **Revision 4 (15 Dec 2026)** answers the third review (the CEO's review of revision 3: N-1–N-6, N-m1–N-m21). The answers are listed in the revision-4 PR.
+>
+> **Revision 3 (15 Dec 2026)** answered the second review of PR #17 (B-1–B-3, M-1–M-17, m-1–m-20, Q-1–Q-7). Revision 2 answered the first review; revision 1 was a PDF.
 >
 > **Proposed decisions (§15.3) are not confirmed by merging this PRD.** Each one stays `Proposed` until Lior approves it individually and it is recorded in `docs/decisions/DECISION_LOG.md` through a separate PR (High tier).
 
@@ -12,9 +14,9 @@
 | Feature title | Guest access and simulated gate |
 | Old feature IDs covered | F-09 and the gate simulation (Master PRD §7.1, §7.6) |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 3. **Held under D-45** whatever happens to this PR. It is also **blocked** until four dependencies exist:<br>• a chosen backend (Q-09)<br>• P-F02's state, counter and SQL window functions on that backend<br>• P-F03's server-side tokens<br>• P-F05's read side<br>No implementation starts before then. This PRD can still be reviewed and approved |
+| Status | `DRAFT`, revision 4. **Held under D-45** whatever happens to this PR. It is also **blocked** until four dependencies exist:<br>• a chosen backend (Q-09)<br>• P-F02's state, counter and SQL window functions on that backend<br>• P-F03's server-side tokens<br>• P-F05's read side<br>No implementation starts before then. This PRD can still be reviewed and approved |
 | Approval | Written by the feature owner, reviewed by at least one other contributor (Avishag Yonatan is asked to review), and merged by Lior (SPRINT_PLAN §2; `AGENTS.md` §4.1 rule 4) |
-| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** PR #18 records the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). A written confirmation from both is linked in the PR conversation. Until Lior records Q-18, D-39 applies |
+| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** PR #18 records the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). Daniel and Avishag still have to post a one-line written confirmation each on PR #17 (review N-1). Until Lior records Q-18, D-39 applies |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
 
@@ -72,8 +74,8 @@ Master PRD §5: the vendor app requires the guest to be an app user, and dial-to
 |---|---|
 | G1 | Every P-F04 criterion in §9 passes at its earliest level. This is the feature-done level; there is no earlier slice (§7) |
 | G2 | The backend suite of §13.2 (≥ 25 scenarios, plus the P-F02 window vectors) passes 100%, with **0 incorrect grants**. Concurrency scenarios run ≥ 100 times each with their invariants |
-| G4 | ≤ 2 taps from opening the link to a grant; ≥ 90% of first-time participants succeed without help (n ≥ 5, Sprint 4; device recorded in `TEST_REPORTS.md`) |
-| G5 | Under the NFR-01 conditions, 95th percentile of 50 trials: the result on the page in ≤ 2 s, and S-10 showing OPEN in ≤ 2 s. The device model is recorded |
+| G4 | ≤ 2 taps from opening the link to a grant. First-time participants succeed without help: **5 out of 5** (n = 5, Sprint 4; ≥ 90% of 5 means all five, review N-m13). The device model and browser are recorded in `TEST_REPORTS.md` |
+| G5 | Under the NFR-01 conditions, 95th percentile of 50 trials: the result on the page in ≤ 2 s, and S-10 showing OPEN in ≤ 2 s. The device model and browser are recorded in `TEST_REPORTS.md`, and the same device is used for AC-04.1 (review N-m13) |
 | G6 | 0 open critical or high findings on tokens, the functions' privileges, rate limits, the transaction and the guest page |
 
 ---
@@ -132,13 +134,13 @@ The order of checks 1–9 and the receipt-before-quota rule are those of **Maste
 | FD-04.06 | **Who may call what** (PD-F04-13).<br>• The page calls only the **Edge Functions** `invitation-status` and `gate-open`.<br>• **`EXECUTE` on `request_gate_open`, `get_invitation_status` and their helpers is revoked from `anon` and `authenticated`**, so a direct `/rpc` call with the anon key is refused. Only the Edge Functions call them, with the service role, which stays on the server.<br>• The client IP comes **only** from the header that the platform sets and documents as trusted, read in the Edge Function. Client-supplied forwarding headers are ignored; the exact header is confirmed when Q-09 is decided.<br>• The IP is reduced at once to an HMAC digest. The HMAC key is a free server secret (an Edge Function secret), never in the repository.<br>• The Edge Function sets `channel`: `WEB` for the guest endpoint, `APP` for the signed-in path (S-11). | NFR-04, NFR-05, NFR-06, M-8 |
 | FD-04.07 | **The transaction** (PD-F04-12). See §8.3 | FR-20, Diagram 3, M-7 |
 | FD-04.08 | **Fail-closed answer.**<br>• If the retries run out, or any other error occurs, the Edge Function answers **HTTP 503 `{"error": "gate-open-unconfirmed"}`**. This is not a reason code and is never `GRANTED`.<br>• The page shows the "couldn't confirm" state.<br>• The failure is logged **by the Edge Function**, with no token and no IP. A log row written inside the rolled-back transaction would be lost. | NFR-11, AC-07.8, m-8 |
-| FD-04.09 | **E-08 writes** (PD-F04-9).<br>• **F04's SQL writes every E-08 row** (receipts and summaries) inside the transaction. P-F05 owns only the read side (S-06, `listMine`); the two agree the schema.<br>• A receipt is unique on **(`invitationId`, `requestId`)**, never on `requestId` alone. Request IDs come from an anonymous client.<br>• A receipt is written for every `request_gate_open` that reaches the receipt lookup and is not a replay, a `DUPLICATE_REQUEST` or a `RATE_LIMITED` denial.<br>• An `INVALID_LINK` under the limit, and every status lookup, write **no** event. | FR-26, E-08, M-4 |
+| FD-04.09 | **E-08 writes** (PD-F04-9).<br>• **F04's SQL writes every E-08 row** (receipts and summaries) inside the transaction. P-F05 owns only the read side (S-06, `listMine`); the two agree the schema.<br>• A receipt is unique on **(`invitationId`, `requestId`)**, never on `requestId` alone. Request IDs come from an anonymous client.<br>• A receipt is written for every `request_gate_open` that reaches the receipt lookup and is not a replay, a `DUPLICATE_REQUEST` or a `RATE_LIMITED` denial.<br>• An `INVALID_LINK` under the limit, and every status lookup, write **no** event. For `INVALID_LINK` this narrows FR-26 ("records every gate-open request"): **PD-F04-17**, in the same Master edit as PD-F04-1 and PD-F04-4. | FR-26, E-08, M-4 |
 | FD-04.10 | **Rate limits** (PD-F04-3, PD-F04-16).<br>**Per invitation:**<br>• The window is the **clock minute containing the decision instant t**.<br>• It counts the receipts of that invitation created in that minute, granted or denied. Replays are not counted.<br>• The 11th request gets `RATE_LIMITED`. `RATE_LIMITED` denials are **not counted** and do **not** extend the lock-out.<br>• Fixed windows allow up to 10 requests at 12:00:59 and 10 more at 12:01:00, so 20 in about 2 s. This is an accepted property.<br>**Per IP:**<br>• Requests with an unknown or malformed token (lookups and opens alike) increment a per-minute bucket keyed by the IP digest.<br>• When the current and previous 9 buckets sum to ≥ 30, the next one gets `RATE_LIMITED` and is not counted.<br>• Valid tokens are never counted or blocked by the per-IP limit.<br>**Status lookups of valid links** are not counted in the invitation quota (PD-F04-2). | NFR-06, AC-08.3, M-17 |
 | FD-04.11 | **Summary rows** (FR-26; S3-04; B-2).<br>• **Per invitation:** one `RATE_LIMIT_SUMMARY` row per (invitation, minute), created on the first `RATE_LIMITED` denial and incremented by an atomic upsert (`attemptCount = attemptCount + 1`), so concurrent denials lose no count. It counts **only** denials.<br>• **Per IP:** depends on Lior's choice of PD-F04-4. The recommended option (b) is one unkeyed row per minute for all rate-limited invalid-link attempts, with community, permission and gate empty. That needs an FR-26 wording amendment. | FR-26, E-08 |
 | FD-04.12 | **Gate state.**<br>• `simOpenUntil = greatest(simOpenUntil, t + 5 s)`, where t is the attempt's single decision instant. It never moves backwards.<br>• OPEN while server time < `simOpenUntil`; CLOSED otherwise; INACTIVE when `isActive` is false.<br>• E-03 gets the nullable timestamp column `sim_open_until` on the backend. The shared Dart `Gate` is unchanged (§11.3). | FR-24, M-7 |
 | FD-04.13 | **S-10** (PD-F04-11).<br>• Administrator only, own community only.<br>• It polls one **REST RPC**, `simulator_state()`: a security-definer function limited to the caller's community, not table-wide row rules. It polls every 1 s **while the screen is visible**, and stops when the app is paused or the screen is hidden.<br>• It shows a tile per gate (OPEN with seconds left, CLOSED, INACTIVE) and the **last 10 events** of its own community's gates: time, gate, guest name, result. Showing the **reason** too is a **proposed addition to FR-25**.<br>• No history browsing and no control that opens a gate.<br>• Tolerances: OPEN within 2 s of the grant; CLOSED shown 5–6 s after the grant (5 s ± 1 s polling).<br>• If no update succeeds for 5 s, it shows "stale" and does not present the tiles as current. | FR-25, AC-11.4, M-6, m-7 |
 | FD-04.14 | **Push after commit** (PD-F04-10).<br>• After a **GRANTED commit**, and only in the call that created that receipt, the `gate-open` Edge Function sends a push. Conditions: the permission's `notifyOnEntry` (E-04, P-F02) is on, and the owner's global switch (P-F05) is on.<br>• It uses FCM with P-F05's device tokens. FCM credentials are server secrets.<br>• No push on a replay, a denial or `RATE_LIMITED`.<br>• A push failure is logged and **never undoes** the opening. | FR-20, FR-29, M-5 |
-| FD-04.15 | **Automatic re-check.**<br>• For `NOT_STARTED` and `OUTSIDE_HOURS`, the page offers "Check again" and also re-checks by itself at the next window start.<br>• The timer is chained in steps of at most 1 hour, because a single `setTimeout` above about 24.8 days fires at once.<br>• It also re-checks on `visibilitychange` when the tab returns, because background tabs throttle timers. | AC-08.1, m-10 |
+| FD-04.15 | **Automatic re-check.**<br>• For `NOT_STARTED` and `OUTSIDE_HOURS`, the page offers "Check again" and also re-checks by itself at the next window start.<br>• The timer is chained in steps of at most 1 hour, because a single `setTimeout` above about 24.8 days fires at once.<br>• It also re-checks on `visibilitychange` when the tab returns, because background tabs throttle timers.<br>• **A window that ends during the 5 s countdown** (review N-m12): after the countdown the page shows the state of a fresh status lookup. A one-time end → `guest.expired` (Final); a recurring window end → `guest.outsideHours` with the next window (Recoverable, the Success → Recoverable edge of §10); the last window → `guest.expired`. | AC-08.1, m-10 |
 | FD-04.16 | **Privacy and hardening.**<br>• W-01 shows the community name and the guest name, never the resident's details.<br>• W-02 is identical for every unknown link.<br>• Headers: `Referrer-Policy: no-referrer`, and a `Content-Security-Policy` with `script-src 'self'` and `connect-src` set to the backend origin. No third-party scripts.<br>• **Tokens never appear in:** Edge Function logs, Postgres logs, hosting access logs, analytics, or the browser console. | NFR-05, NFR-09, m-17 |
 | FD-04.17 | **Malformed input.**<br>• A token that is empty, longer than 256 characters, or not base64url is treated **exactly** like an unknown token: the same response, counted per IP.<br>• A missing or malformed `requestId` or `gateId` (not a UUID) gives **HTTP 400 `{"error": "bad-request"}`**. Nothing is recorded or counted. | m-16 |
 | FD-04.18 | **Localisation of W-01** (Q-6).<br>• Every text is a message key (§8.2), with Hebrew and English tables shipped with the page.<br>• Hebrew by default; English when the browser language does not start with `he` (proposed).<br>• Dates are `ddd dd/MM HH:mm`, 24-hour (NFR-17). The Master examples ("Tue 8 Dec 08:00") are illustrations only.<br>• Every message element carries `data-message-key`, and E2E tests assert the key and the code, not English text. | NFR-17 |
@@ -194,8 +196,8 @@ Isolation: **READ COMMITTED with explicit row locks.** One database call is one 
 5. **Quota count** for the minute of t. When over the limit: upsert the per-invitation summary (from S3-04) and return `RATE_LIMITED`.
 6. **Lock** the owner's user row (`FOR SHARE`), then **the gate** (`FOR NO KEY UPDATE`).
 7. **Checks 2–9**, in Master order, using P-F02's SQL functions at t.
-8. **Write.** The receipt and event (`DENIED` with the first failing reason, or `GRANTED`). On a grant, also `usedOpenings + 1` and `simOpenUntil = greatest(simOpenUntil, t + 5 s)`. Then commit.
-9. **Receipt insert fails** with `unique_violation` (23505), for example a racing replay → the attempt reads the stored receipt and returns it as a replay.
+8. **Write, receipt first** (review N-m6). Insert the receipt and event (`DENIED` with the first failing reason, or `GRANTED`) inside a `BEGIN … EXCEPTION WHEN unique_violation THEN … END` sub-block. Only after the insert succeeds, on a grant: `usedOpenings + 1` and `simOpenUntil = greatest(simOpenUntil, t + 5 s)`. Then commit.
+9. **Receipt insert fails** with `unique_violation` (23505), for example a racing replay → the sub-block rolls back only the insert; nothing has been counted yet. The attempt reads the stored receipt and returns it as a replay.
 
 **Global lock order:** invitation → permission → that invitation's receipt and summary rows → owner's user row → gate. Per-IP bucket rows are locked only when no other row is held.
 
@@ -254,6 +256,7 @@ Master criteria are summarised (full text: Master PRD §9.2, §9.3). New criteri
 | AC-07.17 *new* | H | After a GRANTED commit, with `notifyOnEntry` on and the global switch on → exactly one push for that receipt | backend + manual | +P-F05 |
 | AC-07.18 *new* | X | No push is sent for: a replay of that request, a denial, `RATE_LIMITED`, `notifyOnEntry` off, or the global switch off. A push failure (fault hook) → the opening stays granted and the counter is unchanged by the failure | backend | +P-F05 |
 | AC-07.19 *new* | H | The link survives the main channels: shared through WhatsApp, SMS, email and copy-paste, and scanned from the QR. Each opens W-01 with the token intact after `#`; W-02 never appears | manual + E2E (QR decode) | +P-F03 |
+| AC-07.20 *new* | X | A recurring window that ends during the countdown (a grant on Tue 8 Dec 11:59:58) → after the countdown `guest.outsideHours` with the next window (Tue 15 Dec 08:00), not the button. If it was the last window → `guest.expired` (FD-04.15, review N-m12) | E2E (fake timers) | base |
 
 **US-08** — As a guest, I want a clear explanation when I can't get in, so that I know what to do next.
 
@@ -269,8 +272,8 @@ Master criteria are summarised (full text: Master PRD §9.2, §9.3). New criteri
 | AC-08.8 *new* | E | A cancelled permission's link → `guest.cancelled` (check 2), not W-02 | backend + E2E | base |
 | AC-08.9 *new* | E | Owner's membership `REMOVED` → `SUSPENDED`, page key `guest.notActive` | backend + E2E | base |
 | AC-08.10 *new* | X | Two permissions at one gate, 3 openings left and 1 left, five concurrent requests with a barrier, ≥ 100 repeats. Invariants: used ≤ limit for each permission; used = the number of GRANTED receipts; one receipt per (invitation, requestId); no deadlock is returned to a client | backend | base |
-| AC-08.11 | E | A link pasted into two messaging apps → each preview shows only "Porta invitation"; no event, receipt or counter change. **Automated:** fetch the static HTML without running scripts and check `og:title` and the absence of guest data. *(Wording follows the PD-F04-1 amendment)* | backend + manual | base |
-| AC-08.12 | E | The token appears in no URL path or query, no Referer header, and none of the Edge Function logs, Postgres logs, hosting access logs or browser console | E2E (request capture) + log inspection | base |
+| AC-08.11 *new* | E | A link pasted into two messaging apps → each preview shows only "Porta invitation"; no event, receipt or counter change. **Automated:** fetch the static HTML without running scripts and check `og:title` and the absence of guest data. *(New in this PRD: it details NFR-19. PD-F04-1 amends NFR-19, not this criterion)* | backend + manual | base |
+| AC-08.12 *new* | E | The token appears in no URL path or query, no Referer header, and none of the Edge Function logs, Postgres logs, hosting access logs or browser console | E2E (request capture) + log inspection | base |
 | AC-08.13 *new* | E | No resident name, phone or address in W-01 or any response; W-02 has no community, gate or person detail | E2E + review | base |
 | AC-08.14 *new* | X | W-01 open on `NOT_STARTED` one minute before the start → the ready state without a tap. A start 30 days ahead → chained timers, no immediate firing. A tab returning from the background → an immediate re-check | E2E (fake timers) | base |
 | AC-08.15 *new* | E | A request before the start → `NOT_STARTED`, no counter change, one DENIED receipt | backend | base |
@@ -285,6 +288,10 @@ Master criteria are summarised (full text: Master PRD §9.2, §9.3). New criteri
 | AC-08.24 *new* | E | A token that is empty, 300 characters long, or not base64url → the same answer as an unknown token, counted per IP | backend | base |
 | AC-08.25 *new* | E | W-01 responses carry `Referrer-Policy: no-referrer` and the CSP of FD-04.16. The page loads no script from another origin | E2E (header and DOM check) | base |
 | AC-08.26 *new* | X | An opening races a suspend, a removal and a gate deactivation (each ≥ 100 repeats). Either the grant commits first and the action afterwards, or the request is denied with `SUSPENDED` / `GATE_INACTIVE`. Never a grant after the action has committed | backend | base |
+| AC-08.27 *new* | E | **Client IP** (review N-m10). A spoofed `X-Forwarded-For` or other forwarding header sent by the client is ignored; the IP comes only from the platform's trusted header (PD-F04-13). No raw IP is stored in any table or log: only the keyed digest. IPv4 is bucketed per address; IPv6 per /64 prefix. Shared addresses (CGNAT) share one bucket, which is accepted | backend | base |
+| AC-08.28 *new* | E | **Order of answers** (review N-m10). A request that is both malformed (`requestId` not a UUID) and carries an unknown token → 400 `bad-request`, checked before the token; nothing is counted per IP | backend | base |
+| AC-08.29 *new* | E | **Localisation** (review N-m11, PD-F04-15). A browser whose first language is any `he*` tag, or with no language → Hebrew, RTL. Any other language → English. Dates show as `ddd dd/MM HH:mm` in the community time zone. `{days}` lists the selected weekdays in order Sunday → Saturday, in the page language | E2E | base |
+| AC-08.30 *new* | E | **Combined reasons** (review N-m11). A crafted request for the wrong gate while the right gate is inactive → `GATE_NOT_ALLOWED` (check 7 before check 8) | backend | base |
 
 **US-11** — As an administrator, I want to watch the community's gates in a simulator, so that the demo reflects real gate behaviour.
 
@@ -297,6 +304,7 @@ Master criteria are summarised (full text: Master PRD §9.2, §9.3). New criteri
 | AC-11.7 *new* | H | A grant and a denial at the community's gates → both appear in the S-10 event list within 2 s, newest first, at most 10 rows, with time, gate, guest name and result (the reason per PD-F04-11) | widget + E2E | base |
 | AC-11.8 *new* | X | An inactive gate shows an INACTIVE tile (text, not colour alone) | widget | base |
 | AC-11.9 *new* | X | S-10 hidden or the app paused → polling stops; visible again → it resumes | widget | base |
+| AC-11.10 *new* | E | S-10 has **no** control that opens a gate; it only shows state. Gates open only through `gate-open` (review N-m11) | widget | base |
 
 **Use scenarios:**
 
@@ -458,13 +466,14 @@ The harness is built **before** the functions are trusted. Every part runs only 
 
 1. **Test clock.**
    - Every time check reads `porta_now()`, never `now()`. `now()` is the start of the transaction and cannot be controlled.
-   - `porta_now()` returns the instant in the setting `porta.test_now` **only** when the database setting `porta.test_mode = on` is present. Otherwise it returns `clock_timestamp()`.
-   - The test setup sets `porta.test_mode` on the local test database only.
-   - A migration test asserts that production has no `porta.test_mode`.
-   - Clients cannot set either setting, because `EXECUTE` is revoked (FD-04.06).
+   - **Production migrations** define `porta_now()` as plain `clock_timestamp()`, with **no** branch and no setting lookup (review N-m14).
+   - **Only the test setup** replaces `porta_now()` with a version that returns the instant in the setting `porta.test_now`.
+   - A migration test asserts that the production body of `porta_now()` contains no setting lookup. That test, not revoked `EXECUTE`, is what keeps the test clock out of production.
 2. **Fault hook.**
    - In test mode, the setting `porta.test_fault` names a step where the function raises an error. The steps are: `after_permission_lock`, `after_counter`, `before_receipt`, and `serialization:N`, which raises SQLSTATE 40001 on the first N attempts.
    - The Edge Function can be pointed at a stub push sender that fails on demand.
+   - The `serialization:N` counter lives **outside** the transaction (a sequence, or a row written over a separate connection), so it survives the rollback of each failed attempt (review N-m4a).
+   - Like the clock, the hooks exist only in the test setup's version of the functions; the production bodies have none, and the migration test checks that too (review N-m4d).
 3. **Concurrency harness.**
    - N separate database connections (N = 2–8) wait on a **barrier**, then call at the same moment.
    - Each scenario runs **≥ 100 times**.
@@ -479,6 +488,8 @@ The harness is built **before** the functions are trusted. Every part runs only 
    - the **Supabase CLI local stack** (free, Docker), with **pgTAP** for the SQL scenarios;
    - a small Deno or Dart script for the concurrency harness and the Edge Function tests;
    - P-F02's shared vectors (`test/fixtures/permission_rule_vectors.json`) loaded into both.
+   - **Edge Function time** (review N-m4b): the functions take t only from the database (`porta_now()`); they never read their own clock for a decision, so the test clock covers them.
+   - **Ordering for AC-08.26** (review N-m4c): each action and each grant records `porta_now()` at commit in a test-only log table; the check is "no GRANTED receipt with t after the action's commit".
    - A CI job for it is a **High-tier change by Lior**. Until then the suite runs locally, and its report goes to `TEST_REPORTS.md`.
 
 ### 13.2 Scenario table (backend suite, G2)
@@ -494,49 +505,55 @@ The harness is built **before** the functions are trusted. Every part runs only 
 - **"Events"** lists the E-08 rows written.
 - **"Counter"** is `usedOpenings` after the request.
 
-| # | State | Now (t) | Request | Expected result | Reason | Counter | Events |
-|---|---|---|---|---|---|---|---|
-| 1 | P1 | Fri 4 Dec 20:00 | P1 token, Main, new ID | GRANTED; Main OPEN until t+5 s | — | 1 | 1 receipt GRANTED |
-| 2 | — | any | unknown token | DENIED | INVALID_LINK | — | none (IP bucket + 1) |
-| 3 | 30 unknown tokens from this IP in the last 10 minutes | any | unknown token | DENIED | RATE_LIMITED | — | none (summary per PD-F04-4, +S3-04) |
-| 4 | P1 cancelled | 20:00 | P1 | DENIED | CANCELLED | 0 | 1 receipt DENIED |
-| 5 | P1 suspended | 20:00 | P1 | DENIED | SUSPENDED | 0 | 1 receipt |
-| 6 | P1 owner REMOVED | 20:00 | P1 | DENIED | SUSPENDED | 0 | 1 receipt |
-| 7 | P1 | 18:59:59.999 | P1 | DENIED | NOT_STARTED | 0 | 1 receipt |
-| 8 | P1 | exactly 23:59:00.000 (`validUntil`) | P1 | GRANTED | — | 1 | 1 receipt |
-| 9 | P1 | 23:59:00.001 | P1 | DENIED | EXPIRED | 0 | 1 receipt |
-| 10 | P2 | Wed 9 Dec 09:00 | P2, North | DENIED | OUTSIDE_HOURS | 0 | 1 receipt |
-| 11 | P2 | Tue 8 Dec 12:00:00 | P2 | DENIED | OUTSIDE_HOURS | 0 | 1 receipt |
-| 12 | P2 | Tue 29 Dec 12:00:00 (end of last window) | P2 | DENIED | EXPIRED | 0 | 1 receipt |
-| 13 | P2 | Tue 8 Dec 08:00:00 | P2 | GRANTED | — | 1 | 1 receipt |
-| 14 | P1 | 20:00 | P1 token, gate North | DENIED | GATE_NOT_ALLOWED | 0 | 1 receipt |
-| 15 | Main inactive | 20:00 | P1 | DENIED | GATE_INACTIVE | 0 | 1 receipt |
-| 16 | P1 used 2 | 20:00 | P1 | DENIED | EXHAUSTED | 2 | 1 receipt |
-| 17 | after row 1 | 20:00:03 | same ID, Main | stored GRANTED, same remaining | — | 1 | none new |
-| 18 | after row 1 | 20:00:03 | same ID, North | DENIED | DUPLICATE_REQUEST | 1 | none new |
-| 19 | 10 receipts for P1 in minute 20:00 | 20:00:40 | new ID | DENIED | RATE_LIMITED | unchanged | none (summary + 1, +S3-04) |
-| 20 | as row 19, plus an earlier committed ID X | 20:00:41 | ID X | stored result | — | unchanged | none |
-| 21 | as row 19 | 20:01:00 | new ID | processed normally | per state | per state | 1 receipt |
-| 22 | P1 cancelled and expired | Sat 5 Dec 10:00 | P1 | DENIED | CANCELLED | 0 | 1 receipt |
-| 23 | P1 suspended, used 2 | 20:00 | P1 | DENIED | SUSPENDED | 2 | 1 receipt |
-| 24 | P1 expired, Main inactive | Sat 5 Dec 10:00 | P1 | DENIED | EXPIRED | 0 | 1 receipt |
-| 25 | Main inactive, P1 used 2 | 20:00 | P1 | DENIED | GATE_INACTIVE | 2 | 1 receipt |
-| 26 | over quota, P1 cancelled | 20:00:40 | new ID | DENIED | RATE_LIMITED | 0 | none |
-| 27 | P1 used 1; 2 concurrent, ≥ 100 repeats | 20:00 | two new IDs | one GRANTED, one DENIED | EXHAUSTED | 2 | 2 receipts |
-| 28 | P1; the same ID twice at once, ≥ 100 repeats | 20:00 | same ID, Main ×2 | both get the same answer | — | 1 | 1 receipt |
-| 29 | P1 and P3 at Main, 2 concurrent grants, ≥ 100 repeats | t₁ < t₂ | one each | both GRANTED; `simOpenUntil` = t₂+5 s | — | +1 each | 1 receipt each |
-| 30 | Main open until t+2 s | t | P1 | GRANTED; `simOpenUntil` = t+5 s | — | 1 | 1 receipt |
-| 31 | fault `after_counter` | 20:00 | P1 | 503 unconfirmed | — | 0 | none; Edge Function log line |
-| 32 | fault `serialization:3` | 20:00 | P1 | GRANTED after 3 retries | — | 1 | 1 receipt |
-| 33 | fault `serialization:4` | 20:00 | P1 | 503 unconfirmed | — | 0 | none |
-| 34 | grant racing a suspend / removal / gate deactivation, ≥ 100 repeats each | 20:00 | P1 | GRANTED before the action, or DENIED SUSPENDED / SUSPENDED / GATE_INACTIVE | — | ≤ 1 | 1 receipt |
-| 35 | — | any | direct `/rpc` call with the anon key | refused | — | — | none |
-| 36 | P1 | 20:00 | status lookup | ready, 2 left | — | 0 | none |
-| 37 | — | any | token of 300 characters | DENIED (same as row 2) | INVALID_LINK | — | none (IP bucket + 1) |
-| 38 | P1 | 20:00 | `requestId` = "abc" | 400 bad-request | — | 0 | none |
-| 39 | +S3-04: 30 new IDs on P1 in one minute | 20:00 | ×30 | 10 processed, 20 DENIED | RATE_LIMITED ×20 | per state | 10 receipts, 1 summary (`attemptCount` 20) |
-| 40 | +S3-04: denials across 20:00:59 / 20:01:00 | — | — | 2 summaries | — | — | 2 summary rows |
-| 41 | +P-F05: row 1, then row 17 | — | — | 1 push, then none | — | — | — |
+| # | State | Now (t) | Request | Expected result | Reason | Counter | Events | AC |
+|---|---|---|---|---|---|---|---|---|
+| 1 | P1 | Fri 4 Dec 20:00 | P1 token, Main, new ID | GRANTED; Main OPEN until t+5 s | — | 1 | 1 receipt GRANTED | AC-07.1 |
+| 2 | — | any | unknown token | DENIED | INVALID_LINK | — | none (IP bucket + 1) | AC-08.3 |
+| 3 | 30 unknown tokens from this IP in the last 10 minutes | any | unknown token | DENIED | RATE_LIMITED | — | none (summary per PD-F04-4, +S3-04) | AC-08.7 |
+| 4 | P1 cancelled | 20:00 | P1 | DENIED | CANCELLED | 0 | 1 receipt DENIED | AC-08.8 |
+| 5 | P1 suspended | 20:00 | P1 | DENIED | SUSPENDED | 0 | 1 receipt | AC-08.18 |
+| 6 | P1 owner REMOVED | 20:00 | P1 | DENIED | SUSPENDED | 0 | 1 receipt | AC-08.9 |
+| 7 | P1 | 18:59:59.999 | P1 | DENIED | NOT_STARTED | 0 | 1 receipt | AC-08.15 |
+| 8 | P1 | exactly 23:59:00.000 (`validUntil`) | P1 | GRANTED | — | 1 | 1 receipt | AC-08.20 |
+| 9 | P1 | 23:59:00.001 | P1 | DENIED | EXPIRED | 0 | 1 receipt | AC-08.20 |
+| 10 | P2 | Wed 9 Dec 09:00 | P2, North | DENIED | OUTSIDE_HOURS | 0 | 1 receipt | AC-08.16 |
+| 11 | P2 | Tue 8 Dec 12:00:00 | P2 | DENIED | OUTSIDE_HOURS | 0 | 1 receipt | AC-08.16 |
+| 12 | P2 | Tue 29 Dec 12:00:00 (end of last window) | P2 | DENIED | EXPIRED | 0 | 1 receipt | AC-08.20 |
+| 13 | P2 | Tue 8 Dec 08:00:00 | P2 | GRANTED | — | 1 | 1 receipt | AC-07.1 |
+| 14 | P1 | 20:00 | P1 token, gate North | DENIED | GATE_NOT_ALLOWED | 0 | 1 receipt | AC-07.4 |
+| 15 | Main inactive | 20:00 | P1 | DENIED | GATE_INACTIVE | 0 | 1 receipt | AC-11.3 |
+| 16 | P1 used 2 | 20:00 | P1 | DENIED | EXHAUSTED | 2 | 1 receipt | AC-08.2 |
+| 17 | after row 1 | 20:00:03 | same ID, Main | stored GRANTED, same remaining | — | 1 | none new | AC-07.5 |
+| 18 | after row 1 | 20:00:03 | same ID, North | DENIED | DUPLICATE_REQUEST | 1 | none new | AC-07.6 |
+| 19 | 10 receipts for P1 in minute 20:00 | 20:00:40 | new ID | DENIED | RATE_LIMITED | unchanged | none (summary + 1, +S3-04) | AC-08.5 |
+| 20 | as row 19, plus an earlier committed ID X | 20:00:41 | ID X | stored result | — | unchanged | none | AC-08.6 |
+| 21 | as row 19 | 20:01:00 | new ID | processed normally | per state | per state | 1 receipt | AC-08.5 |
+| 22 | P1 cancelled and expired | Sat 5 Dec 10:00 | P1 | DENIED | CANCELLED | 0 | 1 receipt | AC-08.22 |
+| 23 | P1 suspended, used 2 | 20:00 | P1 | DENIED | SUSPENDED | 2 | 1 receipt | AC-08.22 |
+| 24 | P1 expired, Main inactive | Sat 5 Dec 10:00 | P1 | DENIED | EXPIRED | 0 | 1 receipt | AC-08.22 |
+| 25 | Main inactive, P1 used 2 | 20:00 | P1 | DENIED | GATE_INACTIVE | 2 | 1 receipt | AC-08.22 |
+| 26 | over quota, P1 cancelled | 20:00:40 | new ID | DENIED | RATE_LIMITED | 0 | none | AC-08.22 |
+| 27 | P1 used 1; 2 concurrent, ≥ 100 repeats | 20:00 | two new IDs | one GRANTED, one DENIED | EXHAUSTED | 2 | 2 receipts | AC-08.4 |
+| 28 | P1; the same ID twice at once, ≥ 100 repeats | 20:00 | same ID, Main ×2 | both get the same answer | — | 1 | 1 receipt | AC-07.13 |
+| 29 | P1 and P3 at Main, 2 concurrent grants, ≥ 100 repeats | t₁ < t₂ | one each | both GRANTED; `simOpenUntil` = t₂+5 s | — | +1 each | 1 receipt each | AC-07.7 |
+| 30 | Main open until t+2 s | t | P1 | GRANTED; `simOpenUntil` = t+5 s | — | 1 | 1 receipt | AC-07.7 |
+| 31 | fault `after_counter` | 20:00 | P1 | 503 unconfirmed | — | 0 | none; Edge Function log line | AC-07.8 |
+| 32 | fault `serialization:3` | 20:00 | P1 | GRANTED after 3 retries | — | 1 | 1 receipt | AC-07.14 |
+| 33 | fault `serialization:4` | 20:00 | P1 | 503 unconfirmed | — | 0 | none | AC-07.14 |
+| 34 | grant racing a suspend / removal / gate deactivation, ≥ 100 repeats each | 20:00 | P1 | GRANTED before the action, or DENIED SUSPENDED / SUSPENDED / GATE_INACTIVE | — | ≤ 1 | 1 receipt | AC-08.26 |
+| 35 | — | any | direct `/rpc` call with the anon key | refused | — | — | none | AC-07.15 |
+| 36 | P1 | 20:00 | status lookup | ready, 2 left | — | 0 | none | FR-19 |
+| 37 | — | any | token of 300 characters | DENIED (same as row 2) | INVALID_LINK | — | none (IP bucket + 1) | AC-08.24 |
+| 38 | P1 | 20:00 | `requestId` = "abc" | 400 bad-request | — | 0 | none | AC-07.16 |
+| 39 | +S3-04: 30 new IDs on P1 in one minute | 20:00 | ×30 | 10 processed, 20 DENIED | RATE_LIMITED ×20 | per state | 10 receipts, 1 summary (`attemptCount` 20) | AC-08.23 |
+| 40 | +S3-04: denials across 20:00:59 / 20:01:00 | — | — | 2 summaries | — | — | 2 summary rows | AC-08.23 |
+| 41 | +P-F05: row 1, then row 17 | — | — | 1 push, then none | — | — | — | AC-07.17, AC-07.18 |
+| 42 | P1 (limit 4, used 1) and P3 (limit 2, used 1) at Main; 5 concurrent: 3 on P1, 2 on P3; ≥ 100 repeats | 20:00 | 5 new IDs | P1: 3 GRANTED; P3: 1 GRANTED, 1 DENIED | EXHAUSTED ×1 | P1 4, P3 2 | 5 receipts | AC-08.10 |
+| 43 | P1 | 20:00 | body with `channel=APP` | GRANTED | — | 1 | 1 receipt, `channel` = WEB | AC-07.12 |
+| 44 | +P-F05: a denial; a `RATE_LIMITED`; P1 with `notifyOnEntry` off; the global switch off; a push failure (fault hook) | 20:00 | P1 | as each row | — | per state | no push in the first four; the grant stays in the fifth | AC-07.18 |
+| 45 | P1; a cancel racing a gate-open, ≥ 100 repeats | 20:00 | P1 | GRANTED before the cancel, or DENIED | CANCELLED | ≤ 1 | 1 receipt | P-F02 AC-04.4 |
+| 46 | +S3-04: 20 concurrent requests over quota on P1 | 20:00:40 | 20 new IDs | 20 DENIED | RATE_LIMITED ×20 | unchanged | 1 summary, `attemptCount` 20 | AC-08.23 |
+| 47 | unknown token with a spoofed `X-Forwarded-For` | any | unknown token | DENIED | INVALID_LINK | — | none; the bucket of the trusted IP + 1 | AC-08.27 |
 
 The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite through the same SQL functions.
 
@@ -604,6 +621,7 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-16 | The lecturer confirms the simulated gate | Lior |
 | OQ-F04-1 | Final English and Hebrew wording of the *proposed* texts in §8.2 | Daniel · UX review before W-01 ships |
+| Q-4 (review) | PD-F04-1, PD-F04-4 and PD-F04-17 in one Master edit PR | Lior |
 
 ### 15.3 Proposed decisions
 
@@ -611,7 +629,7 @@ Each stays **Proposed** until Lior approves it **individually** and it is record
 
 | ID | Proposed decision | Why |
 |---|---|---|
-| PD-F04-1 | **The status lookup is a POST with the token in its body**, and it changes no state except the per-IP counter for unknown tokens. This **amends NFR-05** ("only in the body of the 'Open gate' request" → "only in POST bodies, never in a URL or a logged header"), **NFR-19** (a second POST exists, and it never opens a gate), and the wording of **AC-08.11 and AC-08.12**. The Master edit is its own PR | FR-19 needs the status before any tap. **Lior's decision** |
+| PD-F04-1 | **The status lookup is a POST with the token in its body**, and it changes no state except the per-IP counter for unknown tokens. This **amends NFR-05** ("only in the body of the 'Open gate' request" → "only in POST bodies, never in a URL or a logged header"), and **NFR-19** (a second POST exists, and it never opens a gate). It amends **only these two NFRs**; AC-08.11 and AC-08.12 are new criteria of this PRD (review N-m1). The Master edit is its own PR | FR-19 needs the status before any tap. **Lior's decision** |
 | PD-F04-2 | Status lookups of valid links do not count toward the invitation quota | NFR-06 limits open requests |
 | PD-F04-3 | Fixed clock-minute windows; per-IP = the current and previous 9 minutes | Deterministic; matches the per-minute summaries |
 | PD-F04-4 | **Per-IP summary key (FR-26). Lior chooses one:**<br>**(a)** a short-lived keyed `ipDigest` on summary rows only, amending E-08;<br>**(b)** *(recommended)* one unkeyed summary per minute for all rate-limited invalid-link attempts, amending the FR-26 wording;<br>**(c)** a counter only, with no summary row for invalid links, amending FR-26.<br>**In every option**, F04's SQL writes the rows and P-F05 reads them | Master FR-26 wants a per-IP summary, but E-08 has no IP field. (b) keeps E-08 unchanged and stores no IP-derived data in history |
@@ -627,3 +645,4 @@ Each stays **Proposed** until Lior approves it **individually** and it is record
 | PD-F04-14 | Test clock and fault hook, active only in the local test database (§13.1) | Deterministic critical-logic tests (`AGENTS.md` §9) |
 | PD-F04-15 | W-01 localisation: message keys, Hebrew by default, English for non-Hebrew browsers; `ddd dd/MM HH:mm` | NFR-17; testable by key |
 | PD-F04-16 | Rate-limit counting rules (FD-04.10): receipts count; denials and replays do not; the per-IP limit covers invalid tokens only | Deterministic boundaries |
+| PD-F04-17 | **An `INVALID_LINK` under the per-IP limit writes no E-08 event** (FD-04.09); only the per-IP counter moves. This **narrows FR-26** ("records every gate-open request") and goes into the same Master edit as PD-F04-1 and PD-F04-4. P-F05's G2 is reworded to "every request that reaches the receipt lookup" in P-F05's PRD (review N-2) | An unknown token belongs to no host, so an event would have no owner and would grow without bound. **Lior's decision** |
