@@ -170,6 +170,10 @@ class DraftEditorController extends ChangeNotifier {
   /// Whether this draft is already stored (so saving updates it).
   bool get isSaved => _savedId != null;
 
+  /// The stored draft's ID, or null before the first save. P-F02 converts
+  /// a draft by this ID (P-F02 §8.3).
+  String? get savedId => _savedId;
+
   void _load(Draft draft) {
     _type = draft.type;
     _guestName = draft.guestName ?? '';

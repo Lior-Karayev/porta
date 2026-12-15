@@ -20,8 +20,13 @@ import '../features/auth/data/local/local_user_store.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
+import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
+import '../features/permissions/data/local/local_permission_repository.dart';
+import '../features/permissions/domain/permission_repository.dart';
+import 'draft_conversion.dart';
 
 /// The composition root: the one place that creates the app's long-lived
 /// objects and decides which implementation of each dependency is used.
@@ -45,6 +50,9 @@ class AppDependencies {
     required this.aiDraftService,
     required this.draftRepository,
     required this.draftContext,
+    this.permissionRepository,
+    this.communityContext,
+    this.draftConversionLauncher,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -90,6 +98,8 @@ class AppDependencies {
         }
         final gateRepository = LocalGateRepository(seed: seed);
         final session = SessionController(authRepository: auth);
+        final preferences =
+            draftStorage ?? await SharedPreferences.getInstance();
         return AppDependencies(
           config: appConfig,
           isDemoMode: true,
@@ -107,9 +117,20 @@ class AppDependencies {
             sanitize: sanitizeDraft,
           ),
           draftRepository: LocalDraftRepository(
-            storage: draftStorage ?? await SharedPreferences.getInstance(),
+            storage: preferences,
             clock: clock,
           ),
+          // P-F02 local slice (demo-only, PD-F02-3). The owner comes from the
+          // session each time, never from the screens (FD-02.01).
+          permissionRepository: LocalPermissionRepository(
+            storage: preferences,
+            clock: clock,
+            currentUser: () => session.session?.user,
+            gates: gateRepository,
+            community: LocalCommunityContext(seed: seed),
+          ),
+          communityContext: LocalCommunityContext(seed: seed),
+          draftConversionLauncher: openDraftConversion,
           draftContext: await sessionDraftContext(
             session: session,
             gateRepository: gateRepository,
@@ -144,6 +165,19 @@ class AppDependencies {
 
   /// The signed-in user, time zone and active gates that drafts need.
   final DraftContextProvider draftContext;
+
+  /// Creates and changes permissions (P-F02), or null when the app is built
+  /// without P-F02. Home then keeps its empty state and S-03 its
+  /// placeholder, so P-F06 works on its own (AC-13.23).
+  final PermissionRepository? permissionRepository;
+
+  /// The community and its time zone (PD-F02-20), or null when no feature
+  /// needs it.
+  final CommunityContext? communityContext;
+
+  /// Opens S-03 for a saved draft (P-F02 §8.3), or null when P-F02 is not
+  /// wired; P-F06's editor then shows no "Create permission" button.
+  final DraftConversionLauncher? draftConversionLauncher;
 
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).

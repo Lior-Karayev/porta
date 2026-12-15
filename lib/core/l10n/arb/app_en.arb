@@ -474,5 +474,269 @@
         "type": "String"
       }
     }
+  },
+  "permissionsFilterActive": "Active",
+  "@permissionsFilterActive": {
+    "description": "S-02 filter: active and scheduled permissions (FR-14)."
+  },
+  "permissionsFilterSuspended": "Suspended",
+  "@permissionsFilterSuspended": {
+    "description": "S-02 filter: suspended permissions."
+  },
+  "permissionsFilterEnded": "Ended",
+  "@permissionsFilterEnded": {
+    "description": "S-02 filter: expired, exhausted and cancelled permissions."
+  },
+  "permissionsEmptyFilter": "No permission has this status.",
+  "@permissionsEmptyFilter": {
+    "description": "S-02 when the chosen filter has no permissions."
+  },
+  "permissionsLoadFailed": "Your permissions could not be loaded.",
+  "@permissionsLoadFailed": {
+    "description": "S-02 when the list cannot be read."
+  },
+  "retry": "Retry",
+  "@retry": {
+    "description": "Action that repeats a failed operation."
+  },
+  "permissionStatusActive": "Active",
+  "@permissionStatusActive": {
+    "description": "Status label (FR-13)."
+  },
+  "permissionStatusScheduled": "Scheduled",
+  "@permissionStatusScheduled": {
+    "description": "Status label: not started yet."
+  },
+  "permissionStatusSuspended": "Suspended",
+  "@permissionStatusSuspended": {
+    "description": "Status label: suspended by the resident."
+  },
+  "permissionStatusExpired": "Expired",
+  "@permissionStatusExpired": {
+    "description": "Status label: the end has passed."
+  },
+  "permissionStatusExhausted": "No openings left",
+  "@permissionStatusExhausted": {
+    "description": "Status label: every opening was used."
+  },
+  "permissionStatusCancelled": "Cancelled",
+  "@permissionStatusCancelled": {
+    "description": "Status label: cancelled for good."
+  },
+  "permissionOpeningsLeft": "{remaining} of {total} openings left",
+  "@permissionOpeningsLeft": {
+    "description": "Remaining openings on S-02 and S-04 (FR-14).",
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "permissionWindow": "{start} – {end}",
+  "@permissionWindow": {
+    "description": "A validity window; start and end are formatted dates.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionTimeZoneNote": "Times are in the {zone} time zone.",
+  "@permissionTimeZoneNote": {
+    "description": "S-03/S-04: the community time zone label (NFR-17).",
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "savePermission": "Save",
+  "@savePermission": {
+    "description": "S-03 save button."
+  },
+  "pickDate": "Date",
+  "@pickDate": {
+    "description": "Label of a date field."
+  },
+  "pickTime": "Time",
+  "@pickTime": {
+    "description": "Label of a time field."
+  },
+  "errGateInactive": "This gate is not available. Choose another one.",
+  "@errGateInactive": {
+    "description": "S-03: the chosen gate is not active."
+  },
+  "errWindowTooLong168": "At most 7 days (168 hours) between start and end.",
+  "@errWindowTooLong168": {
+    "description": "S-03: one-time window longer than 168 hours (PD-F02-4)."
+  },
+  "errTimeDoesNotExist": "This time does not exist on that day because the clocks change. Choose another time.",
+  "@errTimeDoesNotExist": {
+    "description": "S-03: a local time skipped by a clock change (FD-02.06)."
+  },
+  "errTimeZoneUnavailable": "Time zone not available. The permission cannot be saved.",
+  "@errTimeZoneUnavailable": {
+    "description": "S-03: the community time zone is unknown (FD-02.06)."
+  },
+  "permissionSaveOffline": "No connection. Your permission was not saved.",
+  "@permissionSaveOffline": {
+    "description": "S-03 save failed because storage or network is unavailable (AC-01.4)."
+  },
+  "permissionNotAllowed": "Only approved residents can manage permissions.",
+  "@permissionNotAllowed": {
+    "description": "Shown when the user may not use P-F02 (FD-02.01)."
+  },
+  "permissionRequestReused": "This request was already used with other details. Please save again.",
+  "@permissionRequestReused": {
+    "description": "S-03: same request ID with different input (FD-02.16)."
+  },
+  "permissionDetailsTitle": "Permission",
+  "@permissionDetailsTitle": {
+    "description": "Title of S-04."
+  },
+  "permissionNotFound": "This permission no longer exists.",
+  "@permissionNotFound": {
+    "description": "S-04 when the permission is unknown."
+  },
+  "permissionFieldStatus": "Status",
+  "@permissionFieldStatus": {
+    "description": "S-04 label."
+  },
+  "permissionFieldValidity": "Valid",
+  "@permissionFieldValidity": {
+    "description": "S-04 label of the validity window."
+  },
+  "permissionFieldOpenings": "Openings",
+  "@permissionFieldOpenings": {
+    "description": "S-04 label of the remaining openings."
+  },
+  "permissionFieldNextWindow": "Next window",
+  "@permissionFieldNextWindow": {
+    "description": "S-04 label of the next valid window (FR-14)."
+  },
+  "permissionSuspend": "Suspend",
+  "@permissionSuspend": {
+    "description": "S-04 action (FR-10)."
+  },
+  "permissionResume": "Resume",
+  "@permissionResume": {
+    "description": "S-04 action (FR-10)."
+  },
+  "permissionCancel": "Cancel permission",
+  "@permissionCancel": {
+    "description": "S-04 action and dialog confirm (FR-11)."
+  },
+  "permissionCancelTitle": "Cancel this permission?",
+  "@permissionCancelTitle": {
+    "description": "Title of the cancel dialog."
+  },
+  "permissionCancelBody": "Cancelling is permanent. To change details or replace a shared link, cancel and create a new permission.",
+  "@permissionCancelBody": {
+    "description": "Body of the cancel dialog (FR-11)."
+  },
+  "permissionKeep": "Keep",
+  "@permissionKeep": {
+    "description": "Cancel dialog: keep the permission (AC-04.3)."
+  },
+  "permissionSuspendFailed": "Not suspended: no connection.",
+  "@permissionSuspendFailed": {
+    "description": "S-04 suspend failed (AC-03.2)."
+  },
+  "permissionResumeFailed": "Not resumed: no connection.",
+  "@permissionResumeFailed": {
+    "description": "S-04 resume failed."
+  },
+  "permissionCancelFailed": "Not cancelled: no connection.",
+  "@permissionCancelFailed": {
+    "description": "S-04 cancel failed."
+  },
+  "permissionInvalidTransition": "This action is no longer possible. The permission was refreshed.",
+  "@permissionInvalidTransition": {
+    "description": "S-04: the status changed in the meantime (FD-02.10)."
+  },
+  "errWindowCrossesMidnight": "The window must start and end on the same day. Overnight windows are not supported yet.",
+  "@errWindowCrossesMidnight": {
+    "description": "S-03: recurring daily window crosses midnight (AC-02.3)"
+  },
+  "errRangeEnded": "The last window has already ended.",
+  "@errRangeEnded": {
+    "description": "S-03: recurring range already over (AC-02.7)"
+  },
+  "errNoWindowInRange": "None of the chosen days falls between these dates.",
+  "@errNoWindowInRange": {
+    "description": "S-03: no selected weekday in the range (AC-02.7)"
+  },
+  "errDaysRequired": "Choose at least one day.",
+  "@errDaysRequired": {
+    "description": "S-03: no weekday chosen (AC-02.3)"
+  },
+  "errStartTimeInvalid": "Choose a start time before 24:00.",
+  "@errStartTimeInvalid": {
+    "description": "S-03: start time 24:00 (AC-02.12)"
+  },
+  "fieldEndOfDay": "Until the end of the day (24:00)",
+  "@fieldEndOfDay": {
+    "description": "S-03: daily window ends at 24:00"
+  },
+  "fieldNotifyOnEntry": "Notify me when the guest enters",
+  "@fieldNotifyOnEntry": {
+    "description": "S-03 and S-04: per-permission entry notification (FR-29)"
+  },
+  "permissionNotifyFailed": "Not changed: no connection.",
+  "@permissionNotifyFailed": {
+    "description": "S-04: the notification switch failed"
+  },
+  "permissionFieldSchedule": "Schedule",
+  "@permissionFieldSchedule": {
+    "description": "S-04: label of the recurring schedule"
+  },
+  "permissionSchedule": "{days} · {start}–{end}",
+  "@permissionSchedule": {
+    "description": "Recurring schedule: weekdays and daily hours",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionDateRange": "{first} – {last}",
+  "@permissionDateRange": {
+    "description": "Recurring date range",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "draftCreatePermission": "Create permission",
+  "@draftCreatePermission": {
+    "description": "P-F06 editor: convert a complete draft (P-F02 §8.3)"
+  },
+  "draftNoLongerExists": "This draft no longer exists.",
+  "@draftNoLongerExists": {
+    "description": "S-03: the draft to convert is missing or not the user's"
+  },
+  "draftAlreadyConverted": "This draft was already turned into a permission.",
+  "@draftAlreadyConverted": {
+    "description": "S-03: converting a draft a second time (AC-01.17)"
+  },
+  "draftNotRemoved": "Permission created; the draft could not be removed.",
+  "@draftNotRemoved": {
+    "description": "S-03: the draft delete failed after converting"
   }
 }

@@ -45,7 +45,8 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/auth/` (P-F01) | Lior. Sprint 01: sign-up, sign-in, session restore, sign-out on the local backend (LIO-8) |
 | `lib/features/community/` (gates, read-only) | Lior: shared infrastructure and seed data |
 | `lib/features/ai_draft/` (P-F06) | Lior. Sprint 01: local engine, draft store and screens (LIO-9); remote-engine port, sanitiser and `FallbackDraftService` (LIO-19). No remote engine is wired yet (D-50) |
-| `lib/features/permissions/` (P-F02) and the folders of P-F03–P-F05 | Daniel and Avishag together (D-39); who takes which is open (Q-18). The P-F02 `domain/` contract in architecture §3.5 is only a proposal; Lior builds no P-F02 code |
+| `lib/features/permissions/` (P-F02) | Daniel, under the proposed Q-18 split (P-F02/P-F04 to Daniel, P-F03/P-F05 to Avishag; P-F02 §1). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
+| `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag, under the same proposed Q-18 split. Until Lior records Q-18, D-39 (Daniel and Avishag together) applies |
 | `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel/Avishag for P-F02–P-F05, per Q-18 / D-39) |
 | `supabase/` at the repo root (only after D-34 is confirmed, Q-09) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables, coordinated with Lior |
 | `config/.gitignore` | Lior. It keeps `config/local.json` (your local `--dart-define-from-file` values) out of Git (§4.1a) |
@@ -222,6 +223,13 @@ without a PR that tags you (§4.3):
 | `DraftRepository` | `lib/features/ai_draft/domain/draft_repository.dart` | `get(id:, ownerUserId:)` to load a draft; `delete(...)` after the permission is created |
 | `PermissionLimits` | `lib/core/rules/permission_limits.dart` | The same FR-06/FR-07 numbers the sanitiser uses |
 | `Gate`, `GateRepository` | `lib/features/community/domain/` | Map `Draft.gateName` to a gate id |
+
+**Implemented in PR #20 (P-F02 §8.3).** The hook is `DraftConversionLauncher`
+(`lib/app/draft_conversion.dart`), an optional field of `AppDependencies`. P-F06's draft editor
+shows "Create permission" only when it is set and the draft is complete. S-03 opens at
+`/permissions/new?draftId=…`, the draft ID is the request key, `createdVia` is `aiDraft` for
+GEMINI / LOCAL_ENGINE and `form` for MANUAL, and the draft is deleted after the create. The
+original suggestion is kept below for reference.
 
 Suggested flow (your design, not binding):
 
