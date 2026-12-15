@@ -1,12 +1,14 @@
 # P-F05 — Activity history and notifications
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it. Draft written 14 Dec 2026. **Proposed owner: Avishag Yonatan** (her choice on 14 Dec; Q-18 until Daniel agrees). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+>
+> **Server or app.** Access events are written **only by the server**, inside P-F04's gate-open transaction, and pushes are sent **only by the server** (FR-20, NFR-04, PD-F04-9, PD-F04-10). P-F05 owns the read side (S-06, `listMine`), the E-08 shape, the global notification switch and the device tokens. Any in-app event recorder is a local demo-only stand-in (D-53).
 
 | Field | Value |
 |---|---|
 | Feature ID | P-F05 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT` |
+| Status | `DRAFT`, revision 2 |
 | Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
@@ -17,9 +19,9 @@ P-F05 — Activity history and notifications. Old feature IDs covered: F-13, F-1
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Avishag Yonatan (B), proposed | Access event model (E-08), `AccessEventRepository` (local first), S-06 Activity screen with filters, empty and offline states, notification toggle and push (Should), tests | Claude Code |
-| Contributing developer | Daniel Benfusi (A), proposed owner of P-F04 | The gate-open function writes one event per request (P-F04) | Claude Code |
-| Contributing developer | Lior Karayev (C) | Navigation, S-12 Settings shell, shared infrastructure, review | Omnigent |
+| Feature owner | Avishag Yonatan (B), proposed | The E-08 event shape and the read-only `AccessEventRepository.listMine`. S-06 Activity with filters, loading, error, empty and offline states. The S-12 global switch. E-09 device-token registration, refresh and deletion. Tests | Claude Code |
+| Contributing developer | Daniel Benfusi (A), proposed owner of P-F02 and P-F04 | P-F04's gate-open SQL writes every E-08 row, receipts and rate-limit summaries, inside the transaction (PD-F04-9, FD-04.11). P-F04's `gate-open` Edge Function sends the push after the commit (PD-F04-10). P-F02 owns the per-permission `notifyOnEntry` flag on E-04 and its toggles on S-03 and S-04 (PD-F02-18) | Claude Code |
+| Contributing developer | Lior Karayev (C) | Home screen: the dismissible "enable notifications" tip (AC-06.2) is an integration point with Lior. S-12 Settings shell and sign-out (P-F01), where P-F05 deletes the device token. Review | Omnigent |
 
 ## 2. Product Summary and Vision
 
@@ -33,10 +35,10 @@ After handing out access, residents don't know whether the guest arrived or whet
 
 | User type | May | May not |
 |---|---|---|
-| Resident | See events of their own permissions; filter; turn notifications on or off per permission and in Settings | See other residents' events; edit or delete events |
-| Administrator | Own events as a resident | Read residents' events through the app |
+| Resident | See events of their own permissions; filter; turn entry notifications on or off per permission (S-03, S-04) and all at once (S-12) | See other residents' events; write, edit or delete events |
+| Administrator | See the recent events of their community's gates in S-10 (P-F04, FR-25) | Browse residents' Activity history (S-06) |
 | Guest | — | See any history |
-| System | Append one event per gate-open request; summarise rate-limited attempts | Change an event (except anonymising the guest name on account deletion, NFR-10) |
+| System (server) | Write one receipt per gate-open request and the rate-limit summaries, inside the gate-open transaction; send the push after a granted commit | Change an event, except the summary's attempt count (system-only upsert) and the NFR-10 anonymisation of the guest name |
 
 ## 5. Existing Solutions and Differentiation
 
@@ -44,33 +46,37 @@ Gate systems log openings for the operator, not for the resident who invited the
 
 ## 6. Goals and Success Metrics
 
-| Goal | Success metric |
+| Goal | How P-F05 contributes |
 |---|---|
 | G1 | Every Must criterion in §9 passes its test |
-| G2 | Every gate-check result, granted or denied, leaves exactly one event (or one rate-limit summary), and a granted opening appears at the top of S-06 the next time it loads |
-| G6 | No app path can edit or delete an event (unit test on the repository) |
+| G2 | Contributes to G2: S-06 shows every stored receipt with its result and reason code. A replay (DUPLICATE_REQUEST) adds no receipt, rate-limited attempts appear as one summary per minute, and attempts with unresolvable links store no permission or gate (AC-06.5 to AC-06.8) |
+| G6 | Contributes to G6: the app has no write path to events (NFR-04), and rule tests prove clients cannot write them |
 
 ## 7. Product Scope and Prioritization
 
 | Item | Priority | Sprint slice or later |
 |---|---|---|
-| `AccessEvent` model and append-only `AccessEventRepository` (local first) | Must | First slice |
-| Recording an event for each request (called by P-F04) | Must | With P-F04 |
-| S-06 Activity: newest first, filter by permission and result, empty state | Must | First slice (Sprint 3 in the plan, S3-04) |
-| Rate-limit summary events (one per invitation per minute) | Must | Sprint 3 |
+| E-08 `AccessEvent` shape, agreed with P-F04, and the read-only `AccessEventRepository.listMine` | Must | First slice (local, seeded events) |
+| S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | Sprint 3 in the plan (S3-04) |
+| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | Sprint 3 (S3-04) |
 | Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | Sprint 3 |
-| Push notification on a granted opening, per-permission and global toggle | Should | Sprint 3 (S3-05) |
-| Backend implementation `data/supabase/` | Must | After Q-09 |
+| S-12 global switch for entry notifications; E-09 device tokens | Should | Sprint 3 (S3-05) |
+| Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | S3-05, **blocked by Q-09** |
+| Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | First slice |
 
-Out of scope: export of history, admin view of residents' history, retention period (Q-11).
+Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F05 (D-45).
+
+Cut order if time runs out (Master §7.2): push notifications (FR-29, Should) are second on the list, after deep links. The activity history stays.
+
+Out of scope: export of history; administrators browsing residents' history; the retention period (Q-11).
 
 ## 8. Functional Requirements
 
 | FR | Summary | Priority |
 |---|---|---|
-| FR-26 | Record every gate-open request, granted and denied, with time, permission, gate, channel, result and reason code; consecutive rate-limited denials become one summary per invitation per minute; no editing or deleting in the app | Must |
+| FR-26 | The system records every gate-open request, granted and denied, with time, permission, gate, channel, result and reason code. Consecutive RATE_LIMITED denials are recorded as one summary event per invitation (or per client IP for invalid links) per minute, with the number of attempts. Nobody can edit or delete these records through the app. **Writer: P-F04's SQL** (PD-F04-9); the per-IP key follows PD-F04-4 | Must |
 | FR-27 | The resident sees their own history, newest first, filterable by permission and result; works without notifications | Must |
-| FR-29 | Push notification when a guest is granted an opening; toggle per permission (default on) and all at once in Settings | Should |
+| FR-29 | Push when a guest is granted an opening; toggle per permission (default on) on S-03 and later S-04, and all at once in S-12; a preference only, not an edit of the permission. **Sender: P-F04's Edge Function** (PD-F04-10) | Should |
 
 ## 9. User Stories and Use Scenarios
 
@@ -80,29 +86,53 @@ US-06 — As a resident, I want to see who entered with my permissions and be no
 |---|---|---|---|
 | AC-06.1 | H | Given a granted opening for "Noa" at "Main", when the resident opens Activity (S-06), then the event is at the top with time, guest, gate and "Granted" | widget (local repository with seed events) |
 | AC-06.2a | H (Should) | Given notifications allowed on a test Android phone, when a guest is granted an opening, then "Noa entered via Main" arrives within 10 s in at least 19 of 20 trials | manual on device |
-| AC-06.2 | E | Given the resident refused notifications, when a guest enters, then no push is sent, the event still appears in Activity, and Home shows a dismissible tip about enabling notifications | widget + manual |
+| AC-06.2 | E | Given the resident refused notifications, when a guest enters, then no push is sent, the event still appears in Activity, and Home shows a dismissible tip about enabling notifications (Home: Lior) | widget + manual |
 | AC-06.3 | X | Given no events yet, when the resident opens Activity, then it shows "No entries yet. Activity appears here after your guests use their invitations." | widget |
-| AC-F05.1 | H | Given granted and denied events on two permissions, when the resident filters by one permission and by "Denied", then only matching events show, newest first | unit + widget |
-| AC-F05.2 | X | Given the repository, when the app tries to change or delete an event, then no such operation exists | unit (API test) |
-| AC-F05.3 | E | Given 30 rate-limited attempts on one invitation within a minute, then one summary event with attemptCount 30 is recorded | unit |
+| AC-06.4 *new* | H | Given granted and denied events on two permissions, when the resident filters by one permission and by "Denied", then only matching events show, newest first | unit + widget |
+| AC-06.5 *new* | E | Given a request denied with `CANCELLED`, when the resident opens Activity, then one "Denied" row shows with that reason | backend + widget |
+| AC-06.6 *new* | X | Given a request already answered, when the same (invitationId, requestId) is sent again, then no new receipt is stored and Activity shows one row | backend |
+| AC-06.7 *new* | X | Given a request with an unresolvable link, then any stored row has no community, permission or gate, and it never appears in a resident's Activity | backend |
+| AC-06.8 *new* | E | Given 40 open requests on one invitation in one clock minute (NFR-06 allows 10), then 10 are processed and 30 are RATE_LIMITED, stored as **one** summary with attemptCount 30; requests straddling a minute boundary give two summaries. S-06 shows each summary as one row | backend + widget |
+| AC-06.9 *new* | X | Given the app, then there is no app operation that writes, edits or deletes an event, and a direct client write is denied by the database rules | unit (API test) + backend rule test |
+| AC-06.10 *new* | H (Should) | Given a new permission on S-03, then "Notify me on entry" is on by default and is saved in E-04 `notifyOnEntry` | widget (with P-F02) |
+| AC-06.11 *new* | X (Should) | Given the S-12 switch is off, when a guest is granted an opening on a permission whose toggle is on, then no push is sent; turning S-12 back on restores each permission's own setting | backend (with P-F04) + widget |
+| AC-06.12 *new* | X | Given a cancelled permission, when the resident opens S-04, then the "Notify me on entry" toggle is hidden | widget (with P-F02) |
+| AC-06.13 *new* | H (Should) | Given notifications allowed, when the resident signs in, then one E-09 token is stored for the device; when the token changes it is replaced; when the resident signs out, it is deleted and no further push reaches that device | unit + manual |
+| AC-06.14 *new* | E | Given S-06 is loading, then a loading indicator shows; given loading fails, then an error with Retry shows and no stale data is presented as current | widget |
+| AC-06.15 *new* | X | Given filters that match no events, then S-06 says nothing matches and offers to clear the filters (different from the AC-06.3 empty state) | widget |
 
 ## 10. Screens and User Experience
 
-- **S-06 Activity:** list of events, newest first: time, guest name, gate, result chip (Granted / Denied with a short reason). Filters: permission, result. Empty state per AC-06.3. Offline banner per NFR-14. Tap an event → its permission's details (S-04).
-- **S-04 Permission details (P-F02):** "Notify me on entry" toggle and the recent activity of that permission.
-- **S-12 Settings (Lior's shell):** one switch for all entry notifications and a link to the phone's notification settings.
-- Hebrew right to left by default, English supported.
+- **S-06 Activity:** list of events, newest first: time, guest name, gate, result (Granted / Denied with a short reason, shown as text and icon, not by colour alone). Rate-limit summaries are one row with the attempt count. Filters: permission, result. States: loading, error with Retry (AC-06.14), empty (AC-06.3), no results (AC-06.15), offline banner (NFR-14). Tap an event → its permission's details (S-04).
+- **S-03 Create permission (P-F02):** "Notify me on entry" toggle, default on (FR-29).
+- **S-04 Permission details (P-F02):** "Notify me on entry" toggle, hidden when the permission is cancelled; recent activity of that permission.
+- **S-12 Settings (Lior's shell):** one switch for all entry notifications; while off it overrides every per-permission toggle. Link to the phone's notification settings.
+- **Home (Lior):** dismissible tip about enabling notifications when the phone permission is refused (AC-06.2). Integration point with Lior.
+- Hebrew right to left (NFR-17); accessibility per NFR-15.
 
 ## 11. Data and External Interfaces
 
-Entities: E-08 AccessEvent (id, kind RECEIPT / RATE_LIMIT_SUMMARY, permissionId?, requestedGateId?, invitationId?, requestId?, guestNameSnapshot?, occurredAt, channel, result, reasonCode, remainingAfter, attemptCount); E-09 DeviceToken (userId, platform, pushToken, updatedAt) for push.
+Entities:
+- **E-08 AccessEvent** (Master): id, kind (RECEIPT / RATE_LIMIT_SUMMARY), communityId?, permissionId?, requestedGateId?, invitationId?, requestId?, guestNameSnapshot?, occurredAt, channel (WEB / APP), result, reasonCode, remainingAfter, attemptCount (summaries only). A receipt is unique on **(invitationId, requestId)**; a retry replays the stored result. Append-only, with two system-only exceptions: the summary's attemptCount upsert and the NFR-10 anonymisation of guestNameSnapshot. Reason codes: the single list in P-F04 §8.
+- **E-04 `notifyOnEntry`** (owned by P-F02, PD-F02-18): the per-permission toggle. P-F05 keeps no copy.
+- **Global switch:** one per resident, stored on the server so P-F04's sender can read it (proposed field, PD-F05-4).
+- **E-09 DeviceToken:** userId, platform, pushToken, updatedAt.
 
-| Interface | Input | Output | Errors | Called by |
-|---|---|---|---|---|
-| `AccessEventRepository.record(event)` | one request's result | stored event; same requestId replays the first | storage failure | P-F04 gate-open function |
-| `AccessEventRepository.listMine({permissionId?, result?})` | signed-in resident, filters | events newest first | storage failure, offline (cached) | S-06, S-04 |
-| `NotificationService.notifyEntry(event)` | granted event | push sent or skipped | permission refused, no token | after the opening commits |
-| `NotificationPrefs.set(permissionId?, on)` | toggle | saved preference | — | S-04, S-12 |
+| Interface | Side | Input | Output | Errors | Called by |
+|---|---|---|---|---|---|
+| Event writes (receipts and summaries) | Server only: P-F04's gate-open SQL | — | E-08 rows | — | P-F04 (PD-F04-9) |
+| `AccessEventRepository.listMine({permissionId?, result?})` | App, read-only | signed-in resident, filters | events newest first | server error, offline (cached, read-only) | S-06, S-04 |
+| `NotificationSettings.setAllEntries(on)` | App | switch value | saved | offline, server error | S-12 |
+| `DeviceTokenRepository.register(token)` / `delete()` | App | FCM token | saved / deleted | permission refused, offline | sign-in, token refresh, sign-out |
+| Push sender | Server only: P-F04's `gate-open` Edge Function, FCM HTTP v1 | granted receipt | push sent or skipped | — (a failure never undoes the opening) | P-F04 (PD-F04-10) |
+
+There is no `record`, no `notifyEntry` and no `NotificationPrefs` store in the app contract.
+
+Device tokens: registered after sign-in once the notification permission is granted; replaced when FCM reports a new token; deleted on sign-out (P-F01's sign-out calls P-F05) and when the account is deleted (NFR-10).
+
+Local demo only (D-53): an in-app recorder with seed events may stand in for the server so S-06 can be shown before the backend exists. It runs only in demo and development builds.
+
+Packages (proposed, PD-F05-3): `firebase_messaging` (FCM) for push. Free.
 
 **Zero cost (mandatory, D-38):**
 
@@ -110,6 +140,7 @@ Entities: E-08 AccessEvent (id, kind RECEIPT / RATE_LIMIT_SUMMARY, permissionId?
 |---|---|---|---|---|
 | None in the first slice (local, on device) | — | — | No external service is called | — |
 | Firebase Cloud Messaging (push, Should, later) | Free (no paid tier for messaging) | Demo pushes only | No billing account linked | Push is skipped; history still works (AC-06.2) |
+| Backend for events | Follows Q-09 | Demo traffic only | No payment method attached | Decided with Q-09 |
 
 ## 12. Platforms and Device Capabilities
 
@@ -119,28 +150,61 @@ Android is the only verified platform (D-36). Device capability: push notificati
 
 | NFR | Requirement | How it is checked |
 |---|---|---|
-| NFR-10 | Events kept for a limited period (Q-11); guest name anonymised on account deletion | Deletion test when the backend exists |
+| NFR-04 | No client writes to access events; all writes happen in the server transaction | Rule tests and manual attempts |
+| NFR-06 | Rate limit 10 open requests per invitation per minute; excess attempts summarised (AC-06.8) | Backend burst test (with P-F04) |
+| NFR-09 | Administrators see guest names only in S-10's recent events, not in residents' history | UI review |
+| NFR-10 | Events kept for a limited period (Q-11); guest name anonymised on account deletion; E-09 rows deleted | Deletion test when the backend exists |
 | NFR-14 | Offline: cached activity read-only with "Offline: last updated hh:mm" | Airplane-mode test |
-| NFR-15 | Hebrew RTL and English | Widget test in both locales |
+| NFR-15 | Accessibility: touch targets ≥ 48×48 dp; TalkBack labels on rows, filters and switches; layout works at 200% system font; result never shown by colour alone | Accessibility checklist and TalkBack pass |
+| NFR-17 | Hebrew UI, full right to left; times in the community time zone, dd/MM, 24-hour | Visual review |
 
-Testing: unit tests for recording, replay of the same requestId, filters, ordering and rate-limit summaries; widget tests for S-06 (list, filters, empty state, offline banner); manual push test on an Android phone. Review level: focused.
+Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, summaries and client-write denial; unit tests for filters and ordering; widget tests for S-06 (list, filters, loading, error, empty, no results, offline) and the toggles; manual push test on an Android phone. Review level: focused.
 
 ## 14. Assumptions, Constraints, Dependencies and Risks
 
 | Type | ID | Description | Mitigation / handling |
 |---|---|---|---|
-| Dependency | — | Events come from the gate-open function in P-F04 (Daniel, proposed) | Agree the `record` call and reason codes together; seed fake events until then |
-| Dependency | — | Guest name and gate come from P-F02's `Permission` | Use the architecture §3.5 contract |
-| Dependency | Q-09 | Backend not decided | Local implementation first |
+| Dependency | PD-F04-9 | P-F04's SQL writes all E-08 rows (Daniel, proposed) | Agree the E-08 shape and reason codes; seed fake events until then |
+| Dependency | PD-F04-10 | P-F04's Edge Function sends the push | It reads E-04 `notifyOnEntry`, the global switch and E-09 |
+| Dependency | PD-F02-18 | P-F02 owns `notifyOnEntry` and its toggles | P-F05 reads the flag only |
+| Dependency | — | Home tip (Lior's screen) and sign-out (P-F01) | Integration points with Lior |
+| Dependency | Q-09 | Backend not decided; push blocked | Local demo stand-in first (D-53) |
 | Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
 | Constraint | D-38, D-36 | $0; Android only | FCM free tier only, no billing |
-| Risk | R-18 | Two features per student under D-39 | Raise with Lior (Q-19) |
+| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features under Q-18, so the same three-features gap may apply to them | Raise under Q-19; not agreed |
+| Edge case | — | S-06 loading or failing to load | AC-06.14: loading indicator; error with Retry |
+| Edge case | — | Filter with no results | AC-06.15 |
+| Edge case | — | Notification permission refused | AC-06.2: no push, history works, Home tip |
+| Edge case | — | Offline | NFR-14: cached list read-only |
+| Edge case | — | Double submit or retry of a gate-open request | AC-06.6: one receipt |
+| Edge case | — | Burst of requests | AC-06.8: one summary per minute |
 
 ## 15. Milestones and Open Questions
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| Sprint 3 (to 9 Jan) | Event recording, S-06 with filters, push (Should) | Not started (on hold, D-45) |
+| Sprint 3 (to 9 Jan), earliest | S-06 with filters and states, reading receipts and summaries (S3-04) | On hold (D-45); needs P-F04's writes |
+| Sprint 3 (to 9 Jan) | Global switch, device tokens, push via P-F04 (S3-05, Should) | Blocked by Q-09 |
+| M2 (30 Jan 2027, proposed) | All P-F05 Must criteria pass | Planned |
 
-Open questions: Q-18 — split with Daniel. Q-09 — backend. Q-11 — retention period. Reason-code list shared with P-F04.
-Decisions: none new.
+Open questions (proposed numbers, to be recorded by Lior):
+
+| ID | Question | Owner · needed by |
+|---|---|---|
+| Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior |
+| Q-19 | The third feature per student (R-18) | Lior and the team |
+| Q-09 | Which free backend; push needs a server-side sender with a server-held FCM credential | Team · overdue |
+| Q-11 | Retention period | Team · Sprint 3 |
+| Q-29 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · before implementation |
+| Q-30 | S-06 reason labels (Hebrew and English) and the design of a summary row | Avishag · UX review |
+| Q-31 | Where the global switch is stored (proposed: a field on E-02 User; needs a Master edit) | Lior and Avishag · before S3-05 |
+| Q-32 | NFR-10 account deletion: delete the user's E-09 rows in the setup script | Lior · with Q-09 |
+
+Proposed decisions (each stays Proposed until Lior approves it and it is recorded in `DECISION_LOG.md`):
+
+| ID | Proposed decision | Why |
+|---|---|---|
+| PD-F05-1 | The app's `AccessEventRepository` is read-only (`listMine`); P-F04's SQL is the only writer | FR-20, NFR-04; matches PD-F04-9 |
+| PD-F05-2 | Rate-limit windows are fixed clock minutes | Deterministic tests; matches PD-F04-3 |
+| PD-F05-3 | `firebase_messaging` (FCM) for push, sent only by the server | Free; server-held credential |
+| PD-F05-4 | One global entry-notification switch per resident, stored on the server; while off it overrides every per-permission toggle | FR-29, S-12; the server sender must read it |

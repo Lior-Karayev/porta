@@ -1,12 +1,14 @@
 # P-F03 — Guest invitations and sharing
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it. Draft written 14 Dec 2026. **Proposed owner: Avishag Yonatan** (her choice on 14 Dec; Q-18 until Daniel agrees). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+>
+> **Server or app.** Creating invitations, generating tokens and looking them up are **server** operations (NFR-04, `BACKEND_ARCHITECTURE.md` §7). The app only reads the owner's link (`linkFor`) and shares it. Any in-app token code is a local demo-only stand-in (D-53).
 
 | Field | Value |
 |---|---|
 | Feature ID | P-F03 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT` |
+| Status | `DRAFT`, revision 2 |
 | Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
@@ -17,26 +19,26 @@ P-F03 — Guest invitations and sharing. Old feature IDs covered: F-08, F-10, pa
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Avishag Yonatan (B), proposed | Invitation domain (E-07), secure token and link, `InvitationRepository` (local first), S-05 share sheet, copy link, QR (FR-18), tests. Later: backend implementation, deep-link spike (Could) | Claude Code |
-| Contributing developer | Daniel Benfusi (A), proposed owner of P-F02 and P-F04 | P-F02 calls "create invitation" after a permission is saved; P-F04 resolves the token on the guest page | Claude Code |
-| Contributing developer | Lior Karayev (C) | Navigation to S-05 from S-03 and S-04, shared infrastructure, review | Omnigent |
+| Feature owner | Avishag Yonatan (B), proposed | Invitation domain (E-07). The server routine `create_invitation(permission_id)`: token generation and digest. The owner-only `linkFor`. S-05 share sheet, Copy link, QR (FR-18), and the S-05 route constant. Tests. Later: deep-link spike (Could) | Claude Code |
+| Contributing developer | Daniel Benfusi (A), proposed owner of P-F02 and P-F04 | P-F02's create function calls `create_invitation` **inside the same transaction** (PD-F02-17) and owns the navigation from S-03 and S-04 to S-05 (PD-F02-25). P-F04's server functions look up the token by digest for the guest page | Claude Code |
+| Contributing developer | Lior Karayev (C) | Shared infrastructure, review | Omnigent |
 
 ## 2. Product Summary and Vision
 
-Every permission gets one private invitation link. Right after saving, the resident sends it to the guest through any app on the phone, copies it, or shows a QR code. The guest needs nothing installed: the link opens the guest page (P-F04).
+Every permission gets one private invitation link, created together with the permission. Right after saving, the resident sends it to the guest through any app on the phone, copies it, or shows a QR code. The guest needs nothing installed: the link opens the guest page (P-F04).
 
 ## 3. Problem and Need
 
-A permission is useless until the guest has it. Residents today pass on a gate code by text or call, which leaks and can't be taken back. The need: one tap from "saved" to "sent", with a link that can't be guessed, carries no private details, and stops working when the permission is cancelled.
+A permission is useless until the guest has it. Residents today pass on a gate code by text or call, which leaks and can't be taken back. The need: a short path from "saved" to "sent", with a link that can't be guessed, carries no private details, and stops working when the permission is cancelled.
 
 ## 4. Target Audience and User Types
 
 | User type | May | May not |
 |---|---|---|
-| Resident (owner of the permission) | Share, copy, show QR, re-share from any of their devices | See another resident's links |
+| Resident (owner of the permission) | Read their own link (`linkFor`) from any of their devices; share, copy, show QR | Read another resident's link |
 | Administrator | — | Read any invitation link or token (FR-15) |
 | Guest (holder of the link) | Open the guest page (P-F04) | Open the gate just by opening the link (NFR-19) |
-| System | Generates the token, stores only its digest for lookup | Log or show tokens (NFR-05) |
+| System (server) | Generate the token (CSPRNG, ≥ 128 bits) and store only its digest for lookup; create the invitation in the permission's create transaction | Log or show tokens (NFR-05) |
 
 ## 5. Existing Solutions and Differentiation
 
@@ -44,32 +46,36 @@ Gate apps that share a fixed code, or that require the guest to install an app. 
 
 ## 6. Goals and Success Metrics
 
-| Goal | Success metric |
+| Goal | How P-F03 contributes |
 |---|---|
 | G1 | Every Must criterion in §9 passes its test |
-| G3 | From Save on S-03 to the share sheet open in one tap (part of the G3 create-and-share target) |
-| G6 | Token tests show ≥ 128-bit randomness and digest-only lookup; no token in logs |
+| G3 | Contributes to G3 (Master: median ≤ 90 s to create a recurring permission and share its link, measured in Sprint 4). After Save, S-05 opens by itself, so sharing is Save → S-05 → Share: two taps |
+| G6 | Contributes to G6: no open critical or high findings on tokens. Token tests show ≥ 128-bit randomness, digest-only lookup and no token in logs |
 
 ## 7. Product Scope and Prioritization
 
 | Item | Priority | Sprint slice or later |
 |---|---|---|
-| Invitation entity and token: secure random ≥ 128 bits, digest for lookup, full link readable by owner only | Must | First slice (local, in-memory) |
-| Exactly one invitation per permission, created when the permission is saved | Must | First slice |
-| S-05 share sheet: native share with guest-facing summary, Copy link with "Copied" | Must | First slice (Sprint 2 in the plan, S2-07) |
-| Re-share from S-04 | Must | With P-F02's S-04 (Sprint 2) |
+| Server routine `create_invitation(permission_id)`: token of 32 random bytes from a CSPRNG, SHA-256 digest stored, unique on `permissionId`; called only by P-F02's create function in the same transaction | Must | After Q-09 (earliest Sprint 3) |
+| Owner-only `linkFor(permissionId)` | Must | With the backend |
+| S-05 share sheet: native share with the guest-facing summary, Copy link with "Copied" | Must | Sprint 2 in the plan (S2-07) |
+| Re-share from S-04, only for active or scheduled permissions | Must | With P-F02's S-04 |
 | QR code, on screen and full screen (FR-18) | Must | Sprint 3 (S3-02) |
-| Backend implementation `data/supabase/` | Must | After Q-09 |
+| Local demo-only token stand-in (`Random.secure()`), only in demo and development builds (D-53) | Demo only | Only if the team wants S-05 in a demo before the backend (Q-24) |
 | App Links / Universal Links, S-11 (FR-22) | Could | Sprint 3 spike, may be deferred (D-27) |
 
-Out of scope: link regeneration (cancel and create a new permission instead, AC-05.4); the guest page itself (P-F04).
+Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F03 (D-45).
+
+Cut order if time runs out (Master §7.2): deep links (FR-22, Could) are cut first. QR (FR-18, Must) is the last item on the list and can be cut only by an approved scope change. Native sharing and Copy link are never cut.
+
+Out of scope: link regeneration (cancel and create a new permission instead, AC-05.4); the guest page and the token lookup (P-F04).
 
 ## 8. Functional Requirements
 
 | FR | Summary | Priority |
 |---|---|---|
-| FR-15 | Each permission gets exactly one unique, unguessable link; only its owner can read it, from any device | Must |
-| FR-16 | Share through the native share options or copy; the message holds the link and guest name, gate, validity, openings, with no resident address; repeated save with the same request ID creates nothing new | Must |
+| FR-15 | Creating a permission generates exactly one unique, unguessable link (server-side, NFR-05); only its owner can read it, from any device; nobody else, including administrators | Must |
+| FR-16 | Share through the native share options or copy; the message holds the link and guest name, gate, validity, openings, with no resident address; a repeated save with the same request ID creates nothing new | Must |
 | FR-18 | QR code of the same link, on screen and full screen | Must |
 | FR-22 | Link opens the in-app invitation screen where supported, the browser page otherwise | Could |
 
@@ -81,72 +87,111 @@ US-05 — As a resident, I want to share the invitation link or show a QR code, 
 |---|---|---|---|
 | AC-05.1 | H | Given a saved permission, when the resident taps Share, then the share sheet opens with the guest-facing summary and the link; "Copy link" puts the exact link on the clipboard and shows "Copied" | widget (fake share service) + manual on Android |
 | AC-05.2 | H | Given a saved permission, when the resident taps "Show QR", then a QR code shows, and scanning it opens the same invitation page (W-01) | widget + manual scan |
-| AC-05.4 | X | Given a link shared with the wrong person, when the resident cancels and creates a new permission, then the old link shows the cancelled state and the new permission has its own new link | unit + integration with P-F04 |
-| AC-F03.1 | X | Given the same permission saved twice with one request ID, then exactly one invitation exists | unit |
-| AC-F03.2 | E | Given the token generator, when 10,000 tokens are made, then all are unique, each is at least 128 bits, and only the digest is used for lookup | unit |
-| AC-F03.3 | X | Given the share message, then it contains no resident address and no community details beyond the gate name | unit |
+| AC-05.4 | X | Given a link shared with the wrong person, when the resident cancels and creates a new permission, then the old link shows the cancelled state and the new permission has its own new link | integration with P-F02 and P-F04 |
+| AC-05.5 *new* | X | Given the same permission saved twice with one request ID, then exactly one permission and one invitation exist (unique on `permissionId`). A failure between the two inserts stores neither (with P-F02's AC-01.20) | backend |
+| AC-05.6 *new* | E | Given `create_invitation`, when 10,000 tokens are made, then all are unique, each is 32 random bytes, only the SHA-256 digest is stored, and no token appears in any log | backend + log inspection |
+| AC-05.7 *new* | E | Given a permission owned by resident A, when resident B or an administrator calls `linkFor`, then the result is "not owner" and no link or token is returned (FR-15) | backend (rule test) + unit |
+| AC-05.8 *new* | X | Given the share message, then it contains no resident address and no community details beyond the gate name | unit |
+| AC-05.9 *new* | E | Given S-05 is open and `linkFor` fails (offline or server error), then S-05 shows that the link could not be prepared, with Retry; Share, Copy link and Show QR stay disabled until the link loads | widget |
+| AC-05.10 *new* | E | Given the native share fails or is unavailable, then "Copy link" stays available and works (Master §12) | widget (fake share service) |
+| AC-05.11 *new* | X | Given the resident closes the native share sheet without sending, then no error is shown and S-05 stays open | widget |
+| AC-05.12 *new* | E | Given the clipboard write fails, then "Copied" is not shown and an error says the link was not copied | widget (fake clipboard) |
+| AC-05.13 *new* | X | Given S-05 is open on another device and the permission is cancelled, when the resident taps Share, Copy link or Show QR, then nothing is shared and S-05 says the permission was cancelled | widget + integration |
 
 US-09 (Could) — the link opens in the app where installed; AC-09.1, AC-09.2 follow the Master PRD if the spike goes ahead.
 
 ## 10. Screens and User Experience
 
-- **S-05 Share invitation (sheet):** opens right after creating a permission. Buttons: Share (native sheet), Copy link (shows "Copied"), Show QR (full screen), Done. Shows the guest-facing summary that will be sent.
-- **S-04 Permission details (P-F02):** Share and Show QR for active or scheduled permissions only; not for suspended or cancelled ones.
-- Hebrew right to left by default, English supported; buttons labelled for screen readers.
+- **S-05 Share invitation (sheet):** opens right after creating a permission (navigation by P-F02, PD-F02-25, using the route constant P-F03 provides). Buttons: Share (native sheet), Copy link (shows "Copied" as text), Show QR (full screen), Done. Shows the guest-facing summary that will be sent. States: loading the link, link failed with Retry (AC-05.9), permission cancelled (AC-05.13).
+- **S-04 Permission details (P-F02):** Share and Show QR only for active or scheduled permissions. Suspended: no Share or QR. Expired or exhausted: Cancel only. Cancelled: no actions (Master S-04).
+- Hebrew right to left (NFR-17); accessibility per NFR-15.
 - Link previews in messaging apps show only "Porta invitation" (NFR-19).
 
 ## 11. Data and External Interfaces
 
-Entity E-07 Invitation: id, permissionId, tokenDigest (unique, lookup), linkForOwner (owner only), createdAt. Kept after cancellation so the link shows the cancelled state.
+Entity E-07 Invitation: id, permissionId (unique), tokenDigest (unique, lookup), linkForOwner (owner only), createdAt. Kept after cancellation so the link shows the cancelled state. Clients can never write invitations (NFR-04).
 
-| Interface | Input | Output | Errors | Called by |
-|---|---|---|---|---|
-| `InvitationRepository.createFor(permissionId, requestId)` | saved permission, request ID | `Invitation` (same one on repeat) | not owner, storage failure | P-F02 after save |
-| `InvitationRepository.linkFor(permissionId)` | permission of the signed-in resident | link | not owner | S-04, S-05 |
-| `InvitationRepository.findByToken(token)` | token from the guest page | invitation or none (digest lookup) | — | P-F04 |
-| `ShareService.share(text)` / `copy(text)` | message | — | share cancelled | S-05 |
-| `buildShareMessage(permission, link)` | permission, link | guest-facing text | — | S-05 |
+| Interface | Side | Input | Output | Errors | Called by |
+|---|---|---|---|---|---|
+| `create_invitation(permission_id)` (SQL routine) | Server only, not callable from the app | permission being created | invitation; the existing one on repeat | — (any failure rolls back the whole create) | P-F02's create function, same transaction (PD-F02-17) |
+| `InvitationRepository.linkFor(permissionId)` | App | permission of the signed-in resident | link | not owner, not found, offline, server error | S-04, S-05 |
+| `ShareService.share(text)` / `copy(text)` | App | message | shared, cancelled or failed | share unavailable, clipboard failure | S-05 |
+| `buildShareMessage(permission, link)` | App | permission, link | guest-facing text | — | S-05 |
 
-Packages: `share_plus` (share sheet), Flutter `Clipboard`, `qr_flutter` (QR), `dart:math` `Random.secure()` and `crypto` (digest). All free and open source.
+There is no `createFor` and no `findByToken` in the app contract. The guest page (W-01) is static, so the lookup by digest is P-F04's server function.
+
+Local demo only (D-53): an in-app generator with `Random.secure()` may imitate `create_invitation` so S-05 can be shown before the backend exists. It runs only in demo and development builds and never in production (Q-24).
+
+Packages (proposed, PD-F03-3): `share_plus` (share sheet), Flutter `Clipboard`, `qr_flutter` (QR), `crypto` (digest in the local demo stand-in only). All free and open source.
 
 **Zero cost (mandatory, D-38):**
 
 | Service | Free plan | Quota vs expected use | Why charges are impossible | When quota runs out |
 |---|---|---|---|---|
-| None in the first slice (local, on device) | — | — | No external service is called | — |
-| Link hosting for the guest page (P-F04, later) | Free static hosting chosen by the team | Demo traffic only | No payment method attached | Decided with P-F04 |
+| None in the app (share sheet, clipboard and QR run on the device) | — | — | No external service is called | — |
+| Backend for `create_invitation` | Follows Q-09 | Demo traffic only | No payment method attached | Decided with Q-09 |
+| Guest page hosting (P-F04) | Follows Q-15 | Demo traffic only | No payment method attached | Decided with P-F04 |
 
 ## 12. Platforms and Device Capabilities
 
-Android is the only verified platform (D-36). Device capabilities: native share sheet and clipboard; camera only on the guest's side for scanning the QR. Deep links (FR-22) only if the spike succeeds.
+Android is the only verified platform (D-36). Device capabilities: native share sheet and clipboard; camera only on the guest's side for scanning the QR. If sharing fails, "Copy link" remains available (Master §12). Deep links (FR-22) only if the spike succeeds.
 
 ## 13. Non-Functional Requirements
 
 | NFR | Requirement | How it is checked |
 |---|---|---|
-| NFR-05 | Secure random token ≥ 128 bits, lookup by digest only, link readable only by the owner, never in logs; token in the URL fragment where the format allows | Unit tests; code review of logging |
+| NFR-04 | Tokens and invitations are created only on the server; clients cannot write invitations | Rule tests and manual attempts |
+| NFR-05 | Token from a CSPRNG, ≥ 128 bits, lookup by digest only, link readable only by the owner, never in logs; token in the URL fragment | Backend tests; code review of logging |
 | NFR-19 | Opening a link never opens a gate; previews show only "Porta invitation" | Preview test in two messaging apps (with P-F04) |
-| NFR-15 | Hebrew RTL and English | Widget test in both locales |
+| NFR-15 | Accessibility: touch targets ≥ 48×48 dp; TalkBack labels on Share, Copy link, Show QR, Done and the QR image; layout works at 200% system font; "Copied" and errors shown as text, never by colour alone | Accessibility checklist and TalkBack pass |
+| NFR-17 | Hebrew UI, full right to left; dates in the share message in the community time zone, dd/MM, 24-hour | Visual review; unit test of the message |
 
-Testing: unit tests for token generation, digest lookup, one-invitation-per-permission and the share message; widget tests for S-05 (share, copy, "Copied", QR shown) with a fake share service; manual check on an Android phone. Review level: deep for the token code.
+Testing: backend tests for `create_invitation` (uniqueness, digest-only storage, same-transaction rollback, owner-only `linkFor`); unit tests for the share message; widget tests for S-05 (share, copy, "Copied", QR, the error and cancelled states) with a fake share service and clipboard; manual check on an Android phone. Review level: deep for the token code.
 
 ## 14. Assumptions, Constraints, Dependencies and Risks
 
 | Type | ID | Description | Mitigation / handling |
 |---|---|---|---|
-| Dependency | — | A saved permission from P-F02 (Daniel, proposed) | Agree the `Permission` contract (architecture §3.5) and the "after save" call |
-| Dependency | — | The guest page that reads the token (P-F04, Daniel, proposed) | Agree the link format and `findByToken` together |
-| Dependency | Q-09 | Backend not decided | Local implementation first, behind the repository interface |
+| Dependency | PD-F02-17 | P-F02's create function calls `create_invitation` in the same transaction (Daniel, proposed) | Details agreed with Daniel: one shared token and digest routine, unique on `permissionId` |
+| Dependency | — | P-F04 looks up the token by digest on the server | Agree the link format and test vectors (Q-25) |
+| Dependency | Q-09, Q-15 | Backend and guest-page host not decided | App side behind `InvitationRepository`; demo stand-in only (D-53) |
 | Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
 | Constraint | D-38, D-36 | $0; Android only | Free packages only |
-| Risk | R-18 | Two features per student under D-39 | Raise with Lior (Q-19) |
+| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features under Q-18, so the same three-features gap may apply to them | Raise under Q-19; not agreed |
+| Edge case | — | Link preparation fails (offline, server error) | AC-05.9: error with Retry, actions disabled |
+| Edge case | — | Native share fails or is unavailable | AC-05.10: Copy link remains (Master §12) |
+| Edge case | — | Share cancelled by the resident | AC-05.11: silent, S-05 stays open |
+| Edge case | — | Clipboard write fails | AC-05.12: no "Copied", error shown |
+| Edge case | — | Permission cancelled while S-05 is open | AC-05.13: nothing is shared |
+| Edge case | — | Double submit of the create | AC-05.5: one permission, one invitation |
+| Edge case | — | Another resident or an admin asks for the link | AC-05.7: "not owner" |
 
 ## 15. Milestones and Open Questions
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| Sprint 2 (to 26 Dec) | Token, invitation, S-05 share and copy | Not started (on hold, D-45) |
-| Sprint 3 (to 9 Jan) | QR, deep-link spike (Could) | Planned |
+| Sprint 2 (to 26 Dec) | S-05 share and copy (S2-07), only if D-45 is lifted for P-F03 | On hold (D-45) |
+| Sprint 3 (to 9 Jan), earliest | `create_invitation` with P-F02's backend, `linkFor`, QR (S3-02), deep-link spike (Could) | Blocked by Q-09 |
+| M2 (30 Jan 2027, proposed) | All P-F03 Must criteria pass | Planned |
 
-Open questions: Q-18 — split with Daniel. Q-09 — backend. Link format and host for the guest page (with P-F04).
-Decisions: none new.
+Open questions (proposed numbers, to be recorded by Lior):
+
+| ID | Question | Owner · needed by |
+|---|---|---|
+| Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior |
+| Q-19 | The third feature per student (R-18) | Lior and the team |
+| Q-09 | Which free backend | Team · overdue |
+| Q-24 | Does the demo show a link before the backend exists (local stand-in), or does the local slice have no link, as P-F02 proposes? | Lior, Daniel, Avishag |
+| Q-25 | Link format, to agree with Daniel now: `{inviteBaseUrl}#<token>`, 32 random bytes as base64url, SHA-256 hex digest, shared test vectors. The host follows Q-15 | Avishag and Daniel · before implementation |
+| Q-26 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · before implementation |
+| Q-27 | Share-message text and language; S-05 navigation (Done → S-04, S-05 replaces S-03) | Avishag and Daniel · UX review |
+| Q-28 | QR details: dark mode, keeping the screen awake; NFR-10 account deletion clears `linkForOwner` | Avishag · Sprint 3 |
+
+Proposed decisions (each stays Proposed until Lior approves it and it is recorded in `DECISION_LOG.md`):
+
+| ID | Proposed decision | Why |
+|---|---|---|
+| PD-F03-1 | Token in the URL fragment: 32 random bytes from a CSPRNG, base64url; SHA-256 hex digest stored | NFR-05; matches P-F04's FD-04.01 |
+| PD-F03-2 | `create_invitation` is a server routine called only by P-F02's create, in the same transaction; the app contract keeps only `linkFor` | FR-15, AC-01.4, architecture §7 |
+| PD-F03-3 | Packages `share_plus` and `qr_flutter`; `crypto` only in the local demo stand-in | Free, widely used |
+| PD-F03-4 | A local `Random.secure()` stand-in is allowed only in demo and development builds (D-53) | Lets S-05 be shown before the backend |
