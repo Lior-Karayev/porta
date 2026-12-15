@@ -191,3 +191,32 @@ Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.1
 | Recurring form in Hebrew, right to left | pass | `permission_screens_test` |
 
 **Not run (never counted as passed):** AC-01.26 offline cache (the local repository is never offline), everything that needs a backend or P-F03/P-F04/P-F05 (AC-02.1, AC-02.2, AC-04.1 timing, AC-04.4), a manual run on the emulator or a device, and iOS.
+
+### T4 · 2026-12-15 · ad hoc · P-F03 and P-F05 local slices (branch `feat/p-f03-p-f05`)
+
+Run for Avishag Yonatan (B) on her Windows computer, Flutter 3.50.3 / Dart 3.14.3, by scripts that her AI agent (Claude, in the Claude app) wrote and she started. The branch contains PR #20 (P-F02) and PR #18 (the feature PRDs); the PR records the head SHA.
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (run again just before the commit) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 518 tests (446 on PR #20's branch, as in T3, plus 72 new tests for P-F03 and P-F05) |
+
+| Acceptance criterion | Result | Evidence |
+|---|---|---|
+| AC-05.1 Share with summary and link; Copy link and "Copied" | pass | `share_invitation_screen_test` (fake share service) |
+| AC-05.2 Show QR, full screen | pass (widget) | `share_invitation_screen_test` |
+| AC-05.5 one invitation per permission (local stand-in, also two calls at once) | pass | `local_invitation_repository_test` |
+| AC-05.6 10,000 unique 32-byte tokens; only the digest stored | pass (generator and local storage) | `invitation_token_test`, `local_invitation_repository_test` |
+| AC-05.7 another resident or an administrator: "not owner" | pass | `local_invitation_repository_test`, `share_invitation_screen_test` |
+| AC-05.8 no resident or community details in the message | pass | `share_message_test`, `share_invitation_screen_test` |
+| AC-05.9, AC-05.10, AC-05.11, AC-05.12, AC-05.13 S-05 error and cancel states | pass | `share_invitation_screen_test` |
+| PD-F02-25 after Save, S-05 opens; Done opens S-04 | pass | `share_invitation_screen_test` |
+| AC-06.1, AC-06.3, AC-06.5, AC-06.8 (display), AC-06.14, AC-06.15 S-06 rows and states | pass | `activity_screen_test` |
+| AC-06.4 filters and newest-first order | pass | `activity_rules_test`, `local_access_event_store_test`, `activity_screen_test` |
+| AC-06.11 global switch overrides the permission toggle | pass (rule and demo notification) | `activity_rules_test`, `activity_screen_test` |
+| S-12 entry-notification switch saved per resident | pass | `local_access_event_store_test`, `activity_screen_test` |
+| Hebrew, right to left, on S-05 and S-06 | pass | `share_invitation_screen_test`, `activity_screen_test` |
+
+**Not run (never counted as passed):** AC-05.4 (needs the guest page, P-F04), the server side of AC-05.5 and AC-05.6 (Q-09), the manual QR scan and share sheet on an Android phone, push and device tokens (AC-06.2, AC-06.2a, AC-06.13), the backend criteria AC-06.6 and AC-06.7, the offline cache (NFR-14), and iOS.
+

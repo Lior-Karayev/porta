@@ -1,6 +1,6 @@
 # P-F05 — Activity history and notifications
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Access events are written **only by the server**, inside P-F04's gate-open transaction, and pushes are sent **only by the server** (FR-20, NFR-04, PD-F04-9, PD-F04-10). P-F05 owns the read side (S-06, `listMine`), the E-08 shape, the global notification switch and the device tokens. Any in-app event recorder is a local demo-only stand-in (D-53).
 
@@ -8,7 +8,7 @@
 |---|---|
 | Feature ID | P-F05 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 2 |
+| Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
 | Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
@@ -56,13 +56,13 @@ Gate systems log openings for the operator, not for the resident who invited the
 
 | Item | Priority | Sprint slice or later |
 |---|---|---|
-| E-08 `AccessEvent` shape, agreed with P-F04, and the read-only `AccessEventRepository.listMine` | Must | First slice (local, seeded events) |
-| S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | Sprint 3 in the plan (S3-04) |
-| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | Sprint 3 (S3-04) |
+| E-08 `AccessEvent` shape, agreed with P-F04, and the read-only `AccessEventRepository.listMine` | Must | **Done in the local slice (15 Dec)** |
+| S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | **Done in the local slice** (brought forward from S3-04) |
+| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); written by P-F04 later |
 | Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | Sprint 3 |
-| S-12 global switch for entry notifications; E-09 device tokens | Should | Sprint 3 (S3-05) |
+| S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (stored on the device for now, PD-F05-4); device tokens wait for push (S3-05) |
 | Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | S3-05, **blocked by Q-09** |
-| Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | First slice |
+| Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | **Done:** "Simulate entry" on S-06 in demo builds (PD-F05-5) |
 
 Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F05 (D-45).
 
@@ -183,7 +183,8 @@ Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, s
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| Sprint 3 (to 9 Jan), earliest | S-06 with filters and states, reading receipts and summaries (S3-04) | On hold (D-45); needs P-F04's writes |
+| 15 Dec course submission (within Sprint 2) | Local slice: S-06 with filters and every state, the S-12 switch, the demo recorder and a demo notification | **Done** (§15.1), in review |
+| Sprint 3 (to 9 Jan), earliest | S-06 reading the server's receipts and summaries (S3-04) | Needs P-F04's writes and Q-09 |
 | Sprint 3 (to 9 Jan) | Global switch, device tokens, push via P-F04 (S3-05, Should) | Blocked by Q-09 |
 | M2 (30 Jan 2027, proposed) | All P-F05 Must criteria pass | Planned |
 
@@ -195,8 +196,8 @@ Open questions (proposed numbers, to be recorded by Lior):
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-09 | Which free backend; push needs a server-side sender with a server-held FCM credential | Team · overdue |
 | Q-11 | Retention period | Team · Sprint 3 |
-| Q-29 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · before implementation |
-| Q-30 | S-06 reason labels (Hebrew and English) and the design of a summary row | Avishag · UX review |
+| Q-29 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · **done:** `AccessEventRepository.listMine`, `NotificationSettings` and the sealed `AccessEventFailure` (§15.1) |
+| Q-30 | S-06 reason labels (Hebrew and English) and the design of a summary row | Avishag · **first version implemented** ("Denied: too many attempts · 30 attempts"); UX review open |
 | Q-31 | Where the global switch is stored (proposed: a field on E-02 User; needs a Master edit) | Lior and Avishag · before S3-05 |
 | Q-32 | NFR-10 account deletion: delete the user's E-09 rows in the setup script | Lior · with Q-09 |
 
@@ -208,3 +209,37 @@ Proposed decisions (each stays Proposed until Lior approves it and it is recorde
 | PD-F05-2 | Rate-limit windows are fixed clock minutes | Deterministic tests; matches PD-F04-3 |
 | PD-F05-3 | `firebase_messaging` (FCM) for push, sent only by the server | Free; server-held credential |
 | PD-F05-4 | One global entry-notification switch per resident, stored on the server; while off it overrides every per-permission toggle | FR-29, S-12; the server sender must read it |
+| PD-F05-5 | In demo and development builds only, S-06 has "Simulate entry": it records what P-F04 would record (the decision follows the permission's status), or a burst of 40 attempts as one summary row. It is a stand-in, not part of the app contract | S-06 can be tried end to end before P-F04 exists (D-53); AC-06.9 still holds for the contract |
+| PD-F05-6 | Until push exists, the demo shows the entry notification as an in-app message, using the same rule as the server (`shouldNotifyEntry`: granted, permission toggle on, global switch on) | Shows FR-29 and AC-06.11 without FCM, at $0 |
+
+### 15.1 Implementation status (local slice, revision 3)
+
+Built on P-F02's local slice (PR #20), in the demo backend only (D-53): no network, no real gate.
+
+| Part | Where in the code |
+|---|---|
+| E-08 `AccessEvent` and the P-F04 reason codes, the sealed `AccessEventFailure`, the read-only `AccessEventRepository.listMine` | `lib/features/activity/domain/` |
+| Filtering and newest-first order (`filterAccessEvents`); the notification rule (`shouldNotifyEntry`) | `activity_rules.dart` |
+| S-12 switch contract (`NotificationSettings`) | `notification_settings.dart` |
+| Demo history and demo recorder (one list per resident), demo gate decision | `data/local/local_access_event_store.dart`, `demo_gate_decision.dart` |
+| Demo storage of the S-12 switch | `data/local/local_notification_settings.dart` |
+| S-06 with filters and states, "Simulate entry" (demo) | `presentation/activity_screen.dart`, `activity_controller.dart`, `activity_labels.dart` |
+| S-12 switch | `presentation/entry_notifications_tile.dart`, shown by `SettingsScreen` (Lior's shell; small additive change) |
+| The Activity tab shows S-06 when P-F05 is wired | `lib/app/router.dart` |
+
+| Criterion | Result | Test |
+|---|---|---|
+| AC-06.1 a granted entry at the top with time, guest, gate and "Granted" | pass | `activity_screen_test` |
+| AC-06.3 empty state | pass | `activity_screen_test` |
+| AC-06.4 filters by permission and result, newest first | pass | `activity_rules_test`, `local_access_event_store_test`, `activity_screen_test` |
+| AC-06.5 a `CANCELLED` denial is one "Denied" row with the reason | pass (local decision) | `activity_rules_test`, `activity_screen_test` |
+| AC-06.8 a summary is one row with its attempts | display pass; the counting is P-F04's SQL | `local_access_event_store_test`, `activity_screen_test` |
+| AC-06.9 no app operation writes events | by design: the contract has only `listMine`; the demo recorder is a separate demo-only class | `access_event_repository.dart` |
+| AC-06.11 the global switch overrides the permission toggle | rule pass; demo notification hidden when off | `activity_rules_test`, `activity_screen_test` |
+| AC-06.12 toggle hidden on a cancelled permission | pass (P-F02's S-04) | `permission_screens_test` |
+| AC-06.14 loading, error with Retry, no stale list | pass | `activity_screen_test` |
+| AC-06.15 no results with "Clear filters" | pass | `activity_screen_test` |
+| AC-06.2, AC-06.2a, AC-06.6, AC-06.7, AC-06.10 (server part), AC-06.13 | not run: need the backend, P-F04 or push (Q-09) | — |
+
+**Not done in this slice:** push (FCM) and E-09 device tokens (blocked by Q-09), the offline cache (NFR-14; the local store is never offline), recent activity on S-04, and the Home tip (Lior's screen).
+
