@@ -386,4 +386,4 @@ Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (
 
 Ownership (formerly PD-F01-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-46, D-49** (PR #5, Confirmed). **D-34 and D-37 are Proposed** and are relied on only as such.
+Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-46, D-49** (PR #5, Confirmed). **D-34** (Confirmed, 15 Dec 2026) and **D-37** (Proposed; relied on only as such).

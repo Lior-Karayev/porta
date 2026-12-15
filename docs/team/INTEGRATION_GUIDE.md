@@ -48,7 +48,7 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/permissions/` (P-F02) | Daniel (P-F02 and P-F04 to Daniel, P-F03 and P-F05 to Avishag; D-57, Q-18 resolved 15 Dec 2026). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
 | `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag (D-57). Lior's agents do not implement these on their behalf |
 | `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05; D-39, D-57) |
-| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (D-57), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
+| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
 | `config/.gitignore` | Lior. It keeps `config/local.json` (your local `--dart-define-from-file` values) out of Git (§4.1a) |
 | `docs/architecture/`, `.github/workflows/` | Lior: shared infrastructure, cross-feature contracts, CI |
 | `test/` | Same owner as the `lib/` file it tests |
@@ -204,8 +204,7 @@ backend is the only one, and nothing provider-specific is added.
 on the device. It never creates a permission, and it works with **no P-F02 code or providers at
 all** (D-48, AC-13.23). **Turning a draft into a real permission is deferred to P-F02 integration,
 owned by the P-F02 owner, Daniel (D-57).** The screen after saving (S-05) belongs to P-F03,
-which is Avishag's, and which screen follows Save is a separate open question (Q-24, GitHub issue
-#23). That work covers:
+which is Avishag's, and which screen follows Save is a separate open question (GitHub issue #23, screen after Save). That work covers:
 
 - the S-03 save path: the form pre-filled from a draft, the resident's confirmation, server
   validation, and idempotent create;
