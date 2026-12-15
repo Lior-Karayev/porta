@@ -295,7 +295,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 
 **Open questions:** Q-19 (third-feature gap), ~~Q-20 (Gemini key handling, LIO-2)~~ *(superseded by Rev 1.1, D-50: resolved)*, ~~Q-21 (Firebase path)~~ *(resolved by Rev 1.2, D-55)*, Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
 
-**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41), PR #4 (D-42, D-43, Q-22) and PR #5, all merged into `main`, so these IDs are final. PR #8 (also merged) holds D-51..D-54, and D-55 is the newest decision ID. **Next free: D-56; next free question: Q-23.**
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41), PR #4 (D-42, D-43, Q-22; merged 14 Dec 2026 at `ff9e5be`) and PR #5, all merged into `main`, so these IDs are final. PR #8 (also merged) holds D-51..D-54, and D-55 is the newest decision ID on `main`. Open PRs already use further IDs: D-56 is reserved by PR #20 (PR #21 carries the same row), and Q-24..Q-32 by the Feature PRDs of PR #18 and PR #21 (PR #22 uses PRD-local Q-7..Q-9). **Next free after those: D-57; next free question: Q-33.** Re-check with `git fetch`, the grep in `docs/decisions/DECISION_LOG.md` and `gh pr list` before allocating any ID.
 
 
 ### Revision 1.1 — 14 Dec 2026 (later the same day)

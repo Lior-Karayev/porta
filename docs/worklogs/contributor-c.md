@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-14 · Sprint 01 QA: final verification on `main`, test report T1, submission package
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 01 (academic submission, 13–15 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip agents, Lior Co. Implementing (PRs #5–#13): the Frontend, Backend and PM agents named in each PR description · technical review: CTO agent (LIO-37, LIO-38, LIO-55) · functional review and this task (LIO-12): QA Lead agent |
+| GitHub Issue | — (Paperclip tasks LIO-12, LIO-39, LIO-40, LIO-56) |
+| Work completed | Ran format, analyze, 309 tests, web build, Android debug build and the secret scan on `main` at `90d42d6`. Launched the web demo in Chrome (en, he) with Google static hosts blocked: no network request. Checked every P-F01 and P-F06 slice criterion and recorded the result in T1. Wrote the Sprint 01 report, the carryover entries CO-01-1..4 and the submission checklist with the demo script and known limitations |
+| Decisions | None. Carryover decisions are recorded as *Proposed* |
+| Problems encountered | No CI run exists for the merge commit on `main` (CI runs on PRs and `s01/**` only); the PR #13 run was cited and the diff to `main` shown to be docs and CI only. No emulator or device, so the debug APK was built, not launched. Three criteria are covered by tests that do not carry their own ID (AC-13.4, AC-13.5, AC-14.21) |
+| Tests performed | See T1 in `docs/testing/TEST_REPORTS.md` |
+| Commits / PR | PR from `s01/qa-submission` to `main` (docs only, link in the PR) |
+
 ### 2026-12-14 · Baseline docs: CP1 transition, feature-based ownership, 15-section Feature PRD template
 
 | Field | Value |

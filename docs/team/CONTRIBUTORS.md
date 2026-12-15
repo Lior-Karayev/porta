@@ -26,7 +26,7 @@ A GitHub account is a coordination fact recorded by the project coordinator. It 
 
 Since 14 Dec 2026, Porta is developed **by feature**. This is a permanent, project-wide change to how the team works, introduced for the course. It is not a temporary collaboration. A feature owner builds their feature end to end (Flutter screens, backend logic, data, tests) and keeps its Feature PRD current. Every contributor must understand the code they write and, at a high level, the complete execution flow of each feature they touch.
 
-**Status:** Proposed. Lior approved it in Paperclip on 14 Dec 2026 (LIO-2), and it is confirmed when Lior merges the PR that records it. **Acknowledgement pending (Daniel, Avishag).**
+**Status:** Confirmed (D-39). Lior approved it in Paperclip on 14 Dec 2026 (LIO-2) and merged PR #3, which records it. **Acknowledgement pending (Daniel, Avishag).**
 
 | Owner | Owns |
 |---|---|
