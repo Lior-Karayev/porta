@@ -1,8 +1,11 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/dependencies.dart';
+import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../invitations/domain/share_rules.dart';
 import '../domain/permission.dart';
 import '../domain/permission_failure.dart';
 import '../domain/permission_status.dart';
@@ -16,8 +19,10 @@ import 'permissions_controller.dart';
 ///
 /// Shows the guest, gate, status, validity and remaining openings, and the
 /// actions allowed for the status ([actionsFor]). Cancelling asks for
-/// confirmation first (FR-11, AC-04.3). Share and QR arrive with P-F03, and
-/// recent activity with P-F05.
+/// confirmation first (FR-11, AC-04.3). When the app is built with P-F03,
+/// an active or scheduled permission also offers "Share invitation", which
+/// opens S-05 (Share, Copy link, Show QR). Recent activity arrives with
+/// P-F05.
 class PermissionDetailsScreen extends StatefulWidget {
   /// Creates the screen for [permissionId].
   const PermissionDetailsScreen({super.key, required this.permissionId});
@@ -75,6 +80,8 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final list = context.watch<PermissionsController>();
+    final withInvitations =
+        context.read<AppDependencies>().invitationRepository != null;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.permissionDetailsTitle)),
       body: ListenableBuilder(
@@ -116,6 +123,21 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                 ),
               if (c.notifyFailed)
                 _ActionMessage(text: l10n.permissionNotifyFailed),
+              // Re-share the invitation (P-F03 §10): only for active or
+              // scheduled permissions.
+              if (withInvitations && canShareInvitation(view.status))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.icon(
+                    key: const Key('action-share-invitation'),
+                    icon: const Icon(Icons.share),
+                    label: Text(l10n.shareInvitationTitle),
+                    onPressed: () => context.pushNamed(
+                      AppRoutes.shareInvitation,
+                      pathParameters: {'permissionId': view.id},
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
               if (c.failure case final failure?)
                 _ActionMessage(

@@ -16,8 +16,10 @@ import 'permissions_controller.dart';
 ///
 /// The form keeps everything the resident entered when a save fails, and
 /// Save is disabled while saving, so a double tap sends one request
-/// (AC-01.4, AC-01.5). After a confirmed save, S-04 opens (§8.4: S-05 comes
-/// with P-F03).
+/// (AC-01.4, AC-01.5). After a confirmed save, S-05 Share invitation
+/// replaces this screen when the app is built with P-F03, so sharing is
+/// Save → Share (§8.4, PD-F02-25); its "Done" opens S-04. Without P-F03,
+/// S-04 opens directly.
 class CreatePermissionScreen extends StatefulWidget {
   /// Creates the screen. Tests may pass a [controller]; otherwise one is
   /// built from the app's dependencies.
@@ -81,6 +83,14 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
     if (notice != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(notice)));
+    }
+    if (context.read<AppDependencies>().invitationRepository != null) {
+      context.pushReplacementNamed(
+        AppRoutes.shareInvitation,
+        pathParameters: {'permissionId': view.id},
+        queryParameters: {'created': '1'},
+      );
+      return;
     }
     context.pushReplacementNamed(
       AppRoutes.permissionDetails,

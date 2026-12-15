@@ -1120,6 +1120,372 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Permission created; the draft could not be removed.'**
   String get draftNotRemoved;
+
+  /// S-05 title and the S-04 button that opens it (P-F03).
+  ///
+  /// In en, this message translates to:
+  /// **'Share invitation'**
+  String get shareInvitationTitle;
+
+  /// S-05: the line above the message preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the invitation to {guest}.'**
+  String shareInvitationIntro(String guest);
+
+  /// S-05: label of the message preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Message to send'**
+  String get shareMessagePreviewLabel;
+
+  /// Share message, line 1 (FR-16). Guest-facing; no resident details.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi {guest}, you have a Porta invitation.'**
+  String shareMessageGreeting(String guest);
+
+  /// Share message: the gate name.
+  ///
+  /// In en, this message translates to:
+  /// **'Gate: {gate}'**
+  String shareMessageGate(String gate);
+
+  /// Share message: when the permission is valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid: {validity}'**
+  String shareMessageValidity(String validity);
+
+  /// Share message: openings left.
+  ///
+  /// In en, this message translates to:
+  /// **'Openings: {count}'**
+  String shareMessageOpenings(int count);
+
+  /// Share message: the invitation link.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your invitation: {link}'**
+  String shareMessageLink(String link);
+
+  /// S-05: opens the native share sheet (AC-05.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareButton;
+
+  /// S-05: copies the exact link (AC-05.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLinkButton;
+
+  /// S-05: shows the QR code full screen (FR-18).
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR'**
+  String get showQrButton;
+
+  /// S-05: closes the screen; after a save it opens S-04.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get shareDone;
+
+  /// S-05: shown as text after a successful copy (AC-05.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get shareLinkCopied;
+
+  /// S-05: the clipboard write failed (AC-05.12).
+  ///
+  /// In en, this message translates to:
+  /// **'The link was not copied. Try again.'**
+  String get shareCopyFailed;
+
+  /// S-05: the native share sheet is unavailable (AC-05.10).
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing isn\'t available here. Use Copy link instead.'**
+  String get shareUnavailable;
+
+  /// S-05: re-reading the permission before an action failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The permission could not be checked, so nothing was shared. Try again.'**
+  String get shareCheckFailed;
+
+  /// S-05: the link is loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the link…'**
+  String get shareLinkPreparing;
+
+  /// S-05: linkFor failed; Retry is shown (AC-05.9).
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be prepared. Check your connection and try again.'**
+  String get shareLinkFailed;
+
+  /// S-05: not the caller's permission, or unknown (FR-15).
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation isn\'t available.'**
+  String get shareNotAvailable;
+
+  /// S-05: the permission was cancelled; nothing is shared (AC-05.13).
+  ///
+  /// In en, this message translates to:
+  /// **'This permission was cancelled, so its invitation can\'t be shared.'**
+  String get shareCancelled;
+
+  /// S-05: suspended, expired or exhausted permission.
+  ///
+  /// In en, this message translates to:
+  /// **'This permission can\'t be shared in its current status.'**
+  String get shareNotShareable;
+
+  /// S-05: demo builds only; the link uses a placeholder host.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo Mode: the guest page is not online yet, so this link doesn\'t open a page.'**
+  String get shareDemoNote;
+
+  /// Full-screen QR page title (FR-18).
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation QR code'**
+  String get qrTitle;
+
+  /// Full-screen QR page: hint under the code.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning this code opens the invitation of {guest}.'**
+  String qrHint(String guest);
+
+  /// Full-screen QR page: close button tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get qrClose;
+
+  /// Screen-reader label of the QR image (NFR-15).
+  ///
+  /// In en, this message translates to:
+  /// **'QR code of the invitation link'**
+  String get qrSemanticLabel;
+
+  /// S-06 empty state (AC-06.3).
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet. Activity appears here after your guests use their invitations.'**
+  String get activityEmpty;
+
+  /// S-06: filters match nothing (AC-06.15).
+  ///
+  /// In en, this message translates to:
+  /// **'No activity matches these filters.'**
+  String get activityNoResults;
+
+  /// S-06: removes both filters (AC-06.15).
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get activityClearFilters;
+
+  /// S-06: loading failed; Retry is shown (AC-06.14).
+  ///
+  /// In en, this message translates to:
+  /// **'Activity could not be loaded.'**
+  String get activityLoadFailed;
+
+  /// S-06 permission filter: no filter.
+  ///
+  /// In en, this message translates to:
+  /// **'All permissions'**
+  String get activityAllPermissions;
+
+  /// S-06 result filter: granted and denied.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get activityFilterAll;
+
+  /// S-06 result filter: granted only.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get activityFilterGranted;
+
+  /// S-06 result filter: denied only.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get activityFilterDenied;
+
+  /// S-06 row: the gate opened (AC-06.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get activityGranted;
+
+  /// S-06 row: the gate did not open, with the reason (AC-06.5).
+  ///
+  /// In en, this message translates to:
+  /// **'Denied: {reason}'**
+  String activityDenied(String reason);
+
+  /// S-06 row: attempts in a rate-limit summary (AC-06.8).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} attempts'**
+  String activityAttempts(int count);
+
+  /// S-06 row: an event without a guest name.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown guest'**
+  String get activityUnknownGuest;
+
+  /// Denial reason NOT_STARTED (P-F04 §8.2).
+  ///
+  /// In en, this message translates to:
+  /// **'not started yet'**
+  String get activityReasonNotStarted;
+
+  /// Denial reason OUTSIDE_HOURS.
+  ///
+  /// In en, this message translates to:
+  /// **'outside its hours'**
+  String get activityReasonOutsideHours;
+
+  /// Denial reason SUSPENDED.
+  ///
+  /// In en, this message translates to:
+  /// **'permission suspended'**
+  String get activityReasonSuspended;
+
+  /// Denial reason GATE_INACTIVE.
+  ///
+  /// In en, this message translates to:
+  /// **'gate unavailable'**
+  String get activityReasonGateInactive;
+
+  /// Denial reason RATE_LIMITED.
+  ///
+  /// In en, this message translates to:
+  /// **'too many attempts'**
+  String get activityReasonRateLimited;
+
+  /// Denial reason CANCELLED.
+  ///
+  /// In en, this message translates to:
+  /// **'permission cancelled'**
+  String get activityReasonCancelled;
+
+  /// Denial reason EXPIRED.
+  ///
+  /// In en, this message translates to:
+  /// **'permission ended'**
+  String get activityReasonExpired;
+
+  /// Denial reason EXHAUSTED.
+  ///
+  /// In en, this message translates to:
+  /// **'no openings left'**
+  String get activityReasonExhausted;
+
+  /// Denial reason INVALID_LINK.
+  ///
+  /// In en, this message translates to:
+  /// **'invalid link'**
+  String get activityReasonInvalidLink;
+
+  /// Denial reason GATE_NOT_ALLOWED.
+  ///
+  /// In en, this message translates to:
+  /// **'wrong gate'**
+  String get activityReasonGateNotAllowed;
+
+  /// Denial reason DUPLICATE_REQUEST.
+  ///
+  /// In en, this message translates to:
+  /// **'repeated request'**
+  String get activityReasonDuplicateRequest;
+
+  /// A denial without a known reason code.
+  ///
+  /// In en, this message translates to:
+  /// **'unknown reason'**
+  String get activityReasonUnknown;
+
+  /// S-06, demo builds only: simulates a guest at the gate (P-F04 is not built yet).
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate entry'**
+  String get activitySimulate;
+
+  /// Demo dialog: pick the permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: which permission?'**
+  String get activitySimulatePickPermission;
+
+  /// Demo dialog: pick what the guest does.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: what happens?'**
+  String get activitySimulatePickKind;
+
+  /// Demo dialog: one gate-open request.
+  ///
+  /// In en, this message translates to:
+  /// **'The guest opens the gate'**
+  String get activitySimulateEntry;
+
+  /// Demo dialog: a burst that becomes one rate-limit summary (AC-06.8).
+  ///
+  /// In en, this message translates to:
+  /// **'40 quick attempts (rate limit)'**
+  String get activitySimulateBurst;
+
+  /// Demo: there is no permission to simulate with.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a permission first.'**
+  String get activitySimulateNoPermissions;
+
+  /// Entry notification text (FR-29, AC-06.2a).
+  ///
+  /// In en, this message translates to:
+  /// **'{guest} entered via {gate}'**
+  String entryNotification(String guest, String gate);
+
+  /// Demo builds: the entry notification shown in the app instead of a push.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo notification: {text}'**
+  String activityDemoNotification(String text);
+
+  /// S-12: the switch for all entry notifications (FR-29).
+  ///
+  /// In en, this message translates to:
+  /// **'Entry notifications'**
+  String get notificationsAllTitle;
+
+  /// S-12: explains the switch (AC-06.11).
+  ///
+  /// In en, this message translates to:
+  /// **'When off, no entry notification is sent for any permission. Activity still records every entry.'**
+  String get notificationsAllSubtitle;
+
+  /// S-12: saving the switch failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The setting was not saved. Try again.'**
+  String get notificationsSaveFailed;
 }
 
 class _AppLocalizationsDelegate
