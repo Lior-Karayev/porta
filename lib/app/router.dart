@@ -185,7 +185,9 @@ GoRouter createRouter({
         name: AppRoutes.newPermission,
         path: AppRoutes.newPermissionPath,
         builder: (context, state) => withPermissions
-            ? const CreatePermissionScreen()
+            ? CreatePermissionScreen(
+                draftId: state.uri.queryParameters['draftId'],
+              )
             : PlaceholderScreen(title: context.l10n.createPermissionTitle),
       ),
       if (withPermissions)

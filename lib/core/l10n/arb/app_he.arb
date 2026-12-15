@@ -166,5 +166,9 @@
   "permissionNotifyFailed": "לא שונה: אין חיבור.",
   "permissionFieldSchedule": "לוח זמנים",
   "permissionSchedule": "{days} · {start}–{end}",
-  "permissionDateRange": "{first} – {last}"
+  "permissionDateRange": "{first} – {last}",
+  "draftCreatePermission": "צור הרשאה",
+  "draftNoLongerExists": "הטיוטה הזו כבר לא קיימת.",
+  "draftAlreadyConverted": "הטיוטה הזו כבר הפכה להרשאה.",
+  "draftNotRemoved": "ההרשאה נוצרה, אבל לא ניתן היה למחוק את הטיוטה."
 }

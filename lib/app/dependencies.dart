@@ -26,6 +26,7 @@ import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
 import '../features/permissions/data/local/local_permission_repository.dart';
 import '../features/permissions/domain/permission_repository.dart';
+import 'draft_conversion.dart';
 
 /// The composition root: the one place that creates the app's long-lived
 /// objects and decides which implementation of each dependency is used.
@@ -51,6 +52,7 @@ class AppDependencies {
     required this.draftContext,
     this.permissionRepository,
     this.communityContext,
+    this.draftConversionLauncher,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -128,6 +130,7 @@ class AppDependencies {
             community: LocalCommunityContext(seed: seed),
           ),
           communityContext: LocalCommunityContext(seed: seed),
+          draftConversionLauncher: openDraftConversion,
           draftContext: await sessionDraftContext(
             session: session,
             gateRepository: gateRepository,
@@ -171,6 +174,10 @@ class AppDependencies {
   /// The community and its time zone (PD-F02-20), or null when no feature
   /// needs it.
   final CommunityContext? communityContext;
+
+  /// Opens S-03 for a saved draft (P-F02 §8.3), or null when P-F02 is not
+  /// wired; P-F06's editor then shows no "Create permission" button.
+  final DraftConversionLauncher? draftConversionLauncher;
 
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).

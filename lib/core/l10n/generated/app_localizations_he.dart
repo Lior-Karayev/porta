@@ -555,4 +555,17 @@ class AppLocalizationsHe extends AppLocalizations {
   String permissionDateRange(String first, String last) {
     return '$first – $last';
   }
+
+  @override
+  String get draftCreatePermission => 'צור הרשאה';
+
+  @override
+  String get draftNoLongerExists => 'הטיוטה הזו כבר לא קיימת.';
+
+  @override
+  String get draftAlreadyConverted => 'הטיוטה הזו כבר הפכה להרשאה.';
+
+  @override
+  String get draftNotRemoved =>
+      'ההרשאה נוצרה, אבל לא ניתן היה למחוק את הטיוטה.';
 }

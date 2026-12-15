@@ -722,5 +722,21 @@
         "type": "String"
       }
     }
+  },
+  "draftCreatePermission": "Create permission",
+  "@draftCreatePermission": {
+    "description": "P-F06 editor: convert a complete draft (P-F02 §8.3)"
+  },
+  "draftNoLongerExists": "This draft no longer exists.",
+  "@draftNoLongerExists": {
+    "description": "S-03: the draft to convert is missing or not the user's"
+  },
+  "draftAlreadyConverted": "This draft was already turned into a permission.",
+  "@draftAlreadyConverted": {
+    "description": "S-03: converting a draft a second time (AC-01.17)"
+  },
+  "draftNotRemoved": "Permission created; the draft could not be removed.",
+  "@draftNotRemoved": {
+    "description": "S-03: the draft delete failed after converting"
   }
 }

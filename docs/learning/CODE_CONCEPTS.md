@@ -198,6 +198,17 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The form sends one request ID per request. The repository first looks for a permission with that ID and the same input and returns it; with different input it refuses (`permission-request-reused`). `_serialized` chains every call onto the previous one, so two calls cannot both see "not saved yet". |
 | Possible exam question | Why does the form keep the same request ID on Retry, but take a new one after the resident edits a field? |
 
+### Callback hook between features (dependency inversion)
+
+| Field | Value |
+|---|---|
+| File | `lib/app/draft_conversion.dart`; `lib/features/ai_draft/presentation/draft_editor_screen.dart` (`_convert`) |
+| Class / method | `DraftConversionLauncher`, `openDraftConversion`, `AppDependencies.draftConversionLauncher` |
+| Explanation | Instead of one feature calling another directly, it receives a function (a callback) from the composition root. The feature depends only on the function's type, not on the code behind it. |
+| Why it is used here | P-F06 must never import P-F02 (AC-13.23), yet its draft editor needs a "Create permission" button that opens P-F02's form. |
+| How it works in Porta | The composition root sets the callback only when P-F02 is wired. The editor shows the button only when the callback exists and the draft is complete; tapping it saves the draft if needed and calls the callback with the draft ID, which opens `/permissions/new?draftId=…`. |
+| Possible exam question | Why is the button missing in a build without P-F02, and what would break if the editor imported the permissions screens directly? |
+
 ### Testing with fakes and the adapter-swap test
 
 | Field | Value |

@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-15 · P-F02: recurring permissions, notify on entry, draft → permission
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 02 |
+| Human contributor | Daniel Benfusi (A) |
+| AI agent used | Claude Code (Claude Opus 5.5) |
+| GitHub Issue | none; same authorisation as the entry below (Lior's comment on PR #17) |
+| Work completed | Recurring permissions (FR-07): `RecurringSchedule` evaluated on the community wall clock (FD-02.07), status and next window (FD-02.08/09), validation (FD-02.05), S-03 type switch with weekday chips and "until 24:00", schedule on S-02/S-04. Notify-on-entry switch on S-03 and S-04 (FR-29, P-F02's part). Draft → permission hand-off (§8.3): optional `DraftConversionLauncher` in the composition root, "Create permission" in P-F06's editor, S-03 filled from the draft, the draft ID as the request key, the draft deleted after saving. |
+| Decisions | D-56 (Proposed), points 6–8 added |
+| Problems encountered | A ListView builds only what is on screen, so widget tests scroll to off-screen fields. A recurring window inside the spring clock gap needed a display rule (shown from the moment the clocks jump). |
+| Tests performed | `dart format`, `flutter analyze`, `flutter test` (446 passed). See `docs/testing/TEST_REPORTS.md` T3. |
+| Commits / PR | PR #20 (same branch) |
+
 ### 2026-12-15 · P-F02 local slice: one-time permissions (create, list, details, suspend, resume, cancel)
 
 | Field | Value |

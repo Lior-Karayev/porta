@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../ai_draft/presentation/drafts_controller.dart';
 import '../domain/permission.dart';
 import '../domain/permission_validation.dart';
 import 'create_permission_controller.dart';
@@ -20,10 +21,13 @@ import 'permissions_controller.dart';
 class CreatePermissionScreen extends StatefulWidget {
   /// Creates the screen. Tests may pass a [controller]; otherwise one is
   /// built from the app's dependencies.
-  const CreatePermissionScreen({super.key, this.controller});
+  const CreatePermissionScreen({super.key, this.controller, this.draftId});
 
   /// A controller to use instead of building one.
   final CreatePermissionController? controller;
+
+  /// A saved P-F06 draft to convert (`/permissions/new?draftId=…`, §8.3).
+  final String? draftId;
 
   @override
   State<CreatePermissionScreen> createState() => _CreatePermissionScreenState();
@@ -31,7 +35,8 @@ class CreatePermissionScreen extends StatefulWidget {
 
 class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
   late final CreatePermissionController _controller =
-      widget.controller ?? _build(context.read<AppDependencies>());
+      widget.controller ??
+      _build(context.read<AppDependencies>(), widget.draftId);
 
   // The limit field is changed by the type switch too (2 ↔ 20), so it needs
   // a text controller rather than an initial value.
@@ -39,13 +44,18 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
     text: _controller.openingsText,
   );
 
-  static CreatePermissionController _build(AppDependencies deps) =>
-      CreatePermissionController(
-        repository: deps.permissionRepository!,
-        gates: deps.gateRepository,
-        community: deps.communityContext!,
-        clock: deps.clock,
-      );
+  static CreatePermissionController _build(
+    AppDependencies deps,
+    String? draftId,
+  ) => CreatePermissionController(
+    repository: deps.permissionRepository!,
+    gates: deps.gateRepository,
+    community: deps.communityContext!,
+    clock: deps.clock,
+    draftId: draftId,
+    drafts: deps.draftRepository,
+    draftOwnerId: () => deps.draftContext().ownerUserId,
+  );
 
   @override
   void dispose() {
@@ -58,6 +68,20 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
     final view = await _controller.save();
     if (view == null || !mounted) return;
     context.read<PermissionsController>().load();
+    if (_controller.draftId != null) {
+      // The draft is gone (or kept, with a notice): refresh Home's list.
+      context.read<DraftsController>().load();
+    }
+    final l10n = context.l10n;
+    final notice = switch (_controller.notice) {
+      DraftConversionNotice.alreadyConverted => l10n.draftAlreadyConverted,
+      DraftConversionNotice.draftNotRemoved => l10n.draftNotRemoved,
+      null => null,
+    };
+    if (notice != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(notice)));
+    }
     context.pushReplacementNamed(
       AppRoutes.permissionDetails,
       pathParameters: {'permissionId': view.id},
@@ -97,6 +121,10 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (c.draftMissing) ...[
+                _Banner(text: l10n.draftNoLongerExists),
+                const SizedBox(height: 12),
+              ],
               if (c.timeZoneUnavailable)
                 _Banner(text: l10n.errTimeZoneUnavailable)
               else if (c.zoneName case final zone?)

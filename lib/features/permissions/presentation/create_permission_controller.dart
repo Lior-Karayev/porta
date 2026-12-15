@@ -5,6 +5,9 @@ import '../../../core/errors/app_failure.dart';
 import '../../../core/ids/request_id.dart';
 import '../../../core/rules/permission_limits.dart';
 import '../../../core/time/clock.dart';
+import '../../ai_draft/domain/draft.dart';
+import '../../ai_draft/domain/draft_repository.dart';
+import '../../ai_draft/domain/permission_draft.dart';
 import '../../community/domain/community_context.dart';
 import '../../community/domain/gate.dart';
 import '../../community/domain/gate_repository.dart';
@@ -15,6 +18,16 @@ import '../domain/permission_repository.dart';
 import '../domain/permission_validation.dart';
 import '../domain/permission_view.dart';
 import '../domain/recurring_schedule.dart';
+
+/// Something S-03 tells the resident after converting a draft (§8.3).
+enum DraftConversionNotice {
+  /// The draft had already been converted; its permission is shown
+  /// (AC-01.17).
+  alreadyConverted,
+
+  /// The permission was created but the draft could not be deleted.
+  draftNotRemoved,
+}
 
 /// A calendar date chosen on S-03.
 typedef FormDate = ({int year, int month, int day});
@@ -46,15 +59,26 @@ typedef FormTime = ({int hour, int minute});
 /// Request IDs (FD-02.16): one ID is created when the form opens and is sent
 /// on every retry. If a save fails and the resident then changes a field, a
 /// new ID is used, because it is now a different request.
+///
+/// **From a draft (P-F02 §8.3).** With a [draftId], the form is filled from
+/// the P-F06 draft by [_applyDraft], and the draft ID is the request key for
+/// good, so a draft can never become two permissions. After a successful
+/// save the draft is deleted.
 class CreatePermissionController extends ChangeNotifier {
   /// Creates the controller and starts loading the community and its gates.
+  ///
+  /// To convert a draft, pass [draftId] with [drafts] and [draftOwnerId]
+  /// (the signed-in user's ID, used to read only their own draft).
   CreatePermissionController({
     required this._repository,
     required this._gates,
     required this._community,
     required this._clock,
     this._newRequestId = newClientRequestId,
-  }) : _requestId = _newRequestId() {
+    this.draftId,
+    this._drafts,
+    this._draftOwnerId,
+  }) : _requestId = draftId ?? _newRequestId() {
     _initialise();
   }
 
@@ -63,6 +87,15 @@ class CreatePermissionController extends ChangeNotifier {
   final CommunityContext _community;
   final Clock _clock;
   final String Function() _newRequestId;
+  final DraftRepository? _drafts;
+  final String Function()? _draftOwnerId;
+
+  /// The draft being converted, or null for an ordinary form.
+  final String? draftId;
+
+  bool _draftMissing = false;
+  DraftConversionNotice? _notice;
+  PermissionCreatedVia _createdVia = PermissionCreatedVia.form;
 
   String _requestId;
   bool _newIdOnNextEdit = false;
@@ -167,6 +200,13 @@ class CreatePermissionController extends ChangeNotifier {
   /// Whether the resident wants an entry notification (FR-29, default on).
   bool get notifyOnEntry => _notifyOnEntry;
 
+  /// Whether the draft to convert no longer exists (or is not the user's).
+  /// The form is then blank (§8.3).
+  bool get draftMissing => _draftMissing;
+
+  /// What to tell the resident after a draft conversion, or null.
+  DraftConversionNotice? get notice => _notice;
+
   /// The error to show under [field], or null.
   PermissionFieldErrorCode? errorFor(PermissionField field) {
     for (final error in _visibleErrors()) {
@@ -240,6 +280,20 @@ class CreatePermissionController extends ChangeNotifier {
     if (_saving) return null;
     _submitted = true;
     _failure = null;
+    // A draft converted before returns its permission, whatever the form
+    // holds now (FD-02.16, AC-01.17).
+    if (draftId != null && !_draftMissing) {
+      final existing = await _findConverted();
+      if (existing != null) {
+        _notice = DraftConversionNotice.alreadyConverted;
+        await _deleteDraft();
+        return existing;
+      }
+      if (_failure != null) {
+        _notify();
+        return null;
+      }
+    }
     if (!canSave) {
       _notify();
       return null;
@@ -253,7 +307,7 @@ class CreatePermissionController extends ChangeNotifier {
     _saving = true;
     _notify();
     try {
-      return oneTime != null
+      final view = oneTime != null
           ? await _repository.createOneTimePermission(
               input: oneTime,
               clientRequestId: _requestId,
@@ -262,6 +316,8 @@ class CreatePermissionController extends ChangeNotifier {
               input: recurring!,
               clientRequestId: _requestId,
             );
+      if (draftId != null && !_draftMissing) await _deleteDraft();
+      return view;
     } on PermissionValidationFailure catch (failure) {
       _serverErrors = failure.errors;
       _newIdOnNextEdit = true;
@@ -285,8 +341,12 @@ class CreatePermissionController extends ChangeNotifier {
       _zoneName = community.timeZone;
       _location = locationFor(community.timeZone);
       _activeGates = await _gates.listActiveGates(communityId: community.id);
-      // Only one active gate: choose it for the resident (FD-02.03).
-      if (_activeGates.length == 1) _gateId = _activeGates.single.id;
+      // Only one active gate: choose it for the resident (FD-02.03). A
+      // draft names its gate itself (§8.3, AC-01.16).
+      if (_activeGates.length == 1 && draftId == null) {
+        _gateId = _activeGates.single.id;
+      }
+      if (draftId case final id?) await _loadDraft(id);
     } on AppFailure catch (failure) {
       _failure = failure;
     }
@@ -298,7 +358,8 @@ class CreatePermissionController extends ChangeNotifier {
     change();
     _serverErrors = const [];
     _failure = null;
-    if (_newIdOnNextEdit) {
+    // A draft keeps its ID as the key: one draft, one permission.
+    if (_newIdOnNextEdit && draftId == null) {
       _requestId = _newRequestId();
       _newIdOnNextEdit = false;
     }
@@ -307,6 +368,102 @@ class CreatePermissionController extends ChangeNotifier {
 
   void _notify() {
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _loadDraft(String id) async {
+    final drafts = _drafts;
+    final owner = _draftOwnerId;
+    final saved = drafts == null || owner == null
+        ? null
+        : await drafts.get(id: id, ownerUserId: owner());
+    if (saved == null) {
+      _draftMissing = true;
+      return;
+    }
+    _applyDraft(saved);
+  }
+
+  /// Fills the form from a P-F06 draft (P-F02 §8.3, PD-F02-13).
+  ///
+  /// - The gate name must match an active gate **exactly**; otherwise the
+  ///   gate stays "please choose" (AC-01.16).
+  /// - Draft times are wall-clock values in the community zone, as the
+  ///   form's are, so they are copied field by field. A daily end of 24
+  ///   hours becomes "until the end of the day".
+  /// - `createdVia` is AI_DRAFT for an engine's draft, FORM for a manual one
+  ///   (PD-F02-9).
+  /// - Errors are shown at once: the resident is reviewing a filled form.
+  void _applyDraft(PermissionDraft saved) {
+    final draft = saved.draft;
+    _type = draft.type == DraftPermissionType.recurring
+        ? PermissionType.recurring
+        : PermissionType.oneTime;
+    _guestName = draft.guestName ?? '';
+    for (final gate in _activeGates) {
+      if (gate.name == draft.gateName) _gateId = gate.id;
+    }
+    if (isRecurring) {
+      _startDate = _dateOrNull(draft.startDate);
+      _endDate = _dateOrNull(draft.endDate);
+      _daysOfWeek = {...draft.daysOfWeek};
+      _startTime = _timeOfDay(draft.startTime);
+      final end = draft.endTime;
+      if (end != null && end.inMinutes >= RecurringSchedule.minutesPerDay) {
+        _endOfDay = true;
+      } else {
+        _endTime = _timeOfDay(end);
+      }
+    } else {
+      final from = draft.validFrom;
+      final until = draft.validUntil;
+      _startDate = _dateOrNull(from);
+      _startTime = from == null ? null : (hour: from.hour, minute: from.minute);
+      _endDate = _dateOrNull(until);
+      _endTime = until == null
+          ? null
+          : (hour: until.hour, minute: until.minute);
+    }
+    _openingsText = '${draft.maxOpenings ?? _defaultOpenings(_type)}';
+    _createdVia = saved.source == DraftSource.manual
+        ? PermissionCreatedVia.form
+        : PermissionCreatedVia.aiDraft;
+    _submitted = true;
+  }
+
+  static FormDate? _dateOrNull(DateTime? d) => d == null ? null : _date(d);
+
+  static FormTime? _timeOfDay(Duration? sinceMidnight) => sinceMidnight == null
+      ? null
+      : (
+          hour: sinceMidnight.inMinutes ~/ 60,
+          minute: sinceMidnight.inMinutes % 60,
+        );
+
+  /// The permission already created from this draft, or null. A failure is
+  /// kept in [failure].
+  Future<PermissionView?> _findConverted() async {
+    try {
+      for (final view in await _repository.listMyPermissions()) {
+        if (view.permission.createRequestId == draftId) return view;
+      }
+    } on AppFailure catch (failure) {
+      _failure = failure;
+    }
+    return null;
+  }
+
+  /// Deletes the converted draft. If that fails the permission stays and
+  /// the resident is told (§8.3 step 8); converting again returns it.
+  Future<void> _deleteDraft() async {
+    final drafts = _drafts;
+    final owner = _draftOwnerId;
+    final id = draftId;
+    if (drafts == null || owner == null || id == null) return;
+    try {
+      await drafts.delete(id: id, ownerUserId: owner());
+    } on AppFailure {
+      _notice = DraftConversionNotice.draftNotRemoved;
+    }
   }
 
   static FormDate _date(DateTime d) =>
@@ -359,6 +516,7 @@ class CreatePermissionController extends ChangeNotifier {
       validUntil: validUntil,
       maxOpenings: openings,
       notifyOnEntry: _notifyOnEntry,
+      createdVia: _createdVia,
     );
   }
 
@@ -393,6 +551,7 @@ class CreatePermissionController extends ChangeNotifier {
       schedule: schedule,
       maxOpenings: openings,
       notifyOnEntry: _notifyOnEntry,
+      createdVia: _createdVia,
     );
   }
 

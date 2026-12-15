@@ -165,3 +165,29 @@ Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.1
 | AC-04.2, 04.3 cancel, confirmation dialog | pass | `local_permission_repository_test`, `permission_screens_test` |
 
 **Not run (never counted as passed):** recurring permissions, the P-F06 draft hand-off (AC-13.7), the notify-on-entry switch, anything that needs a backend (server-side rules, real concurrency between devices), P-F03 / P-F04 / P-F05 behaviour, a manual run on the emulator or a physical device, and iOS.
+
+### T3 · 2026-12-15 · ad hoc · P-F02 recurring, notify on entry, draft hand-off (branch `feat/p-f02-local-slice`)
+
+Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.14.3 (the PR records the head SHA).
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (0 changed) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 446 tests |
+
+| Acceptance criterion (P-F02) | Result | Evidence |
+|---|---|---|
+| AC-02.3 overnight window, no weekday | pass | `recurring_rules_test`, `create_permission_controller_test`, `permission_screens_test` |
+| AC-02.4, 02.5, 02.10, 02.12 window edges and DST vectors | pass | `recurring_rules_test` over the `windows` rows of `test/fixtures/permission_rule_vectors.json` |
+| AC-02.6 recurring status at the edges | pass | `recurring_rules_test` |
+| AC-02.7, 02.8, 02.9, 02.11 validation | pass | `recurring_rules_test`, `create_permission_controller_test` |
+| AC-02.13 next window, remaining openings | pass | `recurring_rules_test`, `local_permission_repository_test` |
+| AC-F02.1–F02.3 notify on entry | pass | `local_permission_repository_test`, `permission_screens_test` |
+| AC-01.15 draft → one permission, draft deleted, S-04 | pass | `draft_conversion_test` (real `LocalDraftRepository`) |
+| AC-01.16 unmatched gate | pass | `draft_conversion_test` |
+| AC-01.17 converted again | pass | `draft_conversion_test` |
+| AC-01.18 incomplete draft, no hook | pass | `draft_conversion_test` |
+| Recurring form in Hebrew, right to left | pass | `permission_screens_test` |
+
+**Not run (never counted as passed):** AC-01.26 offline cache (the local repository is never offline), everything that needs a backend or P-F03/P-F04/P-F05 (AC-02.1, AC-02.2, AC-04.1 timing, AC-04.4), a manual run on the emulator or a device, and iOS.

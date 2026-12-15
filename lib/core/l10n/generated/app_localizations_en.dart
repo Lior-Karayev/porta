@@ -564,4 +564,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String permissionDateRange(String first, String last) {
     return '$first – $last';
   }
+
+  @override
+  String get draftCreatePermission => 'Create permission';
+
+  @override
+  String get draftNoLongerExists => 'This draft no longer exists.';
+
+  @override
+  String get draftAlreadyConverted =>
+      'This draft was already turned into a permission.';
+
+  @override
+  String get draftNotRemoved =>
+      'Permission created; the draft could not be removed.';
 }

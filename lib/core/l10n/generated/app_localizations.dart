@@ -1096,6 +1096,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first} – {last}'**
   String permissionDateRange(String first, String last);
+
+  /// P-F06 editor: convert a complete draft (P-F02 §8.3)
+  ///
+  /// In en, this message translates to:
+  /// **'Create permission'**
+  String get draftCreatePermission;
+
+  /// S-03: the draft to convert is missing or not the user's
+  ///
+  /// In en, this message translates to:
+  /// **'This draft no longer exists.'**
+  String get draftNoLongerExists;
+
+  /// S-03: converting a draft a second time (AC-01.17)
+  ///
+  /// In en, this message translates to:
+  /// **'This draft was already turned into a permission.'**
+  String get draftAlreadyConverted;
+
+  /// S-03: the draft delete failed after converting
+  ///
+  /// In en, this message translates to:
+  /// **'Permission created; the draft could not be removed.'**
+  String get draftNotRemoved;
 }
 
 class _AppLocalizationsDelegate

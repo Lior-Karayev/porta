@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/app.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/app/draft_conversion.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
@@ -145,6 +146,7 @@ Future<AppDependencies> buildDependencies({
     communityContext: permissions == null
         ? null
         : const LocalCommunityContext(seed: draftTestSeed),
+    draftConversionLauncher: permissions == null ? null : openDraftConversion,
   );
 }
 
