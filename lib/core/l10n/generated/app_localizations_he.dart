@@ -382,4 +382,138 @@ class AppLocalizationsHe extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'מחוברים בתור $name';
   }
+
+  @override
+  String get permissionsFilterActive => 'פעילות';
+
+  @override
+  String get permissionsFilterSuspended => 'מושהות';
+
+  @override
+  String get permissionsFilterEnded => 'הסתיימו';
+
+  @override
+  String get permissionsEmptyFilter => 'אין הרשאות בסטטוס הזה.';
+
+  @override
+  String get permissionsLoadFailed => 'לא ניתן לטעון את ההרשאות.';
+
+  @override
+  String get retry => 'נסו שוב';
+
+  @override
+  String get permissionStatusActive => 'פעילה';
+
+  @override
+  String get permissionStatusScheduled => 'מתוזמנת';
+
+  @override
+  String get permissionStatusSuspended => 'מושהית';
+
+  @override
+  String get permissionStatusExpired => 'פגה';
+
+  @override
+  String get permissionStatusExhausted => 'נגמרו הפתיחות';
+
+  @override
+  String get permissionStatusCancelled => 'בוטלה';
+
+  @override
+  String permissionOpeningsLeft(int remaining, int total) {
+    return 'נותרו $remaining מתוך $total פתיחות';
+  }
+
+  @override
+  String permissionWindow(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String permissionTimeZoneNote(String zone) {
+    return 'השעות לפי אזור הזמן $zone.';
+  }
+
+  @override
+  String get savePermission => 'שמירה';
+
+  @override
+  String get pickDate => 'תאריך';
+
+  @override
+  String get pickTime => 'שעה';
+
+  @override
+  String get errGateInactive => 'השער הזה אינו זמין. בחרו שער אחר.';
+
+  @override
+  String get errWindowTooLong168 => 'עד 7 ימים (168 שעות) בין ההתחלה לסיום.';
+
+  @override
+  String get errTimeDoesNotExist =>
+      'השעה הזו לא קיימת ביום הזה בגלל מעבר שעון. בחרו שעה אחרת.';
+
+  @override
+  String get errTimeZoneUnavailable =>
+      'אזור הזמן אינו זמין. לא ניתן לשמור את ההרשאה.';
+
+  @override
+  String get permissionSaveOffline => 'אין חיבור. ההרשאה לא נשמרה.';
+
+  @override
+  String get permissionNotAllowed => 'רק דיירים מאושרים יכולים לנהל הרשאות.';
+
+  @override
+  String get permissionRequestReused =>
+      'הבקשה הזו כבר נשלחה עם פרטים אחרים. שמרו שוב.';
+
+  @override
+  String get permissionDetailsTitle => 'הרשאה';
+
+  @override
+  String get permissionNotFound => 'ההרשאה הזו כבר לא קיימת.';
+
+  @override
+  String get permissionFieldStatus => 'סטטוס';
+
+  @override
+  String get permissionFieldValidity => 'תוקף';
+
+  @override
+  String get permissionFieldOpenings => 'פתיחות';
+
+  @override
+  String get permissionFieldNextWindow => 'החלון הבא';
+
+  @override
+  String get permissionSuspend => 'השהיה';
+
+  @override
+  String get permissionResume => 'חידוש';
+
+  @override
+  String get permissionCancel => 'ביטול ההרשאה';
+
+  @override
+  String get permissionCancelTitle => 'לבטל את ההרשאה?';
+
+  @override
+  String get permissionCancelBody =>
+      'הביטול הוא סופי. כדי לשנות פרטים או להחליף קישור ששותף, בטלו וצרו הרשאה חדשה.';
+
+  @override
+  String get permissionKeep => 'השארה';
+
+  @override
+  String get permissionSuspendFailed => 'לא הושהתה: אין חיבור.';
+
+  @override
+  String get permissionResumeFailed => 'לא חודשה: אין חיבור.';
+
+  @override
+  String get permissionCancelFailed => 'לא בוטלה: אין חיבור.';
+
+  @override
+  String get permissionInvalidTransition =>
+      'הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה.';
 }

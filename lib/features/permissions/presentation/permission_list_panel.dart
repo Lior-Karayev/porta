@@ -1,0 +1,95 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app/router.dart';
+import '../../../core/l10n/l10n.dart';
+import '../domain/permission_status.dart';
+import 'permission_card.dart';
+import 'permission_labels.dart';
+import 'permissions_controller.dart';
+
+/// The P-F02 part of S-02 Resident home: the permission list with its
+/// filters (FR-14, FD-02.12).
+///
+/// Home embeds it when a `PermissionRepository` is registered. It reads the
+/// shared [PermissionsController].
+///
+/// - With no permissions at all, it shows [empty] (Home's existing empty
+///   state, which explains how to create the first one).
+/// - With permissions, it shows the filters (opening on Active), the list
+///   for the chosen filter, or "no permission has this status".
+/// - [footer] is shown below the list (Home's "My drafts").
+class PermissionListPanel extends StatelessWidget {
+  /// Creates the panel.
+  const PermissionListPanel({super.key, required this.empty, this.footer});
+
+  /// Shown when the resident has no permissions.
+  final Widget empty;
+
+  /// Shown under the list, or null.
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final controller = context.watch<PermissionsController>();
+
+    if (controller.isLoading && controller.all.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (controller.failure != null && controller.all.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.permissionsLoadFailed),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: controller.load, child: Text(l10n.retry)),
+          ],
+        ),
+      );
+    }
+    if (controller.all.isEmpty) return empty;
+
+    final visible = controller.visible;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        SegmentedButton<PermissionFilter>(
+          segments: [
+            for (final filter in PermissionFilter.values)
+              ButtonSegment(
+                value: filter,
+                label: Text(l10n.permissionFilter(filter)),
+              ),
+          ],
+          selected: {controller.filter},
+          onSelectionChanged: (selection) =>
+              controller.selectFilter(selection.single),
+        ),
+        const SizedBox(height: 8),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              l10n.permissionsEmptyFilter,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        for (final view in visible)
+          PermissionCard(
+            key: ValueKey(view.id),
+            view: view,
+            gateName: controller.gateName(view.permission.gateId),
+            location: controller.location,
+            onOpen: () => context.pushNamed(
+              AppRoutes.permissionDetails,
+              pathParameters: {'permissionId': view.id},
+            ),
+          ),
+        if (footer case final footer?) ...[const SizedBox(height: 24), footer],
+      ],
+    );
+  }
+}

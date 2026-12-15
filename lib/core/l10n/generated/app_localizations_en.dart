@@ -387,4 +387,142 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'Signed in as $name';
   }
+
+  @override
+  String get permissionsFilterActive => 'Active';
+
+  @override
+  String get permissionsFilterSuspended => 'Suspended';
+
+  @override
+  String get permissionsFilterEnded => 'Ended';
+
+  @override
+  String get permissionsEmptyFilter => 'No permission has this status.';
+
+  @override
+  String get permissionsLoadFailed => 'Your permissions could not be loaded.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get permissionStatusActive => 'Active';
+
+  @override
+  String get permissionStatusScheduled => 'Scheduled';
+
+  @override
+  String get permissionStatusSuspended => 'Suspended';
+
+  @override
+  String get permissionStatusExpired => 'Expired';
+
+  @override
+  String get permissionStatusExhausted => 'No openings left';
+
+  @override
+  String get permissionStatusCancelled => 'Cancelled';
+
+  @override
+  String permissionOpeningsLeft(int remaining, int total) {
+    return '$remaining of $total openings left';
+  }
+
+  @override
+  String permissionWindow(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String permissionTimeZoneNote(String zone) {
+    return 'Times are in the $zone time zone.';
+  }
+
+  @override
+  String get savePermission => 'Save';
+
+  @override
+  String get pickDate => 'Date';
+
+  @override
+  String get pickTime => 'Time';
+
+  @override
+  String get errGateInactive =>
+      'This gate is not available. Choose another one.';
+
+  @override
+  String get errWindowTooLong168 =>
+      'At most 7 days (168 hours) between start and end.';
+
+  @override
+  String get errTimeDoesNotExist =>
+      'This time does not exist on that day because the clocks change. Choose another time.';
+
+  @override
+  String get errTimeZoneUnavailable =>
+      'Time zone not available. The permission cannot be saved.';
+
+  @override
+  String get permissionSaveOffline =>
+      'No connection. Your permission was not saved.';
+
+  @override
+  String get permissionNotAllowed =>
+      'Only approved residents can manage permissions.';
+
+  @override
+  String get permissionRequestReused =>
+      'This request was already used with other details. Please save again.';
+
+  @override
+  String get permissionDetailsTitle => 'Permission';
+
+  @override
+  String get permissionNotFound => 'This permission no longer exists.';
+
+  @override
+  String get permissionFieldStatus => 'Status';
+
+  @override
+  String get permissionFieldValidity => 'Valid';
+
+  @override
+  String get permissionFieldOpenings => 'Openings';
+
+  @override
+  String get permissionFieldNextWindow => 'Next window';
+
+  @override
+  String get permissionSuspend => 'Suspend';
+
+  @override
+  String get permissionResume => 'Resume';
+
+  @override
+  String get permissionCancel => 'Cancel permission';
+
+  @override
+  String get permissionCancelTitle => 'Cancel this permission?';
+
+  @override
+  String get permissionCancelBody =>
+      'Cancelling is permanent. To change details or replace a shared link, cancel and create a new permission.';
+
+  @override
+  String get permissionKeep => 'Keep';
+
+  @override
+  String get permissionSuspendFailed => 'Not suspended: no connection.';
+
+  @override
+  String get permissionResumeFailed => 'Not resumed: no connection.';
+
+  @override
+  String get permissionCancelFailed => 'Not cancelled: no connection.';
+
+  @override
+  String get permissionInvalidTransition =>
+      'This action is no longer possible. The permission was refreshed.';
 }

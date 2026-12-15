@@ -176,6 +176,28 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The repository throws an `AuthFailure`; the controller catches it into `lastFailure`; the screen shows the localised message and never shows `detail`. |
 | Possible exam question | Why does a sign-in with an unknown email show the same message as a wrong password? |
 
+### Time zones: wall-clock time versus an instant
+
+| Field | Value |
+|---|---|
+| File | `lib/features/permissions/domain/local_time.dart` (line 84) |
+| Class / method | `localToInstant`, `instantToLocal` |
+| Explanation | An instant is one point in time (stored in UTC); a wall-clock time ("16 Dec, 10:00") means a different instant in each time zone, and around a clock change a wall-clock time can be missing or happen twice. |
+| Why it is used here | The resident picks times in the community's zone (`Asia/Jerusalem`), not the phone's. The permission must store exact instants so that the gate check is the same everywhere (FD-02.06). |
+| How it works in Porta | `localToInstant` tries the zone's offsets around that date and keeps those that give back the same wall-clock time: none means the time does not exist (error), two means a repeated hour (the first is used). The screens convert back with `instantToLocal`. |
+| Possible exam question | What does Porta do when a resident picks 02:30 on the night the clocks move forward, and why? |
+
+### Idempotent create and serialised writes
+
+| Field | Value |
+|---|---|
+| File | `lib/features/permissions/data/local/local_permission_repository.dart` (lines 78 and 206) |
+| Class / method | `LocalPermissionRepository.createOneTimePermission`, `_serialized` |
+| Explanation | An operation is idempotent when repeating it has the same effect as doing it once. Serialising means running calls one after another, never at the same time. |
+| Why it is used here | A retry after a lost answer, or a double tap, must not create two permissions (FD-02.16, AC-01.5, AC-01.25). |
+| How it works in Porta | The form sends one request ID per request. The repository first looks for a permission with that ID and the same input and returns it; with different input it refuses (`permission-request-reused`). `_serialized` chains every call onto the previous one, so two calls cannot both see "not saved yet". |
+| Possible exam question | Why does the form keep the same request ID on Retry, but take a new one after the resident edits a field? |
+
 ### Testing with fakes and the adapter-swap test
 
 | Field | Value |

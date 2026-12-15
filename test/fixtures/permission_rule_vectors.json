@@ -1,0 +1,98 @@
+{
+  "description": "P-F02 shared rule vectors, part A (P-F02 §13.2). One source of rule cases for the Dart unit tests now and for the SQL tests later. Times are local wall-clock values in `zone`; instants are UTC.",
+  "limits": {
+    "guestNameMaxLength": 60,
+    "minOpenings": 1,
+    "oneTimeMaxOpenings": 20,
+    "oneTimeDefaultOpenings": 2,
+    "oneTimeMaxWindowHours": 168,
+    "recurringMaxOpenings": 500,
+    "recurringDefaultOpenings": 20,
+    "recurringMaxDays": 365
+  },
+  "weekdays": {
+    "monday": 1,
+    "tuesday": 2,
+    "wednesday": 3,
+    "thursday": 4,
+    "friday": 5,
+    "saturday": 6,
+    "sunday": 7
+  },
+  "canary": {
+    "zone": "Asia/Jerusalem",
+    "utc": "2027-03-26T00:00:00Z",
+    "expectLocal": "2027-03-26T03:00",
+    "expectOffsetMinutes": 180
+  },
+  "conversions": [
+    {
+      "id": "AC-01.8 spring gap",
+      "zone": "Asia/Jerusalem",
+      "local": "2027-03-26T02:30",
+      "expect": "timeDoesNotExist"
+    },
+    {
+      "id": "AC-01.9 autumn repeat, first occurrence",
+      "zone": "Asia/Jerusalem",
+      "local": "2027-10-31T01:30",
+      "expectUtc": "2027-10-30T22:30:00Z"
+    },
+    {
+      "id": "winter, no change",
+      "zone": "Asia/Jerusalem",
+      "local": "2027-01-17T10:00",
+      "expectUtc": "2027-01-17T08:00:00Z"
+    },
+    {
+      "id": "summer, no change",
+      "zone": "Asia/Jerusalem",
+      "local": "2027-07-01T10:00",
+      "expectUtc": "2027-07-01T07:00:00Z"
+    }
+  ],
+  "oneTime": [
+    {
+      "id": "AC-01.6 exactly 168 h, no clock change",
+      "zone": "Asia/Jerusalem",
+      "startLocal": "2027-01-17T10:00",
+      "endLocal": "2027-01-24T10:00",
+      "expect": "ok"
+    },
+    {
+      "id": "AC-01.7 autumn, 169 h",
+      "zone": "Asia/Jerusalem",
+      "startLocal": "2027-10-24T10:00",
+      "endLocal": "2027-10-31T10:00",
+      "expect": "windowTooLong"
+    },
+    {
+      "id": "AC-01.7 autumn, exactly 168 h",
+      "zone": "Asia/Jerusalem",
+      "startLocal": "2027-10-24T10:00",
+      "endLocal": "2027-10-31T09:00",
+      "expect": "ok"
+    },
+    {
+      "id": "AC-01.7 spring, 167 h",
+      "zone": "Asia/Jerusalem",
+      "startLocal": "2027-03-23T10:00",
+      "endLocal": "2027-03-30T10:00",
+      "expect": "ok"
+    },
+    {
+      "id": "AC-01.2 end equal to start",
+      "zone": "Asia/Jerusalem",
+      "startLocal": "2027-01-17T10:00",
+      "endLocal": "2027-01-17T10:00",
+      "expect": "endNotAfterStart"
+    }
+  ],
+  "names": [
+    { "id": "60 plain letters", "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "codePoints": 60, "expect": "ok" },
+    { "id": "61 plain letters", "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "codePoints": 61, "expect": "tooLong" },
+    { "id": "Hebrew with niqqud: each mark counts", "text": "נֹעָה", "codePoints": 5, "expect": "ok" },
+    { "id": "an emoji is one code point", "text": "Noa 🎉", "codePoints": 5, "expect": "ok" },
+    { "id": "spaces only", "text": "   ", "codePoints": 0, "expect": "required" }
+  ]
+}

@@ -2,20 +2,23 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../ai_draft/presentation/draft_card.dart';
 import '../../ai_draft/presentation/drafts_controller.dart';
 import '../../auth/presentation/demo_mode_banner.dart';
 import '../../auth/presentation/session_controller.dart';
+import '../../permissions/presentation/permission_list_panel.dart';
 
 /// S-02 Resident home: the resident's landing page.
 ///
 /// Sprint 01 skeleton. It shows the app bar with sign out, the empty state of
 /// "My permissions" with both ways to create a permission, and a
 /// "New permission" button that opens the chooser from the Master PRD
-/// wireframe (fill in the form, or describe in words). The permission list
-/// and its status filters (FR-14) arrive with permission management (P-F02).
+/// wireframe (fill in the form, or describe in words). When the app is built
+/// with permission management (P-F02), the list and its status filters
+/// (FR-14) replace the empty state once the resident has a permission.
 class HomeScreen extends StatelessWidget {
   /// Creates the home screen.
   const HomeScreen({super.key});
@@ -34,10 +37,17 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: const Column(
+      body: Column(
         children: [
-          DemoModeBanner(),
-          Expanded(child: _EmptyPermissions()),
+          const DemoModeBanner(),
+          Expanded(
+            child: context.read<AppDependencies>().permissionRepository == null
+                ? const _EmptyPermissions()
+                : const PermissionListPanel(
+                    empty: _EmptyPermissions(),
+                    footer: _MyDrafts(),
+                  ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

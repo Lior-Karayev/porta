@@ -135,3 +135,33 @@ Screenshots: `docs/testing/screenshots/t1-web-offline-*.png`. The live launch wa
 Totals: P-F01 21 / 21 pass. P-F06: 28 pass, 3 deferred, 0 fail. **Not run (never counted as passed):** any real Gemini or Firebase call (no remote engine exists), any run on a physical Android device or emulator, iOS, the usability test, performance (NFR) measurements, and the default CDN web build offline.
 
 **Failures and follow-up:** no failing test and no new defect found in this run. Findings F-1..F-4 from the earlier functional review (LIO-40) were fixed in PR #13 (offline web demo with bundled fonts, editor wording) and re-checked here by the offline web run and the editor screens above. Open items that are not defects are listed in `docs/sprints/SPRINT_01_SUBMISSION.md` §6 and `docs/sprints/SPRINT_CARRYOVER.md`.
+
+### T2 · 2026-12-15 · ad hoc · P-F02 local slice (branch `feat/p-f02-local-slice`)
+
+Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.14.3, on the branch's first commit (the PR records the head SHA).
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (0 changed) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 371 tests, 62 of them new in `test/features/permissions/` |
+
+| Acceptance criterion (P-F02) | Result | Evidence |
+|---|---|---|
+| AC-01.1 valid one-time permission saved, SCHEDULED / ACTIVE, 2 of 2 | pass | `local_permission_repository_test` |
+| AC-01.2, 01.6, 01.7 window rules, 168 h limit (+1 ms) | pass | `permission_rules_test` (vectors in `test/fixtures/permission_rule_vectors.json`), `create_permission_controller_test` |
+| AC-01.3 required errors after Save | pass | `permission_screens_test`, `create_permission_controller_test` |
+| AC-01.4 Retry keeps the data and the request ID | pass | `create_permission_controller_test` |
+| AC-01.5, 01.22, 01.23, 01.25 idempotency by request ID | pass | `local_permission_repository_test` |
+| AC-01.10 openings 1–20; name 1–60 code points | pass | `permission_rules_test`, `permission_screens_test` |
+| AC-01.12 admin / non-approved callers refused | pass | `local_permission_repository_test` |
+| AC-01.13 another resident's ID = unknown ID | pass | `local_permission_repository_test` |
+| AC-01.19 list filters | pass | `permission_screens_test` |
+| AC-01.21 DST: missing and repeated hours | pass | `permission_rules_test` |
+| AC-01.24 crafted gate refused | pass | `local_permission_repository_test` |
+| AC-03.1–03.6, 03.10 suspend / resume rules, concurrent cancel wins | pass | `local_permission_repository_test`, `permission_screens_test` |
+| AC-03.8 status precedence and boundaries | pass | `permission_status_test` |
+| AC-03.2 failed action keeps the status, shows a message | pass | `permission_screens_test` (offline fake) |
+| AC-04.2, 04.3 cancel, confirmation dialog | pass | `local_permission_repository_test`, `permission_screens_test` |
+
+**Not run (never counted as passed):** recurring permissions, the P-F06 draft hand-off (AC-13.7), the notify-on-entry switch, anything that needs a backend (server-side rules, real concurrency between devices), P-F03 / P-F04 / P-F05 behaviour, a manual run on the emulator or a physical device, and iOS.

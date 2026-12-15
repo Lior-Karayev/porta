@@ -14,8 +14,11 @@ import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
+import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_device.dart';
@@ -79,6 +82,10 @@ const demoPassword = LocalSeed.demoPassword;
 /// does. There is no P-F02 provider (AC-13.23). Pass [aiDraftService] or
 /// [draftRepository] to replace a part; share one [draftRepository] between
 /// two calls to model two users on the same phone.
+///
+/// [withPermissions] builds the app **with** P-F02, the way the composition
+/// root does: a `LocalPermissionRepository` (or [permissionRepository]) and
+/// the demo community context. [clock] replaces the fixed clock.
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -88,6 +95,9 @@ Future<AppDependencies> buildDependencies({
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
   DraftRepository? draftRepository,
+  bool withPermissions = false,
+  PermissionRepository? permissionRepository,
+  Clock? clock,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -96,14 +106,24 @@ Future<AppDependencies> buildDependencies({
   final session = SessionController(authRepository: repository);
   await session.restore();
   const gateRepository = LocalGateRepository(seed: draftTestSeed);
-  final clock = FixedClock(testNow);
+  final effectiveClock = clock ?? FixedClock(testNow);
   if (draftRepository == null) SharedPreferences.setMockInitialValues({});
+  final preferences = await SharedPreferences.getInstance();
+  final permissions = withPermissions || permissionRepository != null
+      ? permissionRepository ??
+            LocalPermissionRepository(
+              storage: preferences,
+              clock: effectiveClock,
+              currentUser: () => session.session?.user,
+              gates: gateRepository,
+            )
+      : null;
   return AppDependencies(
     config: config,
     authRepository: repository,
     gateRepository: gateRepository,
     session: session,
-    clock: clock,
+    clock: effectiveClock,
     aiDraftService:
         aiDraftService ??
         FallbackDraftService(
@@ -112,10 +132,7 @@ Future<AppDependencies> buildDependencies({
         ),
     draftRepository:
         draftRepository ??
-        LocalDraftRepository(
-          storage: await SharedPreferences.getInstance(),
-          clock: clock,
-        ),
+        LocalDraftRepository(storage: preferences, clock: effectiveClock),
     draftContext: await sessionDraftContext(
       session: session,
       gateRepository: gateRepository,
@@ -123,6 +140,10 @@ Future<AppDependencies> buildDependencies({
     ),
     isDemoMode: isDemoMode,
     debugCredentials: debugCredentials,
+    permissionRepository: permissions,
+    communityContext: permissions == null
+        ? null
+        : const LocalCommunityContext(seed: draftTestSeed),
   );
 }
 
@@ -158,6 +179,9 @@ Future<AppDependencies> pumpPortaApp(
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
   DraftRepository? draftRepository,
+  bool withPermissions = false,
+  PermissionRepository? permissionRepository,
+  Clock? clock,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -170,6 +194,9 @@ Future<AppDependencies> pumpPortaApp(
     debugCredentials: debugCredentials,
     aiDraftService: aiDraftService,
     draftRepository: draftRepository,
+    withPermissions: withPermissions,
+    permissionRepository: permissionRepository,
+    clock: clock,
   );
   await pumpAppWith(
     tester,

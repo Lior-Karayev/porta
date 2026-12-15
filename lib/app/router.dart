@@ -10,6 +10,8 @@ import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/sign_up_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/permissions/presentation/create_permission_screen.dart';
+import '../features/permissions/presentation/permission_details_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../shared/widgets/placeholder_screen.dart';
 import 'main_shell.dart';
@@ -48,6 +50,13 @@ abstract final class AppRoutes {
 
   /// Path of [newPermission].
   static const String newPermissionPath = '/permissions/new';
+
+  /// S-04 Permission details (P-F02). The path is singular so it can never
+  /// shadow `/permissions/new` or `/permissions/describe`.
+  static const String permissionDetails = 'permission-details';
+
+  /// Path of [permissionDetails].
+  static const String permissionDetailsPath = '/permission/:permissionId';
 
   /// S-13 Describe in words (AI draft).
   static const String describePermission = 'describe-permission';
@@ -116,9 +125,14 @@ String? redirectForSession({
 ///
 /// Home, Activity and Settings are tabs inside [MainShell] (bottom
 /// navigation). The creation screens open full screen above the shell.
+///
+/// [withPermissions] is true when the app is built with P-F02: S-03 is then
+/// the real form and S-04 exists. Without it, S-03 stays a placeholder
+/// (AC-13.23).
 GoRouter createRouter({
   required SessionController session,
   String initialLocation = AppRoutes.homePath,
+  bool withPermissions = false,
 }) {
   return GoRouter(
     initialLocation: initialLocation,
@@ -170,9 +184,18 @@ GoRouter createRouter({
       GoRoute(
         name: AppRoutes.newPermission,
         path: AppRoutes.newPermissionPath,
-        builder: (context, state) =>
-            PlaceholderScreen(title: context.l10n.createPermissionTitle),
+        builder: (context, state) => withPermissions
+            ? const CreatePermissionScreen()
+            : PlaceholderScreen(title: context.l10n.createPermissionTitle),
       ),
+      if (withPermissions)
+        GoRoute(
+          name: AppRoutes.permissionDetails,
+          path: AppRoutes.permissionDetailsPath,
+          builder: (context, state) => PermissionDetailsScreen(
+            permissionId: state.pathParameters['permissionId']!,
+          ),
+        ),
       GoRoute(
         name: AppRoutes.describePermission,
         path: AppRoutes.describePermissionPath,

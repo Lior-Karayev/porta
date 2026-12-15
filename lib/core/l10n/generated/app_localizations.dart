@@ -784,6 +784,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {name}'**
   String settingsSignedInAs(String name);
+
+  /// S-02 filter: active and scheduled permissions (FR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get permissionsFilterActive;
+
+  /// S-02 filter: suspended permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get permissionsFilterSuspended;
+
+  /// S-02 filter: expired, exhausted and cancelled permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get permissionsFilterEnded;
+
+  /// S-02 when the chosen filter has no permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'No permission has this status.'**
+  String get permissionsEmptyFilter;
+
+  /// S-02 when the list cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Your permissions could not be loaded.'**
+  String get permissionsLoadFailed;
+
+  /// Action that repeats a failed operation.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// Status label (FR-13).
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get permissionStatusActive;
+
+  /// Status label: not started yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get permissionStatusScheduled;
+
+  /// Status label: suspended by the resident.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get permissionStatusSuspended;
+
+  /// Status label: the end has passed.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get permissionStatusExpired;
+
+  /// Status label: every opening was used.
+  ///
+  /// In en, this message translates to:
+  /// **'No openings left'**
+  String get permissionStatusExhausted;
+
+  /// Status label: cancelled for good.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get permissionStatusCancelled;
+
+  /// Remaining openings on S-02 and S-04 (FR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {total} openings left'**
+  String permissionOpeningsLeft(int remaining, int total);
+
+  /// A validity window; start and end are formatted dates.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String permissionWindow(String start, String end);
+
+  /// S-03/S-04: the community time zone label (NFR-17).
+  ///
+  /// In en, this message translates to:
+  /// **'Times are in the {zone} time zone.'**
+  String permissionTimeZoneNote(String zone);
+
+  /// S-03 save button.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get savePermission;
+
+  /// Label of a date field.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get pickDate;
+
+  /// Label of a time field.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get pickTime;
+
+  /// S-03: the chosen gate is not active.
+  ///
+  /// In en, this message translates to:
+  /// **'This gate is not available. Choose another one.'**
+  String get errGateInactive;
+
+  /// S-03: one-time window longer than 168 hours (PD-F02-4).
+  ///
+  /// In en, this message translates to:
+  /// **'At most 7 days (168 hours) between start and end.'**
+  String get errWindowTooLong168;
+
+  /// S-03: a local time skipped by a clock change (FD-02.06).
+  ///
+  /// In en, this message translates to:
+  /// **'This time does not exist on that day because the clocks change. Choose another time.'**
+  String get errTimeDoesNotExist;
+
+  /// S-03: the community time zone is unknown (FD-02.06).
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone not available. The permission cannot be saved.'**
+  String get errTimeZoneUnavailable;
+
+  /// S-03 save failed because storage or network is unavailable (AC-01.4).
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Your permission was not saved.'**
+  String get permissionSaveOffline;
+
+  /// Shown when the user may not use P-F02 (FD-02.01).
+  ///
+  /// In en, this message translates to:
+  /// **'Only approved residents can manage permissions.'**
+  String get permissionNotAllowed;
+
+  /// S-03: same request ID with different input (FD-02.16).
+  ///
+  /// In en, this message translates to:
+  /// **'This request was already used with other details. Please save again.'**
+  String get permissionRequestReused;
+
+  /// Title of S-04.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission'**
+  String get permissionDetailsTitle;
+
+  /// S-04 when the permission is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This permission no longer exists.'**
+  String get permissionNotFound;
+
+  /// S-04 label.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get permissionFieldStatus;
+
+  /// S-04 label of the validity window.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get permissionFieldValidity;
+
+  /// S-04 label of the remaining openings.
+  ///
+  /// In en, this message translates to:
+  /// **'Openings'**
+  String get permissionFieldOpenings;
+
+  /// S-04 label of the next valid window (FR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Next window'**
+  String get permissionFieldNextWindow;
+
+  /// S-04 action (FR-10).
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend'**
+  String get permissionSuspend;
+
+  /// S-04 action (FR-10).
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get permissionResume;
+
+  /// S-04 action and dialog confirm (FR-11).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel permission'**
+  String get permissionCancel;
+
+  /// Title of the cancel dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this permission?'**
+  String get permissionCancelTitle;
+
+  /// Body of the cancel dialog (FR-11).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling is permanent. To change details or replace a shared link, cancel and create a new permission.'**
+  String get permissionCancelBody;
+
+  /// Cancel dialog: keep the permission (AC-04.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get permissionKeep;
+
+  /// S-04 suspend failed (AC-03.2).
+  ///
+  /// In en, this message translates to:
+  /// **'Not suspended: no connection.'**
+  String get permissionSuspendFailed;
+
+  /// S-04 resume failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not resumed: no connection.'**
+  String get permissionResumeFailed;
+
+  /// S-04 cancel failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not cancelled: no connection.'**
+  String get permissionCancelFailed;
+
+  /// S-04: the status changed in the meantime (FD-02.10).
+  ///
+  /// In en, this message translates to:
+  /// **'This action is no longer possible. The permission was refreshed.'**
+  String get permissionInvalidTransition;
 }
 
 class _AppLocalizationsDelegate
