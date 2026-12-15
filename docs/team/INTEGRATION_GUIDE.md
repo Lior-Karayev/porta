@@ -45,10 +45,10 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/auth/` (P-F01) | Lior. Sprint 01: sign-up, sign-in, session restore, sign-out on the local backend (LIO-8) |
 | `lib/features/community/` (gates, read-only) | Lior: shared infrastructure and seed data |
 | `lib/features/ai_draft/` (P-F06) | Lior. Sprint 01: local engine, draft store and screens (LIO-9); remote-engine port, sanitiser and `FallbackDraftService` (LIO-19). No remote engine is wired yet (D-50) |
-| `lib/features/permissions/` (P-F02) | Daniel, under the proposed Q-18 split (P-F02/P-F04 to Daniel, P-F03/P-F05 to Avishag; P-F02 §1). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
-| `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag, under the same proposed Q-18 split. Until Lior records Q-18, D-39 (Daniel and Avishag together) applies |
-| `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel/Avishag for P-F02–P-F05, per Q-18 / D-39) |
-| `supabase/` at the repo root (only after D-34 is confirmed, Q-09) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables, coordinated with Lior |
+| `lib/features/permissions/` (P-F02) | Daniel (P-F02 and P-F04 to Daniel, P-F03 and P-F05 to Avishag; D-57, Q-18 resolved 15 Dec 2026). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
+| `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag (D-57). Lior's agents do not implement these on their behalf |
+| `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05; D-39, D-57) |
+| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
 | `config/.gitignore` | Lior. It keeps `config/local.json` (your local `--dart-define-from-file` values) out of Git (§4.1a) |
 | `docs/architecture/`, `.github/workflows/` | Lior: shared infrastructure, cross-feature contracts, CI |
 | `test/` | Same owner as the `lib/` file it tests |
@@ -103,7 +103,7 @@ first (§4.1).
 ## 4. How the feature owner wires in a repository and plugs in a backend
 
 Under D-39, each feature owner writes their feature's repositories and backend implementations:
-Lior for P-F01 and P-F06, and Daniel and Avishag for P-F02–P-F05 (who takes which is open, Q-18).
+Lior for P-F01 and P-F06, Daniel for P-F02 and P-F04, and Avishag for P-F03 and P-F05 (D-57). Each owner is responsible for their feature's database migrations, coordinated with Lior on shared infrastructure and schema.
 The steps are the same for everyone.
 
 ### 4.1 Wire a new repository into the app
@@ -169,8 +169,10 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
 
 ### 4.1a Plug in a `data/supabase/` implementation (after D-34)
 
-Only after D-34 (Supabase Free) is confirmed (Q-09). Until then, the `local` backend is the only
-one, and nothing provider-specific is added.
+D-34 (Supabase Free, no payment method, no paid fallback) is Confirmed (15 Dec 2026, Q-09
+resolved). Until the shared project setup and the Sprint 2 decisions in GitHub issue #23
+(invitation-token storage, database write permissions, shared interfaces) are settled, the `local`
+backend is the only one, and nothing provider-specific is added.
 
 1. **Dependency**: add `supabase_flutter` (free) to `pubspec.yaml` in its own PR, with the version
    checked on pub.dev. Free tier only, no billing account (D-38).
@@ -201,8 +203,8 @@ one, and nothing provider-specific is added.
 **What is deferred.** P-F06 lets a resident create, edit, save, list and delete permission **drafts**
 on the device. It never creates a permission, and it works with **no P-F02 code or providers at
 all** (D-48, AC-13.23). **Turning a draft into a real permission is deferred to P-F02 integration,
-owned by Daniel and Avishag together.** Who does which part is still open (Q-18), and it is not
-assigned to either of them alone. That work covers:
+owned by the P-F02 owner, Daniel (D-57).** The screen after saving (S-05) belongs to P-F03,
+which is Avishag's, and which screen follows Save is a separate open question (GitHub issue #23, screen after Save). That work covers:
 
 - the S-03 save path: the form pre-filled from a draft, the resident's confirmation, server
   validation, and idempotent create;

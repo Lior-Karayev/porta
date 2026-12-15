@@ -35,7 +35,7 @@
 | Contributor | Component / tasks | AI agent |
 |---|---|---|
 | Lior Karayev (C) — owner | 15 Dec slice: `AiDraftService` interface and adapter slot, local rule-based engine, fallback logic, S-13 Describe in words, local draft store, drafts list and draft editor, tests. Later: sets up the Firebase infrastructure for the secure Gemini connection and the adapter that uses it (D-50); G8 evaluation (S4-02) | Claude Code (via Paperclip / Omnigent) |
-| Daniel Benfusi (A), Avishag Yonatan (B) | **F02 integration:** turn a saved draft into a real permission (S-03 save path, `createdVia`, S-05, server-side validation). Owned by whoever picks up P-F02 under D-39 (split open, Q-18). Their acknowledgement of D-39 is still pending | — |
+| Daniel Benfusi (A), Avishag Yonatan (B) | **F02 integration:** turn a saved draft into a real permission (S-03 save path, `createdVia`, S-05, server-side validation). Owned by the P-F02 owner, Daniel (D-57, Q-18 resolved); the S-05 screen after saving belongs to P-F03, which is Avishag's. Their acknowledgement of D-39 is still pending | — |
 
 ---
 
@@ -135,7 +135,7 @@ Master PRD schedule: provider decision Q-04 (was due 26 Dec; **decided 14 Dec**)
 **Not in the 15 Dec slice:**
 
 - **Any Gemini call.** No Gemini code path, endpoint or key is in the demo build. The secure connection (Firebase AI Logic, set up by Lior; D-55) and the adapter that uses it come after the demo review.
-- **Turning a draft into a real permission** (S-03 save path, `createdVia = AI_DRAFT`, S-05, server-side validation): deferred to **F02 integration**, owned by Daniel and Avishag (D-39, Q-18). F06 defines the draft contract they consume (§11.4); the slice shows **no** "create permission" action.
+- **Turning a draft into a real permission** (S-03 save path, `createdVia = AI_DRAFT`, S-05, server-side validation): deferred to **F02 integration**, owned by the P-F02 owner, Daniel (D-57; S-05 is P-F03, Avishag's). F06 defines the draft contract they consume (§11.4); the slice shows **no** "create permission" action.
 - The caps, kill switch and final G8 evaluation (later).
 - There is **no key in the repository or the app, no `dart-define` key, and never a paid model** in any sprint (D-50).
 
@@ -215,7 +215,7 @@ Fixed test context unless stated: reference instant **Sun 13 Dec 2026 09:00, Asi
 | ID | Type | Criterion | Test layer |
 |---|---|---|---|
 | AC-13.6 *(new)* | H | Given the fixed context, when the resident submits "Plumber tomorrow 10:00–12:00 at Main, 3 times", then the draft editor shows guest "Plumber", One-time, 14 Dec 2026 10:00 → 14 Dec 2026 12:00, gate "Main", limit 3, all marked ✦, and nothing is stored yet. | unit (local engine) + widget |
-| AC-13.7 *(new)* | H | **Deferred to F02 integration** (owner: whoever picks up P-F02, D-39). Given a complete draft, when the resident converts it to a permission, then exactly one permission is created through P-F02's save path with `createdVia = AI_DRAFT` (or MANUAL for a draft that was not AI-drafted), S-05 shows it, and the draft is removed. | integration (F02) |
+| AC-13.7 *(new)* | H | **Deferred to F02 integration** (owner: the P-F02 owner, Daniel, D-57). Given a complete draft, when the resident converts it to a permission, then exactly one permission is created through P-F02's save path with `createdVia = AI_DRAFT` (or MANUAL for a draft that was not AI-drafted), S-05 shows it, and the draft is removed. | integration (F02) |
 | AC-13.8 *(new)* | H | Given S-13 with or without text, when the resident taps "Start a blank draft", then the draft editor opens empty with the typed text in the banner, and no service call is made. | widget |
 | AC-13.9 *(new)* | X | Given the same text, reference instant and gate list, when the **local engine** is asked twice, then both drafts are identical. | unit |
 | AC-13.10 *(new)* | X | Given text naming a gate that is not an active gate of the resident's community (e.g. "gate of another community"), when it is processed (either engine), then the gate field is empty and flagged "Gate not found — please choose". | unit |
@@ -358,7 +358,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 - **No Gemini key in the app, and no key through `dart-define`.** The app never ships, reads or stores a Gemini key (AC-13.15).
 - **Never a key in the repository**, a tracked file, a test, a log or the draft store.
 - A **release build, and the 15 Dec demo build, use only the local engine** and make no AI call (AC-13.28).
-- First stage: a functional demo on the local engine. After Lior has reviewed it visually, **Lior sets up Firebase AI Logic** with the Gemini Developer API on the free **Spark plan**, **no billing account** and **no dedicated Cloud Functions** (D-55). This choice is **independent of the future decision on the main backend provider** (Q-09, D-34): using Firebase for the AI connection does not select it as the backend. Not claimed verified free: AC-13.31 checks it at setup.
+- First stage: a functional demo on the local engine. After Lior has reviewed it visually, **Lior sets up Firebase AI Logic** with the Gemini Developer API on the free **Spark plan**, **no billing account** and **no dedicated Cloud Functions** (D-55). This choice is **independent of the main backend provider** (Supabase Free, D-34 Confirmed 15 Dec 2026, Q-09 resolved): using Firebase for the AI connection does not select it as the backend. Not claimed verified free: AC-13.31 checks it at setup.
 - Architecture: the local implementation is replaced by an **adapter** (`RemoteDraftEngine` behind `FallbackDraftService`) without rewriting screens or business logic (AC-13.26).
 - Development of the demo does not wait for Firebase.
 
@@ -367,7 +367,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 ### 11.4 Dependencies on other features
 
 - **P-F01:** only approved residents may request drafts (NFR-21); F06 uses the signed-in user's id (draft ownership) and approved status from `AuthRepository`.
-- **P-F02 (F02 integration):** F06 hands over a **complete** `PermissionDraft` whose fields match the S-03 fields. P-F02 owns the conversion to a permission: S-03 save path, FR-06/FR-07 server validation, `createdVia` (`AI_DRAFT` for GEMINI and LOCAL_ENGINE drafts, MANUAL otherwise), S-05, and removal of the draft afterwards. The integration owner is Daniel and Avishag (D-39, Q-18). F06 adds no second validation path for permissions; the draft sanitiser exists only to keep drafts within the same limits.
+- **P-F02 (F02 integration):** F06 hands over a **complete** `PermissionDraft` whose fields match the S-03 fields. P-F02 owns the conversion to a permission: S-03 save path, FR-06/FR-07 server validation, `createdVia` (`AI_DRAFT` for GEMINI and LOCAL_ENGINE drafts, MANUAL otherwise), S-05, and removal of the draft afterwards. The integration owner is the P-F02 owner, Daniel (D-57); S-05 belongs to P-F03 (Avishag). F06 adds no second validation path for permissions; the draft sanitiser exists only to keep drafts within the same limits.
 - **Shared infrastructure (Lior):** navigation, S-02 chooser, the seeded gate list, local storage setup.
 - **P-F03:** S-05 after conversion (later).
 
@@ -410,7 +410,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 
 **Constraints:** $0 budget (D-38): no paid model, no billing, no OpenRouter, **no AI key in the repository or the app** (D-50). D-32: AI only drafts; the resident reviews; the form always works. Android-only verification (D-36).
 
-**Dependencies:** P-F01 session (user id, approved status); shared infrastructure (navigation, seeded gates, storage); **Lior's Firebase AI Logic setup for the Gemini connection (D-55) — not a dependency of the demo**; Q-09 (backend choice, independent of D-55; D-34 Supabase is Proposed); F02 integration for draft → permission.
+**Dependencies:** P-F01 session (user id, approved status); shared infrastructure (navigation, seeded gates, storage); **Lior's Firebase AI Logic setup for the Gemini connection (D-55) — not a dependency of the demo**; the backend provider (Supabase Free, D-34 Confirmed, Q-09 resolved; independent of D-55); F02 integration for draft → permission.
 
 | Risk | Impact on P-F06 | Mitigation |
 |---|---|---|
@@ -457,7 +457,7 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 |---|---|---|
 | **15 Dec course submission (within internal Sprint 2, 13–26 Dec)** | internal Tue 15 Dec 2026 20:00 (deadline 23:59) | This Feature PRD + the 15 Dec slice: S-13, the local rule-based engine, the adapter and fallback logic (tested with a fake remote engine), local draft store, drafts list and editor. **A functional demo with no network and no key.** A **CP1 increment toward M2**, not the M1 deliverable |
 | Rest of internal Sprint 2 | to 26 Dec 2026 | Basic working F01 + F06 reached, tests and integration; then re-evaluate scope (D-45). Baseline run of the 20 sentences on both engines (OQ-F06-3, proposed) |
-| F02 integration | When P-F02 is picked up (D-39, Q-18) | Draft → permission (AC-13.7, server part of AC-13.4) |
+| F02 integration | When P-F02 is picked up (Daniel, D-57) | Draft → permission (AC-13.7, server part of AC-13.4) |
 | Sprint 3 | 27 Dec 2026 – 9 Jan 2027 | Backend proxy (S3-06), `ProxyAiDraftService`, caps and kill switch |
 | Sprint 4 | 10–23 Jan 2027 | Review, validation, fallback hardening (S4-01); final G8 evaluation (S4-02); feature freeze 23 Jan |
 | M2 Porta v1.0 | 30 Jan 2027 (proposed, Q-16) | All P-F06 Must ACs pass (G1), G8 met |
@@ -467,7 +467,7 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 | ID | Question | Owner · due |
 |---|---|---|
 | **Q-04** | **Resolved 14 Dec 2026 by Lior: Gemini free tier** (D-47, **Confirmed**: approved by Lior in Paperclip, LIO-2, 14 Dec 2026). Connection path: Firebase AI Logic, set up by Lior later (D-50, D-55). The Master PRD still lists Q-04 as open until its next revision | — |
-| Q-09 | Which free backend hosts the later proxy (Supabase Free recommended, D-34 Proposed)? | Team · overdue (was 1 Dec 2026) |
+| Q-09 | ~~Which free backend hosts the later proxy?~~ **Resolved 15 Dec 2026 by Lior:** Supabase Free, no payment method, no paid fallback (D-34 Confirmed) | Lior · resolved (was due 1 Dec 2026) |
 | OQ-F06-3 | Baseline accuracy on the 20 fixed sentences for both engines: who runs it and when? Proposed: Lior, by Sat 26 Dec 2026, with the final G8 figure in S4-02 | Lior · proposed 26 Dec 2026 |
 | Q-20 *(was OQ-F06-4)* | **Resolved 14 Dec 2026 by Lior (D-50):** no Gemini key in the app or via `dart-define`; the demo uses the local engine; after Lior's visual review he sets up Firebase for a secure Gemini connection; local engine replaced via an adapter | — |
 | Q-21 | **Resolved 14 Dec 2026 by Lior (D-55):** the secure Gemini connection is **Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions**. Independent of the main backend choice (Q-09 / D-34). Setup is after Lior's visual review of the demo. **Not verified free:** AC-13.31 checks "no billing account" at setup, and if it cannot stay at $0 it is not built (D-38) | — |
@@ -490,4 +490,4 @@ Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (
 
 Ownership (formerly PD-F06-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34 is Proposed** and is relied on only as such.
+Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34** (Confirmed, 15 Dec 2026).
