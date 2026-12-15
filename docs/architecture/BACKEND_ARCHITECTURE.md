@@ -9,8 +9,9 @@
 | Related | Master PRD §11 (E-01…E-13), `docs/features/P-F01-authentication.md` §11.2 and `docs/features/P-F06-ai-permission-creation.md` §11.2 (on `main`, PR #5), `AGENTS.md` §4, §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
 
 **Why this exists.** Sprint 01 must run with **no network backend and no cost** (D-38): the
-backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefore talks to
-**interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, each feature's
+backend is **Supabase Free (D-34, Confirmed by Lior on 15 Dec 2026, Q-09 resolved; no payment
+method and no paid fallback)**, but no Supabase project, key or package exists yet. The app
+therefore talks to **interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, each feature's
 owner (D-39) adds `data/supabase/` implementations of the same interfaces, and the only
 file that changes is the composition root, `lib/app/dependencies.dart`. No screen changes.
 
@@ -41,7 +42,7 @@ Every feature folder (`lib/features/<feature>/`) has three layers:
 |---|---|---|---|
 | `domain/` | Entities, enums, value rules (pure functions), **abstract** repository and service interfaces, typed failures, pure composites such as `FallbackDraftService` | `dart:core`, `dart:async`, `dart:math`, `lib/core/errors/`, `lib/core/rules/`, `lib/core/ids/`, other features' `domain/` (but `ai_draft` never imports `permissions`) | `package:flutter`, any backend SDK (`supabase_flutter`, `firebase_*`, `http`…), `data/`, `presentation/` |
 | `data/local/` | Sprint 01 in-memory implementations (`Local…`) | `domain/`, `lib/core/` (including the demo seed in `lib/core/local_seed/`), `dart:*`, small free packages (`shared_preferences`, `flutter_secure_storage`, `crypto`; §6) | `presentation/`, backend SDKs |
-| `data/supabase/` | **Later, written by the feature's owner** (D-39: Lior for P-F01/P-F06; Daniel/Avishag for P-F02–P-F05, split per Q-18). Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
+| `data/supabase/` | **Later, written by the feature's owner** (D-39, D-57: Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05). Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
 | `presentation/` | Screens, widgets, `ChangeNotifier` controllers | `domain/`, `lib/core/`, `lib/shared/`, Flutter, `provider`, `go_router` | `data/` (any implementation) |
 
 Rules, in one sentence each:
@@ -168,12 +169,12 @@ authentication and privacy boundaries are High.
 | Contract | Sprint 01 implementation | Later | Task · tier |
 |---|---|---|---|
 | `BuildFlavor`, `Clock` | as written below | — | LIO-8 · High |
-| `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Q-09) | LIO-8 · High |
+| `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Supabase, D-34) | LIO-8 · High |
 | `GateRepository` | `LocalGateRepository` (reads the demo seed) | backend adapter | LIO-8 · High (part of the auth/seed PR) |
 | `AiDraftService` | `FallbackDraftService` (screens depend on it; LIO-19) over `LocalRuleBasedDraftService` (LIO-9) | + a `RemoteDraftEngine` | LIO-19 (composite, sanitiser) · LIO-9 (local engine) · High |
 | `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Firebase-backed Gemini path set up by Lior (D-50, Q-21) | LIO-19 (port, request builder, redaction) · High |
 | `DraftRepository` | `LocalDraftRepository` (app-private storage, versioned) | stays local | LIO-9 · High |
-| `PermissionRepository` | — (P-F02, Daniel/Avishag; proposal only) | backend adapter | P-F02 owners |
+| `PermissionRepository` | — (P-F02, Daniel, D-57; local backend in §3.5) | backend adapter | P-F02 owner |
 
 ### 3.1 Shared core
 
@@ -1615,7 +1616,7 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
         draftRepository: LocalDraftRepository(clock: clock, storage: …),
         session: SessionController(authRepository: auth),
       );
-    // case BackendKind.supabase: (after Q-09) — isDemoMode: false; no screen changes (AC-14.20)
+    // case BackendKind.supabase: (Supabase, D-34; adapters are written later) — isDemoMode: false; no screen changes (AC-14.20)
   }
 }
 ```
@@ -1726,9 +1727,13 @@ only for fast feedback.
 
 ## 8. Mapping to Supabase (for feature owners)
 
-D-34 (Supabase Free) is still **Proposed** (Q-09). This section says *how* it would plug in, so
-the contracts do not change later. It does **not** approve Supabase. No Supabase project, key or
-package is added now. Under D-39, each feature's owner writes the adapter for their feature.
+D-34 (Supabase Free, no payment method, no paid fallback) is **Confirmed** (Lior, 15 Dec 2026;
+Q-09 resolved). This section says *how* it plugs in, so the contracts do not change later. It
+decides **nothing else**: invitation-token storage, database write permissions and the shared
+interfaces stay open in GitHub issue #23 (Sprint 2), and the mappings below remain proposals
+until those are settled. No Supabase project, key or package is added by this document. Under
+D-39 and D-57, each feature's owner writes the adapter and the migrations for their feature,
+coordinated with Lior on shared infrastructure and schema.
 
 | Contract | Supabase implementation (`data/supabase/`) | Notes |
 |---|---|---|
@@ -1761,4 +1766,4 @@ from configuration, never from the repository, and the service-role key never go
 | `createDraft` inputs | `referenceInstant`, `timeZone`, `activeGateNames` | Same; no `locale` | The language is detected from the text (S-13). The original task's `locale` is superseded by PR #5. |
 | `DraftRepository` | `list(userId)`, `get(id)`, `save`, `delete(id)` | `get` and `delete` also take `ownerUserId`; `list` returns `DraftList` with `someUnreadable` | Per-owner checks in every call (AC-13.21); the AC-13.24 error flag. |
 | Gates | — | `community/` feature with `GateRepository` | See the first row. |
-| P-F02 contracts | — | Implemented for the local backend (§3.5, PR #20); return types widened to `PermissionView` | P-F02 is Daniel's under the proposed Q-18 split (P-F02 §1). |
+| P-F02 contracts | — | Implemented for the local backend (§3.5, PR #20); return types widened to `PermissionView` | P-F02 is Daniel's (D-57, Q-18 resolved). |

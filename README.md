@@ -2,7 +2,7 @@
 
 Scheduled, controlled guest access to (simulated) community gates. A Flutter/Dart course project, Kinneret College, 2026–27.
 
-**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when Daniel and Avishag pick up their features (D-39, Q-18).
+**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when their owners pick them up: Daniel owns P-F02 and P-F04, Avishag owns P-F03 and P-F05 (D-39, D-57).
 
 **AI agents:** read [`AGENTS.md`](AGENTS.md) before doing anything. Claude Code loads it through [`CLAUDE.md`](CLAUDE.md).
 
