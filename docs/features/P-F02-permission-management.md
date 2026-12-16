@@ -14,7 +14,7 @@
 | Master PRD version | v2.2 (26 Nov 2026) |
 | Status | `DRAFT`, revision 4. **Implementation authorised** by Lior's comment on PR #17 (15 Dec 2026) for the full P-F02 and P-F04 scope. This is not an approval of the PRD, and every PD-F02-n stays `Proposed`. The local implementation of P-F02 is in PR #20 |
 | Approval | Written by the feature owner, reviewed by at least one other contributor (Avishag Yonatan is asked to review), and merged by Lior (SPRINT_PLAN §2; `AGENTS.md` §4.1 rule 4) |
-| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** Avishag's P-F03 and P-F05 drafts in PR #18 record the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). **Written confirmations from Daniel and Avishag are still to be posted on PR #17 (review N-1); this line will link them.** Until Lior records Q-18, D-39 applies, and P-F02 belongs to Daniel and Avishag together |
+| Feature owner | **Daniel Benfusi (A), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Avishag owns P-F03 and P-F05 (PR #18, merged). Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57) |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
 
@@ -26,8 +26,8 @@ P-F02 — Permission management. Old feature IDs covered: F-01 to F-04 (Master P
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Daniel Benfusi (A), proposed (Q-18) | Builds the feature end to end (D-39):<br>• the domain model, the window and status functions, and the `PermissionRepository` contract extension (§11.2)<br>• the local repository (§11.3)<br>• the S-02 list panel, S-03 and S-04<br>• the P-F06 hand-off (§8.3)<br>• tests<br>• later, the backend adapter, the SQL create, lifecycle and window functions, and the row-level rules<br>Keeps this PRD current | Claude Code |
-| Contributing developer | None assigned (Q-18) | — | — |
+| Feature owner | Daniel Benfusi (A), confirmed (D-57) | Builds the feature end to end (D-39):<br>• the domain model, the window and status functions, and the `PermissionRepository` contract extension (§11.2)<br>• the local repository (§11.3)<br>• the S-02 list panel, S-03 and S-04<br>• the P-F06 hand-off (§8.3)<br>• tests<br>• later, the backend adapter, the SQL create, lifecycle and window functions, and the row-level rules<br>Keeps this PRD current | Claude Code |
+| Contributing developer | None assigned (D-57) | — | — |
 | Reviewer and merger; owner of shared code | Lior Karayev (C) | Reviews and merges every PR of this feature (`AGENTS.md` §4.1 rule 4). Builds no P-F02 code (D-39; D-54 is superseded).<br>His shared code needs small coordinated changes, each a separate PR that he reviews (§11.5):<br>• the Home screen (S-02)<br>• the router<br>• the composition root<br>• the community read model<br>• the P-F06 hook | — |
 
 ---
@@ -102,7 +102,7 @@ Milestone: **M2 (Porta v1.0, 30 Jan 2027, proposed)**. D-45 put the original Spr
 | S-05 share sheet after create | Must | Later: with P-F03 and the backend (§8.4) |
 | Counter increases on grants | Must | Not P-F02: P-F04 (FR-20) |
 
-**Implementation status (15 Dec 2026).** PR #20 (not merged) implements every local item above: the contract, `CommunityContext`, the local repository, one-time **and recurring** permissions with the DST rules, the status functions, S-02's panel, S-04, the lifecycle, the draft hand-off and `notifyOnEntry`. Still open: the backend items (Q-09), S-05 (P-F03) and counter increases (P-F04).
+**Implementation status (15 Dec 2026).** PR #20 (merged) implements every local item above: the contract, `CommunityContext`, the local repository, one-time **and recurring** permissions with the DST rules, the status functions, S-02's panel, S-04, the lifecycle, the draft hand-off and `notifyOnEntry`. Still open: the backend items (provider decided: Supabase Free, D-34 Confirmed; waiting for the shared Supabase project setup and GitHub issue #23), S-05 (P-F03) and counter increases (P-F04).
 
 **Out of scope:**
 
@@ -406,7 +406,7 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
   - **No invitation and no link.** `usedOpenings` stays 0: gate opening never runs in the app (architecture §7). `EXHAUSTED` is tested with fixtures.
   - **Not security.** It is a stand-in. Every rule is enforced again by the server.
   - **Test seams** (review N-m19). The repository receives its collaborators: storage, `Clock`, a `currentUser` function, the `GateRepository`, the `CommunityContext` and a permission-ID source. S-03's controller receives the request-ID source (`newClientRequestId` by default). Fault doubles are plain test classes: a repository whose actions fail with `permission-unavailable` (AC-03.2), and a draft repository whose delete fails (AC-01.29). AC-01.22's "committed but the answer was lost" is modelled by a double that saves through the real repository and then throws `permission-unavailable`.
-- **Backend (after Q-09; Supabase if D-34 is confirmed).**
+- **Backend (Supabase Free, D-34 Confirmed; after the shared Supabase project setup and the open items of GitHub issue #23).**
   - One RPC per operation, and the owner from `auth.uid()`.
   - The create functions call `create_invitation` in the same transaction.
   - The window, status and next-window SQL functions mirror the Dart ones. Each takes the instant `t` explicitly, and callers pass `porta_now()` (FD-02.17, review N-3). They are **owned by P-F02** and also called by P-F04's gate-open function. Both versions are checked against the shared vectors.
@@ -431,7 +431,7 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 |---|---|---|---|---|
 | Local slice: none | — | — | No account, no network | — |
 | `timezone` package | Open-source library, no account | — | No network calls | Not applicable |
-| Later: Supabase Free (D-34, **Proposed**, Q-09) | Free plan: Postgres, Auth, functions. The pricing page (checked Dec 2026) lists unlimited API requests and 5 GB egress | A few hundred calls a day for three developers and demo users. Quotas are re-checked when Q-09 is decided | No billing account is attached; Firebase Blaze is excluded | The project pauses after a week without activity (R-05): regular use and a day-before check (NFR-13). If not viable: Cloudflare Workers Free + D1, or a scope decision. Never a paid plan |
+| Later: Supabase Free (D-34, **Confirmed** 15 Dec 2026, Q-09 resolved) | Free plan: Postgres, Auth, functions. The pricing page (checked Dec 2026) lists unlimited API requests and 5 GB egress | A few hundred calls a day for three developers and demo users. Quotas are re-checked when the shared Supabase project is set up | No billing account is attached; Firebase Blaze is excluded | The project pauses after a week without activity (R-05): regular use and a day-before check (NFR-13). If not viable: Cloudflare Workers Free + D1, or a scope decision. Never a paid plan |
 
 ### 11.5 Changes in shared code (Lior's scope; each is a small PR that he reviews)
 
@@ -441,7 +441,7 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 4. **Router:** the route `/permission/:permissionId` and the `draftId` query parameter on `/permissions/new`.
 5. **Integration guide §2:** register `lib/features/permissions/` with its owner.
 
-**Status (15 Dec 2026).** All five are written in PR #20, as small additive changes that Lior reviews there (his implementation approval on PR #17). Q-5, who writes them, is still for Lior to record.
+**Status (15 Dec 2026).** All five are written in PR #20 (merged), as small additive changes that Lior reviewed there (his implementation approval on PR #17). Q-5, who writes them, is still for Lior to record.
 
 ---
 
@@ -495,7 +495,7 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
   - the local repository's authorisation and concurrency
   - the draft mapper
 - **Widget:** S-02 filters, empty and offline states; S-03 errors, draft banner, "time zone not available"; S-04 actions by status, the toggle, the cancel dialog.
-- **Backend** (after Q-09, using **P-F04 §13.1's harness**: test clock, fault hook, concurrency runner):
+- **Backend** (after the shared Supabase project setup and the open items of GitHub issue #23, using **P-F04 §13.1's harness**: test clock, fault hook, concurrency runner):
   - row-level rules
   - the create and lifecycle functions
   - the invitation-in-the-same-transaction rule
@@ -540,8 +540,8 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 | Constraint | D-38 | $0 | §11.4 |
 | Constraint | D-36 | Android only | No iOS claims |
 | Constraint | D-45 | P-F02 was on hold | Lifted for implementation by Lior's comment on PR #17 (15 Dec 2026); PD-F02-1 still to be recorded |
-| Dependency | Q-09 | Backend not chosen | Local repository (§11.3) |
-| Dependency | Q-18 | Owner not recorded | §1 |
+| Dependency | Supabase project setup, issue #23 | Provider chosen (D-34 Confirmed); project setup, write rules and shared interfaces still open | Local repository (§11.3) |
+| Dependency | Q-18 | Resolved: D-57 (Daniel owns P-F02) | §1 |
 | Dependency | P-F04 §13.1 | P-F02's backend tests (row-level rules, SQL twins, the create and lifecycle functions) run on P-F04's test harness: test clock, fault hook, concurrency runner (review N-m4) | Build the harness with the first backend PR |
 | Dependency | P-F03 (PR #18) | `create_invitation` runs inside P-F02's create transaction. The token is server-side only. `findByToken` is not an app call. `linkFor` is for owners only | Cross-PR notes for PR #18; PD-F02-17 |
 | Dependency | P-F05 (PR #18) | P-F05 reads the E-04 flag and keeps no per-permission copy | PD-F02-18 |
@@ -550,7 +550,7 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 | Risk | R-15 | Contract mismatch with P-F03, P-F05, P-F06 or the backend | Architecture §3.5 wins; one contract PR; §8 and §11 spell out the hand-offs |
 | Risk | R-03 | Double counting | FD-02.16; counting only in P-F04's transaction |
 | Risk | **R-21** | M2 (six feature groups) is at risk while P-F02–P-F05 are on hold | Trimmed S2 slice; earliest-testable levels; Done measured per slice (G1) |
-| Risk | **R-18 / Q-19** | The course requires three features per student | Daniel owns P-F02 and P-F04 under the proposed Q-18 split; the third feature is for Lior and the team to settle (Q-19) |
+| Risk | **R-18 / Q-19** | The course requires three features per student | Daniel owns P-F02 and P-F04 (D-57); the third feature is for Lior and the team to settle (Q-19) |
 | Risk | *new* | The local repository is mistaken for security | §11.3; deep review |
 | Risk | *new* | The app's checks and the server's drift apart | Shared vectors (§13.2) run against both |
 
@@ -575,8 +575,8 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| S2 (13–26 Dec) | The contract, `CommunityContext`, the local repository, one-time create, the status functions, S-02 panel, S-04, lifecycle | **Implemented locally in PR #20** (awaiting Lior's review); PRD still `DRAFT` |
-| S3 (27 Dec–9 Jan) | Recurring permissions and DST, the draft hand-off, `notifyOnEntry`. The backend adapter if Q-09 is decided | Local parts **implemented early in PR #20** (Lior's authorisation); backend adapter waits for Q-09 |
+| S2 (13–26 Dec) | The contract, `CommunityContext`, the local repository, one-time create, the status functions, S-02 panel, S-04, lifecycle | **Implemented locally in PR #20** (merged); PRD still `DRAFT` |
+| S3 (27 Dec–9 Jan) | Recurring permissions and DST, the draft hand-off, `notifyOnEntry`. The backend adapter once the shared Supabase project is set up (D-34 Confirmed) | Local parts **implemented early in PR #20** (Lior's authorisation); backend adapter waits for the Supabase project setup and issue #23 |
 | S4 (10–23 Jan) | Hardening, the security review (G6), usability (G3). Feature freeze 23 Jan | Planned |
 | M2 (30 Jan 2027, proposed) | **Feature done** (G1) | At risk (R-21) |
 
@@ -584,9 +584,9 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 
 | ID | Question | Owner · needed by |
 |---|---|---|
-| Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior · before implementation |
+| Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57):** Daniel: P-F02, P-F04; Avishag: P-F03, P-F05 | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
-| Q-09 | Which free backend (D-34, Proposed) | Team · overdue |
+| Q-09 | ~~Which free backend?~~ **Resolved 15 Dec 2026 by Lior:** Supabase Free, no payment method, no paid fallback (D-34 Confirmed) | Lior · resolved |
 | Q-08 | Overnight windows: same-day only for v1.0 (24:00 allowed as an end, PD-F02-14) | Team |
 | Q-7 (review) | Guest-name length unit and the definition of "trim" (PD-F02-22). The local implementation counts code points and trims with Dart's `trim()` | Lior |
 | Q-8 (review) | A recurring permission whose last window ends inside the repeated autumn hour: does `EXPIRED` latch, or can the second occurrence of that hour make it valid again? The local implementation does **not** latch (it re-evaluates the wall clock). Recommendation: latch, with vectors | Lior / Daniel |
@@ -605,8 +605,8 @@ Each stays **Proposed** until Lior approves it **individually** and it is record
 | ID | Proposed decision | Why |
 |---|---|---|
 | PD-F02-1 | **Lift D-45 for P-F02 only.** P-F03–P-F05 stay on hold; P-F04 stays held | Lets P-F02 start locally without widening the scope. **Lior's decision** |
-| PD-F02-2 | Record Q-18: Daniel owns P-F02 and P-F04 (Avishag: P-F03 and P-F05, as in PR #18) | Makes §1 final. **Recorded by Lior** |
-| PD-F02-3 | A local `PermissionRepository` under D-53 (Proposed) until Q-09; `PermissionLimits` is the single source of the limits | Same path as P-F01 and P-F06 |
+| PD-F02-2 | Record Q-18: Daniel owns P-F02 and P-F04 (Avishag: P-F03 and P-F05, as in PR #18) | Makes §1 final. **Done: D-57** (Lior, 15 Dec 2026) |
+| PD-F02-3 | A local `PermissionRepository` under D-53 (Proposed) until the backend adapter exists (provider decided, D-34); `PermissionLimits` is the single source of the limits | Same path as P-F01 and P-F06 |
 | PD-F02-4 | "At most 7 days" = 168 hours of elapsed time | Matches `PermissionLimits`; one rule for app and server |
 | PD-F02-5 | A recurring range must contain a window, and its last window must end after now | Honest status; mirrors "end in the future" |
 | PD-F02-6 | The one-time end is inclusive | Keeps Master check 6 unchanged |

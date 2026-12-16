@@ -1,6 +1,6 @@
 # Q-09 — Backend options for P-F02 and P-F04
 
-> **Status: input for a decision, not a decision.** This page compares free backends against what P-F02 and P-F04 need, so the team can close Q-09 quickly. It approves nothing. D-34 (Supabase Free) stays `Proposed` until Lior and the team record it (`AGENTS.md` §1, §8).
+> **Status: historical input. Q-09 was resolved on 15 Dec 2026 by Lior: D-34 (Supabase Free, no payment method, no paid fallback) is `Confirmed`** (`docs/decisions/DECISION_LOG.md`). This page compared free backends against what P-F02 and P-F04 need, as input for that decision. It approves nothing by itself. Invitation-token storage, write permissions and the shared interfaces stay open in GitHub issue #23.
 >
 > Written 15 Dec 2026 by Claude Code for Daniel Benfusi (contributor A). **Every free-tier limit below was checked against public documentation from memory, not live. Verify each one on the provider's pricing page at decision time.**
 
@@ -41,17 +41,17 @@ These needs come from the P-F02 and P-F04 PRDs (revision 4). The ones that rule 
 - **C is viable, but expensive in work.** Auth, access rules and locking would all be hand-written, and that code is critical logic under `AGENTS.md` §9.
 - **A matches what the PRDs already assume** (PL/pgSQL functions, `porta_now()`, Edge Functions, pgTAP, RLS). Its pause risk can be handled operationally.
 
-**Recommendation (Proposed, not a decision):** confirm D-34, Supabase Free. Add these conditions when it is recorded:
+**Recommendation (written before the decision):** confirm D-34, Supabase Free. D-34 has since been confirmed. The conditions below were proposed with it; check `DECISION_LOG.md` for which ones D-34 records:
 
 1. No payment method is ever added to the Supabase organisation. An exceeded quota must block, not bill (verify the free plan's behaviour at decision time).
 2. Before every demo or submission, check that the project is not paused. Record that check in the sprint walkthrough.
 3. The service-role key and the HMAC key live only in Edge Function secrets, never in the app or the repository (NFR-08).
 4. Firebase stays limited to services that need no billing: AI Logic (D-55), FCM and Hosting.
 
-## 4. What is ready when Q-09 is decided
+## 4. What is ready now that Q-09 is decided
 
-- **The contracts.** `PermissionRepository` and the rest are provider-independent (D-51, `BACKEND_ARCHITECTURE.md` §3.5 in PR #20). A backend adapter replaces `LocalPermissionRepository` in the composition root, and no screen changes.
+- **The contracts.** `PermissionRepository` and the rest are provider-independent (D-51, `BACKEND_ARCHITECTURE.md` §3.5, merged in PR #20). A backend adapter replaces `LocalPermissionRepository` in the composition root, and no screen changes.
 - **The shared vectors.** `test/fixtures/permission_rule_vectors.json` already drives the Dart rules. The SQL twins must pass the same file (P-F02 §13.2).
 - **The specifications.** The backend specifications are in P-F02 §11.3 and P-F04 §8.3 and §13.1–13.2.
 
-**What still needs a decision even after Q-09:** PD-F02-1, Q-18 (the split) and the P-F04 Master edits (PD-F04-1, -4, -17).
+**What still needs a decision:** PD-F02-1, the P-F04 Master edits (PD-F04-1, -4, -17) and the open items of GitHub issue #23. Q-18 (the split) was resolved by D-57.

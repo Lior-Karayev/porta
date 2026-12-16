@@ -14,9 +14,9 @@
 | Feature title | Guest access and simulated gate |
 | Old feature IDs covered | F-09 and the gate simulation (Master PRD §7.1, §7.6) |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 4. **Held under D-45** whatever happens to this PR. It is also **blocked** until four dependencies exist:<br>• a chosen backend (Q-09)<br>• P-F02's state, counter and SQL window functions on that backend<br>• P-F03's server-side tokens<br>• P-F05's read side<br>No implementation starts before then. This PRD can still be reviewed and approved |
+| Status | `DRAFT`, revision 4. **Held under D-45** whatever happens to this PR. It is also **blocked** until four dependencies exist:<br>• the shared Supabase project (provider decided: D-34 Confirmed, Q-09 resolved) and the open items of GitHub issue #23<br>• P-F02's state, counter and SQL window functions on that backend<br>• P-F03's server-side tokens<br>• P-F05's read side<br>No implementation starts before then. This PRD can still be reviewed and approved |
 | Approval | Written by the feature owner, reviewed by at least one other contributor (Avishag Yonatan is asked to review), and merged by Lior (SPRINT_PLAN §2; `AGENTS.md` §4.1 rule 4) |
-| Feature owner | **Daniel Benfusi (A), proposed, pending Q-18.** PR #18 records the same split (Avishag: P-F03, P-F05; Daniel: P-F02, P-F04). Daniel and Avishag still have to post a one-line written confirmation each on PR #17 (review N-1). Until Lior records Q-18, D-39 applies |
+| Feature owner | **Daniel Benfusi (A), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Avishag owns P-F03 and P-F05 (PR #18, merged). Each feature owner writes their feature's database migrations, coordinated with Lior on the shared schema (D-57) |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
 
@@ -28,8 +28,8 @@ P-F04 — Guest access and simulated gate. Old feature IDs covered: F-09 and the
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Daniel Benfusi (A), proposed (Q-18) | Builds the feature end to end (D-39):<br>• the `request_gate_open` and `get_invitation_status` database functions<br>• the `gate-open` and `invitation-status` Edge Functions, including the retries and the push after commit<br>• the E-08 writes (receipts and summaries)<br>• the rate limits<br>• W-01, W-02 and S-10 with its `GateSimulatorRepository`<br>• the test harness and the backend suite (§13)<br>• the performance measurements | Claude Code |
-| Contributing developer | None assigned (Q-18) | — | — |
+| Feature owner | Daniel Benfusi (A), confirmed (D-57) | Builds the feature end to end (D-39):<br>• the `request_gate_open` and `get_invitation_status` database functions<br>• the `gate-open` and `invitation-status` Edge Functions, including the retries and the push after commit<br>• the E-08 writes (receipts and summaries)<br>• the rate limits<br>• W-01, W-02 and S-10 with its `GateSimulatorRepository`<br>• the test harness and the backend suite (§13)<br>• the performance measurements | Claude Code |
+| Contributing developer | None assigned (D-57) | — | — |
 | Reviewer and merger; owner of shared code | Lior Karayev (C) | Reviews and merges every PR (`AGENTS.md` §4.1 rule 4). Owns shared infrastructure: deployment, backend setup, CI (a CI change is High tier), the router and the composition root. He builds no P-F04 code (D-39; D-54 is superseded) | — |
 
 ---
@@ -131,7 +131,7 @@ The order of checks 1–9 and the receipt-before-quota rule are those of **Maste
 | FD-04.03 | **One rule set.**<br>• Checks 2–9 call **P-F02's SQL window and status functions**, so the PD-F02-5, PD-F02-6 and PD-F02-15 semantics apply: inclusive one-time end, exclusive recurring end, local wall-clock windows.<br>• The status lookup runs the same checks read-only, at its own decision instant.<br>• The page's status and a later request's result **may legitimately differ**: time passes, the state changes, a rate limit applies, or a replay returns a stored earlier result. Tests compare them at the **same** instant and state, not across calls. | FR-19, FR-20, review Q-5 |
 | FD-04.04 | **Request IDs and the button.**<br>• Each new tap creates a new request ID (UUID v4).<br>• A retry after "couldn't confirm" reuses the same ID and gate.<br>• On tap: "Opening…", disabled.<br>• After a grant: disabled through a 5-second countdown, computed from the server's `openUntil` and `serverTime`. Then the page asks for the status again. | AC-07.2, AC-07.3 |
 | FD-04.05 | **Client timeout.** No answer within 10 s → the "couldn't confirm" state, and a retry with the same ID. The page never shows success without a server answer | AC-07.2, NFR-11 |
-| FD-04.06 | **Who may call what** (PD-F04-13).<br>• The page calls only the **Edge Functions** `invitation-status` and `gate-open`.<br>• **`EXECUTE` on `request_gate_open`, `get_invitation_status` and their helpers is revoked from `anon` and `authenticated`**, so a direct `/rpc` call with the anon key is refused. Only the Edge Functions call them, with the service role, which stays on the server.<br>• The client IP comes **only** from the header that the platform sets and documents as trusted, read in the Edge Function. Client-supplied forwarding headers are ignored; the exact header is confirmed when Q-09 is decided.<br>• The IP is reduced at once to an HMAC digest. The HMAC key is a free server secret (an Edge Function secret), never in the repository.<br>• The Edge Function sets `channel`: `WEB` for the guest endpoint, `APP` for the signed-in path (S-11). | NFR-04, NFR-05, NFR-06, M-8 |
+| FD-04.06 | **Who may call what** (PD-F04-13).<br>• The page calls only the **Edge Functions** `invitation-status` and `gate-open`.<br>• **`EXECUTE` on `request_gate_open`, `get_invitation_status` and their helpers is revoked from `anon` and `authenticated`**, so a direct `/rpc` call with the anon key is refused. Only the Edge Functions call them, with the service role, which stays on the server.<br>• The client IP comes **only** from the header that the platform sets and documents as trusted, read in the Edge Function. Client-supplied forwarding headers are ignored; the exact header is confirmed when the shared Supabase project is set up (D-34 Confirmed).<br>• The IP is reduced at once to an HMAC digest. The HMAC key is a free server secret (an Edge Function secret), never in the repository.<br>• The Edge Function sets `channel`: `WEB` for the guest endpoint, `APP` for the signed-in path (S-11). | NFR-04, NFR-05, NFR-06, M-8 |
 | FD-04.07 | **The transaction** (PD-F04-12). See §8.3 | FR-20, Diagram 3, M-7 |
 | FD-04.08 | **Fail-closed answer.**<br>• If the retries run out, or any other error occurs, the Edge Function answers **HTTP 503 `{"error": "gate-open-unconfirmed"}`**. This is not a reason code and is never `GRANTED`.<br>• The page shows the "couldn't confirm" state.<br>• The failure is logged **by the Edge Function**, with no token and no IP. A log row written inside the rolled-back transaction would be lost. | NFR-11, AC-07.8, m-8 |
 | FD-04.09 | **E-08 writes** (PD-F04-9).<br>• **F04's SQL writes every E-08 row** (receipts and summaries) inside the transaction. P-F05 owns only the read side (S-06, `listMine`); the two agree the schema.<br>• A receipt is unique on **(`invitationId`, `requestId`)**, never on `requestId` alone. Request IDs come from an anonymous client.<br>• A receipt is written for every `request_gate_open` that reaches the receipt lookup and is not a replay, a `DUPLICATE_REQUEST` or a `RATE_LIMITED` denial.<br>• An `INVALID_LINK` under the limit, and every status lookup, write **no** event. For `INVALID_LINK` this narrows FR-26 ("records every gate-open request"): **PD-F04-17**, in the same Master edit as PD-F04-1 and PD-F04-4. | FR-26, E-08, M-4 |
@@ -402,7 +402,7 @@ P-F04 adds its own optional interface instead, registered in the composition roo
 
 **Dependencies:**
 
-- **Backend (Q-09):** blocking.
+- **Backend (Supabase Free, D-34 Confirmed):** the shared project setup and GitHub issue #23 are blocking.
 - **P-F02:** stored state, validity, recurrence, the counter, `notifyOnEntry`, and the SQL window and status functions. Blocking.
 - **P-F03:** server-side tokens (≥ 128-bit, stored as a digest) through `create_invitation`, and the link format with `#`. Blocking. Cross-PR note: PR #18 should drop the app-side `findByToken` or mark it as a server-internal step, and should not generate guest-usable tokens in the app.
 - **P-F05:** the read side of E-08, the global push switch and the device tokens. Cross-PR notes for PR #18:
@@ -413,11 +413,11 @@ P-F04 adds its own optional interface instead, registered in the composition roo
 - **P-F01:** gates, membership, the administrator role.
 - **Shared infrastructure (Lior):** deployment, secrets, the router guard, CI.
 
-**Zero cost (D-38).** Quotas are from the Supabase pricing pages as checked in Dec 2026 and are re-checked when Q-09 is decided.
+**Zero cost (D-38).** Quotas are from the Supabase pricing pages as checked in Dec 2026 and are re-checked when the shared Supabase project is set up.
 
 | Service | Free plan | Quota vs expected use | Why charges are impossible | When quota runs out |
 |---|---|---|---|---|
-| Supabase Free (D-34, **Proposed**): Postgres, REST, Edge Functions | Unlimited API requests; 500,000 Edge Function invocations a month; 5 GB egress a month | **Guest visits:** about 2–4 Edge Function calls each, so a few thousand a month at most.<br>**S-10 polling:** goes to the REST RPC, not an Edge Function. One request a second for each open screen is 3,600 an hour, about 2 KB each, so about 7 MB of egress for each hour the screen is open. Polling pauses when hidden. | No billing account; Firebase Blaze is excluded | The project pauses after about a week without activity (R-05): regular use and a day-before check (NFR-13). If egress is near the quota, the polling interval goes up to 2 s (still within AC-11.4 with tolerance). If Supabase is not viable: Cloudflare Workers Free + D1, **only if it can run the transaction of §8.3**. Never a paid plan |
+| Supabase Free (D-34, **Confirmed** 15 Dec 2026): Postgres, REST, Edge Functions | Unlimited API requests; 500,000 Edge Function invocations a month; 5 GB egress a month | **Guest visits:** about 2–4 Edge Function calls each, so a few thousand a month at most.<br>**S-10 polling:** goes to the REST RPC, not an Edge Function. One request a second for each open screen is 3,600 an hour, about 2 KB each, so about 7 MB of egress for each hour the screen is open. Polling pauses when hidden. | No billing account; Firebase Blaze is excluded | The project pauses after about a week without activity (R-05): regular use and a day-before check (NFR-13). If egress is near the quota, the polling interval goes up to 2 s (still within AC-11.4 with tolerance). If Supabase is not viable: Cloudflare Workers Free + D1, **only if it can run the transaction of §8.3**. Never a paid plan |
 | Guest page hosting: Firebase Hosting on Spark (D-35, **Proposed**, Q-15) | Spark, default `<project>.web.app` | A page under 1 MB (NFR-02), a few hundred loads a day. Limits re-checked at Q-15 | No billing account; no custom domain | Hosting stops until the quota resets. Alternatives: Cloudflare Pages, Netlify (free) |
 | FCM, for the push (P-F05) | Free | Demo pushes only | No billing account | The push is skipped; the opening and history are unaffected (AC-07.18) |
 | HMAC key and service role | Edge Function secrets, free | — | — | — |
@@ -457,7 +457,7 @@ P-F04 adds its own optional interface instead, registered in the composition roo
 **Test locations:**
 
 - `test/features/gate_access/` for S-10 and its repository: reuse `fake_clock.dart` and `pump_app.dart`.
-- `backend/tests/` for SQL and concurrency. The path is final once Q-09 is decided.
+- `backend/tests/` for SQL and concurrency. The path is final once the shared Supabase project is set up.
 - `web/guest/tests/` for the page E2E.
 
 ### 13.1 Backend test harness requirements (B-3)
@@ -484,7 +484,7 @@ The harness is built **before** the functions are trusted. Every part runs only 
      - `simOpenUntil` = the greatest t + 5 s of the grants;
      - no client sees a 40P01 or 40001 (the retries absorb them);
      - summary `attemptCount` = the number of `RATE_LIMITED` answers (from S3-04).
-4. **Runner** (depends on Q-09; proposed for Supabase):
+4. **Runner** (Supabase, D-34 Confirmed):
    - the **Supabase CLI local stack** (free, Docker), with **pgTAP** for the SQL scenarios;
    - a small Deno or Dart script for the concurrency harness and the Edge Function tests;
    - P-F02's shared vectors (`test/fixtures/permission_rule_vectors.json`) loaded into both.
@@ -569,7 +569,7 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 | Constraint | D-38 | $0 | §11.4 |
 | Constraint | D-45 | Held | No code before the dependencies and Lior's go-ahead |
 | Constraint | Architecture §7 | Gate opening and tokens never run in the app | No local slice |
-| Dependency | Q-09, P-F02, P-F03, P-F05 | §11.4, with the cross-PR notes for PR #18 | Blocking; tracked in §15 |
+| Dependency | Supabase project (D-34 Confirmed), issue #23, P-F02, P-F03, P-F05 | §11.4, with the cross-PR notes for PR #18 | Blocking; tracked in §15 |
 | Risk | R-02 | A forwarded link is used by someone else | Limits, instant cancel, notifications |
 | Risk | R-03 | Double counting or exceeding the limit | §8.3; AC-07.13, AC-07.14, AC-08.4, AC-08.10 |
 | Risk | R-05 | Backend limits or pausing | Day-before check; polling budget (§11.4) |
@@ -577,7 +577,7 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 | Risk | R-12 | Token guessing or probing | 128-bit tokens, digests, a generic W-02. **Accepted limitation:** the per-IP limit covers invalid links only, so it limits load, not guessing. That is acceptable because guessing a 128-bit token is infeasible (m-6) |
 | Risk | R-15 | Components do not fit | §8.3 and §11; the cross-PR notes |
 | Risk | **R-21** | M2 is at risk while P-F02–P-F05 are on hold | P-F04 is the last in the chain; its suite and harness are specified now, so implementation can start as soon as its dependencies exist |
-| Risk | **R-18 / Q-19** | Three features per student | Proposed Q-18 split; the third feature is for Lior and the team |
+| Risk | **R-18 / Q-19** | Three features per student | D-57 split; the third feature is for Lior and the team |
 | Risk | *new* | The database functions are called directly, bypassing the Edge Function | `EXECUTE` revoked; AC-07.15 |
 | Risk | *new* | A deadlock or lost receipt under concurrency | Global lock order; the unique-violation-as-replay rule; harness invariants |
 | Risk | *new* | Messaging apps drop `#` | AC-07.19 |
@@ -607,7 +607,7 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 | Sprint | Planned deliverable | Status |
 |---|---|---|
 | S2 (13–26 Dec) | This PRD approved; PD-F04-1 and PD-F04-4 decided by Lior; the Master edit raised as its own PR | Waiting for review |
-| S3 (27 Dec–9 Jan), earliest | Harness, functions, Edge Functions, W-01/W-02, S-10, the §13.2 suite. **Only if** Q-09 is decided and P-F02's backend and P-F03's `create_invitation` exist. Summary rows and push with S3-04 and S3-05 | Blocked |
+| S3 (27 Dec–9 Jan), earliest | Harness, functions, Edge Functions, W-01/W-02, S-10, the §13.2 suite. **Only if** the shared Supabase project exists and P-F02's backend and P-F03's `create_invitation` exist. Summary rows and push with S3-04 and S3-05 | Blocked |
 | S4 (10–23 Jan) | Performance (S4-05), security review (G6), usability (G4), W-01 RTL and accessibility (S4-03). Feature freeze 23 Jan | Planned |
 | M2 (30 Jan 2027, proposed) | All P-F04 criteria pass | At risk (R-21) |
 
@@ -615,9 +615,9 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 
 | ID | Question | Owner · needed by |
 |---|---|---|
-| Q-09 | Which free backend (D-34, Proposed) | Team · overdue |
+| Q-09 | ~~Which free backend?~~ **Resolved 15 Dec 2026 by Lior:** Supabase Free, no payment method, no paid fallback (D-34 Confirmed) | Lior · resolved |
 | Q-14, Q-15 | Guest page technology and hosting (D-35, Proposed) | Lior · overdue |
-| Q-18 | Record the split | Daniel and Avishag, recorded by Lior |
+| Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57)** | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-16 | The lecturer confirms the simulated gate | Lior |
 | OQ-F04-1 | Final English and Hebrew wording of the *proposed* texts in §8.2 | Daniel · UX review before W-01 ships |
