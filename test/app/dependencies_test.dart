@@ -26,6 +26,18 @@ Future<AppDependencies> _create(
   clock: FakeClock(),
 );
 
+/// Matches the [UnsupportedError] thrown by the AC-14.17 production guard (the
+/// local backend asked for in a production build), not any other refusal.
+final _acGuard = isA<UnsupportedError>().having(
+  (e) => e.message,
+  'message',
+  contains('AC-14.17'),
+);
+
+/// A config that asks for the local backend, so the guard (not the Supabase
+/// refusal) is what stops a production build.
+const _localConfig = AppConfig(backendKind: BackendKind.local);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Drafts are saved in shared_preferences; use the test double, not a phone.
@@ -34,8 +46,8 @@ void main() {
   group('demo-only guard (AC-14.17)', () {
     test('a production build refuses to start: no local backend', () async {
       await expectLater(
-        _create(BuildFlavor.production),
-        throwsA(isA<UnsupportedError>()),
+        _create(BuildFlavor.production, config: _localConfig),
+        throwsA(_acGuard),
       );
     });
 
@@ -43,8 +55,13 @@ void main() {
       final users = InMemoryStringStorage();
       final session = InMemoryStringStorage();
       await expectLater(
-        _create(BuildFlavor.production, users: users, session: session),
-        throwsA(isA<UnsupportedError>()),
+        _create(
+          BuildFlavor.production,
+          config: _localConfig,
+          users: users,
+          session: session,
+        ),
+        throwsA(_acGuard),
       );
       expect(users.values, isEmpty);
       expect(session.values, isEmpty);
@@ -59,7 +76,7 @@ void main() {
             debugShortcutsEnabled: true,
           ),
         ),
-        throwsA(isA<UnsupportedError>()),
+        throwsA(_acGuard),
       );
     });
 
@@ -102,16 +119,22 @@ void main() {
 
     test('production with the default config (supabase) refuses to start', () {
       // No `config`: create() reads it for the flavor, which is supabase.
-      expect(_create(BuildFlavor.production), throwsA(isA<UnsupportedError>()));
+      expect(
+        _create(BuildFlavor.production),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (e) => e.message,
+            'message',
+            contains('Supabase backend not available in this build yet'),
+          ),
+        ),
+      );
     });
 
     test('production with the local backend is still refused (guard)', () {
       expect(
-        _create(
-          BuildFlavor.production,
-          config: const AppConfig(backendKind: BackendKind.local),
-        ),
-        throwsA(isA<UnsupportedError>()),
+        _create(BuildFlavor.production, config: _localConfig),
+        throwsA(_acGuard),
       );
     });
 
