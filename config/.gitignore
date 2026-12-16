@@ -2,4 +2,11 @@
 # `config/local.json` holds per-developer `--dart-define-from-file` values, such as a
 # Supabase URL and anon key. Never commit it. This file lives in `config/` so it does
 # not overlap with the root `.gitignore` added by the app skeleton (PR #7).
+#
+# Only `local.example.json` (names only, empty values) is committed. Anything else that
+# holds real values stays out of Git.
 local.json
+*.local.json
+.env
+.env.*
+*.env

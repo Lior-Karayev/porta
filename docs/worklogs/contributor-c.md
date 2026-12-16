@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-16 · Repo-side Supabase scaffolding (LIO-107)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 01 (shared infrastructure) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip DevOps Engineer (Claude Code) → implementing · reviewing: CTO, QA Lead |
+| GitHub Issue | none (Paperclip LIO-107) |
+| Work completed | `supabase/` CLI layout (`config.toml`, empty `migrations/`, one pgTAP smoke test, empty `seed.sql`, README), config name lists (`config/local.example.json`, `config/SERVER_SECRETS.md`), `.gitignore` extended. No shared tables, no CI change, no remote change |
+| Decisions | none (D-57 applied; D-42 tier to be confirmed by the CTO) |
+| Problems encountered | Supabase CLI not installed on the build host, so the local stack could not be started |
+| Tests performed | Ignore rules checked with `git check-ignore`; diff scanned for keys, secrets, project refs. `supabase start` and `supabase test db`: not run (see PR) |
+| Commits / PR | See the LIO-107 PR |
+
 ### 2026-12-14 · Sprint 01 QA: final verification on `main`, test report T1, submission package
 
 | Field | Value |
