@@ -2,10 +2,10 @@
 
 **Status:** **Approved by Lior on 26 Nov 2026 as the current development baseline (decision D-30).** The team may adjust sprint content and future dates during development. Every change is documented, explained, reviewed for its effect on the milestones, and recorded in `docs/decisions/DECISION_LOG.md`. Sprints stay 14 days long unless the team explicitly approves a process change, and an unfinished sprint is never silently extended.
 
-**Revisions:** dated revisions are in **§10 Revision log** (Revision 1, 1.1 and 1.2, 14 Dec 2026, D-44–D-50 and D-55); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
+**Revisions:** dated revisions are in **§10 Revision log** (Revision 1, 1.1 and 1.2, 14 Dec 2026, D-44–D-50 and D-55; Revision 1.3, 15 Dec 2026, D-57 and D-34); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).
 
 
-Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Confirmed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A and B together own P-F02–P-F05, and their individual split is still open (Q-18), so those tasks show "A + B". Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
+Contributors (D-24): **A = Daniel Benfusi** · **B = Avishag Yonatan** · **C = Lior Karayev**. **Ownership is by feature from Sprint 2 (D-39, Confirmed; acknowledgement pending from Daniel and Avishag):** C owns shared infrastructure, Home and navigation, P-F01 and P-F06; A owns P-F02 and P-F04 and B owns P-F03 and P-F05 (D-57, 15 Dec 2026; Q-18 resolved), so the original task rows below that show "A + B (split open, Q-18)" are read through Revision 1.3 in §10, which keeps the original text as planned (D-44). Sprint 1 below is kept as it was planned under the earlier layer-based model (A Flutter and UX, B backend and data, C guest experience, integration and QA), now superseded. Hour estimates for Sprint 2 onward are re-done at each sprint planning. Administration stays minimal (D-31): no administrator management screens are planned beyond approving residents (S-08) and the simulator (S-10).
 
 Source of scope: Master PRD v2.2, Section 7 (six feature groups P-F01–P-F06). Rules for unfinished work: `SPRINT_CARRYOVER.md`.
 
@@ -280,7 +280,7 @@ Validation, security and the M1 scenario's six steps are never cut.
 | S3-07 | S-13 Describe in words → draft opens in the regular form S-03 | **S-13 moves into the 15 Dec slice**; the draft opens in F06's own draft editor (S-13b). The S-03 hand-over is deferred to F02 integration | D-47, D-48 |
 | *(new)* | — | **Local draft store, Drafts list (S-13a) and Draft editor (S-13b)** (create / edit / save / list / delete), independent of P-F02 | D-48 |
 | S4-01, S4-02 | AI confirmation, validation, fallback; 20-sentence evaluation | Unchanged in content; the evaluation runs on **both** engines (Gemini and the local engine); a baseline run is proposed by 26 Dec | D-47 |
-| Owner columns, Sprint 2 onward | A, B, C by component (D-24) | **Feature-based** (D-39, merged in PR #3): Lior = shared infrastructure, Home, P-F01, P-F06; Daniel and Avishag together = P-F02–P-F05 | D-39 |
+| Owner columns, Sprint 2 onward | A, B, C by component (D-24) | **Feature-based** (D-39, Confirmed, PR #3): Lior = shared infrastructure, Home, P-F01, P-F06; Daniel and Avishag together = P-F02–P-F05 | D-39 |
 
 **Effect on milestones and capacity.** Capacity assumptions of §2 are **not re-estimated** here. With P-F02–P-F05 on hold, **M2 as defined by D-22 (six feature groups) is at risk**; this is recorded as a risk (R-21) and is to be decided when scope is re-evaluated, not assumed away.
 
@@ -293,9 +293,9 @@ Validation, security and the M1 scenario's six steps are never cut.
 | R-20 | A key compiled into an app binary can be extracted and its quota used up | M / M | **Closed by D-50 (Revision 1.1):** no key in the app; the key will live only on the Firebase-backed server side |
 | R-21 | Short-notice course requirements and a narrowed scope put M2 (six feature groups) at risk | H / M | Intake rule (§11); documented revisions; scope re-evaluation after basic F01 + F06 (D-45) |
 
-**Open questions:** Q-19 (third-feature gap), ~~Q-20 (Gemini key handling, LIO-2)~~ *(superseded by Rev 1.1, D-50: resolved)*, ~~Q-21 (Firebase path)~~ *(resolved by Rev 1.2, D-55)*, Q-09 (backend, overdue), Q-18 (split of P-F02–P-F05 between Daniel and Avishag), Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
+**Open questions:** Q-19 (third-feature gap), ~~Q-20 (Gemini key handling, LIO-2)~~ *(superseded by Rev 1.1, D-50: resolved)*, ~~Q-21 (Firebase path)~~ *(resolved by Rev 1.2, D-55)*, ~~Q-09 (backend, overdue)~~ *(resolved by Rev 1.3, D-34 Confirmed)*, ~~Q-18 (split of P-F02–P-F05 between Daniel and Avishag)~~ *(resolved by Rev 1.3, D-57)*, Q-16 (M2 date). See `docs/decisions/DECISION_LOG.md`.
 
-**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41), PR #4 (D-42, D-43, Q-22; merged 14 Dec 2026 at `ff9e5be`) and PR #5, all merged into `main`, so these IDs are final. PR #8 (also merged) holds D-51..D-54, and D-55 is the newest decision ID on `main`. Open PRs already use further IDs: D-56 is reserved by PR #20 (PR #21 carries the same row), and Q-24..Q-32 by the Feature PRDs of PR #18 and PR #21 (PR #22 uses PRD-local Q-7..Q-9). **Next free after those: D-57; next free question: Q-33.** Re-check with `git fetch`, the grep in `docs/decisions/DECISION_LOG.md` and `gh pr list` before allocating any ID.
+**Numbering.** D-44..D-50, Q-19..Q-21 and R-18..R-21 follow PR #3 (D-39–D-41), PR #4 (D-42, D-43, Q-22; merged 14 Dec 2026 at `ff9e5be`) and PR #5, all merged into `main`, so these IDs are final. PR #8 (also merged) holds D-51..D-54, and D-55 was the newest decision ID of those. Also used on `main` since: D-56 (PR #20), D-57 (PR #24) and D-58 (PR #25); Q-24..Q-32 by the Feature PRDs of PR #18 (PR #22 uses PRD-local Q-7..Q-9). **Next free on `main`: D-59; next free question: Q-33** (see the numbering note in `docs/decisions/DECISION_LOG.md`). Re-check with `git fetch`, the grep in `docs/decisions/DECISION_LOG.md` and `gh pr list` before allocating any ID.
 
 
 ### Revision 1.1 — 14 Dec 2026 (later the same day)
@@ -319,6 +319,32 @@ Lior approved D-44..D-50 as Confirmed and decided the Firebase path (**D-55**, r
 | Rev 1.1: Lior sets up "Firebase for a secure Gemini connection"; Q-21 open (which Firebase services, can they stay at $0) | **Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions.** Independent of the main backend choice (Q-09 / D-34). Setup after Lior has reviewed the demo visually; demo development does not wait for it. **Not claimed verified free:** P-F06 AC-13.31 checks "no billing account" at setup, and the path is not built if it cannot stay at $0 (D-38) | D-55 |
 | S3-06: AI draft **backend proxy** with a kill switch, caps and a schema check on a server (original row and Rev 1) | The server-side parts are met with what Firebase AI Logic offers, since no dedicated Cloud Function is planned. Which of the original S3-06 controls (caps, kill switch, schema check) the path can provide is decided at setup; P-F06 AC-13.25–13.31 stay the acceptance criteria. The sanitiser and local fallback in the app do not depend on it | D-55 |
 | All decisions D-44..D-50 listed as Proposed in the table above | **Confirmed** on Lior's instruction (LIO-22) | D-44..D-50 |
+
+
+### Revision 1.3 — 15 Dec 2026 (feature ownership split and backend provider)
+
+Lior approved two decisions in Paperclip on 15 Dec 2026 (LIO-59; recorded in LIO-92): **D-57** (resolves Q-18) and the confirmation of **D-34** (resolves Q-09). Revisions 1, 1.1 and 1.2 and the original sections 1–9 are kept as written (D-44); the following adds to them. Daniel and Avishag confirmed the split to Lior (LIO-59, 15 Dec 2026); written confirmation link pending (see D-57).
+
+**Owners from Sprint 2.** Where an original row shows "A + B (split open, Q-18)", read:
+
+| Original rows | Feature | Owner now (D-57) |
+|---|---|---|
+| S2-04, S2-05, S2-06, S2-09 (with P-F04) | P-F02 | **A, Daniel Benfusi** |
+| S2-08, S4-05, and P-F04 in S2-09 | P-F04 | **A, Daniel Benfusi** |
+| S2-07, S3-02, S3-03 | P-F03 | **B, Avishag Yonatan** |
+| S3-04, S3-05 | P-F05 | **B, Avishag Yonatan** |
+| S2-01 | PRDs for P-F02–P-F04 | C for P-F01; A for P-F02 and P-F04; B for P-F03 |
+| S3-01 | PRDs for P-F03, P-F05, P-F06 | C for P-F06; B for P-F03 and P-F05 |
+
+Lior keeps P-F01, P-F06 and the shared infrastructure, including the shared schema. Each feature owner implements their own feature, and Lior's agents do not implement P-F02–P-F05 on their behalf. Each feature owner is responsible for their feature's database migrations, coordinated with Lior on shared infrastructure and schema. This sets owners only: it does not lift D-45, change any date or milestone, or change the scope of any task.
+
+**Backend provider.**
+
+| Earlier text | Revision 1.3 | Decision |
+|---|---|---|
+| S1-02: "Decide the backend (Q-09) by Tue 1 Dec", starting from the recommendation in PRD §11.3 | **Decided 15 Dec 2026:** Supabase Free is the primary backend, with **no payment method and no paid fallback** (D-38). Q-09 is resolved. Cloudflare Workers Free with D1 stays only as a free, non-paid scope contingency | D-34 (Confirmed) |
+| Revision 1, S1-07 and S2-03: "until Q-09 is decided" / "held behind … Q-09" | The provider is decided. The `local` backend remains the only one until the shared project setup and the Sprint 2 decisions in GitHub issue #23 are done | D-34, D-46 |
+| — | **Still open, tracked in GitHub issue #23 (Sprint 2), not decided here:** invitation-token storage, database write permissions and the shared interfaces | Issue #23 |
 
 ---
 

@@ -38,10 +38,10 @@ Entries for Sprint 01 (academic submission, 13–15 Dec 2026) follow the templat
 | 2. Work completed | Only what the 14 Dec reduced scope needed: app skeleton, CI, P-F01 local auth, P-F06 local drafts (PRs #6–#13). **No code for permissions, invitations, gate opening, guest page or simulator exists on `main` at `90d42d6`** |
 | 3. Remaining work | All the S1 tasks above, plus a real backend |
 | 4. Why it was not finished | The course submission of 15 Dec set a different scope (D-44, D-45). The original M1 slice was not worked on in this sprint |
-| 5. Blockers and dependencies | Backend choice Q-09; owners A and B for P-F02–P-F05 (Q-18) |
+| 5. Blockers and dependencies | Backend choice Q-09; owners A and B for P-F02–P-F05 (Q-18). **Update 15 Dec 2026:** both are resolved. Q-09: Supabase Free, no payment method, no paid fallback (D-34, Confirmed). Q-18: Daniel owns P-F02 and P-F04, Avishag owns P-F03 and P-F05 (D-57). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
 | 6. Impact on future work | Sprint 2 onward; the M2 date (30 Jan 2027) depends on it |
-| 7. Recommended next step | Decide the backend (Q-09), then plan the permission and gate-open slice |
-| 8. Responsible contributor | A + B for P-F02–P-F05, C for shared infrastructure |
+| 7. Recommended next step | Decide the backend (Q-09), then plan the permission and gate-open slice. **Update 15 Dec 2026:** Q-09 is decided (D-34); plan the slice with the owners of D-57 and settle the items in issue #23 first |
+| 8. Responsible contributor | A + B for P-F02–P-F05, C for shared infrastructure. **Update 15 Dec 2026 (D-57):** A for P-F02 and P-F04, B for P-F03 and P-F05, C for shared infrastructure and the shared schema |
 | 9. Team decision | *Proposed* by the QA Lead agent: carry over to the next sprint. Not decided by a human yet |
 
 ### CO-01-2 · P-F01 on a real backend
@@ -52,7 +52,7 @@ Entries for Sprint 01 (academic submission, 13–15 Dec 2026) follow the templat
 | 2. Work completed | Sign-up, sign-in, sign-out, session restore, route guards, demo-only local backend (PR #9). 21 / 21 acceptance criteria pass in T1 |
 | 3. Remaining work | A real backend implementation of `AuthRepository`, join community and approval (FR-02, FR-05), invitations, password reset, and every behaviour the PRD marks as later |
 | 4. Why it was not finished | The 15 Dec slice is local and demo-only on purpose (D-46, D-49, D-53) |
-| 5. Blockers and dependencies | Q-09 backend decision |
+| 5. Blockers and dependencies | Q-09 backend decision. **Update 15 Dec 2026:** resolved (D-34 Confirmed: Supabase Free, no payment method, no paid fallback). The shared project setup and the issue #23 decisions remain |
 | 6. Impact on future work | P-F02–P-F05 need real users and communities |
 | 7. Recommended next step | Write the backend adapter behind `AuthRepository` (the swap test `adapter_swap_test.dart` already exists) |
 | 8. Responsible contributor | C |

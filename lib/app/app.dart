@@ -10,6 +10,7 @@ import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
 import '../features/ai_draft/presentation/drafts_controller.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/permissions/presentation/permissions_controller.dart';
 import 'dependencies.dart';
 import 'router.dart';
 
@@ -49,6 +50,9 @@ class _PortaAppState extends State<PortaApp> {
   late final GoRouter _router = createRouter(
     session: widget.dependencies.session,
     initialLocation: widget.initialLocation,
+    withPermissions: widget.dependencies.permissionRepository != null,
+    withInvitations: widget.dependencies.invitationRepository != null,
+    withActivity: widget.dependencies.accessEventRepository != null,
   );
 
   @override
@@ -73,6 +77,17 @@ class _PortaAppState extends State<PortaApp> {
             refreshOn: widget.dependencies.session,
           ),
         ),
+        // Shared by Home (S-02), S-03 and S-04 (P-F02). Only registered
+        // when the app is built with P-F02.
+        if (widget.dependencies.permissionRepository case final repository?)
+          ChangeNotifierProvider<PermissionsController>(
+            create: (_) => PermissionsController(
+              repository: repository,
+              community: widget.dependencies.communityContext!,
+              gates: widget.dependencies.gateRepository,
+              refreshOn: widget.dependencies.session,
+            ),
+          ),
       ],
       child: MaterialApp.router(
         onGenerateTitle: (context) => context.l10n.appTitle,

@@ -382,4 +382,401 @@ class AppLocalizationsHe extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'מחוברים בתור $name';
   }
+
+  @override
+  String get permissionsFilterActive => 'פעילות';
+
+  @override
+  String get permissionsFilterSuspended => 'מושהות';
+
+  @override
+  String get permissionsFilterEnded => 'הסתיימו';
+
+  @override
+  String get permissionsEmptyFilter => 'אין הרשאות בסטטוס הזה.';
+
+  @override
+  String get permissionsLoadFailed => 'לא ניתן לטעון את ההרשאות.';
+
+  @override
+  String get retry => 'נסו שוב';
+
+  @override
+  String get permissionStatusActive => 'פעילה';
+
+  @override
+  String get permissionStatusScheduled => 'מתוזמנת';
+
+  @override
+  String get permissionStatusSuspended => 'מושהית';
+
+  @override
+  String get permissionStatusExpired => 'פגה';
+
+  @override
+  String get permissionStatusExhausted => 'נגמרו הפתיחות';
+
+  @override
+  String get permissionStatusCancelled => 'בוטלה';
+
+  @override
+  String permissionOpeningsLeft(int remaining, int total) {
+    return 'נותרו $remaining מתוך $total פתיחות';
+  }
+
+  @override
+  String permissionWindow(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String permissionTimeZoneNote(String zone) {
+    return 'השעות לפי אזור הזמן $zone.';
+  }
+
+  @override
+  String get savePermission => 'שמירה';
+
+  @override
+  String get pickDate => 'תאריך';
+
+  @override
+  String get pickTime => 'שעה';
+
+  @override
+  String get errGateInactive => 'השער הזה אינו זמין. בחרו שער אחר.';
+
+  @override
+  String get errWindowTooLong168 => 'עד 7 ימים (168 שעות) בין ההתחלה לסיום.';
+
+  @override
+  String get errTimeDoesNotExist =>
+      'השעה הזו לא קיימת ביום הזה בגלל מעבר שעון. בחרו שעה אחרת.';
+
+  @override
+  String get errTimeZoneUnavailable =>
+      'אזור הזמן אינו זמין. לא ניתן לשמור את ההרשאה.';
+
+  @override
+  String get permissionSaveOffline => 'אין חיבור. ההרשאה לא נשמרה.';
+
+  @override
+  String get permissionNotAllowed => 'רק דיירים מאושרים יכולים לנהל הרשאות.';
+
+  @override
+  String get permissionRequestReused =>
+      'הבקשה הזו כבר נשלחה עם פרטים אחרים. שמרו שוב.';
+
+  @override
+  String get permissionDetailsTitle => 'הרשאה';
+
+  @override
+  String get permissionNotFound => 'ההרשאה הזו כבר לא קיימת.';
+
+  @override
+  String get permissionFieldStatus => 'סטטוס';
+
+  @override
+  String get permissionFieldValidity => 'תוקף';
+
+  @override
+  String get permissionFieldOpenings => 'פתיחות';
+
+  @override
+  String get permissionFieldNextWindow => 'החלון הבא';
+
+  @override
+  String get permissionSuspend => 'השהיה';
+
+  @override
+  String get permissionResume => 'חידוש';
+
+  @override
+  String get permissionCancel => 'ביטול ההרשאה';
+
+  @override
+  String get permissionCancelTitle => 'לבטל את ההרשאה?';
+
+  @override
+  String get permissionCancelBody =>
+      'הביטול הוא סופי. כדי לשנות פרטים או להחליף קישור ששותף, בטלו וצרו הרשאה חדשה.';
+
+  @override
+  String get permissionKeep => 'השארה';
+
+  @override
+  String get permissionSuspendFailed => 'לא הושהתה: אין חיבור.';
+
+  @override
+  String get permissionResumeFailed => 'לא חודשה: אין חיבור.';
+
+  @override
+  String get permissionCancelFailed => 'לא בוטלה: אין חיבור.';
+
+  @override
+  String get permissionInvalidTransition =>
+      'הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה.';
+
+  @override
+  String get errWindowCrossesMidnight =>
+      'החלון חייב להתחיל ולהסתיים באותו יום. חלון שעובר את חצות עדיין לא נתמך.';
+
+  @override
+  String get errRangeEnded => 'החלון האחרון כבר הסתיים.';
+
+  @override
+  String get errNoWindowInRange =>
+      'אף אחד מהימים שנבחרו לא נופל בין התאריכים האלה.';
+
+  @override
+  String get errDaysRequired => 'יש לבחור לפחות יום אחד.';
+
+  @override
+  String get errStartTimeInvalid => 'יש לבחור שעת התחלה לפני 24:00.';
+
+  @override
+  String get fieldEndOfDay => 'עד סוף היום (24:00)';
+
+  @override
+  String get fieldNotifyOnEntry => 'הודע לי כשהאורח נכנס';
+
+  @override
+  String get permissionNotifyFailed => 'לא שונה: אין חיבור.';
+
+  @override
+  String get permissionFieldSchedule => 'לוח זמנים';
+
+  @override
+  String permissionSchedule(String days, String start, String end) {
+    return '$days · $start–$end';
+  }
+
+  @override
+  String permissionDateRange(String first, String last) {
+    return '$first – $last';
+  }
+
+  @override
+  String get draftCreatePermission => 'צור הרשאה';
+
+  @override
+  String get draftNoLongerExists => 'הטיוטה הזו כבר לא קיימת.';
+
+  @override
+  String get draftAlreadyConverted => 'הטיוטה הזו כבר הפכה להרשאה.';
+
+  @override
+  String get draftNotRemoved =>
+      'ההרשאה נוצרה, אבל לא ניתן היה למחוק את הטיוטה.';
+
+  @override
+  String get shareInvitationTitle => 'שיתוף הזמנה';
+
+  @override
+  String shareInvitationIntro(String guest) {
+    return 'שלחו את ההזמנה אל $guest.';
+  }
+
+  @override
+  String get shareMessagePreviewLabel => 'ההודעה שתישלח';
+
+  @override
+  String shareMessageGreeting(String guest) {
+    return 'שלום $guest, יש לך הזמנה דרך Porta.';
+  }
+
+  @override
+  String shareMessageGate(String gate) {
+    return 'שער: $gate';
+  }
+
+  @override
+  String shareMessageValidity(String validity) {
+    return 'בתוקף: $validity';
+  }
+
+  @override
+  String shareMessageOpenings(int count) {
+    return 'מספר פתיחות: $count';
+  }
+
+  @override
+  String shareMessageLink(String link) {
+    return 'לפתיחת ההזמנה: $link';
+  }
+
+  @override
+  String get shareButton => 'שיתוף';
+
+  @override
+  String get copyLinkButton => 'העתקת קישור';
+
+  @override
+  String get showQrButton => 'הצגת QR';
+
+  @override
+  String get shareDone => 'סיום';
+
+  @override
+  String get shareLinkCopied => 'הקישור הועתק';
+
+  @override
+  String get shareCopyFailed => 'הקישור לא הועתק. נסו שוב.';
+
+  @override
+  String get shareUnavailable =>
+      'השיתוף לא זמין כאן. אפשר להשתמש ב״העתקת קישור״.';
+
+  @override
+  String get shareCheckFailed =>
+      'לא ניתן היה לבדוק את ההרשאה, ולכן שום דבר לא שותף. נסו שוב.';
+
+  @override
+  String get shareLinkPreparing => 'מכינים את הקישור…';
+
+  @override
+  String get shareLinkFailed =>
+      'לא ניתן היה להכין את הקישור. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get shareNotAvailable => 'ההזמנה הזו לא זמינה.';
+
+  @override
+  String get shareCancelled => 'ההרשאה בוטלה, ולכן אי אפשר לשתף את ההזמנה שלה.';
+
+  @override
+  String get shareNotShareable => 'אי אפשר לשתף את ההרשאה במצב הנוכחי שלה.';
+
+  @override
+  String get shareDemoNote =>
+      'מצב הדגמה: דף האורח עדיין לא באוויר, ולכן הקישור לא פותח דף.';
+
+  @override
+  String get qrTitle => 'קוד QR של ההזמנה';
+
+  @override
+  String qrHint(String guest) {
+    return 'סריקת הקוד פותחת את ההזמנה של $guest.';
+  }
+
+  @override
+  String get qrClose => 'סגירה';
+
+  @override
+  String get qrSemanticLabel => 'קוד QR של קישור ההזמנה';
+
+  @override
+  String get activityEmpty =>
+      'עדיין אין כניסות. הפעילות תופיע כאן אחרי שהאורחים ישתמשו בהזמנות שלהם.';
+
+  @override
+  String get activityNoResults => 'אין פעילות שמתאימה לסינון הזה.';
+
+  @override
+  String get activityClearFilters => 'ניקוי הסינון';
+
+  @override
+  String get activityLoadFailed => 'לא ניתן היה לטעון את הפעילות.';
+
+  @override
+  String get activityAllPermissions => 'כל ההרשאות';
+
+  @override
+  String get activityFilterAll => 'הכול';
+
+  @override
+  String get activityFilterGranted => 'אושרו';
+
+  @override
+  String get activityFilterDenied => 'נדחו';
+
+  @override
+  String get activityGranted => 'אושר';
+
+  @override
+  String activityDenied(String reason) {
+    return 'נדחה: $reason';
+  }
+
+  @override
+  String activityAttempts(int count) {
+    return '$count ניסיונות';
+  }
+
+  @override
+  String get activityUnknownGuest => 'אורח לא ידוע';
+
+  @override
+  String get activityReasonNotStarted => 'עוד לא התחילה';
+
+  @override
+  String get activityReasonOutsideHours => 'מחוץ לשעות';
+
+  @override
+  String get activityReasonSuspended => 'ההרשאה מושהית';
+
+  @override
+  String get activityReasonGateInactive => 'השער לא זמין';
+
+  @override
+  String get activityReasonRateLimited => 'יותר מדי ניסיונות';
+
+  @override
+  String get activityReasonCancelled => 'ההרשאה בוטלה';
+
+  @override
+  String get activityReasonExpired => 'תוקף ההרשאה הסתיים';
+
+  @override
+  String get activityReasonExhausted => 'לא נותרו פתיחות';
+
+  @override
+  String get activityReasonInvalidLink => 'קישור לא תקין';
+
+  @override
+  String get activityReasonGateNotAllowed => 'שער לא מתאים';
+
+  @override
+  String get activityReasonDuplicateRequest => 'בקשה כפולה';
+
+  @override
+  String get activityReasonUnknown => 'סיבה לא ידועה';
+
+  @override
+  String get activitySimulate => 'הדמיית כניסה';
+
+  @override
+  String get activitySimulatePickPermission => 'הדגמה: באיזו הרשאה?';
+
+  @override
+  String get activitySimulatePickKind => 'הדגמה: מה קורה?';
+
+  @override
+  String get activitySimulateEntry => 'האורח פותח את השער';
+
+  @override
+  String get activitySimulateBurst => '40 ניסיונות מהירים (הגבלת קצב)';
+
+  @override
+  String get activitySimulateNoPermissions => 'קודם צריך ליצור הרשאה.';
+
+  @override
+  String entryNotification(String guest, String gate) {
+    return '$guest נכנס/ה בשער $gate';
+  }
+
+  @override
+  String activityDemoNotification(String text) {
+    return 'התראת הדגמה: $text';
+  }
+
+  @override
+  String get notificationsAllTitle => 'התראות כניסה';
+
+  @override
+  String get notificationsAllSubtitle =>
+      'כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.';
+
+  @override
+  String get notificationsSaveFailed => 'ההגדרה לא נשמרה. נסו שוב.';
 }

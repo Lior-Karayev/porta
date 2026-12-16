@@ -176,6 +176,39 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The repository throws an `AuthFailure`; the controller catches it into `lastFailure`; the screen shows the localised message and never shows `detail`. |
 | Possible exam question | Why does a sign-in with an unknown email show the same message as a wrong password? |
 
+### Time zones: wall-clock time versus an instant
+
+| Field | Value |
+|---|---|
+| File | `lib/features/permissions/domain/local_time.dart` (line 84) |
+| Class / method | `localToInstant`, `instantToLocal` |
+| Explanation | An instant is one point in time (stored in UTC); a wall-clock time ("16 Dec, 10:00") means a different instant in each time zone, and around a clock change a wall-clock time can be missing or happen twice. |
+| Why it is used here | The resident picks times in the community's zone (`Asia/Jerusalem`), not the phone's. The permission must store exact instants so that the gate check is the same everywhere (FD-02.06). |
+| How it works in Porta | `localToInstant` tries the zone's offsets around that date and keeps those that give back the same wall-clock time: none means the time does not exist (error), two means a repeated hour (the first is used). The screens convert back with `instantToLocal`. |
+| Possible exam question | What does Porta do when a resident picks 02:30 on the night the clocks move forward, and why? |
+
+### Idempotent create and serialised writes
+
+| Field | Value |
+|---|---|
+| File | `lib/features/permissions/data/local/local_permission_repository.dart` (lines 78 and 206) |
+| Class / method | `LocalPermissionRepository.createOneTimePermission`, `_serialized` |
+| Explanation | An operation is idempotent when repeating it has the same effect as doing it once. Serialising means running calls one after another, never at the same time. |
+| Why it is used here | A retry after a lost answer, or a double tap, must not create two permissions (FD-02.16, AC-01.5, AC-01.25). |
+| How it works in Porta | The form sends one request ID per request. The repository first looks for a permission with that ID and the same input and returns it; with different input it refuses (`permission-request-reused`). `_serialized` chains every call onto the previous one, so two calls cannot both see "not saved yet". |
+| Possible exam question | Why does the form keep the same request ID on Retry, but take a new one after the resident edits a field? |
+
+### Callback hook between features (dependency inversion)
+
+| Field | Value |
+|---|---|
+| File | `lib/app/draft_conversion.dart`; `lib/features/ai_draft/presentation/draft_editor_screen.dart` (`_convert`) |
+| Class / method | `DraftConversionLauncher`, `openDraftConversion`, `AppDependencies.draftConversionLauncher` |
+| Explanation | Instead of one feature calling another directly, it receives a function (a callback) from the composition root. The feature depends only on the function's type, not on the code behind it. |
+| Why it is used here | P-F06 must never import P-F02 (AC-13.23), yet its draft editor needs a "Create permission" button that opens P-F02's form. |
+| How it works in Porta | The composition root sets the callback only when P-F02 is wired. The editor shows the button only when the callback exists and the draft is complete; tapping it saves the draft if needed and calls the callback with the draft ID, which opens `/permissions/new?draftId=…`. |
+| Possible exam question | Why is the button missing in a build without P-F02, and what would break if the editor imported the permissions screens directly? |
+
 ### Testing with fakes and the adapter-swap test
 
 | Field | Value |
@@ -186,3 +219,59 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | The same screen tests run against `LocalAuthRepository` and against a fake backend, proving that swapping the repository needs no screen change (AC-14.20). The spy proves that empty fields make no request. |
 | How it works in Porta | `adapter_swap_test.dart` loops over two compositions and runs the same sign-in, sign-up, sign-out and route-guard tests on each. |
 | Possible exam question | What does it prove that the same tests pass with two different repositories? |
+
+### Secure random tokens and hashing (P-F03)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/domain/invitation_token.dart` |
+| Class / method | `generateInvitationToken`, `invitationTokenDigest`, `invitationLink` |
+| Explanation | A token is a secret made of random bytes; `Random.secure()` takes them from the operating system's cryptographically secure generator. A hash (SHA-256) turns the token into a fixed-length "fingerprint" that cannot be turned back into the token. |
+| Why it is used here | An invitation link must be impossible to guess (NFR-05: at least 128 bits; we use 256). Storing only the digest means that whoever reads the stored data still cannot build a working link. |
+| How it works in Porta | `LocalInvitationRepository` (demo only) makes 32 random bytes, writes them as base64url (43 characters), stores `sha256(token)` and gives the owner the link `<base>#<token>`. The token is in the `#` fragment, which browsers never send to a server. On the server, `create_invitation` will do the same. |
+| Possible exam question | Why is the token stored as a SHA-256 digest and not as plain text, and why is `Random()` not good enough here? |
+
+### Platform features behind an interface (share sheet and clipboard)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/domain/share_service.dart`, `lib/features/invitations/data/platform_share_service.dart`, `test/helpers/fake_share_service.dart` |
+| Class / method | `ShareService`, `PlatformShareService.share`, `FakeShareService` |
+| Explanation | Code that talks to the phone (the native share sheet, the clipboard) is hidden behind a small interface. The screen only knows the interface, so a fake can replace the real phone in tests. |
+| Why it is used here | Widget tests cannot open a real share sheet. With `FakeShareService` they check exactly what would be sent, and they can simulate "dismissed", "unavailable" and a failed copy (AC-05.10–AC-05.12). |
+| How it works in Porta | The composition root registers `PlatformShareService` (`share_plus` and `Clipboard`); tests pass `FakeShareService` through `buildDependencies`. Errors become a `ShareOutcome` value, so the screen never sees a platform exception. |
+| Possible exam question | What would be harder to test if `ShareInvitationScreen` called `SharePlus.instance` directly? |
+
+### CustomPainter (drawing the QR code)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/presentation/invitation_qr_code.dart` |
+| Class / method | `InvitationQrCode`, `_QrPainter.paint` |
+| Explanation | A `CustomPainter` draws directly on a `Canvas`. `paint` is called with the available size and draws shapes; `shouldRepaint` tells Flutter when to draw again. |
+| Why it is used here | The `qr` package computes which squares ("modules") of the code are dark; drawing them ourselves needs no extra widget package (PD-F03-3). |
+| How it works in Porta | `QrCode.fromData` encodes the link, `QrImage` gives `isDark(row, column)`, and the painter draws one black square per dark module, always black on white with a quiet zone, also in dark mode. |
+| Possible exam question | Why is the QR code drawn black on white even when the app is in dark mode? |
+
+### Read-only contract and pure rule functions (P-F05)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/activity/domain/access_event_repository.dart`, `lib/features/activity/domain/activity_rules.dart` |
+| Class / method | `AccessEventRepository.listMine`, `filterAccessEvents`, `shouldNotifyEntry` |
+| Explanation | An interface can make a rule impossible to break: the app's history contract has only a read method, so no screen can write an event. Pure functions (same input, same output, no side effects) hold the rules. |
+| Why it is used here | Events are written only by the server (AC-06.9, PD-F05-1). The filter order and the notification rule (AC-06.4, AC-06.11) can be tested directly, without widgets or storage. |
+| How it works in Porta | `LocalAccessEventStore` implements `listMine` with `filterAccessEvents`. The demo-only writes live in a separate `DemoAccessEventRecorder` interface. `ActivityController.simulateEntry` uses `shouldNotifyEntry` to decide whether to show the demo notification. |
+| Possible exam question | How does splitting the read contract from the demo recorder enforce "no app operation writes events"? |
+
+### Enhanced enums with values (reason codes)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/activity/domain/access_event.dart` |
+| Class / method | `AccessReason`, `AccessReason.fromCode` |
+| Explanation | A Dart enum can carry fields and a constructor. Each value keeps its stored code, for example `AccessReason.cancelled` has `code == 'CANCELLED'`. |
+| Why it is used here | The server stores codes as text (P-F04 §8.2); the app works with typed values, and `switch` over the enum makes the compiler check that every reason has a translated label. |
+| How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
+| Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
+
