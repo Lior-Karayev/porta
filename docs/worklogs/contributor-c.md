@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-16 · Supabase setup: technical decision brief (LIO-85, LIO-78 follow-ups)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `docs/architecture/SUPABASE_SETUP_DECISIONS.md`: SB-01…SB-15 with options and a recommendation each; free-plan figures re-checked on Supabase's pages with URLs (C1); open setup checks O-1…O-8 (C2); app-side swap (C3); privilege model with pgTAP assertions (C4); invitation link at rest (B2/C5); request keys and replay (A4/A5/C7); token helper with the Q-25 vector (B5); local-only boundary test spec (B3); first backend PR and secrets list. `BACKEND_OPTIONS_Q09.md` points to it |
+| Decisions | None. Everything is `Proposed` for Lior |
+| Problems encountered | Supabase documents no trusted client-IP header for Edge Functions, and the built-in Auth mailer sends only to organisation members: both are setup checks (O-1, O-5). Legacy `anon`/`service_role` keys are deprecated in early 2027 (SB-05) |
+| Tests performed | Docs only: `git diff --check`; Q-25 vector recomputed with Python; consistency greps (in the PR) |
+| Commits / PR | see the LIO-85 PR |
+
 ### 2026-12-14 · Sprint 01 QA: final verification on `main`, test report T1, submission package
 
 | Field | Value |
