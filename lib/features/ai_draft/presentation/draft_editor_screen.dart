@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/dependencies.dart';
+import '../../../app/draft_conversion.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../domain/draft.dart';
@@ -132,6 +133,31 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
     router.goNamed(AppRoutes.drafts);
   }
 
+  /// The P-F02 hook, or null when P-F02 is not wired.
+  DraftConversionLauncher? get _launcher =>
+      context.read<AppDependencies>().draftConversionLauncher;
+
+  /// A draft can be converted when it is stored and unchanged, or when it
+  /// can be saved first.
+  bool _canConvert(DraftEditorController controller) =>
+      !controller.isSaving &&
+      (controller.canSave || (controller.isSaved && !controller.isDirty));
+
+  /// Saves the draft if needed, then hands its ID to P-F02 (§8.3). The
+  /// draft becomes a permission only on S-03, after the resident saves.
+  Future<void> _convert(DraftEditorController controller) async {
+    final launcher = _launcher;
+    final drafts = context.read<DraftsController>();
+    if (launcher == null) return;
+    if (controller.isDirty || !controller.isSaved) {
+      if (!await controller.save() || !mounted) return;
+      await drafts.load();
+      if (!mounted) return;
+    }
+    final id = controller.savedId;
+    if (id != null) launcher(context, id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -232,6 +258,19 @@ class _DraftEditorScreenState extends State<DraftEditorScreen> {
                       ? () => _save(controller)
                       : null,
                 ),
+                // Only with P-F02 wired and a complete draft (AC-13.4,
+                // AC-01.18).
+                if (_launcher != null && controller.incompleteCount == 0) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('convertDraft'),
+                    icon: const Icon(Icons.how_to_reg_outlined),
+                    label: Text(l10n.draftCreatePermission),
+                    onPressed: _canConvert(controller)
+                        ? () => _convert(controller)
+                        : null,
+                  ),
+                ],
               ],
             ),
           ),

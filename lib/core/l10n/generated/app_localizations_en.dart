@@ -387,4 +387,408 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'Signed in as $name';
   }
+
+  @override
+  String get permissionsFilterActive => 'Active';
+
+  @override
+  String get permissionsFilterSuspended => 'Suspended';
+
+  @override
+  String get permissionsFilterEnded => 'Ended';
+
+  @override
+  String get permissionsEmptyFilter => 'No permission has this status.';
+
+  @override
+  String get permissionsLoadFailed => 'Your permissions could not be loaded.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get permissionStatusActive => 'Active';
+
+  @override
+  String get permissionStatusScheduled => 'Scheduled';
+
+  @override
+  String get permissionStatusSuspended => 'Suspended';
+
+  @override
+  String get permissionStatusExpired => 'Expired';
+
+  @override
+  String get permissionStatusExhausted => 'No openings left';
+
+  @override
+  String get permissionStatusCancelled => 'Cancelled';
+
+  @override
+  String permissionOpeningsLeft(int remaining, int total) {
+    return '$remaining of $total openings left';
+  }
+
+  @override
+  String permissionWindow(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String permissionTimeZoneNote(String zone) {
+    return 'Times are in the $zone time zone.';
+  }
+
+  @override
+  String get savePermission => 'Save';
+
+  @override
+  String get pickDate => 'Date';
+
+  @override
+  String get pickTime => 'Time';
+
+  @override
+  String get errGateInactive =>
+      'This gate is not available. Choose another one.';
+
+  @override
+  String get errWindowTooLong168 =>
+      'At most 7 days (168 hours) between start and end.';
+
+  @override
+  String get errTimeDoesNotExist =>
+      'This time does not exist on that day because the clocks change. Choose another time.';
+
+  @override
+  String get errTimeZoneUnavailable =>
+      'Time zone not available. The permission cannot be saved.';
+
+  @override
+  String get permissionSaveOffline =>
+      'No connection. Your permission was not saved.';
+
+  @override
+  String get permissionNotAllowed =>
+      'Only approved residents can manage permissions.';
+
+  @override
+  String get permissionRequestReused =>
+      'This request was already used with other details. Please save again.';
+
+  @override
+  String get permissionDetailsTitle => 'Permission';
+
+  @override
+  String get permissionNotFound => 'This permission no longer exists.';
+
+  @override
+  String get permissionFieldStatus => 'Status';
+
+  @override
+  String get permissionFieldValidity => 'Valid';
+
+  @override
+  String get permissionFieldOpenings => 'Openings';
+
+  @override
+  String get permissionFieldNextWindow => 'Next window';
+
+  @override
+  String get permissionSuspend => 'Suspend';
+
+  @override
+  String get permissionResume => 'Resume';
+
+  @override
+  String get permissionCancel => 'Cancel permission';
+
+  @override
+  String get permissionCancelTitle => 'Cancel this permission?';
+
+  @override
+  String get permissionCancelBody =>
+      'Cancelling is permanent. To change details or replace a shared link, cancel and create a new permission.';
+
+  @override
+  String get permissionKeep => 'Keep';
+
+  @override
+  String get permissionSuspendFailed => 'Not suspended: no connection.';
+
+  @override
+  String get permissionResumeFailed => 'Not resumed: no connection.';
+
+  @override
+  String get permissionCancelFailed => 'Not cancelled: no connection.';
+
+  @override
+  String get permissionInvalidTransition =>
+      'This action is no longer possible. The permission was refreshed.';
+
+  @override
+  String get errWindowCrossesMidnight =>
+      'The window must start and end on the same day. Overnight windows are not supported yet.';
+
+  @override
+  String get errRangeEnded => 'The last window has already ended.';
+
+  @override
+  String get errNoWindowInRange =>
+      'None of the chosen days falls between these dates.';
+
+  @override
+  String get errDaysRequired => 'Choose at least one day.';
+
+  @override
+  String get errStartTimeInvalid => 'Choose a start time before 24:00.';
+
+  @override
+  String get fieldEndOfDay => 'Until the end of the day (24:00)';
+
+  @override
+  String get fieldNotifyOnEntry => 'Notify me when the guest enters';
+
+  @override
+  String get permissionNotifyFailed => 'Not changed: no connection.';
+
+  @override
+  String get permissionFieldSchedule => 'Schedule';
+
+  @override
+  String permissionSchedule(String days, String start, String end) {
+    return '$days · $start–$end';
+  }
+
+  @override
+  String permissionDateRange(String first, String last) {
+    return '$first – $last';
+  }
+
+  @override
+  String get draftCreatePermission => 'Create permission';
+
+  @override
+  String get draftNoLongerExists => 'This draft no longer exists.';
+
+  @override
+  String get draftAlreadyConverted =>
+      'This draft was already turned into a permission.';
+
+  @override
+  String get draftNotRemoved =>
+      'Permission created; the draft could not be removed.';
+
+  @override
+  String get shareInvitationTitle => 'Share invitation';
+
+  @override
+  String shareInvitationIntro(String guest) {
+    return 'Send the invitation to $guest.';
+  }
+
+  @override
+  String get shareMessagePreviewLabel => 'Message to send';
+
+  @override
+  String shareMessageGreeting(String guest) {
+    return 'Hi $guest, you have a Porta invitation.';
+  }
+
+  @override
+  String shareMessageGate(String gate) {
+    return 'Gate: $gate';
+  }
+
+  @override
+  String shareMessageValidity(String validity) {
+    return 'Valid: $validity';
+  }
+
+  @override
+  String shareMessageOpenings(int count) {
+    return 'Openings: $count';
+  }
+
+  @override
+  String shareMessageLink(String link) {
+    return 'Open your invitation: $link';
+  }
+
+  @override
+  String get shareButton => 'Share';
+
+  @override
+  String get copyLinkButton => 'Copy link';
+
+  @override
+  String get showQrButton => 'Show QR';
+
+  @override
+  String get shareDone => 'Done';
+
+  @override
+  String get shareLinkCopied => 'Link copied';
+
+  @override
+  String get shareCopyFailed => 'The link was not copied. Try again.';
+
+  @override
+  String get shareUnavailable =>
+      'Sharing isn\'t available here. Use Copy link instead.';
+
+  @override
+  String get shareCheckFailed =>
+      'The permission could not be checked, so nothing was shared. Try again.';
+
+  @override
+  String get shareLinkPreparing => 'Preparing the link…';
+
+  @override
+  String get shareLinkFailed =>
+      'The link could not be prepared. Check your connection and try again.';
+
+  @override
+  String get shareNotAvailable => 'This invitation isn\'t available.';
+
+  @override
+  String get shareCancelled =>
+      'This permission was cancelled, so its invitation can\'t be shared.';
+
+  @override
+  String get shareNotShareable =>
+      'This permission can\'t be shared in its current status.';
+
+  @override
+  String get shareDemoNote =>
+      'Demo Mode: the guest page is not online yet, so this link doesn\'t open a page.';
+
+  @override
+  String get qrTitle => 'Invitation QR code';
+
+  @override
+  String qrHint(String guest) {
+    return 'Scanning this code opens the invitation of $guest.';
+  }
+
+  @override
+  String get qrClose => 'Close';
+
+  @override
+  String get qrSemanticLabel => 'QR code of the invitation link';
+
+  @override
+  String get activityEmpty =>
+      'No entries yet. Activity appears here after your guests use their invitations.';
+
+  @override
+  String get activityNoResults => 'No activity matches these filters.';
+
+  @override
+  String get activityClearFilters => 'Clear filters';
+
+  @override
+  String get activityLoadFailed => 'Activity could not be loaded.';
+
+  @override
+  String get activityAllPermissions => 'All permissions';
+
+  @override
+  String get activityFilterAll => 'All';
+
+  @override
+  String get activityFilterGranted => 'Granted';
+
+  @override
+  String get activityFilterDenied => 'Denied';
+
+  @override
+  String get activityGranted => 'Granted';
+
+  @override
+  String activityDenied(String reason) {
+    return 'Denied: $reason';
+  }
+
+  @override
+  String activityAttempts(int count) {
+    return '$count attempts';
+  }
+
+  @override
+  String get activityUnknownGuest => 'Unknown guest';
+
+  @override
+  String get activityReasonNotStarted => 'not started yet';
+
+  @override
+  String get activityReasonOutsideHours => 'outside its hours';
+
+  @override
+  String get activityReasonSuspended => 'permission suspended';
+
+  @override
+  String get activityReasonGateInactive => 'gate unavailable';
+
+  @override
+  String get activityReasonRateLimited => 'too many attempts';
+
+  @override
+  String get activityReasonCancelled => 'permission cancelled';
+
+  @override
+  String get activityReasonExpired => 'permission ended';
+
+  @override
+  String get activityReasonExhausted => 'no openings left';
+
+  @override
+  String get activityReasonInvalidLink => 'invalid link';
+
+  @override
+  String get activityReasonGateNotAllowed => 'wrong gate';
+
+  @override
+  String get activityReasonDuplicateRequest => 'repeated request';
+
+  @override
+  String get activityReasonUnknown => 'unknown reason';
+
+  @override
+  String get activitySimulate => 'Simulate entry';
+
+  @override
+  String get activitySimulatePickPermission => 'Demo: which permission?';
+
+  @override
+  String get activitySimulatePickKind => 'Demo: what happens?';
+
+  @override
+  String get activitySimulateEntry => 'The guest opens the gate';
+
+  @override
+  String get activitySimulateBurst => '40 quick attempts (rate limit)';
+
+  @override
+  String get activitySimulateNoPermissions => 'Create a permission first.';
+
+  @override
+  String entryNotification(String guest, String gate) {
+    return '$guest entered via $gate';
+  }
+
+  @override
+  String activityDemoNotification(String text) {
+    return 'Demo notification: $text';
+  }
+
+  @override
+  String get notificationsAllTitle => 'Entry notifications';
+
+  @override
+  String get notificationsAllSubtitle =>
+      'When off, no entry notification is sent for any permission. Activity still records every entry.';
+
+  @override
+  String get notificationsSaveFailed => 'The setting was not saved. Try again.';
 }

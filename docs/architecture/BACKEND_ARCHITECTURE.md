@@ -9,8 +9,9 @@
 | Related | Master PRD §11 (E-01…E-13), `docs/features/P-F01-authentication.md` §11.2 and `docs/features/P-F06-ai-permission-creation.md` §11.2 (on `main`, PR #5), `AGENTS.md` §4, §6–§7, PR #7 (app skeleton), tasks LIO-8, LIO-9, LIO-19 |
 
 **Why this exists.** Sprint 01 must run with **no network backend and no cost** (D-38): the
-backend (Supabase Free, D-34) is still **Proposed** under Q-09. The app therefore talks to
-**interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, each feature's
+backend is **Supabase Free (D-34, Confirmed by Lior on 15 Dec 2026, Q-09 resolved; no payment
+method and no paid fallback)**, but no Supabase project, key or package exists yet. The app
+therefore talks to **interfaces**. Sprint 01 provides in-memory (`local`) implementations. Later, each feature's
 owner (D-39) adds `data/supabase/` implementations of the same interfaces, and the only
 file that changes is the composition root, `lib/app/dependencies.dart`. No screen changes.
 
@@ -41,7 +42,7 @@ Every feature folder (`lib/features/<feature>/`) has three layers:
 |---|---|---|---|
 | `domain/` | Entities, enums, value rules (pure functions), **abstract** repository and service interfaces, typed failures, pure composites such as `FallbackDraftService` | `dart:core`, `dart:async`, `dart:math`, `lib/core/errors/`, `lib/core/rules/`, `lib/core/ids/`, other features' `domain/` (but `ai_draft` never imports `permissions`) | `package:flutter`, any backend SDK (`supabase_flutter`, `firebase_*`, `http`…), `data/`, `presentation/` |
 | `data/local/` | Sprint 01 in-memory implementations (`Local…`) | `domain/`, `lib/core/` (including the demo seed in `lib/core/local_seed/`), `dart:*`, small free packages (`shared_preferences`, `flutter_secure_storage`, `crypto`; §6) | `presentation/`, backend SDKs |
-| `data/supabase/` | **Later, written by the feature's owner** (D-39: Lior for P-F01/P-F06; Daniel/Avishag for P-F02–P-F05, split per Q-18). Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
+| `data/supabase/` | **Later, written by the feature's owner** (D-39, D-57: Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05). Supabase implementations (`Supabase…`) | `domain/`, `lib/core/`, `supabase_flutter` | `presentation/` |
 | `presentation/` | Screens, widgets, `ChangeNotifier` controllers | `domain/`, `lib/core/`, `lib/shared/`, Flutter, `provider`, `go_router` | `data/` (any implementation) |
 
 Rules, in one sentence each:
@@ -126,7 +127,7 @@ lib/
       domain/draft.dart … draft_repository.dart (copied verbatim by whichever of LIO-9/LIO-19 lands first)
       data/local/local_rule_based_draft_service.dart · local_draft_repository.dart            (LIO-9)
       presentation/                           # S-13 describe, S-13a drafts list, S-13b draft editor (LIO-9)
-    permissions/                              # P-F02 — Daniel/Avishag (contracts in §3.5 are a proposal)
+    permissions/                              # P-F02 — Daniel (contracts in §3.5; local backend in PR #20)
   shared/widgets/
 test/                                         # mirrors lib/ (test/features/auth/domain/…, etc.)
 ```
@@ -168,12 +169,12 @@ authentication and privacy boundaries are High.
 | Contract | Sprint 01 implementation | Later | Task · tier |
 |---|---|---|---|
 | `BuildFlavor`, `Clock` | as written below | — | LIO-8 · High |
-| `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Q-09) | LIO-8 · High |
+| `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Supabase, D-34) | LIO-8 · High |
 | `GateRepository` | `LocalGateRepository` (reads the demo seed) | backend adapter | LIO-8 · High (part of the auth/seed PR) |
 | `AiDraftService` | `FallbackDraftService` (screens depend on it; LIO-19) over `LocalRuleBasedDraftService` (LIO-9) | + a `RemoteDraftEngine` | LIO-19 (composite, sanitiser) · LIO-9 (local engine) · High |
 | `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Firebase-backed Gemini path set up by Lior (D-50, Q-21) | LIO-19 (port, request builder, redaction) · High |
 | `DraftRepository` | `LocalDraftRepository` (app-private storage, versioned) | stays local | LIO-9 · High |
-| `PermissionRepository` | — (P-F02, Daniel/Avishag; proposal only) | backend adapter | P-F02 owners |
+| `PermissionRepository` | — (P-F02, Daniel, D-57; local backend in §3.5) | backend adapter | P-F02 owner |
 
 ### 3.1 Shared core
 
@@ -1270,338 +1271,190 @@ sanitiser and `FallbackDraftService`, and their tests with a fake engine: the 42
 (AC-13.25, AC-13.26). No Gemini package, endpoint, key or AI `dart-define` exists in `lib/` or
 `pubspec.yaml` (AC-13.15). Lior sets up the real Firebase-backed implementation later (D-50, Q-21).
 
-### 3.5 Permissions (P-F02: proposal for the P-F02 owners)
+### 3.5 Permissions (P-F02, Daniel)
 
-P-F02 belongs to Daniel and Avishag (D-39; their split is open, Q-18). **Nothing in P-F06 or
-P-F01 depends on these contracts.** They are a proposal for how P-F02 can consume
-`PermissionDraft` (integration guide §4.2), and the P-F02 owners may change them.
+**Status.** Implemented for the local backend in PR #20 (branch `feat/p-f02-local-slice`), under
+Lior's implementation approval on PR #17 (15 Dec 2026). The P-F02 decisions it relies on are
+still `Proposed` (D-56; PD-F02-n in `docs/features/P-F02-permission-management.md`). This section
+replaces the earlier proposal: every change is **additive** for other features (P-F06 and P-F01
+never used the old proposal), but the P-F02 return types were widened from `Permission` to
+`PermissionView` (P-F02 §11.2, PD-F02-10, PD-F02-19).
+
+**Files.** The code below is copied from the files named above each block; the entities
+(`Permission`, `NewOneTimePermission`, `NewRecurringPermission`, `RecurringSchedule`) and the
+validation enums are in `lib/features/permissions/domain/` and are not repeated here. Pure rule
+functions: `derivePermissionStatus`, `nextWindow` (`permission_status.dart`),
+`validateNewOneTimePermission`, `validateNewRecurringPermission` (`permission_validation.dart`),
+`localToInstant`, `wallClockAt`, `displayInstantFor` (`local_time.dart`).
+
+**Rules a backend adapter must keep** (P-F02 §8.1):
+
+- The owner and community come from the session, never from the input (FD-02.01).
+- One-time times arrive as instants; recurring dates and times stay local to the community time
+  zone and are evaluated on its wall clock (FD-02.06, FD-02.07).
+- Idempotent create on (resident, `clientRequestId`): same input → the first result; different
+  input → `permission-request-reused` (FD-02.16). A draft's ID is used as the key when a draft is
+  converted (§8.3).
+- `usedOpenings` and `storedStatus` are written only by trusted server code (FD-02.11).
+- Every read and write returns a `PermissionView` computed with the **server's** clock
+  (FD-02.17); in the local backend the injected `Clock` stands in for it.
 
 ```dart
-// lib/features/permissions/domain/permission.dart
+// lib/features/permissions/domain/permission_repository.dart
 
-/// One-time or recurring (E-04 `type`).
-enum PermissionType {
-  /// Valid between two instants (FR-06).
-  oneTime,
+import 'permission.dart';
+import 'permission_view.dart';
 
-  /// Valid on chosen weekdays and hours in a date range (FR-07).
-  recurring,
-}
-
-/// The stored state of a permission (E-04 `storedStatus`). Only the backend
-/// changes it.
-enum PermissionStoredStatus {
-  /// Not suspended or cancelled.
-  active,
-
-  /// Temporarily blocked by the resident (FR-10).
-  suspended,
-
-  /// Permanently cancelled by the resident (FR-11).
-  cancelled,
-}
-
-/// How the permission was created (E-04 `createdVia`).
-enum PermissionCreatedVia {
-  /// Filled in by hand.
-  form,
-
-  /// Started from a P-F06 draft and confirmed by the resident.
-  aiDraft,
-}
-
-/// What a resident submits to create a one-time permission (FR-06).
+/// Creates, reads and changes the signed-in resident's permissions (P-F02,
+/// architecture §3.5 extended additively, PD-F02-10).
 ///
-/// Built by P-F02's form, which may be pre-filled from a P-F06
-/// `PermissionDraft`. Owner, community, counters and timestamps are set by
-/// the backend.
-class NewOneTimePermission {
-  /// Creates the input. [maxOpenings] defaults to 2 (entry and exit).
-  const NewOneTimePermission({
-    required this.guestName,
-    required this.gateId,
-    required this.validFrom,
-    required this.validUntil,
-    this.maxOpenings = 2,
-    this.notifyOnEntry = false,
-    this.createdVia = PermissionCreatedVia.form,
+/// Callers never pass a resident or community ID: the implementation takes
+/// them from the session (FD-02.01). Every method throws a
+/// `PermissionFailure` subtype when it fails:
+///
+/// - `PermissionNotAllowedFailure`: the caller is not a signed-in approved
+///   resident (every method);
+/// - `PermissionNotFoundFailure`: the ID is unknown or belongs to someone
+///   else;
+/// - `PermissionUnavailableFailure`: storage or network failed; nothing
+///   changed.
+abstract interface class PermissionRepository {
+  /// Creates a one-time permission from [input] (FR-06).
+  ///
+  /// [clientRequestId] makes the call idempotent (FD-02.16): the same ID
+  /// with the same input returns the first result and creates nothing new.
+  /// The same ID with different input throws
+  /// `PermissionRequestReusedFailure`. Invalid input throws
+  /// `PermissionValidationFailure`.
+  Future<PermissionView> createOneTimePermission({
+    required NewOneTimePermission input,
+    required String clientRequestId,
   });
 
-  /// The guest's name, 1–60 characters after trimming.
-  final String guestName;
-
-  /// The one gate (D-29). Must be active.
-  final String gateId;
-
-  /// Start instant.
-  final DateTime validFrom;
-
-  /// End instant: after [validFrom], at most 7 days later, in the future.
-  final DateTime validUntil;
-
-  /// Total openings allowed, 1–20.
-  final int maxOpenings;
-
-  /// Whether the resident wants an entry notification (FR-29, Should).
-  final bool notifyOnEntry;
-
-  /// Form or AI draft.
-  final PermissionCreatedVia createdVia;
-}
-
-/// A guest permission as stored by the backend (E-04).
-///
-/// The app never changes these fields directly (NFR-04).
-class Permission {
-  /// Creates a permission. Used by repository implementations and tests.
-  const Permission({
-    required this.id,
-    required this.residentId,
-    required this.communityId,
-    required this.gateId,
-    required this.guestName,
-    required this.type,
-    required this.validFrom,
-    required this.validUntil,
-    required this.maxOpenings,
-    required this.usedOpenings,
-    required this.storedStatus,
-    required this.notifyOnEntry,
-    required this.createdVia,
-    required this.createRequestId,
-    required this.createdAt,
-    required this.updatedAt,
+  /// Creates a recurring permission from [input] (FR-07). The dates and
+  /// times stay local to the community time zone (FD-02.07). Idempotency
+  /// and failures are the same as for [createOneTimePermission].
+  Future<PermissionView> createRecurringPermission({
+    required NewRecurringPermission input,
+    required String clientRequestId,
   });
 
-  /// Stable permission ID issued by the backend.
-  final String id;
+  /// The caller's own permissions, newest first (FD-02.12).
+  Future<List<PermissionView>> listMyPermissions();
 
-  /// The resident who created it.
-  final String residentId;
+  /// One of the caller's permissions.
+  Future<PermissionView> getPermission(String permissionId);
 
-  /// The resident's community.
-  final String communityId;
+  /// Suspends an active or scheduled permission (FR-10). Suspending a
+  /// suspended permission succeeds and changes nothing. Any other status
+  /// throws `PermissionInvalidTransitionFailure`.
+  Future<PermissionView> suspendPermission(String permissionId);
 
-  /// The one gate it is valid at.
-  final String gateId;
+  /// Resumes a suspended permission (FR-10); the status is derived again and
+  /// the window and counter are unchanged. Resuming a permission whose
+  /// stored status is already active succeeds and changes nothing. A
+  /// cancelled permission throws `PermissionInvalidTransitionFailure`.
+  Future<PermissionView> resumePermission(String permissionId);
 
-  /// The guest's name.
-  final String guestName;
+  /// Cancels a permission for good, from any status (FR-11). Cancelling a
+  /// cancelled permission succeeds and changes nothing.
+  Future<PermissionView> cancelPermission(String permissionId);
 
-  /// One-time or recurring.
-  final PermissionType type;
-
-  /// Start instant. Non-null when [type] is [PermissionType.oneTime].
-  final DateTime? validFrom;
-
-  /// End instant. Non-null when [type] is [PermissionType.oneTime].
-  final DateTime? validUntil;
-
-  /// Total openings allowed.
-  final int maxOpenings;
-
-  /// Openings used so far. Only ever increases (FR-08), only on the backend.
-  final int usedOpenings;
-
-  /// Stored state.
-  final PermissionStoredStatus storedStatus;
-
-  /// Whether the resident wants entry notifications.
-  final bool notifyOnEntry;
-
-  /// Form or AI draft.
-  final PermissionCreatedVia createdVia;
-
-  /// The client request ID it was created with (idempotency key).
-  final String createRequestId;
-
-  /// When the backend created it.
-  final DateTime createdAt;
-
-  /// When the backend last changed it.
-  final DateTime updatedAt;
-
-  /// Openings still available (never negative).
-  int get remainingOpenings =>
-      usedOpenings >= maxOpenings ? 0 : maxOpenings - usedOpenings;
+  /// Turns the entry notification of one permission on or off (FR-29,
+  /// PD-F02-18). It is a preference: the window, the limit and the status do
+  /// not change (FD-02.13). Setting the value it already has succeeds and
+  /// changes nothing. A cancelled permission throws
+  /// `PermissionInvalidTransitionFailure`.
+  Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify);
 }
 ```
 
-E-04 `startDate`/`endDate` and E-06 `RecurrenceRule` are left out until P-F02 adds recurring
-permissions. Adding them as nullable fields is non-breaking.
-
 ```dart
-// lib/features/permissions/domain/permission_validation.dart
-import '../../../core/rules/permission_limits.dart';
-import '../../community/domain/gate.dart';
+// lib/features/permissions/domain/permission_view.dart
+
+import 'package:timezone/timezone.dart' as tz;
+
 import 'permission.dart';
+import 'permission_status.dart';
 
-/// A field of [NewOneTimePermission] that can be invalid.
-enum PermissionField {
-  /// [NewOneTimePermission.guestName].
-  guestName,
-
-  /// [NewOneTimePermission.gateId].
-  gate,
-
-  /// [NewOneTimePermission.validFrom].
-  validFrom,
-
-  /// [NewOneTimePermission.validUntil].
-  validUntil,
-
-  /// [NewOneTimePermission.maxOpenings].
-  maxOpenings,
-}
-
-/// Why a field is invalid. Screens turn each value into a localised message.
-enum PermissionFieldErrorCode {
-  /// The field is empty.
-  required,
-
-  /// The text is longer than allowed.
-  tooLong,
-
-  /// The gate does not exist in the community or is not active.
-  gateInactive,
-
-  /// The end is not after the start.
-  endNotAfterStart,
-
-  /// The window is longer than [PermissionLimits.oneTimeMaxWindow].
-  windowTooLong,
-
-  /// The end is not in the future.
-  endInPast,
-
-  /// The number is outside the allowed range.
-  outOfRange,
-}
-
-/// One validation problem: which field, and why.
-class PermissionFieldError {
-  /// Creates an error for [field] with [code].
-  const PermissionFieldError(this.field, this.code);
-
-  /// The invalid field.
-  final PermissionField field;
-
-  /// The reason.
-  final PermissionFieldErrorCode code;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PermissionFieldError &&
-      other.field == field &&
-      other.code == code;
-
-  @override
-  int get hashCode => Object.hash(field, code);
-
-  @override
-  String toString() => 'PermissionFieldError(${field.name}, ${code.name})';
-}
-
-/// Checks [input] against the FR-06 rules and returns every problem found.
+/// A permission together with the values a screen shows about it
+/// (FD-02.17, PD-F02-19).
 ///
-/// An empty list means it is valid. [now] is passed in so tests are
-/// deterministic. [activeGates] are the active gates of the community.
-///
-/// Fast feedback only; the backend runs the same rules again (AGENTS.md §7).
-List<PermissionFieldError> validateNewOneTimePermission(
-  NewOneTimePermission input, {
-  required DateTime now,
-  required List<Gate> activeGates,
-}) {
-  final errors = <PermissionFieldError>[];
+/// Every read and write of `PermissionRepository` returns this type. The
+/// derived values are computed by whoever owns the clock: the local
+/// repository now, the server later. Screens never compute a status
+/// themselves, so the device clock cannot change what they show (NFR-12).
+class PermissionView {
+  /// Creates a view.
+  const PermissionView({
+    required this.permission,
+    required this.status,
+    required this.remainingOpenings,
+    required this.serverTime,
+    this.nextWindowStart,
+    this.nextWindowEnd,
+  });
 
-  final name = input.guestName.trim();
-  if (name.isEmpty) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.guestName,
-        PermissionFieldErrorCode.required,
-      ),
-    );
-  } else if (name.length > PermissionLimits.guestNameMaxLength) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.guestName,
-        PermissionFieldErrorCode.tooLong,
-      ),
+  /// Builds the view of [permission] at the instant [now]. [location] is
+  /// the community time zone; it is required for recurring permissions,
+  /// which are evaluated on the community's wall clock (FD-02.07).
+  factory PermissionView.at(
+    Permission permission,
+    DateTime now, {
+    tz.Location? location,
+  }) {
+    final status = derivePermissionStatus(permission, now, location: location);
+    final window = nextWindow(permission, status, now: now, location: location);
+    return PermissionView(
+      permission: permission,
+      status: status,
+      remainingOpenings: permission.remainingOpenings,
+      serverTime: now,
+      nextWindowStart: window?.start,
+      nextWindowEnd: window?.end,
     );
   }
 
-  final gateIsActive = activeGates.any(
-    (gate) => gate.id == input.gateId && gate.isActive,
-  );
-  if (input.gateId.isEmpty) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.gate,
-        PermissionFieldErrorCode.required,
-      ),
-    );
-  } else if (!gateIsActive) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.gate,
-        PermissionFieldErrorCode.gateInactive,
-      ),
-    );
-  }
+  /// The stored permission.
+  final Permission permission;
 
-  if (!input.validUntil.isAfter(input.validFrom)) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.validUntil,
-        PermissionFieldErrorCode.endNotAfterStart,
-      ),
-    );
-  } else if (input.validUntil.difference(input.validFrom) >
-      PermissionLimits.oneTimeMaxWindow) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.validUntil,
-        PermissionFieldErrorCode.windowTooLong,
-      ),
-    );
-  }
-  if (!input.validUntil.isAfter(now)) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.validUntil,
-        PermissionFieldErrorCode.endInPast,
-      ),
-    );
-  }
+  /// The derived status (FR-13).
+  final PermissionStatus status;
 
-  if (input.maxOpenings < PermissionLimits.minOpenings ||
-      input.maxOpenings > PermissionLimits.oneTimeMaxOpenings) {
-    errors.add(
-      const PermissionFieldError(
-        PermissionField.maxOpenings,
-        PermissionFieldErrorCode.outOfRange,
-      ),
-    );
-  }
+  /// Openings still available (FR-08).
+  final int remainingOpenings;
 
-  return errors;
+  /// Start of the next (or current) window, or null if there is none.
+  final DateTime? nextWindowStart;
+
+  /// End of the next (or current) window, or null if there is none.
+  final DateTime? nextWindowEnd;
+
+  /// The instant at which [status] was computed.
+  final DateTime serverTime;
+
+  /// Shortcut for `permission.id`.
+  String get id => permission.id;
 }
 ```
 
 ```dart
 // lib/features/permissions/domain/permission_failure.dart
+
 import '../../../core/errors/app_failure.dart';
 import 'permission_validation.dart';
 
-/// An expected failure from `PermissionRepository`.
+/// An expected failure from `PermissionRepository` (architecture §4).
+///
+/// The class is `sealed`, so a `switch` over a failure must handle every
+/// case. Screens turn [code] into a localised message; tests assert on the
+/// type or the code, never on text.
 sealed class PermissionFailure extends AppFailure {
   /// Creates a permission failure with a stable [code].
   const PermissionFailure(super.code, {super.detail});
 }
 
-/// The backend rejected the input. [errors] lists each invalid field.
+/// The input was rejected. [errors] lists each invalid field.
 final class PermissionValidationFailure extends PermissionFailure {
   /// Creates the failure with the field [errors] (never empty).
   const PermissionValidationFailure(this.errors) : super('permission-invalid');
@@ -1610,13 +1463,37 @@ final class PermissionValidationFailure extends PermissionFailure {
   final List<PermissionFieldError> errors;
 }
 
-/// The user is not a signed-in approved resident (FR-03).
+/// The caller is not a signed-in approved resident (FD-02.01, PD-F02-8).
 final class PermissionNotAllowedFailure extends PermissionFailure {
   /// Creates the failure.
   const PermissionNotAllowedFailure() : super('permission-not-allowed');
 }
 
-/// The backend cannot be reached. Nothing was saved (NFR-14).
+/// No permission with this ID belongs to the caller. Another resident's
+/// permission gives exactly this failure too, so its existence is not
+/// revealed (FD-02.01).
+final class PermissionNotFoundFailure extends PermissionFailure {
+  /// Creates the failure.
+  const PermissionNotFoundFailure() : super('permission-not-found');
+}
+
+/// The action is not allowed from the permission's current status, for
+/// example resuming a cancelled permission (FD-02.10). Nothing changed.
+final class PermissionInvalidTransitionFailure extends PermissionFailure {
+  /// Creates the failure.
+  const PermissionInvalidTransitionFailure()
+    : super('permission-invalid-transition');
+}
+
+/// The request ID was already used for a create with **different** input
+/// (FD-02.16). Nothing changed.
+final class PermissionRequestReusedFailure extends PermissionFailure {
+  /// Creates the failure.
+  const PermissionRequestReusedFailure() : super('permission-request-reused');
+}
+
+/// The permissions cannot be read or written right now. Nothing was saved
+/// (NFR-14).
 final class PermissionUnavailableFailure extends PermissionFailure {
   /// Creates the failure; [detail] is for developers only.
   const PermissionUnavailableFailure({super.detail})
@@ -1625,32 +1502,45 @@ final class PermissionUnavailableFailure extends PermissionFailure {
 ```
 
 ```dart
-// lib/features/permissions/domain/permission_repository.dart
-import 'permission.dart';
+// lib/features/community/domain/community_context.dart (shared, additive; PD-F02-20)
 
-/// Creates and lists the signed-in resident's permissions (P-F02).
-///
-/// Callers never pass a resident ID: the backend decides who the owner is.
-abstract interface class PermissionRepository {
-  /// Creates a one-time permission from [input] and returns it.
-  ///
-  /// [clientRequestId] makes the call idempotent: the form creates one ID
-  /// (with `newClientRequestId()`) when it opens and sends the same ID on
-  /// every retry, so a retry never creates a second permission.
-  ///
-  /// Throws `PermissionValidationFailure`, `PermissionNotAllowedFailure` or
-  /// `PermissionUnavailableFailure`.
-  Future<Permission> createOneTimePermission({
-    required NewOneTimePermission input,
-    required String clientRequestId,
+/// The signed-in user's community as features need it (PD-F02-20): its ID,
+/// its name and its IANA time zone.
+class CommunityInfo {
+  /// Creates the community information.
+  const CommunityInfo({
+    required this.id,
+    required this.name,
+    required this.timeZone,
   });
 
-  /// The signed-in resident's own permissions, newest first.
-  ///
-  /// Throws `PermissionNotAllowedFailure` or `PermissionUnavailableFailure`.
-  Future<List<Permission>> listMyPermissions();
+  /// Stable community ID.
+  final String id;
+
+  /// Display name.
+  final String name;
+
+  /// IANA time-zone name, for example `Asia/Jerusalem` (E-01 `timeZone`).
+  /// Permission times are entered and shown in this zone.
+  final String timeZone;
+}
+
+/// Tells which community the app works in.
+///
+/// The session knows the user's community ID but not its time zone, so
+/// features that convert local times (P-F02) read it here.
+abstract interface class CommunityContext {
+  /// The current community. Throws an `AppFailure` with code
+  /// `community-unavailable` if it cannot be read.
+  Future<CommunityInfo> current();
 }
 ```
+
+**Composition root (additive, optional fields of `AppDependencies`).**
+`permissionRepository` (`PermissionRepository?`), `communityContext` (`CommunityContext?`) and
+`draftConversionLauncher` (`DraftConversionLauncher?`, `lib/app/draft_conversion.dart`). When they
+are null, P-F02 is absent: Home shows the empty state, S-03 is a placeholder, and P-F06's draft
+editor shows no "Create permission" button (AC-13.23, AC-01.18).
 
 ---
 
@@ -1726,7 +1616,7 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
         draftRepository: LocalDraftRepository(clock: clock, storage: …),
         session: SessionController(authRepository: auth),
       );
-    // case BackendKind.supabase: (after Q-09) — isDemoMode: false; no screen changes (AC-14.20)
+    // case BackendKind.supabase: (Supabase, D-34; adapters are written later) — isDemoMode: false; no screen changes (AC-14.20)
   }
 }
 ```
@@ -1837,9 +1727,13 @@ only for fast feedback.
 
 ## 8. Mapping to Supabase (for feature owners)
 
-D-34 (Supabase Free) is still **Proposed** (Q-09). This section says *how* it would plug in, so
-the contracts do not change later. It does **not** approve Supabase. No Supabase project, key or
-package is added now. Under D-39, each feature's owner writes the adapter for their feature.
+D-34 (Supabase Free, no payment method, no paid fallback) is **Confirmed** (Lior, 15 Dec 2026;
+Q-09 resolved). This section says *how* it plugs in, so the contracts do not change later. It
+decides **nothing else**: invitation-token storage, database write permissions and the shared
+interfaces stay open in GitHub issue #23 (Sprint 2), and the mappings below remain proposals
+until those are settled. No Supabase project, key or package is added by this document. Under
+D-39 and D-57, each feature's owner writes the adapter and the migrations for their feature,
+coordinated with Lior on shared infrastructure and schema.
 
 | Contract | Supabase implementation (`data/supabase/`) | Notes |
 |---|---|---|
@@ -1872,4 +1766,4 @@ from configuration, never from the repository, and the service-role key never go
 | `createDraft` inputs | `referenceInstant`, `timeZone`, `activeGateNames` | Same; no `locale` | The language is detected from the text (S-13). The original task's `locale` is superseded by PR #5. |
 | `DraftRepository` | `list(userId)`, `get(id)`, `save`, `delete(id)` | `get` and `delete` also take `ownerUserId`; `list` returns `DraftList` with `someUnreadable` | Per-owner checks in every call (AC-13.21); the AC-13.24 error flag. |
 | Gates | — | `community/` feature with `GateRepository` | See the first row. |
-| P-F02 contracts | — | A proposal only (§3.5) | P-F02 belongs to Daniel and Avishag (D-39, Q-18). |
+| P-F02 contracts | — | Implemented for the local backend (§3.5, PR #20); return types widened to `PermissionView` | P-F02 is Daniel's (D-57, Q-18 resolved). |

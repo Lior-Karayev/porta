@@ -2,10 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/app.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/app/draft_conversion.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/core/time/clock.dart';
+import 'package:porta/features/activity/data/local/local_access_event_store.dart';
+import 'package:porta/features/activity/data/local/local_notification_settings.dart';
+import 'package:porta/features/activity/domain/access_event_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
@@ -14,10 +18,17 @@ import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
+import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/invitations/data/local/local_invitation_repository.dart';
+import 'package:porta/features/invitations/domain/invitation_repository.dart';
+import 'package:porta/features/invitations/domain/share_service.dart';
+import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_share_service.dart';
 import 'test_device.dart';
 
 /// A clock that tells a fixed time, for deterministic drafts.
@@ -79,6 +90,16 @@ const demoPassword = LocalSeed.demoPassword;
 /// does. There is no P-F02 provider (AC-13.23). Pass [aiDraftService] or
 /// [draftRepository] to replace a part; share one [draftRepository] between
 /// two calls to model two users on the same phone.
+///
+/// [withPermissions] builds the app **with** P-F02, the way the composition
+/// root does: a `LocalPermissionRepository` (or [permissionRepository]) and
+/// the demo community context. [clock] replaces the fixed clock.
+///
+/// [withInvitations] adds P-F03 (a `LocalInvitationRepository` or
+/// [invitationRepository], and [shareService] or a [FakeShareService]);
+/// [withActivity] adds P-F05 (a `LocalAccessEventStore` as history and demo
+/// recorder, and `LocalNotificationSettings`); pass [accessEventRepository]
+/// to read the history from a fake instead. Both also add P-F02.
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -88,6 +109,14 @@ Future<AppDependencies> buildDependencies({
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
   DraftRepository? draftRepository,
+  bool withPermissions = false,
+  PermissionRepository? permissionRepository,
+  Clock? clock,
+  bool withInvitations = false,
+  InvitationRepository? invitationRepository,
+  ShareService? shareService,
+  bool withActivity = false,
+  AccessEventRepository? accessEventRepository,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -96,14 +125,40 @@ Future<AppDependencies> buildDependencies({
   final session = SessionController(authRepository: repository);
   await session.restore();
   const gateRepository = LocalGateRepository(seed: draftTestSeed);
-  final clock = FixedClock(testNow);
+  final effectiveClock = clock ?? FixedClock(testNow);
   if (draftRepository == null) SharedPreferences.setMockInitialValues({});
+  final preferences = await SharedPreferences.getInstance();
+  final wantsPermissions =
+      withPermissions ||
+      permissionRepository != null ||
+      withInvitations ||
+      invitationRepository != null ||
+      withActivity ||
+      accessEventRepository != null;
+  final permissions = wantsPermissions
+      ? permissionRepository ??
+            LocalPermissionRepository(
+              storage: preferences,
+              clock: effectiveClock,
+              currentUser: () => session.session?.user,
+              gates: gateRepository,
+              community: const LocalCommunityContext(seed: draftTestSeed),
+            )
+      : null;
+  final wantsInvitations = withInvitations || invitationRepository != null;
+  final activity = withActivity || accessEventRepository != null
+      ? LocalAccessEventStore(
+          storage: preferences,
+          clock: effectiveClock,
+          currentUser: () => session.session?.user,
+        )
+      : null;
   return AppDependencies(
     config: config,
     authRepository: repository,
     gateRepository: gateRepository,
     session: session,
-    clock: clock,
+    clock: effectiveClock,
     aiDraftService:
         aiDraftService ??
         FallbackDraftService(
@@ -112,10 +167,7 @@ Future<AppDependencies> buildDependencies({
         ),
     draftRepository:
         draftRepository ??
-        LocalDraftRepository(
-          storage: await SharedPreferences.getInstance(),
-          clock: clock,
-        ),
+        LocalDraftRepository(storage: preferences, clock: effectiveClock),
     draftContext: await sessionDraftContext(
       session: session,
       gateRepository: gateRepository,
@@ -123,6 +175,29 @@ Future<AppDependencies> buildDependencies({
     ),
     isDemoMode: isDemoMode,
     debugCredentials: debugCredentials,
+    permissionRepository: permissions,
+    communityContext: permissions == null
+        ? null
+        : const LocalCommunityContext(seed: draftTestSeed),
+    draftConversionLauncher: permissions == null ? null : openDraftConversion,
+    invitationRepository: wantsInvitations && permissions != null
+        ? invitationRepository ??
+              LocalInvitationRepository(
+                storage: preferences,
+                clock: effectiveClock,
+                currentUser: () => session.session?.user,
+                permissions: permissions,
+              )
+        : null,
+    shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
+    accessEventRepository: accessEventRepository ?? activity,
+    demoAccessEventRecorder: activity,
+    notificationSettings: activity == null
+        ? null
+        : LocalNotificationSettings(
+            storage: preferences,
+            currentUser: () => session.session?.user,
+          ),
   );
 }
 
@@ -158,6 +233,14 @@ Future<AppDependencies> pumpPortaApp(
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
   DraftRepository? draftRepository,
+  bool withPermissions = false,
+  PermissionRepository? permissionRepository,
+  Clock? clock,
+  bool withInvitations = false,
+  InvitationRepository? invitationRepository,
+  ShareService? shareService,
+  bool withActivity = false,
+  AccessEventRepository? accessEventRepository,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -170,6 +253,14 @@ Future<AppDependencies> pumpPortaApp(
     debugCredentials: debugCredentials,
     aiDraftService: aiDraftService,
     draftRepository: draftRepository,
+    withPermissions: withPermissions,
+    permissionRepository: permissionRepository,
+    clock: clock,
+    withInvitations: withInvitations,
+    invitationRepository: invitationRepository,
+    shareService: shareService,
+    withActivity: withActivity,
+    accessEventRepository: accessEventRepository,
   );
   await pumpAppWith(
     tester,

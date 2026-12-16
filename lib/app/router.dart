@@ -9,7 +9,11 @@ import '../features/auth/presentation/session_controller.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/sign_up_screen.dart';
+import '../features/activity/presentation/activity_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/invitations/presentation/share_invitation_screen.dart';
+import '../features/permissions/presentation/create_permission_screen.dart';
+import '../features/permissions/presentation/permission_details_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../shared/widgets/placeholder_screen.dart';
 import 'main_shell.dart';
@@ -48,6 +52,21 @@ abstract final class AppRoutes {
 
   /// Path of [newPermission].
   static const String newPermissionPath = '/permissions/new';
+
+  /// S-04 Permission details (P-F02). The path is singular so it can never
+  /// shadow `/permissions/new` or `/permissions/describe`.
+  static const String permissionDetails = 'permission-details';
+
+  /// Path of [permissionDetails].
+  static const String permissionDetailsPath = '/permission/:permissionId';
+
+  /// S-05 Share invitation (P-F03). P-F02 opens it after a save, with
+  /// `?created=1` so "Done" opens S-04 (PD-F02-25), and from S-04 to share
+  /// the link again.
+  static const String shareInvitation = 'share-invitation';
+
+  /// Path of [shareInvitation].
+  static const String shareInvitationPath = '/permission/:permissionId/share';
 
   /// S-13 Describe in words (AI draft).
   static const String describePermission = 'describe-permission';
@@ -116,9 +135,20 @@ String? redirectForSession({
 ///
 /// Home, Activity and Settings are tabs inside [MainShell] (bottom
 /// navigation). The creation screens open full screen above the shell.
+///
+/// [withPermissions] is true when the app is built with P-F02: S-03 is then
+/// the real form and S-04 exists. Without it, S-03 stays a placeholder
+/// (AC-13.23).
+///
+/// [withInvitations] adds S-05 Share invitation (P-F03) and
+/// [withActivity] replaces the Activity placeholder with S-06 (P-F05). Both
+/// need [withPermissions].
 GoRouter createRouter({
   required SessionController session,
   String initialLocation = AppRoutes.homePath,
+  bool withPermissions = false,
+  bool withInvitations = false,
+  bool withActivity = false,
 }) {
   return GoRouter(
     initialLocation: initialLocation,
@@ -157,8 +187,9 @@ GoRouter createRouter({
           GoRoute(
             name: AppRoutes.activity,
             path: AppRoutes.activityPath,
-            builder: (context, state) =>
-                PlaceholderScreen(title: context.l10n.activityTitle),
+            builder: (context, state) => withActivity && withPermissions
+                ? const ActivityScreen()
+                : PlaceholderScreen(title: context.l10n.activityTitle),
           ),
           GoRoute(
             name: AppRoutes.settings,
@@ -170,9 +201,29 @@ GoRouter createRouter({
       GoRoute(
         name: AppRoutes.newPermission,
         path: AppRoutes.newPermissionPath,
-        builder: (context, state) =>
-            PlaceholderScreen(title: context.l10n.createPermissionTitle),
+        builder: (context, state) => withPermissions
+            ? CreatePermissionScreen(
+                draftId: state.uri.queryParameters['draftId'],
+              )
+            : PlaceholderScreen(title: context.l10n.createPermissionTitle),
       ),
+      if (withPermissions)
+        GoRoute(
+          name: AppRoutes.permissionDetails,
+          path: AppRoutes.permissionDetailsPath,
+          builder: (context, state) => PermissionDetailsScreen(
+            permissionId: state.pathParameters['permissionId']!,
+          ),
+        ),
+      if (withPermissions && withInvitations)
+        GoRoute(
+          name: AppRoutes.shareInvitation,
+          path: AppRoutes.shareInvitationPath,
+          builder: (context, state) => ShareInvitationScreen(
+            permissionId: state.pathParameters['permissionId']!,
+            afterCreate: state.uri.queryParameters['created'] == '1',
+          ),
+        ),
       GoRoute(
         name: AppRoutes.describePermission,
         path: AppRoutes.describePermissionPath,

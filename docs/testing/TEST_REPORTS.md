@@ -135,3 +135,88 @@ Screenshots: `docs/testing/screenshots/t1-web-offline-*.png`. The live launch wa
 Totals: P-F01 21 / 21 pass. P-F06: 28 pass, 3 deferred, 0 fail. **Not run (never counted as passed):** any real Gemini or Firebase call (no remote engine exists), any run on a physical Android device or emulator, iOS, the usability test, performance (NFR) measurements, and the default CDN web build offline.
 
 **Failures and follow-up:** no failing test and no new defect found in this run. Findings F-1..F-4 from the earlier functional review (LIO-40) were fixed in PR #13 (offline web demo with bundled fonts, editor wording) and re-checked here by the offline web run and the editor screens above. Open items that are not defects are listed in `docs/sprints/SPRINT_01_SUBMISSION.md` §6 and `docs/sprints/SPRINT_CARRYOVER.md`.
+
+### T2 · 2026-12-15 · ad hoc · P-F02 local slice (branch `feat/p-f02-local-slice`)
+
+Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.14.3, on the branch's first commit (the PR records the head SHA).
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (0 changed) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 371 tests, 62 of them new in `test/features/permissions/` |
+
+| Acceptance criterion (P-F02) | Result | Evidence |
+|---|---|---|
+| AC-01.1 valid one-time permission saved, SCHEDULED / ACTIVE, 2 of 2 | pass | `local_permission_repository_test` |
+| AC-01.2, 01.6, 01.7 window rules, 168 h limit (+1 ms) | pass | `permission_rules_test` (vectors in `test/fixtures/permission_rule_vectors.json`), `create_permission_controller_test` |
+| AC-01.3 required errors after Save | pass | `permission_screens_test`, `create_permission_controller_test` |
+| AC-01.4 Retry keeps the data and the request ID | pass | `create_permission_controller_test` |
+| AC-01.5, 01.22, 01.23, 01.25 idempotency by request ID | pass | `local_permission_repository_test` |
+| AC-01.10 openings 1–20; name 1–60 code points | pass | `permission_rules_test`, `permission_screens_test` |
+| AC-01.12 admin / non-approved callers refused | pass | `local_permission_repository_test` |
+| AC-01.13 another resident's ID = unknown ID | pass | `local_permission_repository_test` |
+| AC-01.19 list filters | pass | `permission_screens_test` |
+| AC-01.21 DST: missing and repeated hours | pass | `permission_rules_test` |
+| AC-01.24 crafted gate refused | pass | `local_permission_repository_test` |
+| AC-03.1–03.6, 03.10 suspend / resume rules, concurrent cancel wins | pass | `local_permission_repository_test`, `permission_screens_test` |
+| AC-03.8 status precedence and boundaries | pass | `permission_status_test` |
+| AC-03.2 failed action keeps the status, shows a message | pass | `permission_screens_test` (offline fake) |
+| AC-04.2, 04.3 cancel, confirmation dialog | pass | `local_permission_repository_test`, `permission_screens_test` |
+
+**Not run (never counted as passed):** recurring permissions, the P-F06 draft hand-off (AC-13.7), the notify-on-entry switch, anything that needs a backend (server-side rules, real concurrency between devices), P-F03 / P-F04 / P-F05 behaviour, a manual run on the emulator or a physical device, and iOS.
+
+### T3 · 2026-12-15 · ad hoc · P-F02 recurring, notify on entry, draft hand-off (branch `feat/p-f02-local-slice`)
+
+Run by Claude Code for Daniel Benfusi (A), Windows 11, Flutter 3.50.3 / Dart 3.14.3 (the PR records the head SHA).
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (0 changed) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 446 tests |
+
+| Acceptance criterion (P-F02) | Result | Evidence |
+|---|---|---|
+| AC-02.3 overnight window, no weekday | pass | `recurring_rules_test`, `create_permission_controller_test`, `permission_screens_test` |
+| AC-02.4, 02.5, 02.10, 02.12 window edges and DST vectors | pass | `recurring_rules_test` over the `windows` rows of `test/fixtures/permission_rule_vectors.json` |
+| AC-02.6 recurring status at the edges | pass | `recurring_rules_test` |
+| AC-02.7, 02.8, 02.9, 02.11 validation | pass | `recurring_rules_test`, `create_permission_controller_test` |
+| AC-02.13 next window, remaining openings | pass | `recurring_rules_test`, `local_permission_repository_test` |
+| AC-F02.1–F02.3 notify on entry | pass | `local_permission_repository_test`, `permission_screens_test` |
+| AC-01.15 draft → one permission, draft deleted, S-04 | pass | `draft_conversion_test` (real `LocalDraftRepository`) |
+| AC-01.16 unmatched gate | pass | `draft_conversion_test` |
+| AC-01.17 converted again | pass | `draft_conversion_test` |
+| AC-01.18 incomplete draft, no hook | pass | `draft_conversion_test` |
+| Recurring form in Hebrew, right to left | pass | `permission_screens_test` |
+
+**Not run (never counted as passed):** AC-01.26 offline cache (the local repository is never offline), everything that needs a backend or P-F03/P-F04/P-F05 (AC-02.1, AC-02.2, AC-04.1 timing, AC-04.4), a manual run on the emulator or a device, and iOS.
+
+### T4 · 2026-12-15 · ad hoc · P-F03 and P-F05 local slices (branch `feat/p-f03-p-f05`)
+
+Run for Avishag Yonatan (B) on her Windows computer, Flutter 3.50.3 / Dart 3.14.3, by scripts that her AI agent (Claude, in the Claude app) wrote and she started. The branch contains PR #20 (P-F02) and PR #18 (the feature PRDs); the PR records the head SHA.
+
+| Command | Result |
+|---|---|
+| `dart format --output=none --set-exit-if-changed .` | passed (run again just before the commit) |
+| `flutter analyze` | passed (no issues) |
+| `flutter test` | passed: 518 tests (446 on PR #20's branch, as in T3, plus 72 new tests for P-F03 and P-F05) |
+
+| Acceptance criterion | Result | Evidence |
+|---|---|---|
+| AC-05.1 Share with summary and link; Copy link and "Copied" | pass | `share_invitation_screen_test` (fake share service) |
+| AC-05.2 Show QR, full screen | pass (widget) | `share_invitation_screen_test` |
+| AC-05.5 one invitation per permission (local stand-in, also two calls at once) | pass | `local_invitation_repository_test` |
+| AC-05.6 10,000 unique 32-byte tokens; only the digest stored | pass (generator and local storage) | `invitation_token_test`, `local_invitation_repository_test` |
+| AC-05.7 another resident or an administrator: "not owner" | pass | `local_invitation_repository_test`, `share_invitation_screen_test` |
+| AC-05.8 no resident or community details in the message | pass | `share_message_test`, `share_invitation_screen_test` |
+| AC-05.9, AC-05.10, AC-05.11, AC-05.12, AC-05.13 S-05 error and cancel states | pass | `share_invitation_screen_test` |
+| PD-F02-25 after Save, S-05 opens; Done opens S-04 | pass | `share_invitation_screen_test` |
+| AC-06.1, AC-06.3, AC-06.5, AC-06.8 (display), AC-06.14, AC-06.15 S-06 rows and states | pass | `activity_screen_test` |
+| AC-06.4 filters and newest-first order | pass | `activity_rules_test`, `local_access_event_store_test`, `activity_screen_test` |
+| AC-06.11 global switch overrides the permission toggle | pass (rule and demo notification) | `activity_rules_test`, `activity_screen_test` |
+| S-12 entry-notification switch saved per resident | pass | `local_access_event_store_test`, `activity_screen_test` |
+| Hebrew, right to left, on S-05 and S-06 | pass | `share_invitation_screen_test`, `activity_screen_test` |
+
+**Not run (never counted as passed):** AC-05.4 (needs the guest page, P-F04), the server side of AC-05.5 and AC-05.6 (Q-09), the manual QR scan and share sheet on an Android phone, push and device tokens (AC-06.2, AC-06.2a, AC-06.13), the backend criteria AC-06.6 and AC-06.7, the offline cache (NFR-14), and iOS.
+

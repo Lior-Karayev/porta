@@ -2,7 +2,7 @@
 
 Scheduled, controlled guest access to (simulated) community gates. A Flutter/Dart course project, Kinneret College, 2026–27.
 
-**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when Daniel and Avishag pick up their features (D-39, Q-18).
+**Current checkpoint: CP1 — application development** (D-40, from 14 Dec 2026). CP0 (PRD and planning documentation) is closed. Flutter development has started within Lior's scope (shared infrastructure, Home and navigation, P-F01, P-F06). Flutter work on P-F02–P-F05 starts when their owners pick them up: Daniel owns P-F02 and P-F04, Avishag owns P-F03 and P-F05 (D-39, D-57).
 
 **AI agents:** read [`AGENTS.md`](AGENTS.md) before doing anything. Claude Code loads it through [`CLAUDE.md`](CLAUDE.md).
 
@@ -72,4 +72,4 @@ Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition roo
 
 ## How work is merged
 
-Every change goes through a Pull Request to `main` and declares a risk tier (Low, Medium, High). Agents open PRs and stop at `READY_FOR_HUMAN_REVIEW`. **Lior merges every High-risk PR himself, and every PR by a human contributor other than Lior (Daniel, Avishag, any future team member, and PRs from their agents or tools), at any tier.** Low- and Medium-risk PRs by Lior or by Lior's agents may also be merged by the designated merge agent after the required reviews and checks, **except a PR the merge agent authored itself (or pushed a commit to), which Lior merges at any tier**. No other agent merges (`AGENTS.md` §4, D-42).
+Every change goes through a Pull Request to `main` and declares a risk tier (Low, Medium, High). Agents open PRs and stop at `READY_FOR_HUMAN_REVIEW`. **Lior merges every High-risk PR himself, except a High PR whose tier comes only from its subject matter, which the designated merge agent may merge under the strict conditions of `AGENTS.md` §4.3A (D-58); Lior merges every PR by a human contributor other than Lior (Daniel, Avishag, any future team member, and PRs from their agents or tools), at any tier.** Low- and Medium-risk PRs by Lior or by Lior's agents may also be merged by the designated merge agent after the required reviews and checks, **except a PR the merge agent authored itself (or pushed a commit to), which Lior merges at any tier**. No other agent merges (`AGENTS.md` §4, D-42).

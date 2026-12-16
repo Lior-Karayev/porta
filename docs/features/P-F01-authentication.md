@@ -80,11 +80,11 @@ From Master PRD §4 (role table). P-F01 only changes who is signed in and what t
 
 Master PRD §5 compares Porta with existing gate and visitor apps. For authentication, Porta deliberately does **not** build anything new:
 
-- It uses a managed authentication service (recommended Supabase Free Auth, D-34 **Proposed**, Q-09) and stores no credentials itself (E-02).
+- It uses a managed authentication service (Supabase Free Auth, D-34 **Confirmed** 15 Dec 2026, Q-09 resolved; no payment method, no paid fallback) and stores no credentials itself (E-02).
 - Onboarding is a community code plus administrator approval, instead of an operator-managed resident list. This keeps administration to one screen (S-08, D-31).
 - Differentiation is in what auth protects (server-side role checks on permissions, the AI proxy and history), not in the sign-in UI.
 
-For the 15 Dec slice, authentication sits behind a provider-independent `AuthRepository` (§11.2), so swapping the local implementation for the chosen backend changes no screen or business code. A local implementation is acceptable until the backend provider is chosen (Q-09, D-46).
+For the 15 Dec slice, authentication sits behind a provider-independent `AuthRepository` (§11.2), so swapping the local implementation for the chosen backend changes no screen or business code. A local implementation is acceptable until the backend adapter is written (the provider is decided: Supabase Free, D-34 Confirmed; D-46).
 
 ---
 
@@ -114,7 +114,7 @@ For the 15 Dec slice, authentication sits behind a provider-independent `AuthRep
 
 ### 7.2 15 Dec slice (the 15 Dec course submission, within internal Sprint 2, 13–26 Dec)
 
-Decision D-46 (Lior, 14 Dec 2026; **Confirmed**): the 15 Dec submission includes **registration (sign-up), sign-in, sign-out and persistent sign-in (session restore)**, implemented locally until the backend provider is chosen (Q-09).
+Decision D-46 (Lior, 14 Dec 2026; **Confirmed**): the 15 Dec submission includes **registration (sign-up), sign-in, sign-out and persistent sign-in (session restore)**, implemented locally until the backend adapter is written (the provider was chosen on 15 Dec 2026: Supabase Free, D-34 Confirmed; Q-09 resolved).
 
 **In the 15 Dec slice:**
 
@@ -125,7 +125,7 @@ Decision D-46 (Lior, 14 Dec 2026; **Confirmed**): the 15 Dec submission includes
 5. A **route guard**: every resident or admin route redirects to S-01 when no session exists; an administrator-only route (S-08 placeholder) is not reachable by a resident.
 6. All of the above behind a **provider-independent `AuthRepository`** with a **local implementation** (§11.2): no network, no cost, demo-only, not selectable in a production release build (§12).
 
-**Not in the 15 Dec slice (later internal sprints):** join with a community code, pending / rejected / removed screens, administrator approval (S-08 real list), server-side role enforcement (FR-03) against a real backend, join-code rate limit (NFR-06), password reset (Could), and the backend implementation (Supabase Free, D-34, Proposed, Q-09). Until join and approval exist, a locally registered user is placed in the seeded community as an approved resident by a **demo-only rule** (PD-F01-3, approved as D-49); this is not FR-02 and is removed when join and approval are built.
+**Not in the 15 Dec slice (later internal sprints):** join with a community code, pending / rejected / removed screens, administrator approval (S-08 real list), server-side role enforcement (FR-03) against a real backend, join-code rate limit (NFR-06), password reset (Could), and the backend implementation (Supabase Free, D-34 Confirmed, Q-09 resolved). Until join and approval exist, a locally registered user is placed in the seeded community as an approved resident by a **demo-only rule** (PD-F01-3, approved as D-49); this is not FR-02 and is removed when join and approval are built.
 
 ### 7.3 Out of scope (Master PRD §7.4)
 
@@ -265,14 +265,14 @@ Later, the same interface adds `joinCommunity(code)`, `cancelJoinRequest`, and a
 | Implementation | When | Notes |
 |---|---|---|
 | `LocalAuthRepository` | 15 Dec slice | **Demo-only.** On-device store of users (name, email, salted password hash); session persisted in secure storage as user id + last-authenticated time; role and status re-derived from the user store on every restore; deterministic with an injected clock; no network. Not selectable in a production release build (AC-14.17) |
-| Backend implementation | Later, after Q-09 | Supabase Free Auth if D-34 is confirmed, otherwise the approved free alternative. Selected by configuration, not by changing screens |
+| Backend implementation | Later, after the shared Supabase project setup | Supabase Free Auth (D-34 Confirmed). Selected by configuration, not by changing screens |
 
 ### 11.3 External services and zero cost (D-38)
 
 | Service | Free plan | Quota vs. expected use | Charges impossible because | When the quota runs out or the offer changes |
 |---|---|---|---|---|
 | **15 Dec slice: none.** The local implementation uses no external service. | — | — | No account, no network call | Not applicable |
-| Later: Supabase Free Auth (D-34, **Proposed**, Q-09) | Supabase Free | Free plan auth limits (monthly active users) are far above a 3-person team plus demo users; to be re-checked in the console at decision time | Free plan with no billing account attached; Firebase Blaze excluded (D-38) | Inactivity pausing is risk R-05 (mitigation: regular CI / team use, day-before demo check, NFR-13). If Supabase Free is not viable: Cloudflare Workers Free + D1, or a team scope decision. Never a paid plan |
+| Later: Supabase Free Auth (D-34, **Confirmed** 15 Dec 2026, Q-09 resolved) | Supabase Free | Free plan auth limits (monthly active users) are far above a 3-person team plus demo users; to be re-checked in the console at decision time | Free plan with no billing account attached; Firebase Blaze excluded (D-38) | Inactivity pausing is risk R-05 (mitigation: regular CI / team use, day-before demo check, NFR-13). If Supabase Free is not viable: only a free, non-paid scope contingency (Cloudflare Workers Free + D1) or a team scope decision. Never a paid plan |
 
 ### 11.4 Dependencies on other features
 
@@ -323,7 +323,7 @@ Later, the same interface adds `joinCommunity(code)`, `cancelJoinRequest`, and a
 
 **Constraints:** $0 budget (D-38); no credentials stored in plaintext; Android-only verification (D-36); minimal administration (D-31); client checks never replace server checks (AGENTS.md §7).
 
-**Dependencies:** Q-09 backend decision (for the backend implementation); seed data shared with the other features; `docs/sprints/SPRINT_PLAN.md` tasks S1-07, S2-02, S2-03 and its revision section (§10); PR #3 (D-39–D-41); PR #7 (app skeleton routes).
+**Dependencies:** the shared Supabase project setup (D-34 Confirmed; for the backend implementation); seed data shared with the other features; `docs/sprints/SPRINT_PLAN.md` tasks S1-07, S2-02, S2-03 and its revision section (§10); PR #3 (D-39–D-41); PR #7 (app skeleton routes).
 
 | Risk | Impact on P-F01 | Mitigation |
 |---|---|---|
@@ -360,7 +360,7 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 |---|---|---|
 | **15 Dec course submission (within internal Sprint 2, 13–26 Dec)** | internal Tue 15 Dec 2026 20:00 (deadline 23:59) | This Feature PRD + the 15 Dec slice: sign-up, sign-in, sign-out, session restore, route guard behind `AuthRepository` (local). A **CP1 increment toward M2**, not the M1 deliverable |
 | Rest of internal Sprint 2 | to 26 Dec 2026 | Join with code, pending / rejected states, approval (S2-02, S2-03) only after F01/F06 have a basic working implementation and scope is re-evaluated (D-45) |
-| Backend decision | Q-09, overdue | Needed before the backend `AuthRepository` |
+| Backend decision | Q-09, **resolved** 15 Dec 2026 (D-34 Confirmed) | The shared Supabase project setup is needed before the backend `AuthRepository` |
 | Sprint 4 | 10–23 Jan 2027 | Hardening, security review (G6); feature freeze 23 Jan |
 | M2 Porta v1.0 | 30 Jan 2027 (proposed, Q-16) | All P-F01 Must ACs pass (G1) |
 
@@ -368,9 +368,9 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 
 | ID | Question | Owner · due |
 |---|---|---|
-| Q-09 | Which free backend (Supabase Free recommended, D-34 Proposed)? Blocks the backend `AuthRepository` | Team · overdue (was 1 Dec 2026) |
+| Q-09 | ~~Which free backend?~~ **Resolved 15 Dec 2026 by Lior:** Supabase Free, no payment method, no paid fallback (D-34 Confirmed) | Lior · resolved (was due 1 Dec 2026) |
 | OQ-F01-1 | Seeded demo account details (emails, display names) for the slice and the demo script | Lior · before the slice PR |
-| OQ-F01-2 | Is the 30-day session expiry (NFR-08) enforced by the backend's refresh-token setting, or by the app? Decide with Q-09 | Lior · with Q-09 |
+| OQ-F01-2 | Is the 30-day session expiry (NFR-08) enforced by the backend's refresh-token setting, or by the app? Decide with the backend adapter (provider decided, D-34) | Lior · before the backend `AuthRepository` |
 | OQ-F01-4 | *(closed by D-49)* How to show the demo-only rule: **a visible Demo Mode indication** (AC-14.18) | — |
 
 *Closed:* OQ-F01-3 (AC-10.4 gap) — intentionally retired in Master PRD v2.0 (§7.6).
@@ -381,9 +381,9 @@ Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (
 
 | ID | Proposed decision | Why |
 |---|---|---|
-| PD-F01-2 | The slice uses a **local `AuthRepository`** instead of "the backend's built-in authentication" named in S1-07 of the sprint plan | The backend decision (Q-09) is still open; the interface keeps the later swap to a configuration change. Now part of **D-46** |
+| PD-F01-2 | The slice uses a **local `AuthRepository`** instead of "the backend's built-in authentication" named in S1-07 of the sprint plan | The backend adapter is not written yet (the provider is decided: D-34 Confirmed, 15 Dec 2026); the interface keeps the later swap to a configuration change. Now part of **D-46** |
 | PD-F01-3 | **Approved by Lior on 14 Dec 2026 (D-49):** demo-only auto-approval — a locally registered user is created as RESIDENT, APPROVED, in the demo community; a visible Demo Mode indication is shown; no registration as administrator; not available in Production (AC-14.13, 14.17–14.19) | Join and approval (FR-02, FR-05) are not in the slice, but a signed-up user needs a usable home screen. Removed when join and approval land. *Confirmed (D-49)* |
 
 Ownership (formerly PD-F01-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-46, D-49** (PR #5, Confirmed). **D-34 and D-37 are Proposed** and are relied on only as such.
+Decisions this PRD relies on: **D-22, D-31, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; log status still Proposed); **D-44, D-46, D-49** (PR #5, Confirmed). **D-34** (Confirmed, 15 Dec 2026) and **D-37** (Proposed; relied on only as such).
