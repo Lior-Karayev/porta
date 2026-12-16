@@ -24,6 +24,13 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 | `seed.sql` | Seed data for the local stack. Empty placeholder |
 | `.temp/`, `.branches/`, `functions/**/.env` | CLI state and local secrets, ignored by Git |
 
+## CLI version
+
+`config.toml` was checked to load with **Supabase CLI 3.6.0** (`npx supabase@3.6.0 status` parses the
+config without pulling images or binding ports). Use that version, or re-check the file when you
+change it. CLI 3.x `supabase init` generates `config.jsonc`; this repo stays on `config.toml`. Pinning
+the version in CI and deciding on `config.jsonc` is a follow-up for Lior.
+
 ## Run the local stack
 
 Needs [Docker](https://docs.docker.com/get-docker/) and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).

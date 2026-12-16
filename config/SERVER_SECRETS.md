@@ -17,17 +17,24 @@ The app never receives any name from section 2.
 
 ## 2. Server-only secrets
 
-These live **only** as Supabase Edge Function secrets on the hosted project (set by the Supabase
-management role with `supabase secrets set` or the dashboard). They never go into the app, the
-repository, `config/local.json`, CI, or an agent's machine. For local Edge Function testing, a
-developer may keep a throwaway local file `supabase/functions/.env` (ignored by Git) with test values
-only, never production values.
+Server-only secrets never go into the app, the repository, `config/local.json`, CI, or an agent's
+machine. Two kinds exist:
 
-| Name | Meaning |
-|---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | Service-role key. Bypasses row-level security. Edge Functions only |
-| `GUEST_IP_HMAC_KEY` | Key for hashing guest IP addresses (HMAC) |
-| `FCM_SERVICE_ACCOUNT` | Firebase Cloud Messaging service-account JSON, for push notifications |
+**Provided by Supabase automatically.** Supabase injects `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+`SUPABASE_SERVICE_ROLE_KEY` into every Edge Function. Nobody sets them with `supabase secrets set`
+(the CLI skips names starting with `SUPABASE_`). The service-role key still must never leave the
+Edge Function environment. Supabase's newer publishable/secret API keys may replace anon/service-role;
+that is decided in LIO-85, and these names change with it.
+
+**Custom secrets.** Set only on the hosted project, by the Supabase management role, with
+`supabase secrets set` or the dashboard. For local Edge Function testing, a developer may keep a
+throwaway `supabase/functions/.env` (ignored by Git) with test values only, never production values.
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Automatic | Service-role key. Bypasses row-level security. Edge Functions only |
+| `GUEST_IP_HMAC_KEY` | Custom | Key for hashing guest IP addresses (HMAC) |
+| `FCM_SERVICE_ACCOUNT` | Custom | Firebase Cloud Messaging service-account JSON, for push notifications |
 
 Names above follow the current architecture documents. The CTO's list (LIO-85) is authoritative; update
 this file when it is final.
