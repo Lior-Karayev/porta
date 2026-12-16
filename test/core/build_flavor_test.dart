@@ -110,4 +110,95 @@ void main() {
       },
     );
   });
+
+  group('AppConfig.resolve: PORTA_BACKEND × flavor', () {
+    BackendKind pick(BuildFlavor flavor, String define) =>
+        AppConfig.resolve(flavor: flavor, backendDefine: define).backendKind;
+
+    test(
+      'not given: local in development and demo, supabase in production',
+      () {
+        expect(pick(BuildFlavor.development, ''), BackendKind.local);
+        expect(pick(BuildFlavor.demo, ''), BackendKind.local);
+        expect(pick(BuildFlavor.production, ''), BackendKind.supabase);
+      },
+    );
+
+    test('local: allowed in development and demo', () {
+      expect(pick(BuildFlavor.development, 'local'), BackendKind.local);
+      expect(pick(BuildFlavor.demo, 'local'), BackendKind.local);
+    });
+
+    test('local in production is rejected', () {
+      expect(
+        () => pick(BuildFlavor.production, 'local'),
+        throwsA(
+          isA<BackendConfigException>().having(
+            (e) => e.message,
+            'message',
+            contains('production'),
+          ),
+        ),
+      );
+    });
+
+    test('supabase: selectable in every flavor', () {
+      for (final flavor in BuildFlavor.values) {
+        expect(pick(flavor, 'supabase'), BackendKind.supabase);
+      }
+    });
+
+    test('an unknown value fails loudly in every flavor', () {
+      for (final flavor in BuildFlavor.values) {
+        for (final bad in ['firebase', 'Local', 'SUPABASE', ' local', 'true']) {
+          expect(
+            () => pick(flavor, bad),
+            throwsA(isA<BackendConfigException>()),
+            reason: '${flavor.name} / "$bad"',
+          );
+        }
+      }
+    });
+
+    test('the error message names the setting and no secret', () {
+      try {
+        pick(BuildFlavor.development, 'oops');
+        fail('expected BackendConfigException');
+      } on BackendConfigException catch (e) {
+        expect(e.message, contains('PORTA_BACKEND'));
+        expect(e.message, contains('"local"'));
+        expect(e.message, contains('"supabase"'));
+      }
+    });
+
+    test('the backend choice does not change the debug-flag rules', () {
+      final config = AppConfig.resolve(
+        flavor: BuildFlavor.development,
+        backendDefine: 'supabase',
+        signedInDefine: true,
+      );
+      expect(config.debugStartSignedIn, isTrue);
+      final demo = AppConfig.resolve(
+        flavor: BuildFlavor.demo,
+        signedInDefine: true,
+      );
+      expect(demo.debugStartSignedIn, isFalse);
+    });
+
+    test('fromEnvironment, with no define set, uses the flavor default', () {
+      // PORTA_BACKEND is not defined in `flutter test`.
+      expect(
+        AppConfig.fromEnvironment(BuildFlavor.development).backendKind,
+        BackendKind.local,
+      );
+      expect(
+        AppConfig.fromEnvironment(BuildFlavor.demo).backendKind,
+        BackendKind.local,
+      );
+      expect(
+        AppConfig.fromEnvironment(BuildFlavor.production).backendKind,
+        BackendKind.supabase,
+      );
+    });
+  });
 }

@@ -77,6 +77,70 @@ void main() {
     }
   });
 
+  group('backend selection at start-up (no silent fallback)', () {
+    const supabase = AppConfig(backendKind: BackendKind.supabase);
+
+    for (final flavor in BuildFlavor.values) {
+      test('supabase in ${flavor.name} fails fast, before any storage, '
+          'and never falls back to local', () async {
+        final users = InMemoryStringStorage();
+        final session = InMemoryStringStorage();
+        await expectLater(
+          _create(flavor, config: supabase, users: users, session: session),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              contains('Supabase backend not available in this build yet'),
+            ),
+          ),
+        );
+        expect(users.values, isEmpty);
+        expect(session.values, isEmpty);
+      });
+    }
+
+    test('production with the default config (supabase) refuses to start', () {
+      // No `config`: create() reads it for the flavor, which is supabase.
+      expect(_create(BuildFlavor.production), throwsA(isA<UnsupportedError>()));
+    });
+
+    test('production with the local backend is still refused (guard)', () {
+      expect(
+        _create(
+          BuildFlavor.production,
+          config: const AppConfig(backendKind: BackendKind.local),
+        ),
+        throwsA(isA<UnsupportedError>()),
+      );
+    });
+
+    test('the error message carries no URL or key', () async {
+      try {
+        await _create(BuildFlavor.development, config: supabase);
+        fail('expected UnsupportedError');
+      } on UnsupportedError catch (e) {
+        expect(
+          e.message,
+          isNot(matches(RegExp('https?://|eyJ|key', caseSensitive: false))),
+        );
+      }
+    });
+
+    test('two compositions share no state (fresh stores per test)', () async {
+      final a = await _create(BuildFlavor.demo);
+      final b = await _create(BuildFlavor.demo);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      await a.authRepository.signIn(
+        email: residentEmail,
+        password: demoPassword,
+      );
+      await b.session.restore();
+      expect(b.session.isSignedIn, isFalse);
+    });
+  });
+
   group('debug sign-in bypass', () {
     const asksForBypass = AppConfig(
       debugStartSignedIn: true,
