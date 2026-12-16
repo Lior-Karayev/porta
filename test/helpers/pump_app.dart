@@ -7,6 +7,9 @@ import 'package:porta/app/router.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/core/time/clock.dart';
+import 'package:porta/features/activity/data/local/local_access_event_store.dart';
+import 'package:porta/features/activity/data/local/local_notification_settings.dart';
+import 'package:porta/features/activity/domain/access_event_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
@@ -18,10 +21,14 @@ import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/invitations/data/local/local_invitation_repository.dart';
+import 'package:porta/features/invitations/domain/invitation_repository.dart';
+import 'package:porta/features/invitations/domain/share_service.dart';
 import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
 import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_share_service.dart';
 import 'test_device.dart';
 
 /// A clock that tells a fixed time, for deterministic drafts.
@@ -87,6 +94,12 @@ const demoPassword = LocalSeed.demoPassword;
 /// [withPermissions] builds the app **with** P-F02, the way the composition
 /// root does: a `LocalPermissionRepository` (or [permissionRepository]) and
 /// the demo community context. [clock] replaces the fixed clock.
+///
+/// [withInvitations] adds P-F03 (a `LocalInvitationRepository` or
+/// [invitationRepository], and [shareService] or a [FakeShareService]);
+/// [withActivity] adds P-F05 (a `LocalAccessEventStore` as history and demo
+/// recorder, and `LocalNotificationSettings`); pass [accessEventRepository]
+/// to read the history from a fake instead. Both also add P-F02.
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -99,6 +112,11 @@ Future<AppDependencies> buildDependencies({
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
   Clock? clock,
+  bool withInvitations = false,
+  InvitationRepository? invitationRepository,
+  ShareService? shareService,
+  bool withActivity = false,
+  AccessEventRepository? accessEventRepository,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -110,7 +128,14 @@ Future<AppDependencies> buildDependencies({
   final effectiveClock = clock ?? FixedClock(testNow);
   if (draftRepository == null) SharedPreferences.setMockInitialValues({});
   final preferences = await SharedPreferences.getInstance();
-  final permissions = withPermissions || permissionRepository != null
+  final wantsPermissions =
+      withPermissions ||
+      permissionRepository != null ||
+      withInvitations ||
+      invitationRepository != null ||
+      withActivity ||
+      accessEventRepository != null;
+  final permissions = wantsPermissions
       ? permissionRepository ??
             LocalPermissionRepository(
               storage: preferences,
@@ -119,6 +144,14 @@ Future<AppDependencies> buildDependencies({
               gates: gateRepository,
               community: const LocalCommunityContext(seed: draftTestSeed),
             )
+      : null;
+  final wantsInvitations = withInvitations || invitationRepository != null;
+  final activity = withActivity || accessEventRepository != null
+      ? LocalAccessEventStore(
+          storage: preferences,
+          clock: effectiveClock,
+          currentUser: () => session.session?.user,
+        )
       : null;
   return AppDependencies(
     config: config,
@@ -147,6 +180,24 @@ Future<AppDependencies> buildDependencies({
         ? null
         : const LocalCommunityContext(seed: draftTestSeed),
     draftConversionLauncher: permissions == null ? null : openDraftConversion,
+    invitationRepository: wantsInvitations && permissions != null
+        ? invitationRepository ??
+              LocalInvitationRepository(
+                storage: preferences,
+                clock: effectiveClock,
+                currentUser: () => session.session?.user,
+                permissions: permissions,
+              )
+        : null,
+    shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
+    accessEventRepository: accessEventRepository ?? activity,
+    demoAccessEventRecorder: activity,
+    notificationSettings: activity == null
+        ? null
+        : LocalNotificationSettings(
+            storage: preferences,
+            currentUser: () => session.session?.user,
+          ),
   );
 }
 
@@ -185,6 +236,11 @@ Future<AppDependencies> pumpPortaApp(
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
   Clock? clock,
+  bool withInvitations = false,
+  InvitationRepository? invitationRepository,
+  ShareService? shareService,
+  bool withActivity = false,
+  AccessEventRepository? accessEventRepository,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -200,6 +256,11 @@ Future<AppDependencies> pumpPortaApp(
     withPermissions: withPermissions,
     permissionRepository: permissionRepository,
     clock: clock,
+    withInvitations: withInvitations,
+    invitationRepository: invitationRepository,
+    shareService: shareService,
+    withActivity: withActivity,
+    accessEventRepository: accessEventRepository,
   );
   await pumpAppWith(
     tester,

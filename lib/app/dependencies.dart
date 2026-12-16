@@ -6,6 +6,10 @@ import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
+import '../features/activity/data/local/local_access_event_store.dart';
+import '../features/activity/data/local/local_notification_settings.dart';
+import '../features/activity/domain/access_event_repository.dart';
+import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/local_draft_repository.dart';
 import '../features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import '../features/ai_draft/domain/ai_draft_service.dart';
@@ -24,6 +28,10 @@ import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
+import '../features/invitations/data/local/local_invitation_repository.dart';
+import '../features/invitations/data/platform_share_service.dart';
+import '../features/invitations/domain/invitation_repository.dart';
+import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/data/local/local_permission_repository.dart';
 import '../features/permissions/domain/permission_repository.dart';
 import 'draft_conversion.dart';
@@ -53,6 +61,11 @@ class AppDependencies {
     this.permissionRepository,
     this.communityContext,
     this.draftConversionLauncher,
+    this.invitationRepository,
+    this.shareService,
+    this.accessEventRepository,
+    this.demoAccessEventRecorder,
+    this.notificationSettings,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -100,6 +113,22 @@ class AppDependencies {
         final session = SessionController(authRepository: auth);
         final preferences =
             draftStorage ?? await SharedPreferences.getInstance();
+        // P-F02 local slice (demo-only, PD-F02-3). The owner comes from the
+        // session each time, never from the screens (FD-02.01).
+        final permissions = LocalPermissionRepository(
+          storage: preferences,
+          clock: clock,
+          currentUser: () => session.session?.user,
+          gates: gateRepository,
+          community: LocalCommunityContext(seed: seed),
+        );
+        // P-F05 local slice (demo-only, D-53): the history and the demo
+        // recorder that stands in for P-F04's server writes.
+        final activity = LocalAccessEventStore(
+          storage: preferences,
+          clock: clock,
+          currentUser: () => session.session?.user,
+        );
         return AppDependencies(
           config: appConfig,
           isDemoMode: true,
@@ -120,16 +149,23 @@ class AppDependencies {
             storage: preferences,
             clock: clock,
           ),
-          // P-F02 local slice (demo-only, PD-F02-3). The owner comes from the
-          // session each time, never from the screens (FD-02.01).
-          permissionRepository: LocalPermissionRepository(
+          permissionRepository: permissions,
+          communityContext: LocalCommunityContext(seed: seed),
+          // P-F03 local slice (demo-only, PD-F03-4): the stand-in for the
+          // server's create_invitation, and the device's share sheet.
+          invitationRepository: LocalInvitationRepository(
             storage: preferences,
             clock: clock,
             currentUser: () => session.session?.user,
-            gates: gateRepository,
-            community: LocalCommunityContext(seed: seed),
+            permissions: permissions,
           ),
-          communityContext: LocalCommunityContext(seed: seed),
+          shareService: const PlatformShareService(),
+          accessEventRepository: activity,
+          demoAccessEventRecorder: activity,
+          notificationSettings: LocalNotificationSettings(
+            storage: preferences,
+            currentUser: () => session.session?.user,
+          ),
           draftConversionLauncher: openDraftConversion,
           draftContext: await sessionDraftContext(
             session: session,
@@ -178,6 +214,27 @@ class AppDependencies {
   /// Opens S-03 for a saved draft (P-F02 §8.3), or null when P-F02 is not
   /// wired; P-F06's editor then shows no "Create permission" button.
   final DraftConversionLauncher? draftConversionLauncher;
+
+  /// Reads a permission's invitation link (P-F03), or null when the app is
+  /// built without P-F03. Then S-03 opens S-04 after a save, and S-04 shows
+  /// no Share button (P-F02 §8.4).
+  final InvitationRepository? invitationRepository;
+
+  /// The native share sheet and the clipboard (P-F03). Set together with
+  /// [invitationRepository].
+  final ShareService? shareService;
+
+  /// Reads the activity history (P-F05), or null when the app is built
+  /// without P-F05; the Activity tab then stays a placeholder.
+  final AccessEventRepository? accessEventRepository;
+
+  /// **Demo only.** Simulates gate requests until P-F04 exists (D-53).
+  /// Null in any build without the local backend.
+  final DemoAccessEventRecorder? demoAccessEventRecorder;
+
+  /// The S-12 switch for all entry notifications (P-F05), or null when the
+  /// app is built without P-F05.
+  final NotificationSettings? notificationSettings;
 
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).

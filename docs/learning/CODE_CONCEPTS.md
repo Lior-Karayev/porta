@@ -219,3 +219,59 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | The same screen tests run against `LocalAuthRepository` and against a fake backend, proving that swapping the repository needs no screen change (AC-14.20). The spy proves that empty fields make no request. |
 | How it works in Porta | `adapter_swap_test.dart` loops over two compositions and runs the same sign-in, sign-up, sign-out and route-guard tests on each. |
 | Possible exam question | What does it prove that the same tests pass with two different repositories? |
+
+### Secure random tokens and hashing (P-F03)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/domain/invitation_token.dart` |
+| Class / method | `generateInvitationToken`, `invitationTokenDigest`, `invitationLink` |
+| Explanation | A token is a secret made of random bytes; `Random.secure()` takes them from the operating system's cryptographically secure generator. A hash (SHA-256) turns the token into a fixed-length "fingerprint" that cannot be turned back into the token. |
+| Why it is used here | An invitation link must be impossible to guess (NFR-05: at least 128 bits; we use 256). Storing only the digest means that whoever reads the stored data still cannot build a working link. |
+| How it works in Porta | `LocalInvitationRepository` (demo only) makes 32 random bytes, writes them as base64url (43 characters), stores `sha256(token)` and gives the owner the link `<base>#<token>`. The token is in the `#` fragment, which browsers never send to a server. On the server, `create_invitation` will do the same. |
+| Possible exam question | Why is the token stored as a SHA-256 digest and not as plain text, and why is `Random()` not good enough here? |
+
+### Platform features behind an interface (share sheet and clipboard)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/domain/share_service.dart`, `lib/features/invitations/data/platform_share_service.dart`, `test/helpers/fake_share_service.dart` |
+| Class / method | `ShareService`, `PlatformShareService.share`, `FakeShareService` |
+| Explanation | Code that talks to the phone (the native share sheet, the clipboard) is hidden behind a small interface. The screen only knows the interface, so a fake can replace the real phone in tests. |
+| Why it is used here | Widget tests cannot open a real share sheet. With `FakeShareService` they check exactly what would be sent, and they can simulate "dismissed", "unavailable" and a failed copy (AC-05.10–AC-05.12). |
+| How it works in Porta | The composition root registers `PlatformShareService` (`share_plus` and `Clipboard`); tests pass `FakeShareService` through `buildDependencies`. Errors become a `ShareOutcome` value, so the screen never sees a platform exception. |
+| Possible exam question | What would be harder to test if `ShareInvitationScreen` called `SharePlus.instance` directly? |
+
+### CustomPainter (drawing the QR code)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/invitations/presentation/invitation_qr_code.dart` |
+| Class / method | `InvitationQrCode`, `_QrPainter.paint` |
+| Explanation | A `CustomPainter` draws directly on a `Canvas`. `paint` is called with the available size and draws shapes; `shouldRepaint` tells Flutter when to draw again. |
+| Why it is used here | The `qr` package computes which squares ("modules") of the code are dark; drawing them ourselves needs no extra widget package (PD-F03-3). |
+| How it works in Porta | `QrCode.fromData` encodes the link, `QrImage` gives `isDark(row, column)`, and the painter draws one black square per dark module, always black on white with a quiet zone, also in dark mode. |
+| Possible exam question | Why is the QR code drawn black on white even when the app is in dark mode? |
+
+### Read-only contract and pure rule functions (P-F05)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/activity/domain/access_event_repository.dart`, `lib/features/activity/domain/activity_rules.dart` |
+| Class / method | `AccessEventRepository.listMine`, `filterAccessEvents`, `shouldNotifyEntry` |
+| Explanation | An interface can make a rule impossible to break: the app's history contract has only a read method, so no screen can write an event. Pure functions (same input, same output, no side effects) hold the rules. |
+| Why it is used here | Events are written only by the server (AC-06.9, PD-F05-1). The filter order and the notification rule (AC-06.4, AC-06.11) can be tested directly, without widgets or storage. |
+| How it works in Porta | `LocalAccessEventStore` implements `listMine` with `filterAccessEvents`. The demo-only writes live in a separate `DemoAccessEventRecorder` interface. `ActivityController.simulateEntry` uses `shouldNotifyEntry` to decide whether to show the demo notification. |
+| Possible exam question | How does splitting the read contract from the demo recorder enforce "no app operation writes events"? |
+
+### Enhanced enums with values (reason codes)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/activity/domain/access_event.dart` |
+| Class / method | `AccessReason`, `AccessReason.fromCode` |
+| Explanation | A Dart enum can carry fields and a constructor. Each value keeps its stored code, for example `AccessReason.cancelled` has `code == 'CANCELLED'`. |
+| Why it is used here | The server stores codes as text (P-F04 §8.2); the app works with typed values, and `switch` over the enum makes the compiler check that every reason has a translated label. |
+| How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
+| Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
+

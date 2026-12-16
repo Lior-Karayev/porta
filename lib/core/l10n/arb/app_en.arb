@@ -738,5 +738,307 @@
   "draftNotRemoved": "Permission created; the draft could not be removed.",
   "@draftNotRemoved": {
     "description": "S-03: the draft delete failed after converting"
+  },
+  "shareInvitationTitle": "Share invitation",
+  "@shareInvitationTitle": {
+    "description": "S-05 title and the S-04 button that opens it (P-F03)."
+  },
+  "shareInvitationIntro": "Send the invitation to {guest}.",
+  "@shareInvitationIntro": {
+    "description": "S-05: the line above the message preview.",
+    "placeholders": {
+      "guest": {
+        "type": "String"
+      }
+    }
+  },
+  "shareMessagePreviewLabel": "Message to send",
+  "@shareMessagePreviewLabel": {
+    "description": "S-05: label of the message preview."
+  },
+  "shareMessageGreeting": "Hi {guest}, you have a Porta invitation.",
+  "@shareMessageGreeting": {
+    "description": "Share message, line 1 (FR-16). Guest-facing; no resident details.",
+    "placeholders": {
+      "guest": {
+        "type": "String"
+      }
+    }
+  },
+  "shareMessageGate": "Gate: {gate}",
+  "@shareMessageGate": {
+    "description": "Share message: the gate name.",
+    "placeholders": {
+      "gate": {
+        "type": "String"
+      }
+    }
+  },
+  "shareMessageValidity": "Valid: {validity}",
+  "@shareMessageValidity": {
+    "description": "Share message: when the permission is valid.",
+    "placeholders": {
+      "validity": {
+        "type": "String"
+      }
+    }
+  },
+  "shareMessageOpenings": "Openings: {count}",
+  "@shareMessageOpenings": {
+    "description": "Share message: openings left.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareMessageLink": "Open your invitation: {link}",
+  "@shareMessageLink": {
+    "description": "Share message: the invitation link.",
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "shareButton": "Share",
+  "@shareButton": {
+    "description": "S-05: opens the native share sheet (AC-05.1)."
+  },
+  "copyLinkButton": "Copy link",
+  "@copyLinkButton": {
+    "description": "S-05: copies the exact link (AC-05.1)."
+  },
+  "showQrButton": "Show QR",
+  "@showQrButton": {
+    "description": "S-05: shows the QR code full screen (FR-18)."
+  },
+  "shareDone": "Done",
+  "@shareDone": {
+    "description": "S-05: closes the screen; after a save it opens S-04."
+  },
+  "shareLinkCopied": "Link copied",
+  "@shareLinkCopied": {
+    "description": "S-05: shown as text after a successful copy (AC-05.1)."
+  },
+  "shareCopyFailed": "The link was not copied. Try again.",
+  "@shareCopyFailed": {
+    "description": "S-05: the clipboard write failed (AC-05.12)."
+  },
+  "shareUnavailable": "Sharing isn't available here. Use Copy link instead.",
+  "@shareUnavailable": {
+    "description": "S-05: the native share sheet is unavailable (AC-05.10)."
+  },
+  "shareCheckFailed": "The permission could not be checked, so nothing was shared. Try again.",
+  "@shareCheckFailed": {
+    "description": "S-05: re-reading the permission before an action failed."
+  },
+  "shareLinkPreparing": "Preparing the link…",
+  "@shareLinkPreparing": {
+    "description": "S-05: the link is loading."
+  },
+  "shareLinkFailed": "The link could not be prepared. Check your connection and try again.",
+  "@shareLinkFailed": {
+    "description": "S-05: linkFor failed; Retry is shown (AC-05.9)."
+  },
+  "shareNotAvailable": "This invitation isn't available.",
+  "@shareNotAvailable": {
+    "description": "S-05: not the caller's permission, or unknown (FR-15)."
+  },
+  "shareCancelled": "This permission was cancelled, so its invitation can't be shared.",
+  "@shareCancelled": {
+    "description": "S-05: the permission was cancelled; nothing is shared (AC-05.13)."
+  },
+  "shareNotShareable": "This permission can't be shared in its current status.",
+  "@shareNotShareable": {
+    "description": "S-05: suspended, expired or exhausted permission."
+  },
+  "shareDemoNote": "Demo Mode: the guest page is not online yet, so this link doesn't open a page.",
+  "@shareDemoNote": {
+    "description": "S-05: demo builds only; the link uses a placeholder host."
+  },
+  "qrTitle": "Invitation QR code",
+  "@qrTitle": {
+    "description": "Full-screen QR page title (FR-18)."
+  },
+  "qrHint": "Scanning this code opens the invitation of {guest}.",
+  "@qrHint": {
+    "description": "Full-screen QR page: hint under the code.",
+    "placeholders": {
+      "guest": {
+        "type": "String"
+      }
+    }
+  },
+  "qrClose": "Close",
+  "@qrClose": {
+    "description": "Full-screen QR page: close button tooltip."
+  },
+  "qrSemanticLabel": "QR code of the invitation link",
+  "@qrSemanticLabel": {
+    "description": "Screen-reader label of the QR image (NFR-15)."
+  },
+  "activityEmpty": "No entries yet. Activity appears here after your guests use their invitations.",
+  "@activityEmpty": {
+    "description": "S-06 empty state (AC-06.3)."
+  },
+  "activityNoResults": "No activity matches these filters.",
+  "@activityNoResults": {
+    "description": "S-06: filters match nothing (AC-06.15)."
+  },
+  "activityClearFilters": "Clear filters",
+  "@activityClearFilters": {
+    "description": "S-06: removes both filters (AC-06.15)."
+  },
+  "activityLoadFailed": "Activity could not be loaded.",
+  "@activityLoadFailed": {
+    "description": "S-06: loading failed; Retry is shown (AC-06.14)."
+  },
+  "activityAllPermissions": "All permissions",
+  "@activityAllPermissions": {
+    "description": "S-06 permission filter: no filter."
+  },
+  "activityFilterAll": "All",
+  "@activityFilterAll": {
+    "description": "S-06 result filter: granted and denied."
+  },
+  "activityFilterGranted": "Granted",
+  "@activityFilterGranted": {
+    "description": "S-06 result filter: granted only."
+  },
+  "activityFilterDenied": "Denied",
+  "@activityFilterDenied": {
+    "description": "S-06 result filter: denied only."
+  },
+  "activityGranted": "Granted",
+  "@activityGranted": {
+    "description": "S-06 row: the gate opened (AC-06.1)."
+  },
+  "activityDenied": "Denied: {reason}",
+  "@activityDenied": {
+    "description": "S-06 row: the gate did not open, with the reason (AC-06.5).",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "activityAttempts": "{count} attempts",
+  "@activityAttempts": {
+    "description": "S-06 row: attempts in a rate-limit summary (AC-06.8).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityUnknownGuest": "Unknown guest",
+  "@activityUnknownGuest": {
+    "description": "S-06 row: an event without a guest name."
+  },
+  "activityReasonNotStarted": "not started yet",
+  "@activityReasonNotStarted": {
+    "description": "Denial reason NOT_STARTED (P-F04 §8.2)."
+  },
+  "activityReasonOutsideHours": "outside its hours",
+  "@activityReasonOutsideHours": {
+    "description": "Denial reason OUTSIDE_HOURS."
+  },
+  "activityReasonSuspended": "permission suspended",
+  "@activityReasonSuspended": {
+    "description": "Denial reason SUSPENDED."
+  },
+  "activityReasonGateInactive": "gate unavailable",
+  "@activityReasonGateInactive": {
+    "description": "Denial reason GATE_INACTIVE."
+  },
+  "activityReasonRateLimited": "too many attempts",
+  "@activityReasonRateLimited": {
+    "description": "Denial reason RATE_LIMITED."
+  },
+  "activityReasonCancelled": "permission cancelled",
+  "@activityReasonCancelled": {
+    "description": "Denial reason CANCELLED."
+  },
+  "activityReasonExpired": "permission ended",
+  "@activityReasonExpired": {
+    "description": "Denial reason EXPIRED."
+  },
+  "activityReasonExhausted": "no openings left",
+  "@activityReasonExhausted": {
+    "description": "Denial reason EXHAUSTED."
+  },
+  "activityReasonInvalidLink": "invalid link",
+  "@activityReasonInvalidLink": {
+    "description": "Denial reason INVALID_LINK."
+  },
+  "activityReasonGateNotAllowed": "wrong gate",
+  "@activityReasonGateNotAllowed": {
+    "description": "Denial reason GATE_NOT_ALLOWED."
+  },
+  "activityReasonDuplicateRequest": "repeated request",
+  "@activityReasonDuplicateRequest": {
+    "description": "Denial reason DUPLICATE_REQUEST."
+  },
+  "activityReasonUnknown": "unknown reason",
+  "@activityReasonUnknown": {
+    "description": "A denial without a known reason code."
+  },
+  "activitySimulate": "Simulate entry",
+  "@activitySimulate": {
+    "description": "S-06, demo builds only: simulates a guest at the gate (P-F04 is not built yet)."
+  },
+  "activitySimulatePickPermission": "Demo: which permission?",
+  "@activitySimulatePickPermission": {
+    "description": "Demo dialog: pick the permission."
+  },
+  "activitySimulatePickKind": "Demo: what happens?",
+  "@activitySimulatePickKind": {
+    "description": "Demo dialog: pick what the guest does."
+  },
+  "activitySimulateEntry": "The guest opens the gate",
+  "@activitySimulateEntry": {
+    "description": "Demo dialog: one gate-open request."
+  },
+  "activitySimulateBurst": "40 quick attempts (rate limit)",
+  "@activitySimulateBurst": {
+    "description": "Demo dialog: a burst that becomes one rate-limit summary (AC-06.8)."
+  },
+  "activitySimulateNoPermissions": "Create a permission first.",
+  "@activitySimulateNoPermissions": {
+    "description": "Demo: there is no permission to simulate with."
+  },
+  "entryNotification": "{guest} entered via {gate}",
+  "@entryNotification": {
+    "description": "Entry notification text (FR-29, AC-06.2a).",
+    "placeholders": {
+      "guest": {
+        "type": "String"
+      },
+      "gate": {
+        "type": "String"
+      }
+    }
+  },
+  "activityDemoNotification": "Demo notification: {text}",
+  "@activityDemoNotification": {
+    "description": "Demo builds: the entry notification shown in the app instead of a push.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsAllTitle": "Entry notifications",
+  "@notificationsAllTitle": {
+    "description": "S-12: the switch for all entry notifications (FR-29)."
+  },
+  "notificationsAllSubtitle": "When off, no entry notification is sent for any permission. Activity still records every entry.",
+  "@notificationsAllSubtitle": {
+    "description": "S-12: explains the switch (AC-06.11)."
+  },
+  "notificationsSaveFailed": "The setting was not saved. Try again.",
+  "@notificationsSaveFailed": {
+    "description": "S-12: saving the switch failed."
   }
 }

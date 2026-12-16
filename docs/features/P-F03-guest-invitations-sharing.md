@@ -1,6 +1,6 @@
 # P-F03 — Guest invitations and sharing
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). Under D-45 (Confirmed) P-F02–P-F05 are on hold for the current scope; this PRD prepares the feature for when it is picked up.
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Creating invitations, generating tokens and looking them up are **server** operations (NFR-04, `BACKEND_ARCHITECTURE.md` §7). The app only reads the owner's link (`linkFor`) and shares it. Any in-app token code is a local demo-only stand-in (D-53).
 
@@ -8,7 +8,7 @@
 |---|---|
 | Feature ID | P-F03 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `DRAFT`, revision 2 |
+| Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
 | Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
 | GitHub Issues | None yet |
 | Last updated | 2026-12-15 |
@@ -58,10 +58,10 @@ Gate apps that share a fixed code, or that require the guest to install an app. 
 |---|---|---|
 | Server routine `create_invitation(permission_id)`: token of 32 random bytes from a CSPRNG, SHA-256 digest stored, unique on `permissionId`; called only by P-F02's create function in the same transaction | Must | After Q-09 (earliest Sprint 3) |
 | Owner-only `linkFor(permissionId)` | Must | With the backend |
-| S-05 share sheet: native share with the guest-facing summary, Copy link with "Copied" | Must | Sprint 2 in the plan (S2-07) |
-| Re-share from S-04, only for active or scheduled permissions | Must | With P-F02's S-04 |
-| QR code, on screen and full screen (FR-18) | Must | Sprint 3 (S3-02) |
-| Local demo-only token stand-in (`Random.secure()`), only in demo and development builds (D-53) | Demo only | Only if the team wants S-05 in a demo before the backend (Q-24) |
+| S-05 share sheet: native share with the guest-facing summary, Copy link with "Copied" | Must | **Done in the local slice (15 Dec)** |
+| Re-share from S-04, only for active or scheduled permissions | Must | **Done in the local slice** (S-04 button "Share invitation") |
+| QR code, on screen and full screen (FR-18) | Must | **Done in the local slice** (full screen; brought forward from S3-02) |
+| Local demo-only token stand-in (`Random.secure()`), only in demo and development builds (D-53) | Demo only | **Done** (`LocalInvitationRepository`); the proposed answer to Q-24 |
 | App Links / Universal Links, S-11 (FR-22) | Could | Sprint 3 spike, may be deferred (D-27) |
 
 Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F03 (D-45).
@@ -122,7 +122,7 @@ There is no `createFor` and no `findByToken` in the app contract. The guest page
 
 Local demo only (D-53): an in-app generator with `Random.secure()` may imitate `create_invitation` so S-05 can be shown before the backend exists. It runs only in demo and development builds and never in production (Q-24).
 
-Packages (proposed, PD-F03-3): `share_plus` (share sheet), Flutter `Clipboard`, `qr_flutter` (QR), `crypto` (digest in the local demo stand-in only). All free and open source.
+Packages (PD-F03-3, amended in revision 3): `share_plus` (share sheet), Flutter `Clipboard`, `qr` 3.x with a short `CustomPainter` instead of `qr_flutter` (one package less that ships widgets, and the painter is easy to explain), `crypto` (digest in the local demo stand-in only). All free and open source.
 
 **Zero cost (mandatory, D-38):**
 
@@ -170,7 +170,8 @@ Testing: backend tests for `create_invitation` (uniqueness, digest-only storage,
 
 | Sprint | Planned deliverable | Status |
 |---|---|---|
-| Sprint 2 (to 26 Dec) | S-05 share and copy (S2-07), only if D-45 is lifted for P-F03 | On hold (D-45) |
+| 15 Dec course submission (within Sprint 2) | Local slice: S-05 (Share, Copy link, Show QR), re-share from S-04, demo token stand-in | **Done** (§15.1), in review |
+| Sprint 2 (to 26 Dec) | S-05 share and copy (S2-07) | Done in the local slice; the server side waits for Q-09 |
 | Sprint 3 (to 9 Jan), earliest | `create_invitation` with P-F02's backend, `linkFor`, QR (S3-02), deep-link spike (Could) | Blocked by Q-09 |
 | M2 (30 Jan 2027, proposed) | All P-F03 Must criteria pass | Planned |
 
@@ -181,10 +182,10 @@ Open questions (proposed numbers, to be recorded by Lior):
 | Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-09 | Which free backend | Team · overdue |
-| Q-24 | Does the demo show a link before the backend exists (local stand-in), or does the local slice have no link, as P-F02 proposes? | Lior, Daniel, Avishag |
+| Q-24 | Does the demo show a link before the backend exists (local stand-in), or does the local slice have no link, as P-F02 proposes? | Lior, Daniel, Avishag · **proposed answer implemented:** a demo-only stand-in (PD-F03-4), so S-05 can be shown |
 | Q-25 | Link format, to agree with Daniel now: `{inviteBaseUrl}#<token>`, 32 random bytes as base64url, SHA-256 hex digest, shared test vectors. The host follows Q-15 | Avishag and Daniel · before implementation |
-| Q-26 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · before implementation |
-| Q-27 | Share-message text and language; S-05 navigation (Done → S-04, S-05 replaces S-03) | Avishag and Daniel · UX review |
+| Q-26 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · **done:** `InvitationRepository.linkFor` and the sealed `InvitationFailure` (§15.1) |
+| Q-27 | Share-message text and language; S-05 navigation (Done → S-04, S-05 replaces S-03) | Avishag and Daniel · navigation **implemented** as written; the message text still goes to the UX review |
 | Q-28 | QR details: dark mode, keeping the screen awake; NFR-10 account deletion clears `linkForOwner` | Avishag · Sprint 3 |
 
 Proposed decisions (each stays Proposed until Lior approves it and it is recorded in `DECISION_LOG.md`):
@@ -193,5 +194,42 @@ Proposed decisions (each stays Proposed until Lior approves it and it is recorde
 |---|---|---|
 | PD-F03-1 | Token in the URL fragment: 32 random bytes from a CSPRNG, base64url; SHA-256 hex digest stored | NFR-05; matches P-F04's FD-04.01 |
 | PD-F03-2 | `create_invitation` is a server routine called only by P-F02's create, in the same transaction; the app contract keeps only `linkFor` | FR-15, AC-01.4, architecture §7 |
-| PD-F03-3 | Packages `share_plus` and `qr_flutter`; `crypto` only in the local demo stand-in | Free, widely used |
+| PD-F03-3 | Packages `share_plus` and `qr` (3.x, drawn by our own `CustomPainter`; amended from `qr_flutter` in revision 3); `crypto` only in the local demo stand-in | Free, widely used; one package less that ships widgets |
 | PD-F03-4 | A local `Random.secure()` stand-in is allowed only in demo and development builds (D-53) | Lets S-05 be shown before the backend |
+
+### 15.1 Implementation status (local slice, revision 3)
+
+Built on P-F02's local slice (PR #20), in the demo backend only (D-53): no network, no real gate.
+
+| Part | Where in the code |
+|---|---|
+| E-07 `Invitation`, the sealed `InvitationFailure`, `InvitationRepository.linkFor` (the only app operation) | `lib/features/invitations/domain/` |
+| Token (32 bytes from `Random.secure()`, base64url), SHA-256 digest, link `<base>#<token>` | `invitation_token.dart` |
+| Who may share (active or scheduled only) | `share_rules.dart` (`canShareInvitation`) |
+| Demo stand-in for `create_invitation`: one invitation per permission, owner only, digest stored | `data/local/local_invitation_repository.dart` |
+| Native share sheet and clipboard (`ShareService`) | `data/platform_share_service.dart` |
+| Guest-facing message (`buildShareMessage`) | `presentation/share_message.dart` |
+| S-05 and its states (loading, failed with Retry, cancelled, not shareable, not available) | `presentation/share_invitation_screen.dart`, `share_invitation_controller.dart` |
+| QR code (full screen) | `presentation/invitation_qr_code.dart` |
+| Route `AppRoutes.shareInvitation` = `/permission/:permissionId/share`; `?created=1` after Save | `lib/app/router.dart` |
+| Integration with P-F02: S-03 opens S-05 after Save (PD-F02-25); S-04 "Share invitation" | `create_permission_screen.dart`, `permission_details_screen.dart` (small additive changes, coordinated in the PR) |
+
+The demo link uses `https://porta.example/i/` (a reserved domain that belongs to nobody), so a demo link can never reach a real site. The real host comes with the guest page (Q-15, D-35).
+
+| Criterion | Result | Test |
+|---|---|---|
+| AC-05.1 Share with summary and link; Copy link and "Copied" | pass | `share_invitation_screen_test` |
+| AC-05.2 Show QR | pass (widget); the manual scan is not run yet | `share_invitation_screen_test` |
+| AC-05.5 one invitation per permission (local stand-in) | pass for the stand-in; the server transaction waits for Q-09 | `local_invitation_repository_test` |
+| AC-05.6 10,000 unique 32-byte tokens, digest only | pass for the generator; log inspection on the server not run | `invitation_token_test`, `local_invitation_repository_test` |
+| AC-05.7 another resident or an administrator gets "not owner" | pass | `local_invitation_repository_test`, `share_invitation_screen_test` |
+| AC-05.8 no resident or community details in the message | pass | `share_message_test`, `share_invitation_screen_test` |
+| AC-05.9 link failure: error, Retry, actions disabled | pass | `share_invitation_screen_test` |
+| AC-05.10 share unavailable: Copy link still works | pass | `share_invitation_screen_test` |
+| AC-05.11 share sheet closed: no error | pass | `share_invitation_screen_test` |
+| AC-05.12 clipboard failure: no "Copied" | pass | `share_invitation_screen_test` |
+| AC-05.13 cancelled meanwhile: nothing shared | pass | `share_invitation_screen_test` |
+| AC-05.4 old link shows "cancelled" | not run: needs the guest page (P-F04) | — |
+
+**Not done in this slice:** the server routine `create_invitation` and the server-side `linkFor` (Q-09), deep links (FR-22, Could), a manual run on an Android phone (share sheet and QR scan).
+

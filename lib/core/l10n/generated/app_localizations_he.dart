@@ -568,4 +568,215 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get draftNotRemoved =>
       'ההרשאה נוצרה, אבל לא ניתן היה למחוק את הטיוטה.';
+
+  @override
+  String get shareInvitationTitle => 'שיתוף הזמנה';
+
+  @override
+  String shareInvitationIntro(String guest) {
+    return 'שלחו את ההזמנה אל $guest.';
+  }
+
+  @override
+  String get shareMessagePreviewLabel => 'ההודעה שתישלח';
+
+  @override
+  String shareMessageGreeting(String guest) {
+    return 'שלום $guest, יש לך הזמנה דרך Porta.';
+  }
+
+  @override
+  String shareMessageGate(String gate) {
+    return 'שער: $gate';
+  }
+
+  @override
+  String shareMessageValidity(String validity) {
+    return 'בתוקף: $validity';
+  }
+
+  @override
+  String shareMessageOpenings(int count) {
+    return 'מספר פתיחות: $count';
+  }
+
+  @override
+  String shareMessageLink(String link) {
+    return 'לפתיחת ההזמנה: $link';
+  }
+
+  @override
+  String get shareButton => 'שיתוף';
+
+  @override
+  String get copyLinkButton => 'העתקת קישור';
+
+  @override
+  String get showQrButton => 'הצגת QR';
+
+  @override
+  String get shareDone => 'סיום';
+
+  @override
+  String get shareLinkCopied => 'הקישור הועתק';
+
+  @override
+  String get shareCopyFailed => 'הקישור לא הועתק. נסו שוב.';
+
+  @override
+  String get shareUnavailable =>
+      'השיתוף לא זמין כאן. אפשר להשתמש ב״העתקת קישור״.';
+
+  @override
+  String get shareCheckFailed =>
+      'לא ניתן היה לבדוק את ההרשאה, ולכן שום דבר לא שותף. נסו שוב.';
+
+  @override
+  String get shareLinkPreparing => 'מכינים את הקישור…';
+
+  @override
+  String get shareLinkFailed =>
+      'לא ניתן היה להכין את הקישור. בדקו את החיבור ונסו שוב.';
+
+  @override
+  String get shareNotAvailable => 'ההזמנה הזו לא זמינה.';
+
+  @override
+  String get shareCancelled => 'ההרשאה בוטלה, ולכן אי אפשר לשתף את ההזמנה שלה.';
+
+  @override
+  String get shareNotShareable => 'אי אפשר לשתף את ההרשאה במצב הנוכחי שלה.';
+
+  @override
+  String get shareDemoNote =>
+      'מצב הדגמה: דף האורח עדיין לא באוויר, ולכן הקישור לא פותח דף.';
+
+  @override
+  String get qrTitle => 'קוד QR של ההזמנה';
+
+  @override
+  String qrHint(String guest) {
+    return 'סריקת הקוד פותחת את ההזמנה של $guest.';
+  }
+
+  @override
+  String get qrClose => 'סגירה';
+
+  @override
+  String get qrSemanticLabel => 'קוד QR של קישור ההזמנה';
+
+  @override
+  String get activityEmpty =>
+      'עדיין אין כניסות. הפעילות תופיע כאן אחרי שהאורחים ישתמשו בהזמנות שלהם.';
+
+  @override
+  String get activityNoResults => 'אין פעילות שמתאימה לסינון הזה.';
+
+  @override
+  String get activityClearFilters => 'ניקוי הסינון';
+
+  @override
+  String get activityLoadFailed => 'לא ניתן היה לטעון את הפעילות.';
+
+  @override
+  String get activityAllPermissions => 'כל ההרשאות';
+
+  @override
+  String get activityFilterAll => 'הכול';
+
+  @override
+  String get activityFilterGranted => 'אושרו';
+
+  @override
+  String get activityFilterDenied => 'נדחו';
+
+  @override
+  String get activityGranted => 'אושר';
+
+  @override
+  String activityDenied(String reason) {
+    return 'נדחה: $reason';
+  }
+
+  @override
+  String activityAttempts(int count) {
+    return '$count ניסיונות';
+  }
+
+  @override
+  String get activityUnknownGuest => 'אורח לא ידוע';
+
+  @override
+  String get activityReasonNotStarted => 'עוד לא התחילה';
+
+  @override
+  String get activityReasonOutsideHours => 'מחוץ לשעות';
+
+  @override
+  String get activityReasonSuspended => 'ההרשאה מושהית';
+
+  @override
+  String get activityReasonGateInactive => 'השער לא זמין';
+
+  @override
+  String get activityReasonRateLimited => 'יותר מדי ניסיונות';
+
+  @override
+  String get activityReasonCancelled => 'ההרשאה בוטלה';
+
+  @override
+  String get activityReasonExpired => 'תוקף ההרשאה הסתיים';
+
+  @override
+  String get activityReasonExhausted => 'לא נותרו פתיחות';
+
+  @override
+  String get activityReasonInvalidLink => 'קישור לא תקין';
+
+  @override
+  String get activityReasonGateNotAllowed => 'שער לא מתאים';
+
+  @override
+  String get activityReasonDuplicateRequest => 'בקשה כפולה';
+
+  @override
+  String get activityReasonUnknown => 'סיבה לא ידועה';
+
+  @override
+  String get activitySimulate => 'הדמיית כניסה';
+
+  @override
+  String get activitySimulatePickPermission => 'הדגמה: באיזו הרשאה?';
+
+  @override
+  String get activitySimulatePickKind => 'הדגמה: מה קורה?';
+
+  @override
+  String get activitySimulateEntry => 'האורח פותח את השער';
+
+  @override
+  String get activitySimulateBurst => '40 ניסיונות מהירים (הגבלת קצב)';
+
+  @override
+  String get activitySimulateNoPermissions => 'קודם צריך ליצור הרשאה.';
+
+  @override
+  String entryNotification(String guest, String gate) {
+    return '$guest נכנס/ה בשער $gate';
+  }
+
+  @override
+  String activityDemoNotification(String text) {
+    return 'התראת הדגמה: $text';
+  }
+
+  @override
+  String get notificationsAllTitle => 'התראות כניסה';
+
+  @override
+  String get notificationsAllSubtitle =>
+      'כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.';
+
+  @override
+  String get notificationsSaveFailed => 'ההגדרה לא נשמרה. נסו שוב.';
 }
