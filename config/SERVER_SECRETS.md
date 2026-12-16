@@ -11,7 +11,7 @@ values that Lior hands out.
 | Name | Meaning | Where the value lives |
 |---|---|---|
 | `SUPABASE_URL` | URL of the Supabase project | `config/local.json` on each developer machine |
-| `SUPABASE_ANON_KEY` | The **anon** (publishable) key. Safe to ship in the app because row-level security protects the data, but it is not committed | `config/local.json` on each developer machine |
+| `SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (replaces `SUPABASE_ANON_KEY`, D-60). Safe to ship in the app because row-level security protects the data, but it is not committed. It is the **only** key allowed in client config: no secret or `service_role` key goes in `local.json`, and the app rejects one | `config/local.json` on each developer machine |
 
 The app never receives any name from section 2.
 
@@ -23,8 +23,8 @@ machine. Two kinds exist:
 **Provided by Supabase automatically.** Supabase injects `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
 `SUPABASE_SERVICE_ROLE_KEY` into every Edge Function. Nobody sets them with `supabase secrets set`
 (the CLI skips names starting with `SUPABASE_`). The service-role key still must never leave the
-Edge Function environment. Supabase's newer publishable/secret API keys may replace anon/service-role;
-that is decided in LIO-85, and these names change with it.
+Edge Function environment. The app-side name is `SUPABASE_PUBLISHABLE_KEY` (Lior, LIO-104, D-60). The Edge Function names here are
+Supabase platform names and may change with Supabase's publishable/secret key model (LIO-85).
 
 **Custom secrets.** Set only on the hosted project, by the Supabase management role, with
 `supabase secrets set` or the dashboard. For local Edge Function testing, a developer may keep a
