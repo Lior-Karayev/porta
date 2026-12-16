@@ -35,7 +35,7 @@ void main() {
     test('a production build refuses to start: no local backend', () async {
       await expectLater(
         _create(BuildFlavor.production),
-        throwsA(isA<UnsupportedError>()),
+        throwsA(isA<BackendConfigException>()),
       );
     });
 
@@ -44,7 +44,7 @@ void main() {
       final session = InMemoryStringStorage();
       await expectLater(
         _create(BuildFlavor.production, users: users, session: session),
-        throwsA(isA<UnsupportedError>()),
+        throwsA(isA<BackendConfigException>()),
       );
       expect(users.values, isEmpty);
       expect(session.values, isEmpty);
@@ -102,7 +102,12 @@ void main() {
 
     test('production with the default config (supabase) refuses to start', () {
       // No `config`: create() reads it for the flavor, which is supabase.
-      expect(_create(BuildFlavor.production), throwsA(isA<UnsupportedError>()));
+      // With no SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY it stops on the
+      // missing values; it never reaches the local backend.
+      expect(
+        _create(BuildFlavor.production),
+        throwsA(isA<BackendConfigException>()),
+      );
     });
 
     test('production with the local backend is still refused (guard)', () {

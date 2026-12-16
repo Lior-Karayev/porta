@@ -35,15 +35,104 @@ void main() {
     }
   });
 
-  test('AC-13.15 pubspec has no AI or network package', () {
+  test('AC-13.15 pubspec.yaml has no AI or network package', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(forbiddenInPubspec(pubspec), isEmpty);
+  });
+
+  test('AC-13.15 pubspec.lock has no AI package and no direct network one', () {
     final lock = File('pubspec.lock').readAsStringSync();
-    final forbidden = RegExp(
-      r'^\s*(google_generative_ai|firebase_[a-z_]+|firebase_ai|openai[a-z_]*|http|dio):',
-      multiLine: true,
+    expect(forbiddenInLock(lock), isEmpty);
+  });
+
+  group('AC-13.15 dependency rules (D-60: supabase_flutter brings http)', () {
+    // A trimmed copy of the real lock after `flutter pub add
+    // supabase_flutter` (2.18.5): `http` is present, but only as a
+    // transitive package of the Supabase client.
+    const lockWithSupabase = '''
+packages:
+  http:
+    dependency: transitive
+    description:
+      name: http
+    source: hosted
+    version: "1.7.0"
+  http_parser:
+    dependency: transitive
+    description:
+      name: http_parser
+    source: hosted
+    version: "4.1.3"
+  supabase_flutter:
+    dependency: "direct main"
+    description:
+      name: supabase_flutter
+    source: hosted
+    version: "2.18.5"
+''';
+
+    test('http as a transitive package in the lock is allowed', () {
+      expect(forbiddenInLock(lockWithSupabase), isEmpty);
+    });
+
+    test('http as a direct package in the lock is forbidden', () {
+      for (final kind in [
+        '"direct main"',
+        '"direct dev"',
+        '"direct overridden"',
+      ]) {
+        final lock = lockWithSupabase.replaceFirst(
+          'http:\n    dependency: transitive',
+          'http:\n    dependency: $kind',
+        );
+        expect(forbiddenInLock(lock), ['http'], reason: kind);
+      }
+    });
+
+    test(
+      'dio, firebase_* and AI packages are forbidden even if transitive',
+      () {
+        for (final name in [
+          'dio',
+          'firebase_core',
+          'firebase_ai',
+          'google_generative_ai',
+          'openai_dart',
+        ]) {
+          final lock =
+              '$lockWithSupabase  $name:\n'
+              '    dependency: transitive\n'
+              '    description:\n      name: $name\n';
+          expect(forbiddenInLock(lock), [name], reason: name);
+        }
+      },
     );
-    expect(forbidden.hasMatch(pubspec), isFalse);
-    expect(forbidden.hasMatch(lock), isFalse);
+
+    test('a direct http or dio in pubspec.yaml is forbidden', () {
+      const base =
+          'dependencies:\n  flutter:\n    sdk: flutter\n'
+          '  supabase_flutter: ^2.18.5\n';
+      expect(forbiddenInPubspec(base), isEmpty);
+      expect(forbiddenInPubspec('$base  http: ^1.2.0\n'), ['http']);
+      expect(forbiddenInPubspec('$base  dio: ^5.0.0\n'), ['dio']);
+      expect(forbiddenInPubspec('$base\ndev_dependencies:\n  http: any\n'), [
+        'http',
+      ]);
+      expect(
+        forbiddenInPubspec('$base\ndependency_overrides:\n  http: 1.0.0\n'),
+        ['http'],
+      );
+      expect(forbiddenInPubspec('$base  firebase_core: ^3.0.0\n'), [
+        'firebase_core',
+      ]);
+    });
+
+    test('a comment that mentions http is not a direct dependency', () {
+      expect(
+        forbiddenInPubspec('dependencies:\n  # pulls in `http:` today\n'),
+        isEmpty,
+      );
+    });
   });
 
   test('AC-13.28 the drafting code makes no network call', () {
@@ -84,4 +173,53 @@ void main() {
       );
     }
   });
+}
+
+/// Package names that must never be a direct dependency (AC-13.15).
+final _forbiddenName = RegExp(
+  r'^(google_generative_ai|firebase_[a-z_]+|firebase_ai|openai[a-z_]*|http|dio)$',
+);
+
+/// Names that stay forbidden even as a transitive package: no AI package and
+/// no Firebase or `dio` anywhere in the tree. `http` is not in this list: it
+/// is allowed in the lock file as `dependency: transitive` only, because
+/// `supabase_flutter` (D-34, D-60) depends on it.
+final _forbiddenEverywhere = RegExp(
+  r'^(google_generative_ai|firebase_[a-z_]+|firebase_ai|openai[a-z_]*|dio)$',
+);
+
+/// Forbidden names that appear as a dependency key in `pubspec.yaml`
+/// (`dependencies`, `dev_dependencies` or `dependency_overrides`).
+List<String> forbiddenInPubspec(String pubspec) {
+  final key = RegExp(r'^\s+([a-z0-9_]+):', multiLine: true);
+  return [
+    for (final m in key.allMatches(pubspec))
+      if (_forbiddenName.hasMatch(m.group(1)!)) m.group(1)!,
+  ];
+}
+
+/// Forbidden packages in `pubspec.lock`: any package from
+/// [_forbiddenEverywhere], and `http` unless it is `dependency: transitive`.
+List<String> forbiddenInLock(String lock) {
+  final entry = RegExp(
+    r'^  ([a-z0-9_]+):\s*\n\s+dependency:\s*"?([a-z ]+)"?\s*$',
+    multiLine: true,
+  );
+  final found = <String>[];
+  final seen = <String>{};
+  for (final m in entry.allMatches(lock)) {
+    final name = m.group(1)!;
+    seen.add(name);
+    if (_forbiddenEverywhere.hasMatch(name) ||
+        (name == 'http' && m.group(2)!.trim() != 'transitive')) {
+      found.add(name);
+    }
+  }
+  // An entry without a readable `dependency:` line must not slip through.
+  final names = RegExp(r'^  ([a-z0-9_]+):\s*$', multiLine: true);
+  for (final m in names.allMatches(lock)) {
+    final name = m.group(1)!;
+    if (!seen.contains(name) && _forbiddenName.hasMatch(name)) found.add(name);
+  }
+  return found;
 }
