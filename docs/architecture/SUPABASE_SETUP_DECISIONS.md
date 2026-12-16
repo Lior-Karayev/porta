@@ -93,7 +93,7 @@ These cannot be settled by reading documentation. Each one is run once on the lo
 | O-5 | **Auth email** (P-F01, FR-01) | With "Confirm email" on, sign up with an address outside the organisation | Expected to fail: "Email address not authorized" | **SB-04.** Option A (recommended): turn "Confirm email" off for the demo project. Sign-up still needs an administrator's approval (FR-02), so an unconfirmed address gains nothing. Option B: a free custom SMTP provider: a new external account and a new secret, checked for no-card first (D-38). Option C: add testers to the organisation: gives them dashboard access, so no |
 | O-6 | **Publishable key and Edge Function JWT checks** | On the local stack, call a function with the publishable key and `verify_jwt` on and off | Known behaviour recorded in the setup PR | The guest functions (`gate-open`, `invitation-status`) take no sign-in, so they are deployed with `verify_jwt = false` in `supabase/config.toml` and check their own input. To verify: whether the new publishable key passes `verify_jwt` |
 | O-7 | **Postgres time-zone data** (A3 of PR #20) | `select now() at time zone 'Asia/Jerusalem'` and the canary of P-F02 §13.2 (`2027-03-26T00:00Z` → 03:00 +03:00) on the hosted project | The canary passes | Record the server's tzdata next to the `timezone 0.9.4` package's version in P-F02 §13.2 |
-| O-8 | **Vault from a `SECURITY DEFINER` function** (only if SB-09 picks Vault) | On the local stack, create and read one secret from a function owned by `postgres`, and check the same on the hosted Free project | Both work, and `authenticated` cannot read `vault.decrypted_secrets` | SB-09 falls back to option C (§6) |
+| O-8 | **Vault from a `SECURITY DEFINER` function** (only if SB-09 picks Vault) | On the local stack, create and read one secret from a function owned by `postgres`, and check the same on the hosted Free project. Then try to read `vault.decrypted_secrets` as `anon`, as `authenticated`, and as `service_role`, and record each result | Both work; `anon` and `authenticated` cannot read it. The `service_role` result is **recorded, not required**: if it can read, the secret key is as sensitive as the links (the SB-09 "does not protect against" row) | SB-09 falls back to option C (§6) |
 
 ---
 
@@ -144,7 +144,7 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 
 **Supabase defaults.** Supabase sets default privileges so that new tables and functions in `public` are granted to `anon` and `authenticated`, and Postgres grants `EXECUTE` on every new function to `PUBLIC`. The baseline migration revokes these explicitly, so the result does not depend on the defaults. The setup PR records `select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public'` before and after, as evidence.
 
-**SB-08, recommended model.**
+**SB-08, recommended model.** The `service_role` column below lists only what the baseline *adds*. The baseline revokes from `anon` and `authenticated` only, so the secret key (`service_role`) keeps Supabase's default table grants and bypasses RLS: "RPC-only" in this table does **not** mean "also for the secret key". That is why the key lives only in Edge Functions (§10).
 
 | Object | `anon` | `authenticated` | `service_role` | Read and write path |
 |---|---|---|---|---|
@@ -161,7 +161,12 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 2. `REVOKE EXECUTE ON FUNCTION … FROM PUBLIC, anon, authenticated;` then `GRANT EXECUTE … TO authenticated` (client RPCs) or `TO service_role` (server-only RPCs).
 3. The owner and the community come from `porta_private.current_member()`, never from a parameter.
 4. Every table in `public` has RLS **enabled**, even where no grant exists. With no policy, RLS denies everything, which is a second line of defence if a grant is ever added by mistake.
-5. Default privileges are revoked once in the baseline migration: `alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;` and `… revoke execute on functions from public, anon, authenticated;`.
+5. Default privileges are revoked once in the baseline migration, with **two kinds of statement**, because a schema-scoped revoke cannot remove a global default (PostgreSQL adds the per-schema defaults to the global ones; the QA review reproduced this on PostgreSQL 17):
+   - **Global, no `in schema`:** `alter default privileges for role postgres revoke execute on functions from public;`. This is the statement that removes the built-in `EXECUTE` for `PUBLIC`, and it covers `porta_private` as well as `public`.
+   - **Per schema, for Supabase's own grants:** `alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;` and `… revoke execute on functions from anon, authenticated;` (Supabase grants these per schema).
+   - Supabase also sets default privileges for the role `supabase_admin`. The baseline covers `postgres`, the owner of every Porta object (rule 1); the setup PR records `select * from pg_default_acl` as evidence and repeats the statements `for role supabase_admin` only if that query shows entries that still apply to objects Porta creates.
+   - These defaults are a convenience. **The guarantee is rule 2**: every function revokes `EXECUTE` explicitly, and the catch-all tests below fail if one does not.
+6. `anon` and `authenticated` get **no `USAGE` on `porta_private`**. `has_function_privilege` does not look at schema `USAGE`, so this is asserted separately (`schema_privs_are('porta_private', 'anon', array[]::text[])`, same for `authenticated`).
 
 **pgTAP assertions** (in `supabase/tests/database/`, written with the migration that adds the object):
 
@@ -171,7 +176,7 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 - **Catch-all tests** that cover functions added later:
   - no function in `public` or `porta_private` that is `SECURITY DEFINER` lacks `search_path=""` in `pg_proc.proconfig` (`is_empty(…)`);
   - no function in `public` is executable by `anon` (`is_empty(…)` over `has_function_privilege('anon', oid, 'EXECUTE')`), except an empty allow-list;
-  - no function in `porta_private` is executable by `authenticated` or `anon`;
+  - no function in `porta_private` is executable by `authenticated` or `anon` (`has_function_privilege`), **and** neither role has `USAGE` on the schema (rule 6);
   - every table in `public` has `relrowsecurity = true`.
 - **Behaviour tests** run as `authenticated` with a resident's claims (`set local role authenticated; set local request.jwt.claims = '{"sub": "<uuid>", "role": "authenticated"}'`): `update public.permissions set used_openings = 0` and `insert into public.invitations …` both raise `42501` (insufficient privilege); calling `porta_private.create_invitation(…)` raises `42501`; another resident's permission ID gives `permission-not-found`.
 
@@ -187,7 +192,7 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 |---|---|---|---|
 | How | `link_for_owner text` in `invitations`. `link_for(permission_id)` checks the owner and returns it | `create_invitation` makes the token with `extensions.gen_random_bytes(32)`, stores its digest, and stores the link with `vault.create_secret(link, 'invitation:' \|\| id)`. `invitations` keeps the Vault secret's ID. `link_for` checks the owner and reads `vault.decrypted_secrets` | No link stored. The token is `base64url(hmac(invitation_id, key, 'sha256'))`, 32 bytes. The key is one Vault secret. `create_invitation` stores only the digest; `link_for` recomputes the token |
 | Protects against | Clients and administrators in the app | The above, plus disks, backups and dumps: Vault's key is kept outside the database | The same as B |
-| Does not protect against | Anyone with database access | Someone who can run SQL as `postgres` | The same as B; **and** a leaked key reveals every link at once |
+| Does not protect against | Anyone with database access | Someone who can run SQL as `postgres`, **and the holder of the secret key** (`service_role`, i.e. the Edge Functions), who can normally read Vault as well, so a leaked secret key exposes every link | The same as B; **and** a leaked key reveals every link at once (its key is read from Vault the same way) |
 | Key change | — | Links keep working (Supabase manages the root key) | Every shared link stops working, unless a key version is stored |
 | PRD changes | AC-05.6 wording | AC-05.6 wording; E-07 note "encrypted at rest" | AC-05.6 and PD-F03-1: the token becomes keyed-derived, not "32 random bytes" |
 | Work | Least | One extra call on create and on read | A key to provision and a version column |
@@ -309,14 +314,16 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 
 **The first backend PR is shared infrastructure (Lior, D-57), and it contains no feature logic.** Every feature migration builds on it.
 
-1. `supabase init`: `supabase/config.toml`, with `verify_jwt = false` only for the two guest functions (O-6).
+1. `supabase init`: `supabase/config.toml`, with `verify_jwt = false` only for the two guest functions (O-6); `supabase/.env*` and `supabase/.temp/` added to the root `.gitignore`.
 2. **Baseline migration:** the `porta_private` schema; the default-privilege revokes of §5; `porta_private.porta_now()` as plain `clock_timestamp()` with no branch and no setting lookup (P-F04 §13.1, review N-m14); `communities`, `users` with its sign-up trigger, `gates`; `current_member()` and `get_community_context()`; RLS enabled on every table.
 3. **The test clock**, only in `supabase/tests/database/`: each test file runs in a transaction that replaces `porta_private.porta_now()` with a version that returns `current_setting('porta.test_now')::timestamptz`, and rolls back at the end. Production never contains it.
 4. **Harness tests:** the production body of `porta_now()` contains no `current_setting` (`pg_get_functiondef`), and the same for the fault hooks once P-F04 adds them; the catch-all privilege tests of §5; the time-zone canary (O-7).
 5. **Seed for the local stack** (`supabase/seed.sql`): one community in `Asia/Jerusalem`, one active gate. No real people, no real addresses.
-6. **Documentation:** a "Run the backend tests" section in `README.md`, the results of checks O-1 to O-8, and a `TEST_REPORTS.md` entry.
+6. **Pinned CLI version.** One exact Supabase CLI version is written in `supabase/README.md` and used by the future CI job and by every contributor. Container names change between CLI versions (newer ones call the mail container `mailpit`, not `inbucket`), so every `supabase start -x …` exclusion name is checked against the pinned version.
+7. **Future CI job.** `supabase db start` (database only) is enough for `supabase test db`; the job starts nothing else. Adding the job is a High CI change by Lior (SB-13).
+8. **Documentation:** a "Run the backend tests" section in `README.md`, the results of checks O-1 to O-8, and a `TEST_REPORTS.md` entry.
 
-**Secrets and credentials.** Lior creates each one himself, in the provider's console or with `supabase secrets set`. None is ever written to the repository, a PR, an issue, a Paperclip comment or a chat. `.gitignore` covers `supabase/.env*`, and `config/.gitignore` covers `config/local.json` (already on `main`, see `docs/team/INTEGRATION_GUIDE.md` §4.1a).
+**Secrets and credentials.** Lior creates each one himself, in the provider's console or with `supabase secrets set`. None is ever written to the repository, a PR, an issue, a Paperclip comment or a chat. The first backend PR adds `supabase/.env*` and `supabase/.temp/` to the root `.gitignore` (`main` has no `supabase/` entry yet, step 1 below), and `config/.gitignore` covers `config/local.json` (already on `main`, see `docs/team/INTEGRATION_GUIDE.md` §4.1a).
 
 | Secret | Where it lives | Who needs it | Notes |
 |---|---|---|---|
@@ -327,6 +334,8 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 | Invitation-link protection | Vault root key: managed by Supabase (SB-09 B). Option C only: one Vault secret Lior creates in the SQL editor | `create_invitation`, `link_for` | Never in a migration file |
 | Personal access token for the CLI | Each contributor's own machine (`supabase login`) | Whoever deploys | Not shared |
 | Publishable key and project URL | `config/local.json` (git-ignored) | The app and the guest page | Not secret (§4), but not committed |
+
+**Backups on the Free plan (for Lior's milestone routine).** The Free plan has no point-in-time recovery and no downloadable backups. Before each milestone demo, Lior runs `supabase db dump --data-only` from his own machine and keeps the file **outside Git**, because it holds user rows (if SB-09 picks Vault, O-8 also records whether a data-only dump contains the Vault secrets, which decides how carefully the file is kept). The schema is never backed up this way: it is rebuilt from `supabase/migrations/`.
 
 **SB-03: dashboard access.** Anyone in the Supabase organisation can see the project's settings, and an owner or administrator can read and change secrets and billing. Recommendation: Lior is the only owner. Daniel and Avishag are invited with the lowest role that still lets them read Edge Function logs and run read-only SQL, if the Free plan offers such a role (to verify on the organisation's Team page at setup). If it does not, they are not invited: they develop on the local stack and Lior shares log extracts (with no token and no IP) when needed. Being an organisation member also lets the built-in mailer send to that address (O-5); that is not a reason to invite anyone.
 
