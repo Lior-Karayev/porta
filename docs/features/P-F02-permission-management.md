@@ -157,7 +157,7 @@ These rules implement the FRs above and add no new requirement. The **PD-F02** i
 ### 8.2 Notifications: who owns what (PD-F02-18)
 
 - **P-F02** owns the **per-permission flag** `notifyOnEntry`, stored on E-04 (default on, FR-29). It is set on S-03 and changed on S-04 through `setNotifyOnEntry` (§11.2). The authorisation and not-found rules are the same as the other operations.
-- **P-F05** owns the **global switch** (S-12) and the device tokens. It reads the E-04 flag and keeps **no** per-permission copy, so there is one source of truth. PR #18 must drop `NotificationPrefs.set(permissionId, …)`.
+- **P-F05** owns the **global switch** (S-12) and the device tokens. It reads the E-04 flag and keeps **no** per-permission copy, so there is one source of truth. **Done** in PR #18 (merged; P-F03 and P-F05 revision 3): the P-F05 app contract has no `NotificationPrefs` store.
 - **P-F04** sends the push from its server function after a GRANTED commit (P-F04 PD-F04-10).
 
 ### 8.3 P-F06 hand-off: from draft to permission (S3)
@@ -183,7 +183,7 @@ P-F06 owns drafts (D-48). P-F02 owns the conversion (integration guide §4.2; P-
 
 ### 8.4 After saving: S-04 or S-05 (answers Q-7)
 
-**P-F02 owns the navigation** from S-03 and S-04 to S-05. It uses a route constant that P-F03 provides. Lior builds no P-F02 code, so PR #18's P-F03 §1, which gives this to Lior, needs aligning.
+**P-F02 owns the navigation** from S-03 and S-04 to S-05. It uses a route constant that P-F03 provides. Lior builds no P-F02 code. **Done** in PR #18 (merged; P-F03 and P-F05 revision 3): P-F03 §8 gives this navigation to P-F02 (PD-F02-25).
 
 - **Local slice, and until P-F03's S-05 exists:** S-04 opens after create. There is no Share or QR, because there is no link.
 - **With the backend and P-F03:** S-05 opens after create.
@@ -543,8 +543,8 @@ The existing codes (`required`, `tooLong`, `gateInactive`, `endNotAfterStart`, `
 | Dependency | Supabase project setup, issue #23 | Provider chosen (D-34 Confirmed); project setup, write rules and shared interfaces still open | Local repository (§11.3) |
 | Dependency | Q-18 | Resolved: D-57 (Daniel owns P-F02) | §1 |
 | Dependency | P-F04 §13.1 | P-F02's backend tests (row-level rules, SQL twins, the create and lifecycle functions) run on P-F04's test harness: test clock, fault hook, concurrency runner (review N-m4) | Build the harness with the first backend PR |
-| Dependency | P-F03 (PR #18) | `create_invitation` runs inside P-F02's create transaction. The token is server-side only. `findByToken` is not an app call. `linkFor` is for owners only | Cross-PR notes for PR #18; PD-F02-17 |
-| Dependency | P-F05 (PR #18) | P-F05 reads the E-04 flag and keeps no per-permission copy | PD-F02-18 |
+| Dependency | P-F03 (PR #18) | `create_invitation` runs inside P-F02's create transaction. The token is server-side only. `findByToken` is not an app call. `linkFor` is for owners only | PD-F02-17. Cross-PR notes done in PR #18 (merged) |
+| Dependency | P-F05 (PR #18) | P-F05 reads the E-04 flag and keeps no per-permission copy | PD-F02-18; done in PR #18 (merged) |
 | Dependency | Shared code (Lior) | §11.5 | Small coordinated PRs |
 | Risk | R-07 | Time-zone or DST bugs | Local-only recurring evaluation (PD-F02-15); the 168-hour rule; shared vectors and canary; a pinned package |
 | Risk | R-15 | Contract mismatch with P-F03, P-F05, P-F06 or the backend | Architecture §3.5 wins; one contract PR; §8 and §11 spell out the hand-offs |

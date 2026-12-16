@@ -404,12 +404,8 @@ P-F04 adds its own optional interface instead, registered in the composition roo
 
 - **Backend (Supabase Free, D-34 Confirmed):** the shared project setup and GitHub issue #23 are blocking.
 - **P-F02:** stored state, validity, recurrence, the counter, `notifyOnEntry`, and the SQL window and status functions. Blocking.
-- **P-F03:** server-side tokens (≥ 128-bit, stored as a digest) through `create_invitation`, and the link format with `#`. Blocking. Cross-PR note: PR #18 should drop the app-side `findByToken` or mark it as a server-internal step, and should not generate guest-usable tokens in the app.
-- **P-F05:** the read side of E-08, the global push switch and the device tokens. Cross-PR notes for PR #18:
-  - drop `AccessEventRepository.record()` as an app call;
-  - key on (`invitationId`, `requestId`);
-  - reword G2 to "every `request_gate_open` that reaches the receipt lookup";
-  - align AC-F05.3 with AC-08.23 (20 denials, not 30).
+- **P-F03:** server-side tokens (≥ 128-bit, stored as a digest) through `create_invitation`, and the link format with `#`. Blocking. Cross-PR note **done** in PR #18 (merged; P-F03 revision 3): the app contract has no `findByToken`, and in-app tokens exist only in demo builds (D-53).
+- **P-F05:** the read side of E-08, the global push switch and the device tokens. The cross-PR notes for PR #18 are **done** in PR #18 (merged; P-F05 revision 3): no `AccessEventRepository.record()` app call, receipts keyed on (`invitationId`, `requestId`), G2 worded around stored receipts, and the summary criterion is now AC-06.8 (same 10-per-minute rule as AC-08.23).
 - **P-F01:** gates, membership, the administrator role.
 - **Shared infrastructure (Lior):** deployment, secrets, the router guard, CI.
 
@@ -569,7 +565,7 @@ The P-F02 window, DST and status vectors (P-F02 §13.2) run in the same suite th
 | Constraint | D-38 | $0 | §11.4 |
 | Constraint | D-45 | Held | No code before the dependencies and Lior's go-ahead |
 | Constraint | Architecture §7 | Gate opening and tokens never run in the app | No local slice |
-| Dependency | Supabase project (D-34 Confirmed), issue #23, P-F02, P-F03, P-F05 | §11.4, with the cross-PR notes for PR #18 | Blocking; tracked in §15 |
+| Dependency | Supabase project (D-34 Confirmed), issue #23, P-F02, P-F03, P-F05 | §11.4 (the cross-PR notes for PR #18 are done) | Blocking; tracked in §15 |
 | Risk | R-02 | A forwarded link is used by someone else | Limits, instant cancel, notifications |
 | Risk | R-03 | Double counting or exceeding the limit | §8.3; AC-07.13, AC-07.14, AC-08.4, AC-08.10 |
 | Risk | R-05 | Backend limits or pausing | Day-before check; polling budget (§11.4) |
