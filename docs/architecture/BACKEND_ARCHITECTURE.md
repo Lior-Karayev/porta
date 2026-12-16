@@ -1634,9 +1634,9 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
   (D-53). `AppConfig.fromEnvironment(flavor)` sets `debugStartSignedIn` (and shows the bypass
   button) only when `flavor.allowsDebugSignInBypass`, which is true only for `development`, and
   `development` is resolved only when `kDebugMode` is true. Profile builds resolve to `demo`.
-  With D-60 the bypass is also for the local backend only. P-F01 §12 now says so (the PRD
-  follow-up from D-53 is done in the same PR as D-60's amendments to P-F01 AC-14.17 and P-F06
-  AC-13.15).
+  P-F01 §12 now limits the bypass to debug builds with the local backend (D-53; D-60 (5);
+  CTO-27-5). The PRD follow-up from D-53 is done in the same PR as D-60's amendments to P-F01
+  AC-14.17 and P-F06 AC-13.15.
 - Tests: a unit test for `BuildFlavor.resolve` (debug → `development`; profile → `demo`; release
   with and without `PORTA_DEMO`), and a test that `AppDependencies.create(flavor:
   BuildFlavor.production)` throws. *To be added (not yet in PR #6's CI):* a CI grep that
