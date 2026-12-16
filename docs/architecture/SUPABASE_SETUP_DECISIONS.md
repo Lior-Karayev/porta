@@ -117,7 +117,7 @@ These cannot be settled by reading documentation. Each one is run once on the lo
 
 **SB-06: how the app gets the backend kind, URL and key.** The repository is **public**, so whatever is committed is published.
 
-- *Option A (recommended):* three **non-secret** defines, `PORTA_BACKEND` (`local` or `supabase`), `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY`, passed with `--dart-define-from-file=config/supabase.json`. That file is git-ignored; `config/supabase.example.json` with empty values is committed. Only `lib/main.dart` and `app_config.dart` read them. The publishable key is designed to be public (it ships inside every APK anyway), but keeping it out of the public repository avoids advertising the endpoint to anyone who would drain the free quota.
+- *Option A (recommended):* three **non-secret** defines, `PORTA_BACKEND` (`local` or `supabase`), `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY`, passed with `--dart-define-from-file=config/local.json`. That file is git-ignored; `config/local.example.json` with empty values is committed. Only `lib/main.dart` and `app_config.dart` read them. The publishable key is designed to be public (it ships inside every APK anyway), but keeping it out of the public repository avoids advertising the endpoint to anyone who would drain the free quota.
 - *Option B:* commit the URL and publishable key as Dart constants. Simplest; Supabase says it is safe. It publishes the project's endpoint in a public repository, and every quota-draining abuse becomes a demo risk (402 restrictions, §2).
 - *Option C:* fetch the configuration at runtime. Needs a second service. No.
 
@@ -316,7 +316,7 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 5. **Seed for the local stack** (`supabase/seed.sql`): one community in `Asia/Jerusalem`, one active gate. No real people, no real addresses.
 6. **Documentation:** a "Run the backend tests" section in `README.md`, the results of checks O-1 to O-8, and a `TEST_REPORTS.md` entry.
 
-**Secrets and credentials.** Lior creates each one himself, in the provider's console or with `supabase secrets set`. None is ever written to the repository, a PR, an issue, a Paperclip comment or a chat. `.gitignore` covers `supabase/.env*` and `config/supabase.json`.
+**Secrets and credentials.** Lior creates each one himself, in the provider's console or with `supabase secrets set`. None is ever written to the repository, a PR, an issue, a Paperclip comment or a chat. `.gitignore` covers `supabase/.env*`, and `config/.gitignore` covers `config/local.json` (already on `main`, see `docs/team/INTEGRATION_GUIDE.md` §4.1a).
 
 | Secret | Where it lives | Who needs it | Notes |
 |---|---|---|---|
@@ -326,7 +326,7 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 | FCM service-account key (`FCM_SERVICE_ACCOUNT_JSON`) | Edge Function secret | `gate-open` (push after commit) | From the D-55 Firebase project (Spark), O-2. The Firebase project ID is not a secret |
 | Invitation-link protection | Vault root key: managed by Supabase (SB-09 B). Option C only: one Vault secret Lior creates in the SQL editor | `create_invitation`, `link_for` | Never in a migration file |
 | Personal access token for the CLI | Each contributor's own machine (`supabase login`) | Whoever deploys | Not shared |
-| Publishable key and project URL | `config/supabase.json` (git-ignored) | The app and the guest page | Not secret (§4), but not committed |
+| Publishable key and project URL | `config/local.json` (git-ignored) | The app and the guest page | Not secret (§4), but not committed |
 
 **SB-03: dashboard access.** Anyone in the Supabase organisation can see the project's settings, and an owner or administrator can read and change secrets and billing. Recommendation: Lior is the only owner. Daniel and Avishag are invited with the lowest role that still lets them read Edge Function logs and run read-only SQL, if the Free plan offers such a role (to verify on the organisation's Team page at setup). If it does not, they are not invited: they develop on the local stack and Lior shares log extracts (with no token and no IP) when needed. Being an organisation member also lets the built-in mailer send to that address (O-5); that is not a reason to invite anyone.
 
