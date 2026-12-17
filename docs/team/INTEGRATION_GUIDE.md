@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | For | Daniel Benfusi, Avishag Yonatan, Lior Karayev and the AI agents working for them. Ownership is by feature (D-39), not by layer: this guide says "the feature owner", never A/B/C |
-| Status | **Proposed** with the architecture (D-51 to D-53; D-54 is a superseded note; product decisions D-44 to D-50 are on `main`, merged with PR #5). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
+| Status | **Confirmed** (architecture decisions D-51 to D-53 confirmed by Lior on 16 Dec 2026, with Sprint 02 environment configuration in D-60; D-54 is a superseded note; product decisions D-44 to D-50 are on `main`, merged with PR #5). Binding rules stay in `AGENTS.md`, `CONTRIBUTORS.md` and `WORKFLOW.md`. |
 | Read first | [`docs/architecture/BACKEND_ARCHITECTURE.md`](../architecture/BACKEND_ARCHITECTURE.md) |
 
 This guide is the practical "how do I plug my work in" page. It does not change who owns what.
@@ -174,15 +174,23 @@ resolved). Until the shared project setup and the Sprint 2 decisions in GitHub i
 (invitation-token storage, database write permissions, shared interfaces) are settled, the `local`
 backend is the only one, and nothing provider-specific is added.
 
-1. **Dependency**: add `supabase_flutter` (free) to `pubspec.yaml` in its own PR, with the version
-   checked on pub.dev. Free tier only, no billing account (D-38).
+1. **Dependency**: add `supabase_flutter` (free; approved in D-60) to `pubspec.yaml` in its own PR, with
+   the version checked on pub.dev. Run `flutter pub deps` and check the transitive tree before you
+   change `guardrails_test.dart` in the same PR (P-F06 AC-13.15(c): `http` is allowed only as
+   `dependency: transitive`; a direct `http` or `dio` stays forbidden). Free tier only, no billing
+   account (D-38).
 2. **Config**: add `supabase` to `BackendKind` in `lib/core/config/app_config.dart`, and read
-   `PORTA_BACKEND`, `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `--dart-define` in
-   `AppConfig.fromEnvironment(flavor)`. **Never commit the values.** Keep them in
+   `PORTA_BACKEND`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from `--dart-define` in
+   `AppConfig.fromEnvironment(flavor)` (D-60; the publishable key replaces the legacy
+   `SUPABASE_ANON_KEY`). **Never commit the values.** Keep them in
    `config/local.json` and run with `--dart-define-from-file=config/local.json`. That file is
    ignored by `config/.gitignore`; check with `git check-ignore config/local.json`, which must
-   print the path. The service-role key never goes into the app. Lior hands out the URL and anon
-   key of the shared project (§2).
+   print the path. **No privileged key (service-role or secret key) ever goes into the app.** Lior
+   hands out the URL and publishable key of the shared project (§2). Rules per build (D-60,
+   P-F01 AC-14.17): **production** uses Supabase only and refuses `PORTA_BACKEND=local` and a
+   missing or malformed configuration (no silent fallback); **demo** uses the local backend only;
+   **development** uses the local backend unless `PORTA_BACKEND=supabase` is given. The debug
+   sign-in bypass is for debug builds with the local backend only.
 3. **Implementation**: `lib/features/<feature>/data/supabase/supabase_<name>_repository.dart`
    `implements` the interface from `domain/` exactly. Follow the mapping table in architecture §8.
    Catch every SDK exception at the boundary and throw the feature's `AppFailure` subclass
