@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (architecture decisions D-51 to D-53, awaiting Lior and the team; D-54 is a superseded traceability note; product decisions D-44 to D-50 are Lior's, on `main` since PR #5). Contracts: revision 3.1 (14 Dec 2026; see §3) |
+| Status | **Confirmed** (architecture decisions D-51 to D-53 confirmed by Lior on 16 Dec 2026, with Sprint 02 environment configuration in D-60; D-54 is a superseded traceability note; product decisions D-44 to D-50 are Lior's, on `main` since PR #5). Contracts: revision 3.1 (14 Dec 2026; see §3) |
 | Owner of this document | Lior Karayev, cross-component contracts (`CONTRIBUTORS.md`) |
 | Written by | CTO agent (Paperclip, Lior Co.), task LIO-6 |
 | Applies to | The Flutter app (`package:porta`) from Sprint 01 onward |
@@ -1634,9 +1634,9 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
   (D-53). `AppConfig.fromEnvironment(flavor)` sets `debugStartSignedIn` (and shows the bypass
   button) only when `flavor.allowsDebugSignInBypass`, which is true only for `development`, and
   `development` is resolved only when `kDebugMode` is true. Profile builds resolve to `demo`.
-  *PRD follow-up for the PM:* P-F01 §12 on `main` says "the local implementation and any debug
-  sign-in bypass are for debug, profile and explicit demo builds". That stays true for the local
-  implementation; for the bypass it should say debug builds only.
+  P-F01 §12 now limits the bypass to debug builds with the local backend (D-53; D-60 (5);
+  CTO-27-5). The PRD follow-up from D-53 is done in the same PR as D-60's amendments to P-F01
+  AC-14.17 and P-F06 AC-13.15.
 - Tests: a unit test for `BuildFlavor.resolve` (debug → `development`; profile → `demo`; release
   with and without `PORTA_DEMO`), and a test that `AppDependencies.create(flavor:
   BuildFlavor.production)` throws. *To be added (not yet in PR #6's CI):* a CI grep that

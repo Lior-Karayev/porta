@@ -49,3 +49,18 @@ app.*.map.json
 
 # Agent working copies (never commit)
 .claude/
+
+# Supabase CLI local state and secrets (LIO-107). Never commit.
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+supabase/.env.*
+supabase/functions/**/.env
+supabase/functions/**/.env.*
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*-service-account*.json
+firebase-adminsdk*.json

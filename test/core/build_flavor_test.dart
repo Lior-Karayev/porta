@@ -171,7 +171,7 @@ void main() {
       expect(pick(BuildFlavor.production, 'supabase'), BackendKind.supabase);
     });
 
-    test('supabase in a demo build is rejected (demo is local only)', () {
+    test('supabase in a demo build is rejected: demo is local only (D-60)', () {
       expect(
         () => pick(BuildFlavor.demo, 'supabase'),
         throwsA(
@@ -207,20 +207,27 @@ void main() {
       }
     });
 
-    test('the backend choice does not change the debug-flag rules', () {
-      final config = AppConfig.resolve(
-        flavor: BuildFlavor.development,
-        backendDefine: 'supabase',
-        supabaseUrlDefine: _url,
-        supabasePublishableKeyDefine: _key,
-        signedInDefine: true,
-      );
-      expect(config.debugStartSignedIn, isTrue);
-      final demo = AppConfig.resolve(
-        flavor: BuildFlavor.demo,
-        signedInDefine: true,
-      );
-      expect(demo.debugStartSignedIn, isFalse);
+    test('the debug sign-in start needs a development build and the local '
+        'backend (AC-14.17)', () {
+      bool startsSignedIn(BuildFlavor flavor, String backend) =>
+          AppConfig.resolve(
+            flavor: flavor,
+            backendDefine: backend,
+            // Supabase needs its two values now (D-60); they are fake.
+            supabaseUrlDefine: backend == 'supabase' ? _url : '',
+            supabasePublishableKeyDefine: backend == 'supabase' ? _key : '',
+            signedInDefine: true,
+          ).debugStartSignedIn;
+
+      // development + local (given or default): honoured.
+      expect(startsSignedIn(BuildFlavor.development, 'local'), isTrue);
+      expect(startsSignedIn(BuildFlavor.development, ''), isTrue);
+      // development + supabase: no signed-in start.
+      expect(startsSignedIn(BuildFlavor.development, 'supabase'), isFalse);
+      // demo and production never honour it.
+      expect(startsSignedIn(BuildFlavor.demo, ''), isFalse);
+      expect(startsSignedIn(BuildFlavor.demo, 'local'), isFalse);
+      expect(startsSignedIn(BuildFlavor.production, 'supabase'), isFalse);
     });
 
     test('fromEnvironment, with no define set, uses the flavor default', () {

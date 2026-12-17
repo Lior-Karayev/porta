@@ -1,0 +1,5 @@
+-- Placeholder (LIO-107). Intentionally empty.
+--
+-- `supabase start` and `supabase db reset` run this file after the migrations, on the LOCAL stack only.
+-- Seed data for a feature belongs here only when the feature owner adds it with that feature's migrations.
+-- Never put real user data, credentials or keys in this file.

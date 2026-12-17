@@ -86,8 +86,9 @@ class AppConfig {
   /// - `--dart-define=PORTA_DEBUG_SIGNED_IN=true` starts the app signed in as
   ///   the demo resident, so screens behind the sign-in redirect can be tried
   ///   quickly. It is honoured only when the flavor allows the debug sign-in
-  ///   bypass (`BuildFlavor.allowsDebugSignInBypass`): never in a demo or
-  ///   production release build (AC-14.17).
+  ///   bypass (`BuildFlavor.allowsDebugSignInBypass`) **and** the backend is
+  ///   [BackendKind.local]: never in a demo or production release build, and
+  ///   never with Supabase (AC-14.17).
   ///
   /// Throws [BackendConfigException] when `PORTA_BACKEND` or the Supabase
   /// values are invalid.
@@ -129,7 +130,12 @@ class AppConfig {
       backendKind: backend,
       supabaseUrl: url,
       supabasePublishableKey: key,
-      debugStartSignedIn: signedInDefine && flavor.allowsDebugSignInBypass,
+      // The debug sign-in start is for the demo resident, who exists only in
+      // the local backend, so it needs the local backend too (AC-14.17).
+      debugStartSignedIn:
+          signedInDefine &&
+          flavor.allowsDebugSignInBypass &&
+          backend == BackendKind.local,
       debugShortcutsEnabled: flavor.allowsDebugSignInBypass,
     );
   }
@@ -142,6 +148,9 @@ class AppConfig {
   /// | development | local | local | supabase |
   /// | demo | local | local | **rejected** |
   /// | production | supabase | **rejected** | supabase |
+  ///
+  /// This follows D-60: a demo build uses the local backend exclusively and
+  /// a production build uses Supabase exclusively.
   ///
   /// Any other text is rejected: a typo must stop the app, not silently pick
   /// a backend. A production build never gets the local backend, so a real
@@ -177,7 +186,7 @@ class AppConfig {
     if (explicit == BackendKind.supabase && flavor == BuildFlavor.demo) {
       throw const BackendConfigException(
         'PORTA_BACKEND=supabase is not allowed in a demo build: '
-        'a demo build uses the local backend only.',
+        'a demo build uses the local backend only (D-60).',
       );
     }
     // Default: local where it is allowed (development, demo), otherwise
