@@ -3,6 +3,8 @@
 > **Status: Proposed.** Every item below is a recommendation by the CTO agent (Paperclip, Lior Co.) for Lior. Nothing here is decided, and nothing here is recorded as `Confirmed` anywhere. Lior answers each `SB-xx` item, and the answers are recorded in `docs/decisions/DECISION_LOG.md` by a separate PR. Until then the PRDs and `BACKEND_ARCHITECTURE.md` stay as they are.
 >
 > Written 16 Dec 2026 (LIO-85), from the LIO-78 review round: PR #20 ([review](https://github.com/Lior-Karayev/porta/pull/20#issuecomment-7748018791)), PR #21 ([review](https://github.com/Lior-Karayev/porta/pull/21#issuecomment-7748019691)) and PR #22 ([review](https://github.com/Lior-Karayev/porta/pull/22#issuecomment-7748020516)). It answers the Supabase rows of GitHub issue #23. No Supabase project, key, package or migration is added by this document. No paid service is proposed. No credential is written here.
+>
+> **Revised 17 Dec 2026 (LIO-146)** after the Database & Supabase Engineer's advisory review (LIO-138, [PR #28 comment](https://github.com/Lior-Karayev/porta/pull/28#issuecomment-7798278530), [PR #31 comment](https://github.com/Lior-Karayev/porta/pull/31#issuecomment-7798271905)): one membership-helper contract shared with `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` (§4, §5, finding A / F1), sequences and table grants in the privilege baseline (§5, B / F2), both SB-11 options side by side (§8, D), the token-test byte counts (§8, C), and the configuration names Lior confirmed in D-60 (SB-05, SB-06, §4, §10). Everything stays `Proposed`. §11 maps each finding to its fix.
 
 **Who does what.** Lior decides. Under D-57, Lior owns the shared infrastructure and the shared schema (project setup, the `supabase/` folder, the harness, the privilege baseline, `users`, `communities`, `gates`). Daniel writes the P-F02 and P-F04 migrations and functions. Avishag writes the P-F03 and P-F05 ones. This document only fixes the rules their work follows.
 
@@ -33,13 +35,13 @@ Each line is one decision. The section gives the options and the reasons. "Block
 | SB-02 | Region of the hosted project | The region nearest to Israel offered in the creation dialog (expected: Frankfurt, `eu-central-1`) | Project creation | 2 |
 | SB-03 | Who may open the dashboard, and with which role | Lior: owner. Daniel and Avishag: the lowest role that can read logs and run the SQL editor, if the Free plan offers one; otherwise owner-level access only for Lior, and the others work locally | Project creation | 10 |
 | SB-04 | Auth email on the hosted project | **Turn off "Confirm email"** for the demo project. The built-in mailer sends only to the organisation's own members, 2 per hour. Password reset by email (FR-01, Could) then stays out | P-F01 backend adapter | 3 |
-| SB-05 | API keys | Use the **new publishable and secret keys**, not the legacy `anon` and `service_role` JWT keys, which Supabase deprecates in early 2027 | P-F01 adapter, Edge Functions | 2, 4 |
-| SB-06 | How the app selects the backend and gets its URL and key | `--dart-define-from-file` with a git-ignored JSON file and three non-secret names; re-scope AC-13.15(b) and (c) to allow exactly those and `supabase_flutter` | App adapters | 4 |
+| SB-05 | API keys | Use the **new publishable and secret keys**, not the legacy `anon` and `service_role` JWT keys, which Supabase deprecates in early 2027. The app reads the publishable key as `SUPABASE_PUBLISHABLE_KEY` (name confirmed by Lior in D-60) | P-F01 adapter, Edge Functions | 2, 4 |
+| SB-06 | How the app gets the backend kind, URL and key | The names are already settled by D-60: `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`; D-60 also approved `supabase_flutter` and the AC-13.15 amendments. **Left to decide:** how the values reach the build. Recommended: `--dart-define-from-file` with the git-ignored `config/local.json` | App adapters | 4 |
 | SB-07 | Identity mapping | `AppUser.id` = `auth.uid()` as a lowercase UUID string. `users` row created by a trigger. Role and membership read from the table, never from user metadata or JWT claims | Every feature adapter | 4 |
 | SB-08 | Privilege model | **No table privileges** for `anon` and `authenticated` on feature tables; every write and every feature read goes through `SECURITY DEFINER` RPCs; helpers in a non-exposed schema; each rule asserted in pgTAP | Every migration | 5 |
 | SB-09 | How the owner's link is stored | **Owner-only RPC access plus Vault encryption** of the link. Fallback: an HMAC-derived token | P-F03 schema (E-07) | 6 |
 | SB-10 | Request-key column and replay rule | `text` with a 32-hex check, unique per resident. Compare the normalised stored columns instead of a payload hash. Return `createRequestId` in `PermissionView` | P-F02 create functions | 7 |
-| SB-11 | Where the token helper lives | One helper pair in the private schema, written in P-F03's first migration, called by P-F04 | P-F03 and P-F04 functions | 8 |
+| SB-11 | Where the token helper lives | One helper pair in the private schema. **Two options, Lior decides:** (1) in P-F03's first migration (Avishag), P-F04's migration written after it merges; (2) in the shared baseline (Lior's team), so both features depend only on the baseline. The Database & Supabase Engineer recommends (2); the CTO first recommended (1) and now also recommends (2). Both cases are in §8. Awaiting owners (D-57) | P-F03 and P-F04 functions | 8 |
 | SB-12 | How "local-only" code is enforced | Split the local wiring into `lib/app/dependencies_local.dart` and add an import-boundary test that runs inside the existing `flutter test` job (no CI workflow change) | Shared-infra task | 9 |
 | SB-13 | Who deploys migrations and Edge Functions to the hosted project | **Lior only**, from `main` after merge. Automated deploys later, as a High CI change | First hosted deploy | 10 |
 | SB-14 | Client-IP header, if the setup probe finds no trustworthy header | Decide only if the probe fails (§3, check O-1) | P-F04 rate limits | 3 |
@@ -102,26 +104,28 @@ These cannot be settled by reading documentation. Each one is run once on the lo
 `BACKEND_OPTIONS_Q09.md` §4 and P-F02 §11.3 say that the swap "changes only `lib/app/dependencies.dart`" and "no screen changes". The second half holds: screens talk to interfaces. The first half does not. The swap also needs:
 
 1. **A new `BackendKind.supabase`** in `lib/core/config/app_config.dart`, read from configuration.
-2. **A reworked AC-14.17 guard** in `AppDependencies.create`:
+2. **A reworked AC-14.17 guard** in `AppDependencies.create`, following the rules Lior confirmed in D-60 (PR #27; implemented by PR #30 and PR #33):
 
    | Build | `BackendKind.local` | `BackendKind.supabase` |
    |---|---|---|
-   | development (debug) | allowed, default | allowed |
-   | demo (profile, or release with `PORTA_DEMO=true`) | allowed, default | allowed |
-   | production (release without `PORTA_DEMO`) | **refuses to start** (unchanged) | **required**; refuses to start if the URL or key is missing or empty |
+   | development (debug) | allowed, **default** when `PORTA_BACKEND` is not given | allowed, only when selected explicitly |
+   | demo (profile, or release with `PORTA_DEMO=true`) | allowed, **the only choice** | **refuses to start** |
+   | production (release without `PORTA_DEMO`) | **refuses to start** (unchanged), no silent fallback | **required**; refuses to start if `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` is missing or empty |
 
-   `isDemoMode` is `false` in the Supabase branch, so the Demo Mode banner, D-49's auto-approval and "Simulate entry" are unreachable there. Tests: the existing flavor tests plus "production + supabase + empty key → throws" and "production + supabase + config → builds".
+   `isDemoMode` is `false` in the Supabase branch, so the Demo Mode banner, D-49's auto-approval and "Simulate entry" are unreachable there. Tests: the existing flavor tests plus "production + supabase + empty key → throws", "demo + supabase → throws" and "production + supabase + config → builds".
 3. **`Supabase.initialize(...)` in `lib/main.dart`** before `AppDependencies.create`, only in the Supabase branch.
 4. **One `data/supabase/` adapter and one mapper per feature**, each written by its owner (D-57): auth (Lior), community and gates (Lior), permissions (Daniel), invitations (Avishag), activity and notification settings (Avishag). The offline cache of FD-02.14 belongs to the permissions adapter.
 5. **Error mapping.** Each RPC raises `raise exception '<failure-code>' using errcode = 'P0001'` with the app's failure code as the message (for example `permission-not-found`). Each adapter maps that message to its sealed failure, and maps network errors to `…-unavailable`. One convention for all features.
 
 **SB-06: how the app gets the backend kind, URL and key.** The repository is **public**, so whatever is committed is published.
 
-- *Option A (recommended):* three **non-secret** defines, `PORTA_BACKEND` (`local` or `supabase`), `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY`, passed with `--dart-define-from-file=config/local.json`. That file is git-ignored; `config/local.example.json` with empty values is committed. Only `lib/main.dart` and `app_config.dart` read them. The publishable key is designed to be public (it ships inside every APK anyway), but keeping it out of the public repository avoids advertising the endpoint to anyone who would drain the free quota.
+**Already decided (D-60, Lior, 16 Dec 2026, recorded in PR #27):** the build-time names are `PORTA_BACKEND`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (the publishable key replaces the legacy `SUPABASE_ANON_KEY`); privileged or secret keys never go into the client; `supabase_flutter` is approved; and the P-F06 AC-13.15 and P-F01 AC-14.17 amendments are approved, to be applied by a separate PM PR. The options below only choose **how the values reach the build**. (Supabase reserves the `SUPABASE_` prefix for **Edge Function secrets** only, see `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §8; a Dart define with that prefix is not affected.)
+
+- *Option A (recommended):* the three **non-secret** defines, `PORTA_BACKEND` (`local` or `supabase`), `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, passed with `--dart-define-from-file=config/local.json`. That file is git-ignored; `config/local.example.json` with empty values is committed. Only `lib/main.dart` and `app_config.dart` read them. The publishable key is designed to be public (it ships inside every APK anyway), but keeping it out of the public repository avoids advertising the endpoint to anyone who would drain the free quota.
 - *Option B:* commit the URL and publishable key as Dart constants. Simplest; Supabase says it is safe. It publishes the project's endpoint in a public repository, and every quota-draining abuse becomes a demo risk (402 restrictions, §2).
 - *Option C:* fetch the configuration at runtime. Needs a second service. No.
 
-Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows only `PORTA_DEMO` and `PORTA_DEBUG_SIGNED_IN`:
+Option A relies on the **P-F06 AC-13.15 re-scope that D-60 approved** (today the criterion allows only `PORTA_DEMO` and `PORTA_DEBUG_SIGNED_IN`; the PM's separate PR applies the wording). What the re-scope must say:
 
 - **(b)** allows exactly the three names above, and still fails on any other define.
 - **(c)** allows `supabase_flutter` (free, open source, MIT; it brings in `http`, `app_links` and `shared_preferences`). Firebase stays limited to D-55's re-scope.
@@ -133,8 +137,17 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 - **Creation:** an `after insert` trigger on `auth.users` inserts the row with role `RESIDENT`, membership `NONE` and no community (`BACKEND_ARCHITECTURE.md` §8). It copies `full_name` from the sign-up metadata after trimming it and checking its length, and nothing else.
 - **`AppUser.id`** = `auth.uid()` as text: the lowercase hyphenated UUID. **`AppUser.communityId`** = `users.community_id`. Local demo IDs (32 hex characters) are never migrated: local data stays on the device.
 - **Authorisation reads the table, not the token.** `raw_user_meta_data` can be changed by the signed-in user through `auth.updateUser`, so role, membership and community are **never** read from it. Custom JWT claims are not used either: a removed resident (FR-05) would keep a valid token until it expires, and the table changes at once.
-- **Server-side `CommunityContext`.** One private helper, `porta_private.current_member()`, returns (`user_id`, `community_id`, `role`, `membership_status`) for `auth.uid()`, or raises `permission-not-allowed`. Every RPC starts with it. The client-callable RPC `public.get_community_context()` returns `id`, `name` and `time_zone` for an approved member. The app's `SupabaseCommunityContext` calls it.
-- **The client never sends `residentId` or `communityId`.** Every RPC takes them from `current_member()` (FD-02.01).
+- **Server-side `CommunityContext`: two kinds of helper, two contracts** (finding A of the database review; the same text is in `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.4). Each returns (`user_id`, `community_id`, `role`, `membership_status`) for `auth.uid()`'s active membership.
+
+  | Helper (all in `porta_private`, executable by no client role) | No membership | `PENDING`, `REJECTED`, `REMOVED` | `APPROVED` | Called by |
+  |---|---|---|---|---|
+  | `current_member()` | **zero rows**, never raises | the row, with its status, never raises | the row | **only** `get_my_session()` (so the app can show the matching state screen) and the two helpers below. **Never** used as an authorisation check |
+  | `require_approved_member()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row | **every feature RPC starts with it**, and every shared RPC for approved members (`get_community_context()`, `list_active_gates()`) |
+  | `require_admin()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row if `role = 'ADMIN'`, otherwise raises `permission-not-allowed` | every administrator RPC (`list_pending_members()`, `decide_member()`) |
+
+  `permission-not-allowed` is raised as `raise exception 'permission-not-allowed' using errcode = 'P0001'` (the error convention, item 5 above). The client-callable RPC `public.get_community_context()` returns `id`, `name` and `time_zone` for an approved member. The app's `SupabaseCommunityContext` calls it.
+- **Guest paths have no `auth.uid()`.** The server-only RPCs called by the Edge Functions (`request_gate_open`, `get_invitation_status`) find the permission's owner through the invitation and read that owner's membership row directly; any status other than `APPROVED` makes the request `SUSPENDED` (FR-05). That lookup is written by its feature owner (D-57) and is not one of the helpers above.
+- **The client never sends `residentId` or `communityId`.** Every RPC takes them from `require_approved_member()` or `require_admin()` (FD-02.01).
 
 ---
 
@@ -151,21 +164,21 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
 | `communities`, `users` | none | `select` on `users` only, with RLS `id = (select auth.uid())` | — | P-F01 reads its own row. Writes only by the sign-up trigger and the administrator RPCs |
 | `gates` | none | `select`, with RLS: approved member of the gate's community | — | `listActiveGates`. No writes from clients |
 | `permissions`, `recurrence_rules`, `invitations`, `access_events`, rate-limit buckets, device tokens | **none** | **none** (no `select`, `insert`, `update` or `delete`) | — | Only through RPCs. The reads too: FD-02.17 already needs server-computed views, which a table select cannot give |
-| Client RPCs (`create_one_time_permission`, `create_recurring_permission`, `list_my_permissions`, `get_permission`, `suspend_permission`, `resume_permission`, `cancel_permission`, `set_notify_on_entry`, `link_for`, `list_my_access_events`, `get_community_context`, device-token registration) | none | `execute` | — | `SECURITY DEFINER`, `SET search_path = ''`, owner from `auth.uid()` through `current_member()` |
+| Client RPCs (`create_one_time_permission`, `create_recurring_permission`, `list_my_permissions`, `get_permission`, `suspend_permission`, `resume_permission`, `cancel_permission`, `set_notify_on_entry`, `link_for`, `list_my_access_events`, `get_community_context`, device-token registration) | none | `execute` | — | `SECURITY DEFINER`, `SET search_path = ''`, owner from `auth.uid()` through `require_approved_member()` (the first statement of each RPC, §4 SB-07) |
 | Server-only RPCs (`request_gate_open`, `get_invitation_status`) | none | none | `execute` | Called only by the Edge Functions with the secret key (FD-04.06) |
-| Helpers in **`porta_private`**: `create_invitation`, the status, window and next-window functions, the token helpers (§8), `porta_now()`, `current_member()` | none | none | none | Called only from inside the definer functions. The schema is not in the API's exposed schemas, so it has no `/rpc` endpoint at all |
+| Helpers in **`porta_private`**: `create_invitation`, the status, window and next-window functions, the token helpers (§8), `porta_now()`, `current_member()`, `require_approved_member()`, `require_admin()` | none | none | none | Called only from inside the definer functions. The schema is not in the API's exposed schemas, so it has no `/rpc` endpoint at all |
 
 **Rules for every function** (each one is checked in pgTAP, below):
 
 1. `SECURITY DEFINER`, owned by `postgres`, with `SET search_path = ''`. Every name inside is schema-qualified (`public.permissions`, `porta_private.porta_now()`, `extensions.gen_random_bytes(...)`). `pg_catalog` is still searched implicitly.
 2. `REVOKE EXECUTE ON FUNCTION … FROM PUBLIC, anon, authenticated;` then `GRANT EXECUTE … TO authenticated` (client RPCs) or `TO service_role` (server-only RPCs).
-3. The owner and the community come from `porta_private.current_member()`, never from a parameter.
+3. The owner and the community come from `porta_private.require_approved_member()` (or `require_admin()` for administrator RPCs), called as the function's first statement, never from a parameter. `current_member()` does not raise and is not an authorisation check: only `get_my_session()` calls it directly (§4, SB-07).
 4. Every table in `public` has RLS **enabled**, even where no grant exists. With no policy, RLS denies everything, which is a second line of defence if a grant is ever added by mistake.
 5. Default privileges are revoked once in the baseline migration, with **two kinds of statement**, because a schema-scoped revoke cannot remove a global default (PostgreSQL adds the per-schema defaults to the global ones; the QA review reproduced this on PostgreSQL 17):
    - **Global, no `in schema`:** `alter default privileges for role postgres revoke execute on functions from public;`. This is the statement that removes the built-in `EXECUTE` for `PUBLIC`, and it covers `porta_private` as well as `public`.
-   - **Per schema, for Supabase's own grants:** `alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;` and `… revoke execute on functions from anon, authenticated;` (Supabase grants these per schema).
-   - Supabase also sets default privileges for the role `supabase_admin`. The baseline covers `postgres`, the owner of every Porta object (rule 1); the setup PR records `select * from pg_default_acl` as evidence and repeats the statements `for role supabase_admin` only if that query shows entries that still apply to objects Porta creates.
-   - These defaults are a convenience. **The guarantee is rule 2**: every function revokes `EXECUTE` explicitly, and the catch-all tests below fail if one does not.
+   - **Per schema, for Supabase's own grants:** `alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;`, `… revoke all on sequences from anon, authenticated;` and `… revoke execute on functions from anon, authenticated;` (Supabase grants these per schema). **The sequence statement matters:** the database review reproduced on the Supabase image that, without it, a new identity or serial sequence in `public` still gives `anon` and `authenticated` `USAGE`, `SELECT` and `UPDATE` (`rwU`), even though tables and functions come out clean.
+   - Supabase also sets default privileges for the role `supabase_admin`. The baseline covers `postgres`, the owner of every Porta object (rule 1). On the hosted project, Lior runs the read-only query `select * from pg_default_acl` once **before and once after** the baseline migration, and the setup PR records both results; the statements are repeated `for role supabase_admin` only if that query shows entries that still apply to objects Porta creates.
+   - These defaults are a convenience. **The guarantee is rule 2 and the catch-all tests below**: every function revokes `EXECUTE` explicitly, and the catch-alls fail on any function, table or sequence that a client role can reach.
 6. `anon` and `authenticated` get **no `USAGE` on `porta_private`**. `has_function_privilege` does not look at schema `USAGE`, so this is asserted separately (`schema_privs_are('porta_private', 'anon', array[]::text[])`, same for `authenticated`).
 
 **pgTAP assertions** (in `supabase/tests/database/`, written with the migration that adds the object):
@@ -177,7 +190,9 @@ Option A needs a **Lior decision re-scoping P-F06 AC-13.15**, which today allows
   - no function in `public` or `porta_private` that is `SECURITY DEFINER` lacks `search_path=""` in `pg_proc.proconfig` (`is_empty(…)`);
   - no function in `public` is executable by `anon` (`is_empty(…)` over `has_function_privilege('anon', oid, 'EXECUTE')`), except an empty allow-list;
   - no function in `porta_private` is executable by `authenticated` or `anon` (`has_function_privilege`), **and** neither role has `USAGE` on the schema (rule 6);
-  - every table in `public` has `relrowsecurity = true`.
+  - every table in `public` has `relrowsecurity = true`;
+  - **no table or sequence grant to a client role:** `information_schema.role_table_grants` has no row whose `grantee` is `anon` or `authenticated` and whose `table_schema` is `public` or `porta_private`, except an explicit allow-list (empty under SB-18 option A of `SUPABASE_SHARED_SCHEMA_PROPOSAL.md`; it lists the `select` grants on `users` and `gates` in the table above only if Lior chooses option B there, K-08); **and** no sequence (`pg_class.relkind = 'S'`) in those schemas is usable by either role (`has_sequence_privilege(role, oid, 'USAGE, SELECT, UPDATE')` is false). Without this, a table is protected only by the `table_privs_are` written with its own migration.
+- **Membership gate, one row per client RPC** (finding A): a single test file holds, for every client RPC, one call expression with valid arguments, and runs it as four callers: no membership, `PENDING`, `REJECTED`, `REMOVED`. Each call raises `permission-not-allowed` and writes nothing; the same call as an `APPROVED` resident succeeds. Administrator RPCs also raise for an approved `RESIDENT`. A catch-all compares the RPC names in that file with every function in `public` executable by `authenticated`, so a new RPC without a gate row fails the suite. The only exceptions are the RPCs a user without an approved membership must be able to call, `get_my_session()`, `join_community()` and `cancel_join()` (`SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.6), which have their own tests there. `current_member()` gets its own rows: zero rows for no membership, and the row with its status for each of the four statuses, with no exception.
 - **Behaviour tests** run as `authenticated` with a resident's claims (`set local role authenticated; set local request.jwt.claims = '{"sub": "<uuid>", "role": "authenticated"}'`): `update public.permissions set used_openings = 0` and `insert into public.invitations …` both raise `42501` (insufficient privilege); calling `porta_private.create_invitation(…)` raises `42501`; another resident's permission ID gives `permission-not-found`.
 
 ---
@@ -257,7 +272,17 @@ end if;
 
 Q-25 fixes the format: 32 random bytes, base64url without padding (43 characters), SHA-256 of the token's UTF-8 bytes as 64 lowercase hex characters. The Dart side is `lib/features/invitations/domain/invitation_token.dart`.
 
-**SB-11.** One helper pair in `porta_private`, written in **P-F03's first migration** (Avishag), because `create_invitation` is P-F03's. P-F04's lookup (Daniel) calls the same functions, so the two can never disagree. The alternative, writing the helpers in the shared baseline (Lior), works too but puts feature logic into shared infrastructure.
+**SB-11.** One helper pair in `porta_private`. P-F03's `create_invitation` (Avishag) and P-F04's lookup (Daniel) call the same functions, so the two can never disagree. **Where the pair is written is Lior's decision; it is awaiting owners (D-57).** The database review (finding D) showed why the place matters: migrations run in file-name order across both owners, and a `language sql` function that calls a helper that does not exist yet fails when it is created, so a P-F04 migration that sorts before the helper breaks `supabase db reset`.
+
+| | Option 1: P-F03's first migration | Option 2: the shared baseline |
+|---|---|---|
+| Who writes it | Avishag (P-F03) | Lior's team (shared infrastructure, D-57) |
+| Migration order | P-F04's migration that calls the helper may only be written after P-F03's first migration is merged; one cross-owner ordering rule to keep | Both features depend only on the baseline, which always runs first; no cross-owner order |
+| Where the Q-25 vector test lives | P-F03's test file | The shared harness, next to the shared Dart fixture (LIO-143) |
+| Against | P-F04 waits for P-F03, and a wrong file name breaks `db reset` for everyone | Two small format functions (no invitation logic) live in shared infrastructure |
+| Recommended by | The CTO's first version of this brief (16 Dec) | **The Database & Supabase Engineer (LIO-138)**, and now the CTO too: the helpers only encode Q-25, a format both features share, so the "feature logic in shared infrastructure" objection is small, and removing the ordering trap is worth more |
+
+**Recommendation: option 2**, for the reasons in the last row. Option 1 stays valid if Lior prefers to keep everything invitation-related with P-F03's owner. Daniel and Avishag are asked before Lior decides (D-57).
 
 ```sql
 create function porta_private.invitation_token_encode(raw bytea) returns text
@@ -289,7 +314,7 @@ select is(
   'Q-25 vector: digest matches the Dart digest');
 ```
 
-Add one more case with 31 bytes (padding case) and one with 57 bytes (more than one base64 line), with values computed by the Dart functions, so that both sides are tested on the edge cases too. A shared fixture file (`test/fixtures/invitation_token_vectors.json`) loaded by the Dart test and the SQL runner is the tidy way to keep them equal, like P-F02's rule vectors.
+Add three more cases, with values computed by the Dart functions: **31 bytes** (padding case; 42 characters from the helper), **57 bytes** (PostgreSQL's `encode(…, 'base64')` ends its first 76-character line with a newline here, with nothing after it; 76 characters) and **58 bytes** (the first length with content on a second base64 line; 78 characters). The database review corrected the earlier "57 bytes = more than one line": 57 tests the trailing newline, 58 the continuation. This way both sides are tested on the edge cases too. A shared fixture file (`test/fixtures/invitation_token_vectors.json`) loaded by the Dart test and the SQL runner is the tidy way to keep them equal, like P-F02's rule vectors.
 
 ---
 
@@ -315,7 +340,7 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 **The first backend PR is shared infrastructure (Lior, D-57), and it contains no feature logic.** Every feature migration builds on it.
 
 1. `supabase init`: `supabase/config.toml`, with `verify_jwt = false` only for the two guest functions (O-6); `supabase/.env*` and `supabase/.temp/` added to the root `.gitignore`.
-2. **Baseline migration:** the `porta_private` schema; the default-privilege revokes of §5; `porta_private.porta_now()` as plain `clock_timestamp()` with no branch and no setting lookup (P-F04 §13.1, review N-m14); `communities`, `users` with its sign-up trigger, `gates`; `current_member()` and `get_community_context()`; RLS enabled on every table.
+2. **Baseline migration:** the `porta_private` schema; the default-privilege revokes of §5; `porta_private.porta_now()` as plain `clock_timestamp()` with no branch and no setting lookup (P-F04 §13.1, review N-m14); `communities`, `users` with its sign-up trigger, `gates`; the membership helpers `current_member()`, `require_approved_member()` and `require_admin()` (§4, SB-07) and `get_community_context()`; RLS enabled on every table. If Lior chooses SB-11 option 2, the token helper pair of §8 and its vector test are added here too.
 3. **The test clock**, only in `supabase/tests/database/`: each test file runs in a transaction that replaces `porta_private.porta_now()` with a version that returns `current_setting('porta.test_now')::timestamptz`, and rolls back at the end. Production never contains it.
 4. **Harness tests:** the production body of `porta_now()` contains no `current_setting` (`pg_get_functiondef`), and the same for the fault hooks once P-F04 adds them; the catch-all privilege tests of §5; the time-zone canary (O-7).
 5. **Seed for the local stack** (`supabase/seed.sql`): one community in `Asia/Jerusalem`, one active gate. No real people, no real addresses.
@@ -333,7 +358,7 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 | FCM service-account key (`FCM_SERVICE_ACCOUNT_JSON`) | Edge Function secret | `gate-open` (push after commit) | From the D-55 Firebase project (Spark), O-2. The Firebase project ID is not a secret |
 | Invitation-link protection | Vault root key: managed by Supabase (SB-09 B). Option C only: one Vault secret Lior creates in the SQL editor | `create_invitation`, `link_for` | Never in a migration file |
 | Personal access token for the CLI | Each contributor's own machine (`supabase login`) | Whoever deploys | Not shared |
-| Publishable key and project URL | `config/local.json` (git-ignored) | The app and the guest page | Not secret (§4), but not committed |
+| Publishable key and project URL (`SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, D-60) | `config/local.json` (git-ignored) | The app and the guest page | Not secret (§4), but not committed |
 
 **Backups on the Free plan (for Lior's milestone routine).** The Free plan has no point-in-time recovery and no downloadable backups. Before each milestone demo, Lior runs `supabase db dump --data-only` from his own machine and keeps the file **outside Git**, because it holds user rows (if SB-09 picks Vault, O-8 also records whether a data-only dump contains the Vault secrets, which decides how carefully the file is kept). The schema is never backed up this way: it is rebuilt from `supabase/migrations/`.
 
@@ -357,6 +382,16 @@ Add one more case with 31 bytes (padding case) and one with 57 bytes (more than 
 | B3 | App-made tokens local-only | §9: composition-root split and the boundary test inside `flutter test` |
 | — | Test harness and secrets | §10: the first backend PR and the secrets table |
 
+**Database & Supabase Engineer's advisory review (LIO-138, 17 Dec 2026, on `d624514`), fixed in the LIO-146 revision:**
+
+| Ref | Rating (sev × lik) | Finding | Addressed in |
+|---|---|---|---|
+| A (= PR #31 F1) | 3×2 = 6, High | `current_member()` had two contracts: "returns or raises" here, "returns the status" in PR #31 | §4 SB-07: non-raising `current_member()`, raising `require_approved_member()` / `require_admin()`; §5 rule 3 and the RPC row; the membership-gate tests in §5; §10 step 2. Same text in PR #31 §2.4 |
+| B (= PR #31 F2) | 2×2 = 4, Medium | Sequences not covered by the default-privilege revoke; no catch-all for table grants | §5 rule 5 (sequence statement, `pg_default_acl` before and after); §5 catch-all over `role_table_grants` and sequence privileges |
+| C | 1×1 = 1, Low | "57 bytes" tests the trailing newline, not a second line | §8: cases 31, 57 and 58 bytes |
+| D | 2×2 = 4, Medium | Cross-owner migration order for the token helper | §8 and §1 SB-11: both options side by side, both recommendations; Lior decides, awaiting owners (D-57) |
+| — | (task LIO-146) | SB-06 used `PORTA_SUPABASE_*` names, and SB-05 and §10 named none | SB-05, SB-06, §4 and §10 use D-60's `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`; the §4 guard table follows D-60 (demo is local only) |
+
 ---
 
 ## 12. Follow-ups this PR does not make
@@ -369,5 +404,6 @@ This PR changes only `docs/architecture/` (and Lior's work log). The feature PRD
 | P-F02 FD-02.11 and §11.3: "row-level rules" → "no client write privileges; writes only through definer RPCs" (§5); "the swap changes only `dependencies.dart`" → a pointer to §4 | Daniel | Next P-F02 revision |
 | P-F02 FD-02.16 / PD-F02-16: the payload-hash column is unnecessary if SB-10 option A is chosen; add `p_from_draft` | Daniel | After Lior answers SB-10 |
 | P-F03 AC-05.6, E-07 and the AC-05.6 status (§6) | Avishag | After Lior answers SB-09 |
-| P-F06 AC-13.15(a), (b), (c) re-scope (§4) | Lior (P-F06 owner) | Before the Supabase app adapter |
+| P-F06 AC-13.15(a), (b), (c) re-scope (§4); approved by Lior in D-60, wording applied by the PM's separate PR | PM (P-F06 owner: Lior) | Before the Supabase app adapter |
+| `config/` name lists and `config/local.example.json` use `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (D-60), not `PORTA_SUPABASE_*` or `SUPABASE_ANON_KEY` | DevOps Engineer (PR #26, LIO-122) | After this PR merges |
 | Record Lior's answers to SB-01 … SB-15 in `DECISION_LOG.md` | PM (LIO-86) | After Lior answers |

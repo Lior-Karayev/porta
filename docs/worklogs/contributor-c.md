@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-17 · Supabase setup brief: database-review fixes and D-60 names (LIO-146)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer (advisory); Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md`: one membership-helper contract (non-raising `current_member()`, raising `require_approved_member()` / `require_admin()`) shared with PR #31 (finding A, High); sequences and a table/sequence catch-all in the privilege baseline (B); token-test byte counts (C); SB-11 options side by side (D); D-60 names in SB-05, SB-06, §4, §10 |
+| Decisions | None. Everything stays `Proposed`; SB-11 now recommends the shared baseline (option 2), Lior decides |
+| Problems encountered | The two documents had drifted on `current_member()`; fixed in both PRs in the same revision |
+| Tests performed | Docs only: `git diff --check`; base64 lengths for 31/57/58 bytes recomputed with Python; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
 ### 2026-12-16 · Supabase setup: technical decision brief (LIO-85, LIO-78 follow-ups)
 
 | Field | Value |
