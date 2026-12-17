@@ -71,7 +71,14 @@ class AppDependencies {
     this.onDispose,
   });
 
-  /// Creates the dependencies for a real app run.
+  /// Creates the dependencies for a real app run, following D-60.
+  ///
+  /// The backend comes from `PORTA_BACKEND` and the build flavor (see
+  /// `AppConfig.fromEnvironment`): development defaults to local and may
+  /// select Supabase, demo is local only, production is Supabase only.
+  /// `AppConfig` throws `BackendConfigException` for an invalid choice
+  /// (`local` in production, `supabase` in demo, an unknown value, or a
+  /// missing or non-https `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`).
   ///
   /// Throws [UnsupportedError], before touching any storage, when:
   /// - the local backend is requested in a production build (the demo-only
@@ -79,10 +86,6 @@ class AppDependencies {
   /// - the Supabase backend is requested: no adapter exists in this build yet,
   ///   and the app never falls back to the local backend instead. A production
   ///   build therefore refuses to start until the adapter exists.
-  ///
-  /// With no [config], the backend comes from `PORTA_BACKEND` (see
-  /// `AppConfig.fromEnvironment`), which throws `BackendConfigException`
-  /// for an invalid value.
   ///
   /// [userStorage] and [sessionStorage] default to `shared_preferences` and
   /// the platform's secure storage; tests pass in-memory storage.

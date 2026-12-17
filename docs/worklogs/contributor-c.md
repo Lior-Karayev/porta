@@ -38,6 +38,76 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | ID check run against `origin/main` and every open PR head; Markdown tables checked for column count. No code changed. |
 | Commits / PR | PR from `LIO-86-decisions-lior-must-record-before-supabase-setup-cross-prd-alignment-lio-78-follow-ups` to `main` (docs only): https://github.com/Lior-Karayev/porta/pull/35 |
 
+### 2026-12-17 · Supabase setup brief: follow-up database-review fixes (LIO-165)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer (advisory); Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md` §5: table catch-all over `pg_class` with `has_table_privilege` / `has_any_column_privilege` (catches `PUBLIC` and column grants; Medium finding of LIO-149); membership-gate catch-all by function OID; server-only RPCs named as outside it; QA N-1/N-2 wording |
+| Decisions | None. Everything stays `Proposed` |
+| Problems encountered | `information_schema.role_table_grants` lists neither grants to `PUBLIC` nor column grants, so it cannot be the guarantee |
+| Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
+### 2026-12-17 · Supabase setup brief: admin-column caller role, null-safe `search_path` catch-all (LIO-175)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md` §5: the `PENDING`, `REJECTED` and `REMOVED` callers of the `require_admin()` family have `role = 'ADMIN'` (database re-check, LIO-174); the `search_path` catch-all is specified null-safe, and §5 and §8 state what PR #38's current version enforces; §11 traceability rows |
+| Decisions | None |
+| Problems encountered | None |
+| Tests performed | Docs only: `git diff --check`; CI |
+| Commits / PR | PR #28 |
+
+### 2026-12-17 · Supabase setup brief: Lior's answers, regression-test criterion, PR #38 alignment (LIO-146)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md`: §1 "Lior's answer" column (D-60, D-62..D-71 in PR #35; SB-11 from LIO-145; SB-13 replaced by D-70); membership regression tests as a baseline acceptance criterion (§5); SB-11 decided and aligned with PR #38's earliest migration (§8, §10); shared tables without client privileges (D-67) |
+| Decisions | None made here; Lior's answers are cited, not recorded (PR #35 records them) |
+| Problems encountered | `supabase db push` refuses an older local migration without `--include-all`: the helper migration must be in the first push |
+| Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
+### 2026-12-17 · Supabase setup brief: database-review fixes and D-60 names (LIO-146)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer (advisory); Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md`: one membership-helper contract (non-raising `current_member()`, raising `require_approved_member()` / `require_admin()`) shared with PR #31 (finding A, High); sequences and a table/sequence catch-all in the privilege baseline (B); token-test byte counts (C); SB-11 options side by side (D); D-60 names in SB-05, SB-06, §4, §10 |
+| Decisions | None. Everything stays `Proposed`; SB-11 now recommends the shared baseline (option 2), Lior decides |
+| Problems encountered | The two documents had drifted on `current_member()`; fixed in both PRs in the same revision |
+| Tests performed | Docs only: `git diff --check`; base64 lengths for 31/57/58 bytes recomputed with Python; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
+### 2026-12-16 · Supabase setup: technical decision brief (LIO-85, LIO-78 follow-ups)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `docs/architecture/SUPABASE_SETUP_DECISIONS.md`: SB-01…SB-15 with options and a recommendation each; free-plan figures re-checked on Supabase's pages with URLs (C1); open setup checks O-1…O-8 (C2); app-side swap (C3); privilege model with pgTAP assertions (C4); invitation link at rest (B2/C5); request keys and replay (A4/A5/C7); token helper with the Q-25 vector (B5); local-only boundary test spec (B3); first backend PR and secrets list. `BACKEND_OPTIONS_Q09.md` points to it |
+| Decisions | None. Everything is `Proposed` for Lior |
+| Problems encountered | Supabase documents no trusted client-IP header for Edge Functions, and the built-in Auth mailer sends only to organisation members: both are setup checks (O-1, O-5). Legacy `anon`/`service_role` keys are deprecated in early 2027 (SB-05) |
+| Tests performed | Docs only: `git diff --check`; Q-25 vector recomputed with Python; consistency greps (in the PR) |
+| Commits / PR | see the LIO-85 PR |
+
 ### 2026-12-16 · Repo-side Supabase scaffolding (LIO-107)
 
 | Field | Value |
