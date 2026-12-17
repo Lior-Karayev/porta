@@ -11,7 +11,7 @@
 | Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
 | Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmation link pending (see D-57) |
 | GitHub Issues | None yet |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-17 |
 
 ## 1. Project Details and Team Members
 
