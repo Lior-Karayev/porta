@@ -142,10 +142,22 @@ void main() {
       );
     });
 
-    test('supabase: selectable in every flavor', () {
-      for (final flavor in BuildFlavor.values) {
-        expect(pick(flavor, 'supabase'), BackendKind.supabase);
-      }
+    test('supabase: selectable in development and production', () {
+      expect(pick(BuildFlavor.development, 'supabase'), BackendKind.supabase);
+      expect(pick(BuildFlavor.production, 'supabase'), BackendKind.supabase);
+    });
+
+    test('supabase in a demo build is rejected: demo is local only (D-60)', () {
+      expect(
+        () => pick(BuildFlavor.demo, 'supabase'),
+        throwsA(
+          isA<BackendConfigException>().having(
+            (e) => e.message,
+            'message',
+            contains('demo'),
+          ),
+        ),
+      );
     });
 
     test('an unknown value fails loudly in every flavor', () {

@@ -65,9 +65,10 @@ class AppConfig {
   ///
   /// Throws [BackendConfigException] when `PORTA_BACKEND` is invalid.
   ///
-  /// The Supabase project URL and anon key will be two more build-time
-  /// values (`SUPABASE_URL`, `SUPABASE_ANON_KEY`), kept in the untracked
-  /// `config/local.json`. They are **not read yet**: no adapter uses them.
+  /// The Supabase project URL and publishable key will be two more
+  /// build-time values (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, D-60),
+  /// kept in the untracked `config/local.json`. They are **not read yet**: no
+  /// adapter uses them.
   factory AppConfig.fromEnvironment(BuildFlavor flavor) {
     return AppConfig.resolve(
       flavor: flavor,
@@ -100,15 +101,18 @@ class AppConfig {
   /// | Flavor | Not given | `local` | `supabase` |
   /// |---|---|---|---|
   /// | development | local | local | supabase |
-  /// | demo | local | local | supabase |
+  /// | demo | local | local | **rejected** |
   /// | production | supabase | **rejected** | supabase |
+  ///
+  /// This follows D-60: a demo build uses the local backend exclusively and
+  /// a production build uses Supabase exclusively.
   ///
   /// Any other text is rejected: a typo must stop the app, not silently pick
   /// a backend. A production build never gets the local backend, so a real
   /// release cannot quietly run on demo data (AC-14.17).
   ///
-  /// Throws [BackendConfigException] for an unknown value, or for `local` in
-  /// production.
+  /// Throws [BackendConfigException] for an unknown value, for `local` in
+  /// production, or for `supabase` in a demo build.
   static BackendKind resolveBackend({
     required BuildFlavor flavor,
     required String requested,
@@ -131,6 +135,12 @@ class AppConfig {
       throw const BackendConfigException(
         'PORTA_BACKEND=local is not allowed in a production build: '
         'production uses the Supabase backend only (AC-14.17).',
+      );
+    }
+    if (explicit == BackendKind.supabase && flavor == BuildFlavor.demo) {
+      throw const BackendConfigException(
+        'PORTA_BACKEND=supabase is not allowed in a demo build: '
+        'a demo build uses the local backend only (D-60).',
       );
     }
     // Default: local where it is allowed (development, demo), otherwise
