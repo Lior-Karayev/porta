@@ -5,19 +5,17 @@
 -- Helper pair (design: PR #28, docs/architecture/SUPABASE_SETUP_DECISIONS.md section 8):
 --   porta_private.invitation_token_encode(bytea) returns text
 --   porta_private.invitation_token_digest(text)  returns text
--- Where the pair is defined (SB-11) is still Proposed. This test does not decide it: it only calls the
--- two functions by these names.
+-- The pair is defined by supabase/migrations/20260101000000_porta_private_invitation_token_helpers.sql
+-- (SB-11 decided, LIO-152, PR #38). This test only calls the two functions by these names.
 --
 -- Vectors: the same values as test/fixtures/invitation_token_vectors.json (the Dart contract test loads
 -- that file). The database container cannot read the repository file, so the values are repeated here as
 -- literals. test/contracts/invitation_token_contract_test.dart fails if a fixture value is missing from
 -- this file, so the two cannot drift. When you change a vector, change both in the same PR.
 --
--- STATE: the helper pair does not exist yet. Until it does, this file SKIPS its assertions with a reason
--- (it is kept, not deleted). It becomes active by itself in the first migration that defines both
--- functions (P-F03's first invitation migration under SB-11, or the shared baseline if SB-11 goes that way).
--- No edit is needed to activate it. If SB-11 moves the pair to another schema, change the two
--- to_regprocedure() names and the calls below.
+-- STATE: the helper pair is on main, so this file FAILS (it does not skip) if either function is missing.
+-- A missing or renamed helper must never read as a pass. If the pair ever moves to another schema,
+-- change the two to_regprocedure() names, the has_function() calls and the calls below.
 begin;
 
 create extension if not exists pgtap with schema extensions;
@@ -31,9 +29,10 @@ declare
 begin
   if to_regprocedure('porta_private.invitation_token_encode(bytea)') is null
      or to_regprocedure('porta_private.invitation_token_digest(text)') is null then
-    return next skip(
+    return next fail(
       'Q-25 helper pair porta_private.invitation_token_encode(bytea) / invitation_token_digest(text) '
-      'does not exist yet (SB-11 Proposed); this test activates when a migration defines both', 17);
+      'is missing: the shared migration 20260101000000_porta_private_invitation_token_helpers.sql '
+      'must define both (SB-11, D-64)');
     return;
   end if;
 
