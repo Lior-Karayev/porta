@@ -45,9 +45,19 @@ cd build/web && python3 -m http.server 8080 --bind 127.0.0.1             # any s
 # open http://127.0.0.1:8080/
 ```
 
-`--dart-define=PORTA_DEMO=true` is required: a release web build without it is a production build and refuses to start (AC-14.17). Verified with every `*.gstatic.com` and `*.googleapis.com` host blocked: the app renders (English and Hebrew) and completes describe → draft → save (details in the PR). If you add a font or a script, bundle it too.
+`--dart-define=PORTA_DEMO=true` is required: a release web build without it is a production build, which uses the Supabase backend only and, while no Supabase adapter exists, refuses to start (AC-14.17, D-60). A demo build uses the local backend only; `PORTA_BACKEND=supabase` is rejected there. Verified with every `*.gstatic.com` and `*.googleapis.com` host blocked: the app renders (English and Hebrew) and completes describe → draft → save (details in the PR). If you add a font or a script, bundle it too.
 
-**Demo accounts and Demo Mode.** Sprint 01 has no network backend: users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it refuses to start, because the demo-only backend must never run there (AC-14.17). Only `lib/main.dart` reads `PORTA_DEMO`.
+**Demo accounts and Demo Mode.** Sprint 01 has no network backend: users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it never runs the demo-only backend (AC-14.17) and has no silent fallback to it (D-60). Only `lib/main.dart` reads `PORTA_DEMO`.
+
+**Choosing the backend (D-60).** `--dart-define=PORTA_BACKEND=local|supabase` selects it; a wrong value stops the app at start-up.
+
+| Build | `PORTA_BACKEND` not given | `local` | `supabase` |
+|---|---|---|---|
+| development (debug) | local | local | Supabase |
+| demo (profile, or release with `PORTA_DEMO=true`) | local | local | **rejected** |
+| production (release) | Supabase | **rejected** | Supabase |
+
+Choosing Supabase also needs `--dart-define=SUPABASE_URL=https://<project>.supabase.co` (an `https` URL) and `--dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable key>`. Keep both in the untracked `config/local.json` and pass them with `--dart-define-from-file`; never commit them. Only the **publishable** key may be in the client: a secret or `service_role` key is rejected, and it must never be put in a build. **The Supabase adapter does not exist yet**, so choosing Supabase (including every production build) currently stops at start-up by design; it never falls back to local data.
 
 Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition root), `lib/core/` (config, theme, l10n, errors), `lib/features/<feature>/{domain,data,presentation}/`, `lib/shared/widgets/`. `test/` mirrors `lib/`. To add a feature, create its folder under `lib/features/`, register its objects in `dependencies.dart` and its routes in `router.dart`. Hebrew is the default language (right to left); strings live in `lib/core/l10n/arb/`.
 

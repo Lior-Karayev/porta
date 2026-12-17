@@ -119,15 +119,11 @@ void main() {
 
     test('production with the default config (supabase) refuses to start', () {
       // No `config`: create() reads it for the flavor, which is supabase.
+      // With no SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY it stops on the
+      // missing values; it never reaches the local backend.
       expect(
         _create(BuildFlavor.production),
-        throwsA(
-          isA<UnsupportedError>().having(
-            (e) => e.message,
-            'message',
-            contains('Supabase backend not available in this build yet'),
-          ),
-        ),
+        throwsA(isA<BackendConfigException>()),
       );
     });
 
