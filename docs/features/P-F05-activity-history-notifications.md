@@ -1,6 +1,6 @@
 # P-F05 — Activity history and notifications
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Access events are written **only by the server**, inside P-F04's gate-open transaction, and pushes are sent **only by the server** (FR-20, NFR-04, PD-F04-9, PD-F04-10). P-F05 owns the read side (S-06, `listMine`), the E-08 shape, the global notification switch and the device tokens. Any in-app event recorder is a local demo-only stand-in (D-53).
 
@@ -9,9 +9,9 @@
 | Feature ID | P-F05 |
 | Master PRD version | v2.2 (26 Nov 2026) |
 | Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
-| Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
+| Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmation link pending (see D-57) |
 | GitHub Issues | None yet |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-17 |
 
 ## 1. Project Details and Team Members
 
@@ -19,8 +19,8 @@ P-F05 — Activity history and notifications. Old feature IDs covered: F-13, F-1
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Avishag Yonatan (B), proposed | The E-08 event shape and the read-only `AccessEventRepository.listMine`. S-06 Activity with filters, loading, error, empty and offline states. The S-12 global switch. E-09 device-token registration, refresh and deletion. Tests | Claude Code |
-| Contributing developer | Daniel Benfusi (A), proposed owner of P-F02 and P-F04 | P-F04's gate-open SQL writes every E-08 row, receipts and rate-limit summaries, inside the transaction (PD-F04-9, FD-04.11). P-F04's `gate-open` Edge Function sends the push after the commit (PD-F04-10). P-F02 owns the per-permission `notifyOnEntry` flag on E-04 and its toggles on S-03 and S-04 (PD-F02-18) | Claude Code |
+| Feature owner | Avishag Yonatan (B), confirmed (D-57) | The E-08 event shape and the read-only `AccessEventRepository.listMine`. S-06 Activity with filters, loading, error, empty and offline states. The S-12 global switch. E-09 device-token registration, refresh and deletion. Tests | Claude Code |
+| Contributing developer | Daniel Benfusi (A), owner of P-F02 and P-F04 (D-57) | P-F04's gate-open SQL writes every E-08 row, receipts and rate-limit summaries, inside the transaction (PD-F04-9, FD-04.11). P-F04's `gate-open` Edge Function sends the push after the commit (PD-F04-10). P-F02 owns the per-permission `notifyOnEntry` flag on E-04 and its toggles on S-03 and S-04 (PD-F02-18) | Claude Code |
 | Contributing developer | Lior Karayev (C) | Home screen: the dismissible "enable notifications" tip (AC-06.2) is an integration point with Lior. S-12 Settings shell and sign-out (P-F01), where P-F05 deletes the device token. Review | Omnigent |
 
 ## 2. Product Summary and Vision
@@ -164,14 +164,14 @@ Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, s
 
 | Type | ID | Description | Mitigation / handling |
 |---|---|---|---|
-| Dependency | PD-F04-9 | P-F04's SQL writes all E-08 rows (Daniel, proposed) | Agree the E-08 shape and reason codes; seed fake events until then |
+| Dependency | PD-F04-9 | P-F04's SQL writes all E-08 rows (Daniel, D-57) | Agree the E-08 shape and reason codes; seed fake events until then |
 | Dependency | PD-F04-10 | P-F04's Edge Function sends the push | It reads E-04 `notifyOnEntry`, the global switch and E-09 |
 | Dependency | PD-F02-18 | P-F02 owns `notifyOnEntry` and its toggles | P-F05 reads the flag only |
 | Dependency | — | Home tip (Lior's screen) and sign-out (P-F01) | Integration points with Lior |
 | Dependency | Q-09 | Backend not decided; push blocked | Local demo stand-in first (D-53) |
 | Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
 | Constraint | D-38, D-36 | $0; Android only | FCM free tier only, no billing |
-| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features under Q-18, so the same three-features gap may apply to them | Raise under Q-19; not agreed |
+| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | S-06 loading or failing to load | AC-06.14: loading indicator; error with Retry |
 | Edge case | — | Filter with no results | AC-06.15 |
 | Edge case | — | Notification permission refused | AC-06.2: no push, history works, Home tip |
@@ -192,7 +192,7 @@ Open questions (proposed numbers, to be recorded by Lior):
 
 | ID | Question | Owner · needed by |
 |---|---|---|
-| Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior |
+| Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57):** Daniel: P-F02, P-F04; Avishag: P-F03, P-F05 | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-09 | Which free backend; push needs a server-side sender with a server-held FCM credential | Team · overdue |
 | Q-11 | Retention period | Team · Sprint 3 |
