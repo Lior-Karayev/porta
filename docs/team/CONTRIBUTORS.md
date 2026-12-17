@@ -2,7 +2,7 @@
 
 Every AI agent reads this file at session start (`AGENTS.md`, Section 2). Update it whenever responsibilities change, and record the decision in `docs/decisions/DECISION_LOG.md`.
 
-**Status of this registry:** names, letters (A, B, C) and GitHub accounts are **confirmed** (decision D-24; the accounts were confirmed by Lior Karayev as project coordinator on 26 Nov 2026, so Q-01 is resolved). Do not ask the contributors to confirm them again. The **feature ownership** below (D-39) replaces D-24's layer-based areas. It is Proposed (D-39). The individual split of P-F02–P-F05 is **Confirmed** by D-57 (Lior, 15 Dec 2026): Daniel and Avishag confirmed it to Lior (LIO-59, 15 Dec 2026); written confirmation link pending.
+**Status of this registry:** names, letters (A, B, C) and GitHub accounts are **confirmed** (decision D-24; the accounts were confirmed by Lior Karayev as project coordinator on 26 Nov 2026, so Q-01 is resolved). Do not ask the contributors to confirm them again. The **feature ownership** below (D-39) replaces D-24's layer-based areas. It is Confirmed (D-39, PR #3 merged by Lior, 14 Dec 2026); acknowledgement by Daniel and Avishag is pending. The individual split of P-F02–P-F05 is **Confirmed** by D-57 (Lior, 15 Dec 2026): Daniel and Avishag confirmed it to Lior (LIO-59, 15 Dec 2026); written confirmation link pending.
 
 ## Contributors
 
@@ -26,7 +26,7 @@ A GitHub account is a coordination fact recorded by the project coordinator. It 
 
 Since 14 Dec 2026, Porta is developed **by feature**. This is a permanent, project-wide change to how the team works, introduced for the course. It is not a temporary collaboration. A feature owner builds their feature end to end (Flutter screens, backend logic, data, tests) and keeps its Feature PRD current. Every contributor must understand the code they write and, at a high level, the complete execution flow of each feature they touch.
 
-**Status:** Proposed. Lior approved it in Paperclip on 14 Dec 2026 (LIO-2), and it is confirmed when Lior merges the PR that records it. **Acknowledgement pending (Daniel, Avishag).** The split of P-F02–P-F05 between them is recorded in D-57 (below).
+**Status:** Confirmed (D-39). Lior approved it in Paperclip on 14 Dec 2026 (LIO-2) and merged PR #3, which records it. **Acknowledgement pending (Daniel, Avishag).** The split of P-F02–P-F05 between them is recorded in D-57 (below).
 
 | Owner | Owns |
 |---|---|
@@ -55,5 +55,5 @@ None have been created yet. Issues are created at the start of Sprint 1 (`docs/s
 |---|---|---|---|---|
 | 2026-11-26 | Roles A, B and C assigned to Daniel Benfusi, Avishag Yonatan and Lior Karayev | Team confirmation of the provisional allocation | Lior (for the team) | D-24 |
 | 2026-11-26 | GitHub accounts recorded: `XVortXx` (Daniel), `avishagyonatan-design` (Avishag), `Lior-Karayev` (Lior) | Confirmed by the project coordinator | Lior Karayev | D-24 (Q-01 resolved) |
-| 2026-12-14 | Technology-layer ownership (A Flutter/UX, B backend/data, C integration/QA) replaced by feature ownership: Lior owns shared infrastructure, Home and navigation, P-F01 and P-F06; Daniel and Avishag together own P-F02–P-F05 (individual split open, Q-18) | Course-driven, project-wide move to feature-based development | Lior (in Paperclip, LIO-2); **Proposed** until Lior merges the PR; acknowledgement pending (Daniel, Avishag) | D-39 |
+| 2026-12-14 | Technology-layer ownership (A Flutter/UX, B backend/data, C integration/QA) replaced by feature ownership: Lior owns shared infrastructure, Home and navigation, P-F01 and P-F06; Daniel and Avishag together own P-F02–P-F05 (individual split open, Q-18) | Course-driven, project-wide move to feature-based development | Lior (in Paperclip, LIO-2); **Confirmed** (PR #3 merged by Lior, 14 Dec 2026); acknowledgement pending (Daniel, Avishag) | D-39 |
 | 2026-12-15 | Individual split of P-F02–P-F05 recorded: Daniel Benfusi owns P-F02 and P-F04; Avishag Yonatan owns P-F03 and P-F05; Lior keeps P-F01, P-F06 and shared infrastructure including the shared schema. Each feature owner implements their own feature and is responsible for its database migrations, coordinated with Lior. Resolves Q-18 | Lior stated that Daniel and Avishag confirmed (LIO-59, 15 Dec 2026); written confirmation link pending | Lior (in Paperclip, LIO-59); **Confirmed** | D-57 (refines D-39) |

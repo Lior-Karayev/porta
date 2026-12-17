@@ -71,10 +71,21 @@ class AppDependencies {
     this.onDispose,
   });
 
-  /// Creates the dependencies for a real app run.
+  /// Creates the dependencies for a real app run, following D-60.
   ///
-  /// Throws [UnsupportedError] in a production build: the demo-only local
-  /// backend must never run there, and no real backend exists yet (AC-14.17).
+  /// The backend comes from `PORTA_BACKEND` and the build flavor (see
+  /// `AppConfig.fromEnvironment`): development defaults to local and may
+  /// select Supabase, demo is local only, production is Supabase only.
+  /// `AppConfig` throws `BackendConfigException` for an invalid choice
+  /// (`local` in production, `supabase` in demo, an unknown value, or a
+  /// missing or non-https `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`).
+  ///
+  /// Throws [UnsupportedError], before touching any storage, when:
+  /// - the local backend is requested in a production build (the demo-only
+  ///   backend must never run there, AC-14.17); or
+  /// - the Supabase backend is requested: no adapter exists in this build yet,
+  ///   and the app never falls back to the local backend instead. A production
+  ///   build therefore refuses to start until the adapter exists.
   ///
   /// [userStorage] and [sessionStorage] default to `shared_preferences` and
   /// the platform's secure storage; tests pass in-memory storage.
@@ -89,6 +100,14 @@ class AppDependencies {
   }) async {
     final appConfig = config ?? AppConfig.fromEnvironment(flavor);
     switch (appConfig.backendKind) {
+      case BackendKind.supabase:
+        // Fail fast, with no fallback: choosing the real backend must never
+        // end up running on demo data. The adapter arrives in a later sprint
+        // (integration guide §4.1a). The message holds no URL or key.
+        throw UnsupportedError(
+          'Supabase backend not available in this build yet: refusing to '
+          'start. It does not fall back to the local backend.',
+        );
       case BackendKind.local:
         if (!flavor.allowsLocalBackend) {
           throw UnsupportedError(
