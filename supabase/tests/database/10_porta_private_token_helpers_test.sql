@@ -14,7 +14,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(46);
 
 -- Structure -----------------------------------------------------------------------------------------
 select has_schema('porta_private', 'schema porta_private exists');
@@ -34,7 +34,7 @@ select is_strict('porta_private', 'invitation_token_digest', array['text'], 'dig
 
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'porta_private' and not (p.proconfig @> array['search_path=""'])),
+    where n.nspname = 'porta_private' and not coalesce(p.proconfig @> array['search_path=""'], false)),
   0, 'every function in porta_private pins search_path to empty');
 
 -- D-64 vector: bytes 0x00..0x1f -------------------------------------------------------------------
@@ -72,6 +72,10 @@ select isnt(porta_private.invitation_token_digest(lower('AAECAwQFBgcICQoLDA0ODxA
 select lives_ok($$select porta_private.invitation_token_digest('not a token ' || repeat('é', 3))$$,
   'digest does not raise on a malformed or non-ASCII value (it just matches nothing)');
 
+select isnt(porta_private.invitation_token_digest(' AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8 '),
+  porta_private.invitation_token_digest('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8'),
+  'the digest does not trim the token (callers must not trim() it)');
+
 -- Encode behaviour ----------------------------------------------------------------------------------
 select is(porta_private.invitation_token_encode(''::bytea), '', 'encode of empty bytes is the empty string');
 select is(porta_private.invitation_token_encode(null), null, 'encode(null) is null, no error');
@@ -81,7 +85,6 @@ select is(porta_private.invitation_token_encode('\xfbff'::bytea), '-_8',
 -- Generated tokens ----------------------------------------------------------------------------------
 create temp table gen_tokens on commit drop as
   select porta_private.invitation_token_generate() as token from generate_series(1, 200);
-grant select on gen_tokens to public;
 
 select is((select count(*)::int from gen_tokens where length(token) = 43), 200, 'generated tokens have 43 characters');
 select is((select count(*)::int from gen_tokens where token ~ '^[A-Za-z0-9_-]{43}$'), 200,
@@ -99,6 +102,12 @@ select is(
           <> encode(sha256(decode(translate(token, '-_', '+/') || '=', 'base64')), 'hex')),
   200, 'digest of a generated token: lowercase hex of SHA-256 of the token text, not of the raw bytes');
 
+-- Source of randomness, asserted structurally: a value-based test cannot tell a CSPRNG from md5(random()).
+select ok(pg_get_functiondef('porta_private.invitation_token_generate()'::regprocedure) ~ 'gen_random_bytes\(32\)',
+  'generate draws 32 bytes from pgcrypto gen_random_bytes()');
+select ok(pg_get_functiondef('porta_private.invitation_token_generate()'::regprocedure) !~* '(random\(\)|md5|uuid|now\(\)|clock_timestamp)',
+  'generate uses no weak entropy source (random(), md5, uuid, time)');
+
 -- Privileges: anon and authenticated can use nothing ---------------------------------------------------
 select ok(not has_schema_privilege('anon', 'porta_private', 'USAGE'), 'anon has no USAGE on porta_private');
 select ok(not has_schema_privilege('authenticated', 'porta_private', 'USAGE'), 'authenticated has no USAGE on porta_private');
@@ -110,6 +119,11 @@ select ok(not has_function_privilege('authenticated', 'porta_private.invitation_
       and not has_function_privilege('authenticated', 'porta_private.invitation_token_generate()', 'EXECUTE')
       and not has_function_privilege('authenticated', 'porta_private.invitation_token_digest(text)', 'EXECUTE'),
   'authenticated cannot execute any helper');
+select ok(not has_schema_privilege('service_role', 'porta_private', 'USAGE')
+      and not has_function_privilege('service_role', 'porta_private.invitation_token_encode(bytea)', 'EXECUTE')
+      and not has_function_privilege('service_role', 'porta_private.invitation_token_generate()', 'EXECUTE')
+      and not has_function_privilege('service_role', 'porta_private.invitation_token_digest(text)', 'EXECUTE'),
+  'service_role has no access to the schema or the helpers');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a

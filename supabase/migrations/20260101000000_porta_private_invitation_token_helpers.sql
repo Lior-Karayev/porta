@@ -22,8 +22,9 @@
 
 begin;
 
--- gen_random_bytes() comes from pgcrypto. Supabase already installs it in schema "extensions";
--- this is a no-op there and keeps the migration self-contained on a bare local database.
+-- gen_random_bytes() comes from pgcrypto. Supabase already installs it in schema "extensions"
+-- (this statement is then a no-op). It also assumes the Supabase "extensions" schema exists, so the
+-- migration targets a Supabase database (local stack or hosted project), not a bare PostgreSQL.
 create extension if not exists pgcrypto with schema extensions;
 
 create schema if not exists porta_private;
@@ -61,7 +62,10 @@ as $$
 $$;
 
 -- 3. Digest of a token: SHA-256 over the token text, 64 lowercase hex characters.
---    The token is plain ASCII (base64url), so UTF-8 bytes equal ASCII bytes. The function does not
+--    The token is plain ASCII (base64url), so UTF-8 bytes equal ASCII bytes.
+--    Declared immutable although convert_to() is only stable: the result depends on the database
+--    encoding only, which is fixed to UTF8 on Supabase. Do not use this function in an index
+--    expression on a database with another encoding. The function does not
 --    validate the format and never raises: an unknown or malformed value simply matches nothing.
 --    A caller that wants a format check does it before hashing (^[A-Za-z0-9_-]{43}$).
 --    The token is case-sensitive; do not lower(), trim() or otherwise normalise it.
