@@ -10,8 +10,9 @@ values that Lior hands out.
 
 | Name | Meaning | Where the value lives |
 |---|---|---|
+| `PORTA_BACKEND` | Which backend the app talks to: `local` or `supabase`. In development an empty or absent value means `local`; set `supabase` to use the shared project. Production accepts `supabase` only (D-60, P-F01 AC-14.17) | `config/local.json` on each developer machine |
 | `SUPABASE_URL` | URL of the Supabase project | `config/local.json` on each developer machine |
-| `SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (replaces `SUPABASE_ANON_KEY`, D-60). Safe to ship in the app because row-level security protects the data, but it is not committed. It is the **only** key allowed in client config: no secret or `service_role` key goes in `local.json`, and the app rejects one | `config/local.json` on each developer machine |
+| `SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (replaces the legacy anon key, D-60). Safe to ship in the app because row-level security protects the data, but it is not committed. It is the **only** key allowed in client config: no secret or `service_role` key goes in `local.json` | `config/local.json` on each developer machine |
 
 The app never receives any name from section 2.
 
