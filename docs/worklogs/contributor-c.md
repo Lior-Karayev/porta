@@ -38,6 +38,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
 | Commits / PR | PR #28 |
 
+### 2026-12-17 · Supabase setup brief: Lior's answers, regression-test criterion, PR #38 alignment (LIO-146)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md`: §1 "Lior's answer" column (D-60, D-62..D-71 in PR #35; SB-11 from LIO-145; SB-13 replaced by D-70); membership regression tests as a baseline acceptance criterion (§5); SB-11 decided and aligned with PR #38's earliest migration (§8, §10); shared tables without client privileges (D-67) |
+| Decisions | None made here; Lior's answers are cited, not recorded (PR #35 records them) |
+| Problems encountered | `supabase db push` refuses an older local migration without `--include-all`: the helper migration must be in the first push |
+| Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
 ### 2026-12-17 · Supabase setup brief: database-review fixes and D-60 names (LIO-146)
 
 | Field | Value |
