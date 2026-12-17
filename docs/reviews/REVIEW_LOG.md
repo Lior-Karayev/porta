@@ -22,6 +22,18 @@ Detailed findings of a round may live in their own file in `docs/reviews/` (for 
 
 ## Entries
 
+### R6 · 2026-12-17 · Q-25 / D-64 shared invitation-token vectors (PR #36, LIO-143)
+
+| Field | Value |
+|---|---|
+| Subject | `test/fixtures/invitation_token_vectors.json`, `test/contracts/invitation_token_contract_test.dart` and `supabase/tests/database/90_invitation_token_contract_test.sql` (PR #36). Reviewed at head `6463f7a5dbbbcb735052449e54813418686f00a2`; the head changed afterwards by a merge of `main` (`29f8242`) and the F1 fix below, and the reviews of the new head are pending (LIO-191) |
+| Review level | deep (critical logic, `AGENTS.md` §9: invitation tokens). Second-agent review by the CTO and the QA Lead; the author is the Database & Supabase Engineer |
+| Implementing agent | Database & Supabase Engineer agent (Paperclip, Lior Co.), LIO-143 and LIO-191 |
+| Reviewing agent(s) | CTO (technical and architectural, tier confirmation), LIO-183, `Verdict: APPROVE` at `6463f7a`. QA Lead (functional and requirements), LIO-184, `Verdict: APPROVE` at `6463f7a`. Both recomputed the three vectors independently (Python `urlsafe_b64encode` and `sha256` over the token text) and ran the pgTAP file with and without PR #38's helper migration, plus mutants (newline kept, padding kept, digest over raw bytes) that the file detects |
+| Findings | CTO: 4 (F1 Low skip guard, F2 Medium pgTAP not in CI, F3 Low drift guard checks presence only, F4 Medium tier too low). QA Lead: 4 (F1 branch behind `main`, F2 tier line, F3 same as CTO F3, F4 same as CTO F2). No finding rated High. The tests cover token and digest format only (D-64); the invalid, expired, suspended, cancelled, exhausted and concurrent cases of §9 belong to the P-F03 and P-F04 feature tests, not to this PR |
+| Resolution | CTO F1: the skip branch is now `fail()`, the "SB-11 Proposed" wording is updated, and the file is 17/17 against `main`'s migrations. CTO F4 / QA F2: PR description set to final tier High (matrix 3 × 1 = 3 Medium; minimum High, critical logic). QA F1: `main` merged into the branch (no rebase). CTO F2 / QA F4: not fixed here, a `.github/workflows/**` change that only Lior decides. CTO F3 / QA F3: not fixed (optional, Low) |
+| Open after review | CI job that runs `supabase test db` (owner Lior, proposal by the CTO); drift guard that ties a token to its own digest (owner Database & Supabase Engineer, optional); fresh CTO and QA reviews on the new head |
+
 ### R5 · 2026-12-14 · Re-review of Feature PRDs P-F01 and P-F06 (PR #5, LIO-20)
 
 | Field | Value |
