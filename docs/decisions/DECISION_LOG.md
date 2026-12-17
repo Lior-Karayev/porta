@@ -154,15 +154,21 @@ The registry is this log. A Feature PRD cites a Master or log question by its gl
 | Q-32 | NFR-10 account deletion: delete the user's E-09 rows | Lior | P-F05 §15. **Open** (not deferred by Lior); due with the shared-schema migrations (Q-09 resolved) |
 | Q-33 | Which screen follows Save in the local slice (issue #23 called it "Q-24") | Lior | **Answered in D-71** (S-05 once P-F03 is wired, else S-04) |
 
-**ID check (replaces the DECISION_LOG-only search).** Run before allocating any ID; it covers this log and the Feature PRDs on `main` and on every open PR. Step 2 removes the same row seen on many refs and lists every ID with more than one distinct row text; read the result as follows: an ID listed there is a collision unless the rows are the same decision in two revisions (for example PR #15 re-wording D-24..D-43) or a PRD-local `Q-n (review)` question (see the registry rule).
+**ID check (replaces the DECISION_LOG-only search).** Run before allocating any ID; it covers this log and the Feature PRDs on `main` and on every open PR. Step 2 drops every row that is identical to a row on `main` (so the same row is not counted once per PR), then lists each ID that more than one open PR adds or changes. An ID in that list is a collision unless it is the same question seen from two sides (for example a question defined in a PRD or PR and listed in the registry). Step 3 allocates: the new ID must not be the start of a row on any ref.
 
 ```
 # 1. fetch main and the head of every PR
 git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'
-# 2. list IDs that have more than one distinct row
+# 2. IDs that more than one open PR adds or changes (deduplicated against main)
+git grep -hE '^\| (Q|D)-[0-9]+ ' origin/main -- docs/decisions docs/features | sort -u > /tmp/main_rows
+for n in $(gh pr list --state open --json number --jq '.[].number'); do
+  git grep -hE '^\| (Q|D)-[0-9]+ ' "origin/pr/$n" -- docs/decisions docs/features | sort -u | comm -13 /tmp/main_rows - \
+    | sed -E "s/^\| ((Q|D)-[0-9]+) .*/\1 #$n/"
+done | sort -u | awk '{c[$1]++; r[$1]=r[$1] " " $2} END {for (i in c) if (c[i] > 1) print i ":" r[i]}' | sort
+# 3. the next free IDs (D-72, Q-34) must print nothing as a row start
 for r in origin/main $(gh pr list --state open --json number --jq '.[] | "origin/pr/\(.number)"'); do
-  git grep -hE '^\| (Q|D)-[0-9]+ ' "$r" -- docs/decisions docs/features
-done | sed -E 's/^\| ((Q|D)-[0-9]+) (.*)$/\1\t\3/' | sort -u | cut -f1 | uniq -c | awk '$1>1'
+  git grep -nE '^\| (D-72|Q-34) ' "$r" -- docs
+done
 ```
 
 ## Open questions added after CP0
