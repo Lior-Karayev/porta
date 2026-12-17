@@ -183,18 +183,24 @@ void main() {
       }
     });
 
-    test('the backend choice does not change the debug-flag rules', () {
-      final config = AppConfig.resolve(
-        flavor: BuildFlavor.development,
-        backendDefine: 'supabase',
-        signedInDefine: true,
-      );
-      expect(config.debugStartSignedIn, isTrue);
-      final demo = AppConfig.resolve(
-        flavor: BuildFlavor.demo,
-        signedInDefine: true,
-      );
-      expect(demo.debugStartSignedIn, isFalse);
+    test('the debug sign-in start needs a development build and the local '
+        'backend (AC-14.17)', () {
+      bool startsSignedIn(BuildFlavor flavor, String backend) =>
+          AppConfig.resolve(
+            flavor: flavor,
+            backendDefine: backend,
+            signedInDefine: true,
+          ).debugStartSignedIn;
+
+      // development + local (given or default): honoured.
+      expect(startsSignedIn(BuildFlavor.development, 'local'), isTrue);
+      expect(startsSignedIn(BuildFlavor.development, ''), isTrue);
+      // development + supabase: no signed-in start.
+      expect(startsSignedIn(BuildFlavor.development, 'supabase'), isFalse);
+      // demo and production never honour it.
+      expect(startsSignedIn(BuildFlavor.demo, ''), isFalse);
+      expect(startsSignedIn(BuildFlavor.demo, 'local'), isFalse);
+      expect(startsSignedIn(BuildFlavor.production, 'supabase'), isFalse);
     });
 
     test('fromEnvironment, with no define set, uses the flavor default', () {

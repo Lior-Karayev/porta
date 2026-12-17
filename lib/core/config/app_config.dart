@@ -60,8 +60,9 @@ class AppConfig {
   /// - `--dart-define=PORTA_DEBUG_SIGNED_IN=true` starts the app signed in as
   ///   the demo resident, so screens behind the sign-in redirect can be tried
   ///   quickly. It is honoured only when the flavor allows the debug sign-in
-  ///   bypass (`BuildFlavor.allowsDebugSignInBypass`): never in a demo or
-  ///   production release build (AC-14.17).
+  ///   bypass (`BuildFlavor.allowsDebugSignInBypass`) **and** the backend is
+  ///   [BackendKind.local]: never in a demo or production release build, and
+  ///   never with Supabase (AC-14.17).
   ///
   /// Throws [BackendConfigException] when `PORTA_BACKEND` is invalid.
   ///
@@ -88,9 +89,15 @@ class AppConfig {
     String backendDefine = '',
     bool signedInDefine = false,
   }) {
+    final backend = resolveBackend(flavor: flavor, requested: backendDefine);
     return AppConfig(
-      backendKind: resolveBackend(flavor: flavor, requested: backendDefine),
-      debugStartSignedIn: signedInDefine && flavor.allowsDebugSignInBypass,
+      backendKind: backend,
+      // The debug sign-in start is for the demo resident, who exists only in
+      // the local backend, so it needs the local backend too (AC-14.17).
+      debugStartSignedIn:
+          signedInDefine &&
+          flavor.allowsDebugSignInBypass &&
+          backend == BackendKind.local,
       debugShortcutsEnabled: flavor.allowsDebugSignInBypass,
     );
   }
