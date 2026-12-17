@@ -33,8 +33,8 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | AI agent used | Paperclip agents, Lior Co. Implementing and this task (LIO-86): Product Manager agent · technical input: CTO agent (PR #28, PR #31) |
 | GitHub Issue | #23 (rows answered here); Paperclip LIO-86 |
 | Work completed | Presented the decisions to Lior one card at a time, recorded his answers in `DECISION_LOG.md` as D-61 to D-71, registered the question IDs Q-23 to Q-34 and widened the ID check to `docs/features/`. No PRD file of Daniel or Avishag is edited. |
-| Decisions | D-61 to D-71 (D-64 Pending, D-70 Proposed, D-69 naming open) |
-| Problems encountered | Q-23 is already resolved by D-59 (PR #29); the key names Lior approved on 17 Dec differ from D-60 (see D-69). Q-25 stays Pending until Daniel and Avishag confirm. |
+| Decisions | D-61 to D-71 (D-64 Pending, D-70 Proposed) |
+| Problems encountered | Q-23 is already resolved by D-59 (PR #29); Lior settled the key names as those of D-60 (D-69). Q-25 stays Pending until Daniel and Avishag confirm. |
 | Tests performed | ID check run against `origin/main` and every open PR head; Markdown tables checked for column count. No code changed. |
 | Commits / PR | PR from `LIO-86-decisions-lior-must-record-before-supabase-setup-cross-prd-alignment-lio-78-follow-ups` to `main` (docs only, link in the PR) |
 
