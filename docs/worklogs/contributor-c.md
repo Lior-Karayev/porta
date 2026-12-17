@@ -38,6 +38,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
 | Commits / PR | PR #28 |
 
+### 2026-12-17 · Supabase setup brief: admin-column caller role, null-safe `search_path` catch-all (LIO-175)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead; Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md` §5: the `PENDING`, `REJECTED` and `REMOVED` callers of the `require_admin()` family have `role = 'ADMIN'` (database re-check, LIO-174); the `search_path` catch-all is specified null-safe, and §5 and §8 state what PR #38's current version enforces; §11 traceability rows |
+| Decisions | None |
+| Problems encountered | None |
+| Tests performed | Docs only: `git diff --check`; CI |
+| Commits / PR | PR #28 |
+
 ### 2026-12-17 · Supabase setup brief: Lior's answers, regression-test criterion, PR #38 alignment (LIO-146)
 
 | Field | Value |
