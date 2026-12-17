@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-17 · Supabase setup brief: follow-up database-review fixes (LIO-165)
+
+| Field | Value |
+|---|---|
+| Sprint | Sprint 2 |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Paperclip CTO agent (Claude Code) → implementing: CTO · reviewing: QA Lead, Database & Supabase Engineer (advisory); Lior merges (High) |
+| GitHub Issue | #23 (Supabase rows) |
+| Work completed | `SUPABASE_SETUP_DECISIONS.md` §5: table catch-all over `pg_class` with `has_table_privilege` / `has_any_column_privilege` (catches `PUBLIC` and column grants; Medium finding of LIO-149); membership-gate catch-all by function OID; server-only RPCs named as outside it; QA N-1/N-2 wording |
+| Decisions | None. Everything stays `Proposed` |
+| Problems encountered | `information_schema.role_table_grants` lists neither grants to `PUBLIC` nor column grants, so it cannot be the guarantee |
+| Tests performed | Docs only: `git diff --check`; consistency greps (in the PR comment) |
+| Commits / PR | PR #28 |
+
 ### 2026-12-17 · Supabase setup brief: database-review fixes and D-60 names (LIO-146)
 
 | Field | Value |
