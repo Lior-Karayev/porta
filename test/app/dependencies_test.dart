@@ -26,6 +26,18 @@ Future<AppDependencies> _create(
   clock: FakeClock(),
 );
 
+/// Matches the [UnsupportedError] thrown by the AC-14.17 production guard (the
+/// local backend asked for in a production build), not any other refusal.
+final _acGuard = isA<UnsupportedError>().having(
+  (e) => e.message,
+  'message',
+  contains('AC-14.17'),
+);
+
+/// A config that asks for the local backend, so the guard (not the Supabase
+/// refusal) is what stops a production build.
+const _localConfig = AppConfig(backendKind: BackendKind.local);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Drafts are saved in shared_preferences; use the test double, not a phone.
@@ -34,8 +46,8 @@ void main() {
   group('demo-only guard (AC-14.17)', () {
     test('a production build refuses to start: no local backend', () async {
       await expectLater(
-        _create(BuildFlavor.production),
-        throwsA(isA<UnsupportedError>()),
+        _create(BuildFlavor.production, config: _localConfig),
+        throwsA(_acGuard),
       );
     });
 
@@ -43,8 +55,13 @@ void main() {
       final users = InMemoryStringStorage();
       final session = InMemoryStringStorage();
       await expectLater(
-        _create(BuildFlavor.production, users: users, session: session),
-        throwsA(isA<UnsupportedError>()),
+        _create(
+          BuildFlavor.production,
+          config: _localConfig,
+          users: users,
+          session: session,
+        ),
+        throwsA(_acGuard),
       );
       expect(users.values, isEmpty);
       expect(session.values, isEmpty);
@@ -59,7 +76,7 @@ void main() {
             debugShortcutsEnabled: true,
           ),
         ),
-        throwsA(isA<UnsupportedError>()),
+        throwsA(_acGuard),
       );
     });
 
@@ -75,6 +92,76 @@ void main() {
         },
       );
     }
+  });
+
+  group('backend selection at start-up (no silent fallback)', () {
+    const supabase = AppConfig(backendKind: BackendKind.supabase);
+
+    for (final flavor in BuildFlavor.values) {
+      test('supabase in ${flavor.name} fails fast, before any storage, '
+          'and never falls back to local', () async {
+        final users = InMemoryStringStorage();
+        final session = InMemoryStringStorage();
+        await expectLater(
+          _create(flavor, config: supabase, users: users, session: session),
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              contains('Supabase backend not available in this build yet'),
+            ),
+          ),
+        );
+        expect(users.values, isEmpty);
+        expect(session.values, isEmpty);
+      });
+    }
+
+    test('production with the default config (supabase) refuses to start', () {
+      // No `config`: create() reads it for the flavor, which is supabase.
+      expect(
+        _create(BuildFlavor.production),
+        throwsA(
+          isA<UnsupportedError>().having(
+            (e) => e.message,
+            'message',
+            contains('Supabase backend not available in this build yet'),
+          ),
+        ),
+      );
+    });
+
+    test('production with the local backend is still refused (guard)', () {
+      expect(
+        _create(BuildFlavor.production, config: _localConfig),
+        throwsA(_acGuard),
+      );
+    });
+
+    test('the error message carries no URL or key', () async {
+      try {
+        await _create(BuildFlavor.development, config: supabase);
+        fail('expected UnsupportedError');
+      } on UnsupportedError catch (e) {
+        expect(
+          e.message,
+          isNot(matches(RegExp('https?://|eyJ|key', caseSensitive: false))),
+        );
+      }
+    });
+
+    test('two compositions share no state (fresh stores per test)', () async {
+      final a = await _create(BuildFlavor.demo);
+      final b = await _create(BuildFlavor.demo);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      await a.authRepository.signIn(
+        email: residentEmail,
+        password: demoPassword,
+      );
+      await b.session.restore();
+      expect(b.session.isSignedIn, isFalse);
+    });
   });
 
   group('debug sign-in bypass', () {

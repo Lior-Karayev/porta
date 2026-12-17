@@ -73,8 +73,16 @@ class AppDependencies {
 
   /// Creates the dependencies for a real app run.
   ///
-  /// Throws [UnsupportedError] in a production build: the demo-only local
-  /// backend must never run there, and no real backend exists yet (AC-14.17).
+  /// Throws [UnsupportedError], before touching any storage, when:
+  /// - the local backend is requested in a production build (the demo-only
+  ///   backend must never run there, AC-14.17); or
+  /// - the Supabase backend is requested: no adapter exists in this build yet,
+  ///   and the app never falls back to the local backend instead. A production
+  ///   build therefore refuses to start until the adapter exists.
+  ///
+  /// With no [config], the backend comes from `PORTA_BACKEND` (see
+  /// `AppConfig.fromEnvironment`), which throws `BackendConfigException`
+  /// for an invalid value.
   ///
   /// [userStorage] and [sessionStorage] default to `shared_preferences` and
   /// the platform's secure storage; tests pass in-memory storage.
@@ -89,6 +97,14 @@ class AppDependencies {
   }) async {
     final appConfig = config ?? AppConfig.fromEnvironment(flavor);
     switch (appConfig.backendKind) {
+      case BackendKind.supabase:
+        // Fail fast, with no fallback: choosing the real backend must never
+        // end up running on demo data. The adapter arrives in a later sprint
+        // (integration guide §4.1a). The message holds no URL or key.
+        throw UnsupportedError(
+          'Supabase backend not available in this build yet: refusing to '
+          'start. It does not fall back to the local backend.',
+        );
       case BackendKind.local:
         if (!flavor.allowsLocalBackend) {
           throw UnsupportedError(
