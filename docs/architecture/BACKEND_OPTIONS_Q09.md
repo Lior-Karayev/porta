@@ -2,7 +2,7 @@
 
 > **Status: historical input. Q-09 was resolved on 15 Dec 2026 by Lior: D-34 (Supabase Free, no payment method, no paid fallback) is `Confirmed`** (`docs/decisions/DECISION_LOG.md`). This page compared free backends against what P-F02 and P-F04 need, as input for that decision. It approves nothing by itself. Invitation-token storage, write permissions and the shared interfaces stay open in GitHub issue #23.
 >
-> Written 15 Dec 2026 by Claude Code for Daniel Benfusi (contributor A). **Every free-tier limit below was checked against public documentation from memory, not live. Verify each one on the provider's pricing page at decision time.**
+> Written 15 Dec 2026 by Claude Code for Daniel Benfusi (contributor A). The free-tier limits below were first written from memory. **They were re-checked on Supabase's public pages on 16 Dec 2026: see [`SUPABASE_SETUP_DECISIONS.md`](SUPABASE_SETUP_DECISIONS.md) §2, which gives each figure with its URL and is the reference from now on.** The re-check confirmed the Supabase figures used here (a free plan, and a pause after one week without activity) and added three facts: at most 2 active free projects; going over a quota gives a grace period and then restrictions (HTTP 402), and the Free plan lists no overage price; the built-in Auth mailer sends only to the organisation's own members.
 
 ## 1. What the backend must do
 
@@ -30,7 +30,7 @@ These needs come from the P-F02 and P-F04 PRDs (revision 4). The ones that rule 
 | R4 row rules | **Yes**: row-level security | Yes: Security Rules | **No**: must be written by hand in the Worker |
 | R5 unique key | Yes: unique index | Only by using the key as the document ID | Yes: unique index |
 | R6 guest endpoint | Yes: Edge Function | **No** (no functions on Spark) | Yes: a Worker |
-| R7 local tests | Yes: Supabase CLI local stack (Docker) + pgTAP, as P-F04 §13.1 assumes | Emulator suite, but R2/R3 still fail | Wrangler local mode; the harness would be redesigned |
+| R7 local tests | Yes: Supabase CLI local stack (Docker or another container runtime on every contributor machine) + pgTAP, as P-F04 §13.1 assumes | Emulator suite, but R2/R3 still fail | Wrangler local mode; the harness would be redesigned |
 | R8 auth | Yes: Supabase Auth | Yes: Firebase Auth | **No**: must be built by hand (password hashing, sessions), which is critical logic |
 | R9 push | FCM through an Edge Function (FCM itself is free) | FCM, but there is no server to send it | FCM from a Worker |
 | Main risk | **A free project pauses after about a week without activity** and must be restored from the dashboard. The demo needs a weekly keep-alive or a check before each presentation | It cannot meet R2, R3 and R6 at all | The most hand-written security code; the PRDs would need the most changes |
@@ -50,8 +50,8 @@ These needs come from the P-F02 and P-F04 PRDs (revision 4). The ones that rule 
 
 ## 4. What is ready now that Q-09 is decided
 
-- **The contracts.** `PermissionRepository` and the rest are provider-independent (D-51, `BACKEND_ARCHITECTURE.md` §3.5, merged in PR #20). A backend adapter replaces `LocalPermissionRepository` in the composition root, and no screen changes.
+- **The contracts.** `PermissionRepository` and the rest are provider-independent (D-51, `BACKEND_ARCHITECTURE.md` §3.5, merged in PR #20). A backend adapter replaces `LocalPermissionRepository` in the composition root, and no screen changes. The composition root is not the only place that changes, though: a new `BackendKind`, the reworked AC-14.17 guard, the URL and key configuration (an AC-13.15 re-scope), `supabase_flutter` and the identity mapping are listed in `SUPABASE_SETUP_DECISIONS.md` §4.
 - **The shared vectors.** `test/fixtures/permission_rule_vectors.json` already drives the Dart rules. The SQL twins must pass the same file (P-F02 §13.2).
 - **The specifications.** The backend specifications are in P-F02 §11.3 and P-F04 §8.3 and §13.1–13.2.
 
-**What still needs a decision:** PD-F02-1, the P-F04 Master edits (PD-F04-1, -4, -17) and the open items of GitHub issue #23. Q-18 (the split) was resolved by D-57.
+**What still needs a decision:** PD-F02-1, the P-F04 Master edits (PD-F04-1, -4, -17) and the open items of GitHub issue #23. Q-18 (the split) was resolved by D-57. The Supabase items of issue #23 (write privileges, invitation-link storage, request keys, identity mapping, the token helper) and the checks that can only be run on the new project (trusted client-IP header, FCM credential, container runtime, Edge Function cold starts, Auth email limits) are set out, each with options and a recommendation, in [`SUPABASE_SETUP_DECISIONS.md`](SUPABASE_SETUP_DECISIONS.md) (Proposed).
