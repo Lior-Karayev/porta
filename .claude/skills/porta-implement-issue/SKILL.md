@@ -7,7 +7,7 @@ description: Implement one Porta GitHub issue on the laptop - PRD and contract c
 
 ## Before coding
 
-- The issue's Project field `Implementer` is your human or their laptop bot (view "By Owner"; only epics and submission features carry an assignee, the parent feature's, `ORCA_OPERATING_MODEL.md` §13.4), and the issue is in their scope (D-39, D-57: Lior P-F01, P-F06, shared infra; Daniel P-F02, P-F04; Avishag P-F03, P-F05). Lior's agents never implement P-F02–P-F05.
+- The issue's Project field `Implementer` is your human or their laptop bot (view "By Owner"; tasks have no GitHub assignee, `ORCA_OPERATING_MODEL.md` §13.4), and the issue is in their scope (D-39, D-57: Lior P-F01, P-F06, shared infra; Daniel P-F02, P-F04; Avishag P-F03, P-F05). Lior's agents never implement P-F02–P-F05.
 - New feature work needs an approved Feature PRD (15 sections, D-41; `porta-feature-prd-review`). No PRD → write or update it first as a `docs/` PR, not code.
 - Read only the relevant sections: issue acceptance criteria, PRD §8/§11/§13, `docs/architecture/CONTRACTS.md` rows for contracts you touch, decisions cited.
 - Dependencies: if blocked-by work is not on `develop`, build against the agreed contract with fakes, or pick another Ready issue. Do not wait.

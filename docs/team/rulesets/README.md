@@ -1,6 +1,6 @@
 # Proposed rulesets (D-73, not applied)
 
-**Lior applies these rulesets himself** (and changes the default branch and creates `develop`), in the order of `../ORCA_OPERATING_MODEL.md` §6.1. An agent may run one of the commands below only when Lior has explicitly approved that exact command in his own words; a general or reported approval is not enough (`../GITHUB_PROTECTION.md`, "Who applies"; `AGENTS.md` §4.4). The commands, for Lior:
+**Lior applies these rulesets himself** (and changes the default branch and creates `develop`), in the order of `../ORCA_OPERATING_MODEL.md` §6.1. Agents never run these commands (`AGENTS.md` §4.1); they prepare them and verify the result read-only (`../GITHUB_PROTECTION.md`, "Who applies"). The commands, for Lior:
 
 1. Update existing rulesets in place (keeps their ids and history):
    `gh api -X PUT repos/Lior-Karayev/porta/rulesets/29622745 --input main-integrity.json`

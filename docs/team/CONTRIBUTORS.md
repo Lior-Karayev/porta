@@ -47,7 +47,7 @@ Until 14 Dec 2026, responsibility was assigned by technology layer (D-24): A = F
 
 ## Current GitHub Issues
 
-Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Tasks are owned through the Project field `Implementer`, not GitHub assignees (only epics and submission features are assigned; `ORCA_OPERATING_MODEL.md` §13.4): see each contributor's open work in the view ["By Owner"](https://github.com/users/Lior-Karayev/projects/3/views/13), grouped by Implementer, or with `gh project item-list 3 --owner Lior-Karayev --format json -L 500 --jq '.items[] | select(.implementer == "Daniel")'` (name as needed; laptop bots appear as `Laptop bot (<name>)`).
+Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Tasks are owned through the Project field `Implementer`, not GitHub assignees (only epics and submission features are assigned; `ORCA_OPERATING_MODEL.md` §13.4): see each contributor's open work in the view ["By Owner"](https://github.com/users/Lior-Karayev/projects/3/views/13), grouped by Implementer, or with `gh project item-list 3 --owner Lior-Karayev --format json -L 500 --jq '.items[] | select(.implementer == "Daniel")'` (name as needed; laptop bots appear as `Laptop bot (<name>)`; needs the `read:project` token scope: `gh auth refresh -s read:project`).
 
 ## Approved responsibility changes
 
