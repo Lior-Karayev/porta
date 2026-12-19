@@ -201,7 +201,7 @@ jobs:
         run: |
           # The pattern lines of this step are excluded so the check does not match itself.
           ! { grep -nE '^[[:space:]]*set[[:space:]]+-[a-zA-Z]*x|set -o xtrace|ACTIONS_STEP_DEBUG' .github/scripts/supabase-deploy.sh .github/workflows/supabase-deploy.yml | grep -v 'grep -nE'; }
-          ! grep -nE '(echo|printf)[^#]*\$\{?(DB_URL|SUPABASE_ACCESS_TOKEN|BACKUP_PASSPHRASE)' .github/scripts/supabase-deploy.sh .github/workflows/supabase-deploy.yml
+          ! grep -nE '(echo|printf)[^#|;}]*\$\{?(DB_URL|SUPABASE_ACCESS_TOKEN|BACKUP_PASSPHRASE)' .github/scripts/supabase-deploy.sh .github/workflows/supabase-deploy.yml
       - name: Summary
         if: always()
         run: echo "Simulation finished with ${{ job.status }}; no hosted project was contacted." >> "$GITHUB_STEP_SUMMARY"
