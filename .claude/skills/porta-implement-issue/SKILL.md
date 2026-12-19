@@ -1,9 +1,9 @@
 ---
 name: porta-implement-issue
-description: Implement one Porta GitHub issue in a human-directed session - PRD and contract checks, code and tests in the owner's scope, local validation, PR to develop with risk line and evidence, answering review findings. Use for any assigned Porta implementation, fix or docs issue.
+description: Implement one Porta GitHub issue on the laptop - PRD and contract checks, code and tests in the owner's scope, local validation, PR to develop with risk line and evidence, answering review findings. Use for any assigned Porta implementation, fix or docs issue.
 ---
 
-# Implement a Porta issue (human-directed session)
+# Implement a Porta issue (laptop)
 
 ## Before coding
 
@@ -18,7 +18,7 @@ description: Implement one Porta GitHub issue in a human-directed session - PRD 
 - Migrations: forward-only, your own tables only, each RPC with a pgTAP test; shared vectors in `test/fixtures/*.json`.
 - Never use remote Supabase or service-role keys (except the DB engineer role under D-70 once effective); never commit secrets.
 
-## Validate locally
+## Validate locally (laptop only)
 
 `dart format --set-exit-if-changed .` · `flutter analyze` · `flutter test` · SQL: `supabase start && supabase db reset && supabase test db` · device behaviour: run on an emulator or phone (see `porta-local-validation`).
 

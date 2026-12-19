@@ -40,7 +40,7 @@ Each finding: severity × likelihood → Low/Medium/High, never below what the r
 
 **Authority stage first.** Until the governance PR adding `docs/team/ORCA_OPERATING_MODEL.md` is merged into `main` (Stage 1A), the previous `AGENTS.md` §4 is in force: nobody but Lior merges, and every PR by Daniel or Avishag (or their bots) is Lior-only; report "eligible under the new model: yes/no" separately. From that merge on (Stage 1), the rules below apply.
 
-**Author identity.** Development agents of all three students push through their humans' accounts; Lior's desktop bots (PD, FE, SE) all push through `Lior-Karayev` and declare themselves with an `Author:` line. Take the accountable author from the PR body's declared author or the linked issue's assignee, not from the account alone. An undeclared author on a shared account is a Low finding: "declare the author".
+**Author identity.** Laptop bots of all three students push through their humans' accounts, and Lior's bots through `Lior-Karayev`. Take the accountable author from the PR body's declared author or the linked issue's assignee, not from the account alone. An undeclared author on a shared account is a Low finding: "declare the author".
 
 **Mandatory validation evidence** (never waived, whichever machine is online): Dart/Flutter change → `Format, analyze, test` + `Android debug build` green at head; SQL/migration change → `Supabase pgTAP` green at head (until that job exists: a laptop run posted on the PR with commands, SHA and results); behaviour only observable on a device → a device run posted by the author. Missing evidence = validation gap = not eligible.
 
