@@ -1,11 +1,11 @@
-# Porta — Orca operating model (D-72, D-73, D-74)
+# Porta — Orca operating model (D-72, D-73, D-74, D-76)
 
 **Status:** Approved by Lior on 19 Dec 2026; **takes effect when Lior merges the Pull Request that adds this file**. It replaces the Paperclip mechanisms of the previous `AGENTS.md` §4 (D-42 as amended by D-58, D-43) and updates `docs/team/GITHUB_PROTECTION.md`. Paperclip is permanently retired and is not part of this model. **Precedence:** this file is the detailed procedure under `AGENTS.md` §4 and is subordinate to `AGENTS.md`. If the two differ, `AGENTS.md` wins and the difference is a defect to fix.
 
 ## 1. Principles
 
 - **GitHub is the single source of truth**: Issues and the Project "Porta — Product & Engineering" for tasks and state; `develop`/`main` for code, decisions (`DECISION_LOG.md`), contracts (`docs/architecture/CONTRACTS.md`) and releases (tags, GitHub Releases).
-- **Desktop = always-available review host.** `porta-project-director` (PD) is the only Porta bot on Lior's Windows desktop: available 24/7, idle until a person invokes it. It reviews, verifies requirements, detects semantic conflicts, assesses risk, manages the Project, merges and coordinates releases. It is **not a development host**: no Flutter/Android builds, Docker, emulators or local Supabase; it never executes PR code. Heavy validation evidence comes from GitHub Actions. No automations, schedules, webhooks, polling or heartbeats; ordinary deterministic CI stays.
+- **Desktop = always-available review host, with one lightweight development bot (D-76).** `porta-project-director` (PD) is available 24/7, idle until a person invokes it. It reviews, verifies requirements, detects semantic conflicts, assesses risk, manages the Project, merges and coordinates releases; it never builds or executes PR code. `porta-feature-engineer` (FE) is a second, separate desktop bot that implements **Lior's** explicitly assigned work packages (P-F01, P-F06, INF), one at a time, on demand only, and has **no merge authority**. The desktop has a pinned Flutter SDK for formatting, analysis and unit/widget tests only: no Android Studio, emulators, APK or web builds, Docker or local Supabase; database development and deployment stay on the laptop. The PD's review availability takes priority over FE work. Heavy validation evidence comes from GitHub Actions. No automations, schedules, webhooks, polling or heartbeats; ordinary deterministic CI stays.
 - **Laptop = on-demand development host.** Its own Orca runtime, development bots and workers, Flutter, Docker and Supabase; sessions started by Lior, time-bounded, checkpointed to GitHub. Daniel and Avishag develop on their own machines the same way.
 - **Neither machine needs the other.** GitHub Issues/Projects are the work queue and repository documents the shared context. When development or local-only validation is needed while the laptop is off, the PD leaves a ready-to-run issue; it never wakes, polls or retries laptop agents. **Mandatory validation is never waived because the laptop is offline**: missing evidence is a validation gap and the PR is not eligible.
 - **Risk-based, evidence-based**: risk = severity × likelihood (1–3 each); minimum classes for sensitive change types; a High finding blocks; independent review proportional to risk.
@@ -18,6 +18,7 @@
 | **Lior** (admin) | Everything; sole approver and sole merger of reserved content and matrix-High changes (§2.1) | — |
 | **Daniel, Avishag** (write) | Open PRs to `develop`; merge eligible PRs into `develop` (§5.1); approve each other's and Lior's PRs | Merge into `main`; change rulesets, CI, CODEOWNERS, governance without Lior |
 | **PD** (Orca bot, acts through Lior's `gh` account) | Review; create/update issues and Project items; merge eligible PRs into `develop`; resolve straightforward conflicts (with independent review of its own code); promote eligible releases to `main`; tag releases | Merge any PR or release with reserved content or a matrix-High change (§2.1), whatever approval is quoted; database credentials or remote DB deployment; direct pushes; force-push; deleting branches, issues or data |
+| **Desktop Feature Engineer** (`porta-feature-engineer`, Orca bot, acts through Lior's `gh` account; D-76) | Implement one work package of Lior's (P-F01, P-F06, INF) that Lior assigned explicitly: claim the task, write the Feature PRD, code and tests, PR to `develop`, request the PD's independent review, answer findings | Merge, approve or review PRs; pick work itself; P-F02–P-F05; migrations, pgTAP, seeds, Docker, local or remote Supabase; credentials; governance, CI, rulesets |
 | **Laptop development bots** (one set per student, on that student's machine) | Implement assigned issues on `feature/…` branches, open PRs to `develop`, answer review findings, produce local-only validation evidence (pgTAP before CI covers it, device runs) | Merge anything; touch another owner's scope without the owner's agreement on the issue |
 | **Database & Supabase Engineer** (laptop Orca agent; D-70 as bound by D-74, once effective) | Autonomous routine remote deployments of migrations/Edge Functions released on `main`, after the required reviews, tests, merge and the PD's release record | Destructive operations, data loss, billing, credential or admin changes without Lior |
 
@@ -201,12 +202,15 @@ Project **Porta — Product & Engineering** (user-owned). Fields and views: see 
 
 | Where | Skills |
 |---|---|
+| Desktop FE only (bot home) | `porta-fe-work-package`, `porta-feature-prd-authoring`, `porta-flutter-implementation`, `porta-flutter-testing`, `porta-review-handoff`, `porta-resource-guard`, `porta-fe-checkpoint`, plus copies of `porta-feature-prd-review` and `porta-risk-and-eligibility` |
 | Desktop PD only (bot home) | `porta-pr-review`, `porta-integration-check`, `porta-safe-conflict-resolution`, `porta-github-projects`, `porta-release`, `porta-delivery-planning`, `porta-checkpoint` |
 | Repository `.claude/skills/` (shared, authoritative, every student's sessions) | `porta-risk-and-eligibility`, `porta-feature-prd-review`, `porta-dev-session`, `porta-implement-issue`, `porta-local-validation` |
 | Laptops only | Supabase agent skills, `orca-emulator` |
 | Both | Orca `orca-cli`, `orchestration` |
 
-The PD keeps copies of the two shared repository skills and refreshes them from `develop` when they change. Development and validation skills are never installed on the desktop.
+The PD and the FE keep copies of the two shared repository skills and refresh them from `develop` when they change. The laptop skills `porta-dev-session`, `porta-implement-issue` and `porta-local-validation` (Docker, Supabase, devices) are never installed on the desktop; the FE has its own desktop-safe equivalents.
+
+**Task claiming across machines (D-76).** One claimant per task. Before work, a development agent (desktop FE or laptop bot) checks the issue for an open PR, a `feature/<issue>-*` branch and an unreleased claim marker `<!-- porta-claim issue=<N> host=<desktop|laptop> agent=<name> branch=<branch> -->`; if the task is free, it posts the marker in its one status comment, pushes the branch and sets the Project `Implementer`. The earliest unreleased claim wins; a claim is released by editing the marker to `released`. Each agent works only in its own worktree and branch.
 
 ## 13. GitHub notification policy
 
