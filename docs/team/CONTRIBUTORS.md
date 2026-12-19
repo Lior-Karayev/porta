@@ -36,7 +36,7 @@ Since 14 Dec 2026, Porta is developed **by feature**. This is a permanent, proje
 
 - **Who owns which of P-F02–P-F05 is decided (D-57, Q-18 resolved, Lior, 15 Dec 2026).** Daniel owns P-F02 and P-F04; Avishag owns P-F03 and P-F05. **Each feature owner implements their own feature. Lior's agents must not implement P-F02–P-F05 on their behalf.** **Each feature owner is responsible for their feature's database migrations**, coordinated with Lior on shared infrastructure and schema (which stay Lior's).
 - **Written confirmations.** Daniel (`XVortXx`) and Avishag (`avishagyonatan-design`) confirmed the split in writing on issue #23: comments [7750756313](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313) and [7762805086](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086).
-- **CI is shared infrastructure, and every CI change is High risk** (`AGENTS.md` §4.3), whoever wrote it. CI workflow, CODEOWNERS, ruleset and repository-protection changes are reserved categories (`AGENTS.md` §4.4) and need Lior's explicit approval.
+- **CI is shared infrastructure, and every CI change is High risk** (`AGENTS.md` §4.3), whoever wrote it. CI workflow, CODEOWNERS, ruleset and repository-protection changes are reserved categories (`AGENTS.md` §4.4), merged by Lior himself.
 - Who may merge, and the review each risk class needs, are in `AGENTS.md` §4.2–§4.3.
 - A change to another owner's feature, or to shared infrastructure, follows `AGENTS.md` §2: name the feature owner, explain why, coordinate, and record any approved reassignment below.
 - Not changed by D-39: usability test coordination, which stays provisional with Lior (Q-02, still open). Merge authority is set by `AGENTS.md` §4 (D-72).

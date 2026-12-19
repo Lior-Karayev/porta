@@ -15,7 +15,7 @@ Final class = higher of matrix and **minimum by type** (never lowered):
 - **Medium:** ordinary logic in the author's own feature; a free pub.dev dependency; an additive shared-interface change.
 - **High:** critical logic (auth, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data); significant architectural change (D-59 items 1–5); breaking shared-interface change; CI workflows; provider selection; secrets; academic submission artefacts; changes inside another owner's scope.
 - `docs/reviews/REVIEW_LOG.md`: before Stage 1 a reserved category (old AGENTS.md §4.3A). In Stage 1 it is frozen history, because GitHub PR reviews and merges are the audit trail; a PR that adds entries is a governance-docs change (High, not reserved).
-- **Reserved (Lior):** governance and merge authority (AGENTS.md, CLAUDE.md, `docs/team/*`, decision status changes), rulesets, CODEOWNERS, repository permissions, credentials/admin access, billing or paid services, destructive DB operations, irreversible data loss.
+- **Reserved (Lior):** governance and merge authority (AGENTS.md, CLAUDE.md, `docs/team/*`, decision status changes), CI workflows and scripts (`.github/workflows/**`, `.github/scripts/**`) and required checks, rulesets, CODEOWNERS, repository permissions, credentials/admin access, billing or paid services, destructive DB operations, irreversible data loss. Reserved content is merged only by Lior personally; the PD never merges it, and an approval recorded by an agent never counts.
 
 Write the line in the review: `Risk: severity S × likelihood L = P → matrix X; minimum Y (reason); class Z; reserved: none|<what>`.
 
@@ -31,9 +31,9 @@ Each finding: severity × likelihood → Low/Medium/High, never below what the r
 |---|---|
 | Low | Green required checks; PD review (or any teammate who is not the author) |
 | Medium | Green checks; PD full review incl. integration check; contract owner's ack if a shared contract changes |
-| High, subject-matter only (matrix ≤ 4) | Medium + **one** isolated independent reviewer (fresh Claude worker, lens: security/correctness) or a qualified teammate who is not the author |
-| High by matrix (6–9) | Medium + **two** independent reviewers with different lenses; affected owners ack |
-| Reserved | Lior's explicit approval in addition to the above |
+| High, subject-matter only (matrix ≤ 4) | Medium + **two** independent reviews (isolated fresh Claude workers or qualified teammates who are not the author), one with a security/correctness lens; then the PD may merge into develop |
+| High by matrix (6–9) | Medium + **two** independent reviewers with different lenses; affected owners ack; **Lior merges** |
+| Reserved | Lior reviews and merges himself |
 | PD changed code | Independent isolated review of PD's change, whatever the class |
 
 ## D. Eligibility
@@ -44,10 +44,10 @@ Each finding: severity × likelihood → Low/Medium/High, never below what the r
 
 **Mandatory validation evidence** (never waived, whichever machine is online): Dart/Flutter change → `Format, analyze, test` + `Android debug build` green at head; SQL/migration change → `Supabase pgTAP` green at head (until that job exists: a laptop run posted on the PR with commands, SHA and results); behaviour only observable on a device → a device run posted by the author. Missing evidence = validation gap = not eligible.
 
-**Feature/fix/docs/integration → develop** (PD may merge when all true): base is `develop`; head SHA reviewed = current head; required checks green at that SHA; no validation gap; no unresolved High finding; deferred findings tracked (B); verification of C met; no reserved content (or Lior approved it); no open semantic conflict with develop; author is not blocked by a dependency that is not yet on develop; the Feature PRD exists for new feature work.
+**Feature/fix/docs/integration → develop** (PD may merge when all true): base is `develop`; head SHA reviewed = current head; required checks green at that SHA; no validation gap; no unresolved High finding; deferred findings tracked (B); verification of C met; no reserved content and no matrix-High change (Lior merges those himself); destructive-operation check recorded for any `supabase/migrations/**` change (DROP, TRUNCATE, DELETE, ALTER … DROP, column type narrowing; a positive result goes to Lior); no open semantic conflict with develop; author is not blocked by a dependency that is not yet on develop; the Feature PRD exists for new feature work.
 
-**develop → main** (release PR, see `porta-release`): class = highest class of every PR included **and** of the release diff itself (`git diff main...develop --stat`, scan reserved paths). Any reserved path in the release diff needs Lior's approval even if each PR was Low. All included PRs merged eligibly; release criteria met.
+**develop → main** (release PR, see `porta-release`): class = highest class of every PR included **and** of the release diff itself (`git diff main...develop --stat`, scan reserved paths). Any reserved path, matrix-High change or destructive migration in the release diff means Lior merges the release himself, even if each PR was Low; every migration in the diff has a recorded destructive-operation check. All included PRs merged eligibly; release criteria met.
 
-**Hotfix → main**: branch `hotfix/<issue>-<desc>` from `main`; minimal diff; green checks; independent review at the hotfix's class (minimum Medium); Lior approval if reserved; back-merge `main` → `develop` immediately after.
+**Hotfix → main**: branch `hotfix/<issue>-<desc>` from `main`; minimal diff; green checks; independent review at the hotfix's class (minimum Medium); Lior merges it himself if reserved or matrix-High; back-merge `main` → `develop` immediately after.
 
 Output: `Eligible for develop: yes|no (reasons)`, `Eligible for main: yes|no|n/a (reasons)`, missing items with owners.

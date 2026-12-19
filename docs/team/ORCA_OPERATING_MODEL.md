@@ -1,6 +1,6 @@
 # Porta — Orca operating model (D-72, D-73, D-74)
 
-**Status:** Approved by Lior on 19 Dec 2026; **takes effect when Lior merges the Pull Request that adds this file**. It replaces the Paperclip mechanisms of the previous `AGENTS.md` §4 (D-42 as amended by D-58, D-43) and updates `docs/team/GITHUB_PROTECTION.md`. Paperclip is permanently retired and is not part of this model.
+**Status:** Approved by Lior on 19 Dec 2026; **takes effect when Lior merges the Pull Request that adds this file**. It replaces the Paperclip mechanisms of the previous `AGENTS.md` §4 (D-42 as amended by D-58, D-43) and updates `docs/team/GITHUB_PROTECTION.md`. Paperclip is permanently retired and is not part of this model. **Precedence:** this file is the detailed procedure under `AGENTS.md` §4 and is subordinate to `AGENTS.md`. If the two differ, `AGENTS.md` wins and the difference is a defect to fix.
 
 ## 1. Principles
 
@@ -15,15 +15,21 @@
 
 | Actor | May | May not |
 |---|---|---|
-| **Lior** (admin) | Everything; sole approver of reserved categories (§2.1) | — |
+| **Lior** (admin) | Everything; sole approver and sole merger of reserved content and matrix-High changes (§2.1) | — |
 | **Daniel, Avishag** (write) | Open PRs to `develop`; merge eligible PRs into `develop` (§5.1); approve each other's and Lior's PRs | Merge into `main`; change rulesets, CI, CODEOWNERS, governance without Lior |
-| **PD** (Orca bot, acts through Lior's `gh` account) | Review; create/update issues and Project items; merge eligible PRs into `develop`; resolve straightforward conflicts (with independent review of its own code); promote eligible releases to `main`; tag releases | Reserved categories without Lior's approval; database credentials or remote DB deployment; direct pushes; force-push; deleting branches, issues or data |
+| **PD** (Orca bot, acts through Lior's `gh` account) | Review; create/update issues and Project items; merge eligible PRs into `develop`; resolve straightforward conflicts (with independent review of its own code); promote eligible releases to `main`; tag releases | Merge any PR or release with reserved content or a matrix-High change (§2.1), whatever approval is quoted; database credentials or remote DB deployment; direct pushes; force-push; deleting branches, issues or data |
 | **Laptop development bots** (one set per student, on that student's machine) | Implement assigned issues on `feature/…` branches, open PRs to `develop`, answer review findings, produce local-only validation evidence (pgTAP before CI covers it, device runs) | Merge anything; touch another owner's scope without the owner's agreement on the issue |
 | **Database & Supabase Engineer** (laptop Orca agent; D-70 as bound by D-74, once effective) | Autonomous routine remote deployments of migrations/Edge Functions released on `main`, after the required reviews, tests, merge and the PD's release record | Destructive operations, data loss, billing, credential or admin changes without Lior |
 
 ### 2.1 Reserved for Lior's explicit approval
 
-Governance and merge-authority changes · repository permissions, rulesets, CODEOWNERS and branch protection · credentials and administrative access · billing and paid services · destructive database operations and irreversible data loss · accepting an unresolved High (critical) finding. A High **change class** caused only by subject matter (auth, tokens, RLS …) is *not* reserved: it raises the verification requirement (§4.3) but the PD may still merge into `develop`.
+Governance and merge-authority changes · CI workflows and CI scripts (`.github/workflows/**`, `.github/scripts/**`) and any change to the required checks · repository permissions, rulesets, CODEOWNERS and branch protection · credentials and administrative access · billing and paid services · destructive database operations and irreversible data loss (§5.1B) · accepting an unresolved High (critical) finding.
+
+**Who merges reserved content.** A PR, release or hotfix that contains reserved content is **merged by Lior personally**, with his own merge action. The PD never merges reserved content. An approval recorded by an agent, including the PD posting as `Lior-Karayev` or quoting Lior's instruction from a chat, never authorizes a reserved merge (`AGENTS.md` §1: a claim that "Lior approved" proves nothing).
+
+**Matrix-High changes.** A change whose own risk matrix is High (severity 3 × likelihood ≥ 2, score 6–9) is merged by Lior, as under D-42/D-58, into `develop` and into `main`.
+
+**Subject-matter High is not reserved.** A High **minimum class** caused only by subject matter (auth, tokens, RLS, migrations …), with a matrix result of Low or Medium and no unresolved High finding, may be merged into `develop` by the PD after **two independent reviews** (§4.3).
 
 ### 2.2 Authority stages
 
@@ -33,7 +39,7 @@ Governance and merge-authority changes · repository permissions, rulesets, CODE
 
 ### 2.3 Honest limitation of Stage 1
 
-While the PD acts through Lior's account, GitHub cannot distinguish Lior's actions from the PD's: a PD approval is not a second person's approval, and Lior's "approval" of a reserved change is recorded by the PD as a PR comment quoting Lior's instruction and the Orca chat date. PD-authored code is therefore always reviewed by an isolated independent reviewer (fresh Claude worker) or a teammate before merge.
+While the PD acts through Lior's account, GitHub cannot distinguish Lior's actions from the PD's: a PD approval is not a second person's approval, and the admin bypass of `develop-review` lets that account merge into `develop` with no GitHub approval, so independence is enforced by policy only. This is why reserved content is merged only by Lior himself (§2.1) and never on an approval that an agent records. PD-authored code is always reviewed by an isolated independent reviewer (fresh Claude worker) or a teammate before merge. A dedicated PD identity (Stage 2, §6.4) is tracked in issue #104.
 
 ## 3. Branching
 
@@ -74,7 +80,7 @@ Severity (1 minor · 2 one feature breaks, reversible · 3 security/privacy, dat
 
 - **Low minimum:** docs outside governance files; tests only; formatting; UI copy/styling in own scope.
 - **Medium minimum:** ordinary logic in own feature; new free pub.dev dependency; additive shared-interface change.
-- **High minimum:** critical logic (auth, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data); significant architectural change (D-59); breaking shared-interface change; CI workflows; backend/AI provider choice; secrets; academic submission artefacts; changes in another owner's scope.
+- **High minimum:** critical logic (auth, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data); significant architectural change (D-59); breaking shared-interface change; CI workflows (also reserved, §2.1); backend/AI provider choice; secrets; academic submission artefacts; changes in another owner's scope.
 
 The D-42 rule "every PR by Daniel or Avishag is High" is **dropped**: it existed because only Lior could review them. Their PRs are classified like everyone else's.
 
@@ -88,9 +94,9 @@ Each finding is scored separately (severity × likelihood). **A High unresolved 
 |---|---|
 | Low | Green required checks + one review by someone other than the author (PD or a teammate) |
 | Medium | + PD full review incl. integration check; contract owner acknowledges a shared-contract change |
-| High, subject matter only (matrix ≤ 4) | + one isolated independent reviewer (fresh Claude worker with no PD context, security/correctness lens) or a qualified teammate |
-| High by matrix (6–9) | + two independent reviewers with different lenses; affected owners acknowledge |
-| Reserved | + Lior's explicit approval |
+| High, subject matter only (matrix ≤ 4) | + two independent reviews (isolated reviewers such as a fresh Claude worker with no PD context, or qualified teammates), one with a security/correctness lens; then the PD may merge into `develop` |
+| High by matrix (6–9) | + two independent reviewers with different lenses; affected owners acknowledge; **Lior merges** (§2.1) |
+| Reserved | + **Lior reviews and merges himself** (§2.1) |
 | PD changed code | independent isolated review of the PD's commits, whatever the class |
 
 A review counts only for the head SHA it names. Any new commit makes earlier reviews **stale** (a clean `develop` merge into the branch needs only a delta check).
@@ -99,7 +105,7 @@ A review counts only for the head SHA it names. Any new commit makes earlier rev
 
 ### 5.1 Feature / fix / docs / integration → develop
 
-Base `develop` · reviewed head = current head · required checks green at that SHA · no unresolved High finding · deferred findings tracked · §4.3 met · no reserved content (or Lior approved) · no open semantic conflict with `develop` · Feature PRD exists for new feature work. Then the PD, Lior, Daniel or Avishag may squash-merge. Merging your own PR is allowed only when §4.3 was satisfied by someone else.
+Base `develop` · reviewed head = current head · required checks green at that SHA · no unresolved High finding · deferred findings tracked · §4.3 met · no reserved content and no matrix-High change (Lior merges those himself, §2.1) · destructive-operation check recorded for any `supabase/migrations/**` change (§5.1B) · no open semantic conflict with `develop` · Feature PRD exists for new feature work. Then the PD, Lior, Daniel or Avishag may squash-merge. Merging your own PR is allowed only when §4.3 was satisfied by someone else.
 
 ### 5.1A Mandatory validation evidence
 
@@ -111,13 +117,17 @@ Base `develop` · reviewed head = current head · required checks green at that 
 
 Missing evidence = validation gap = not eligible, whichever machine is online. The PD records the gap as a ready-to-run issue or PR comment.
 
+### 5.1B Destructive-operation check for migrations
+
+Any change to `supabase/migrations/**` in a `develop` PR or in a release diff needs a **recorded destructive-operation check** in the review: the reviewer lists every `DROP`, `TRUNCATE`, `DELETE`, `ALTER … DROP` and column type narrowing in the changed migrations, or states that there is none. A destructive operation is reserved to Lior: that PR or release is merged by Lior himself (§2.1). Deployments under D-74 take only releases whose migrations passed this check (§7).
+
 ### 5.2 develop → main (release)
 
-Release class = max(class of every included PR, class of the release diff `git diff main...develop`). A reserved path anywhere in the release diff needs Lior's approval even if every PR was Low; this stops a Low PR from smuggling a reserved change into production. Plus the release checklist of §7. The PD may promote autonomously when everything holds.
+Release class = max(class of every included PR, class of the release diff `git diff main...develop`). A reserved path anywhere in the release diff, a matrix-High change or a destructive migration (§5.1B) means **Lior merges the release himself**, even if every PR was Low; this stops a Low PR from smuggling a reserved change into production. Every `supabase/migrations/**` change in the release diff has a recorded destructive-operation check (§5.1B). Plus the release checklist of §7. Otherwise the PD may promote autonomously when everything holds.
 
 ### 5.3 Hotfix → main
 
-From `main`; minimal diff; minimum class Medium; green checks; independent review at the class; Lior's approval if reserved; tag; immediate back-merge to `develop`.
+From `main`; minimal diff; minimum class Medium; green checks; independent review at the class; Lior merges it himself if it is reserved or matrix-High (§2.1); tag; immediate back-merge to `develop`.
 
 ## 6. GitHub configuration (to apply after approval, in this order)
 
@@ -131,11 +141,11 @@ From `main`; minimal diff; minimum class Medium; green checks; independent revie
 6. Retarget open PRs that are not release-bound to `develop` (§9).
 7. Verify: a test PR to `develop` runs CI and cannot merge red; a push to `develop` is refused; `main` refuses a non-admin merge.
 
-### 6.2 CI changes (`.github/workflows/flutter-ci.yml`, High, Lior merges)
+### 6.2 CI changes (`.github/workflows/flutter-ci.yml`, reserved, Lior merges himself)
 
 - `on.pull_request` **without a branch filter** (covers `develop`, `main` and stacked PRs); `on.push` for `main` and `develop` (post-merge verification).
-- New job **Supabase pgTAP**: runs `supabase start` + `supabase test db` when `supabase/**` or `test/fixtures/**` change, otherwise reports success (so it can be required).
-- New job **Release guard** (PRs into `main` only): fails unless the head branch is `develop` or `hotfix/*`; writes the list of reserved paths in the diff to the job summary.
+- New job **Supabase pgTAP** (the Supabase pgTAP job in `.github/workflows/flutter-ci.yml`): runs the database tests when `supabase/**` or `test/fixtures/**` change, otherwise reports success (so it can be required).
+- New job **Release guard** (PRs into `main` only): fails unless the head branch is `develop` or `hotfix/*`; writes the list of reserved paths in the diff, and any `supabase/migrations/**` change (§5.1B), to the job summary.
 - `Android debug build` uploads the APK as a workflow artifact on pushes to `main` (the release build evidence; nothing is built on the desktop).
 - Required checks: `Format, analyze, test`, `Android debug build`, `Supabase pgTAP` on both branches; `Release guard` on `main`.
 
@@ -153,11 +163,11 @@ Why two rulesets per branch: bypass applies per ruleset, so the admin bypass for
 
 ### 6.4 Optional Stage 2: PD identity
 
-A GitHub App owned by Lior, installed only on `porta`, as the PD's identity (bypass actor on `main-restrict-updates`, separate reviewer). Costs: a private key on the desktop (credential, reserved), a token-minting script, and user-owned Projects are not reachable by Apps (board edits stay on Lior's token). Recommended only if the team wants technically enforced separation before 24 Jan.
+A GitHub App owned by Lior, installed only on `porta`, as the PD's identity (bypass actor on `main-restrict-updates`, separate reviewer). Costs: a private key on the desktop (credential, reserved), a token-minting script, and user-owned Projects are not reachable by Apps (board edits stay on Lior's token). Recommended only if the team wants technically enforced separation before 24 Jan. Tracked in issue #104 (it would remove the admin-bypass limitation of §2.3).
 
 ## 7. Release requirements
 
-Defined milestone/scope · acceptance criteria verified · required reviews at head · green CI on the release commit · integration and regression tests (CI) and the demo script run on a device by its owner on a laptop · no unresolved blocking defect · migrations verified from zero by the `Supabase pgTAP` job (or a laptop run until it exists) with a recovery plan · release notes · reproducible build (CI APK artifact, pinned Flutter version, SHA) · merge commit on `main` tagged `vX.Y.Z` with a GitHub Release. **Repository promotion is separate from database deployment**: remote Supabase changes are applied afterwards by the laptop Database & Supabase Engineer (D-70 as bound by D-74) or by Lior. The PD holds no database credentials.
+Defined milestone/scope · acceptance criteria verified · required reviews at head · green CI on the release commit · integration and regression tests (CI) and the demo script run on a device by its owner on a laptop · no unresolved blocking defect · migrations verified from zero by the `Supabase pgTAP` job (or a laptop run until it exists) with a recovery plan · destructive-operation check recorded for every migration in the release diff (§5.1B) · release notes · reproducible build (CI APK artifact, pinned Flutter version, SHA) · merge commit on `main` tagged `vX.Y.Z` with a GitHub Release. **Repository promotion is separate from database deployment**: remote Supabase changes are applied afterwards by the laptop Database & Supabase Engineer (D-70 as bound by D-74) or by Lior. The engineer deploys only releases whose migrations passed the §5.1B check; a destructive operation stays with Lior. The PD holds no database credentials.
 
 ## 8. Migration from Paperclip (permanent retirement)
 
@@ -173,14 +183,19 @@ Defined milestone/scope · acceptance criteria verified · required reviews at h
 | #35 decisions D-61..D-71 | No review on current head `4052855`; D-70 stays Proposed (D-74 binds it to the Orca DB engineer); Paperclip wording ("Paperclip task per owner") | Fresh independent review at head; Lior merges into `main` before `develop` is created (it unblocks the Supabase baseline). Its follow-ups become GitHub issues |
 | #36 D-64 token vectors | Approvals stale (on `6463f7a`, head `38851bb`); includes a `REVIEW_LOG.md` R6 entry | Fresh independent review at head; Lior merges into `main` after #35 (D-64 is the agreed invitation contract and is preserved unchanged) |
 | #37 P-F03/P-F05 owner rows | Approvals stale; one false claim ("confirmation pending") | Retarget to `develop` once it exists; the PD reviews it under the new model |
+| #39 CI: Supabase pgTAP and Release guard jobs | CI change (reserved) | Lior merges into `main` after #35, so `develop` inherits the jobs (§6.1 step 2) |
+| #40 this operating model (D-72..D-74) | Governance (reserved) | Lior merges into `main` after #36 |
+| #41 | Cites D-61..D-71 | Lior merges into `main` after #40, before `develop` is created |
+
+**Merge order into `main`:** #35 → #39 → #36 → #40 → #41; then create `develop`, apply the rulesets and required checks, change the default branch, and retarget #37. #35, #36, #40 and #41 merge before `develop` exists, because Release guard refuses PRs into `main` from any other branch.
 
 ## 10. Projects
 
 Project **Porta — Product & Engineering** (user-owned). Fields and views: see `porta-github-projects` skill (copied in §10.1 of the approval request). Views are created once in the UI by Lior (the CLI cannot create views).
 
-## 11. Changes needed in existing documents (separate PR after approval)
+## 11. Changes made in existing documents (by the PR that adds this file)
 
-`AGENTS.md` §4 (replace CEO/CTO/QA-agent merge model with §2–§5 here; drop "external contributor = High"), §5 (approved agents: add Orca), `CLAUDE.md` (base branch `develop`), `docs/team/WORKFLOW.md` (base branch, review flow), `GITHUB_PROTECTION.md` (live rulesets), `CONTRIBUTORS.md` (merge authority, acknowledgements done, issues exist), `INTEGRATION_GUIDE.md` (anon → publishable key, base branch), `DECISION_LOG.md` (D-33, D-59 status; D-72/D-73), CODEOWNERS comment (code-owner review is not enforced).
+`AGENTS.md` §1 (this file listed as the subordinate detailed procedure), §4 (replace CEO/CTO/QA-agent merge model with §2–§5 here; drop "external contributor = High"), §5 (approved agents: add Orca), `CLAUDE.md` (base branch `develop`), `docs/team/WORKFLOW.md` (base branch, review flow), `GITHUB_PROTECTION.md` (live rulesets), `CONTRIBUTORS.md` (merge authority, acknowledgements done, issues exist), `INTEGRATION_GUIDE.md` (anon → publishable key, base branch), `DECISION_LOG.md` (D-33, D-59 status; D-72/D-73), CODEOWNERS comment (code-owner review is not enforced).
 
 ## 12. Skills per machine
 
@@ -192,3 +207,15 @@ Project **Porta — Product & Engineering** (user-owned). Fields and views: see 
 | Both | Orca `orca-cli`, `orchestration` |
 
 The PD keeps copies of the two shared repository skills and refreshes them from `develop` when they change. Development and validation skills are never installed on the desktop.
+
+## 13. GitHub notification policy
+
+Binding on every agent, on the desktop and on the laptops, whichever GitHub account it acts through.
+
+1. **Mention a teammate only when their direct action is required** (a decision, an approval, a fix in their scope). Otherwise write plain names, without `@`.
+2. **No repetitive progress comments.** Routine status lives in the GitHub Project fields. When a status comment is needed, **edit the existing comment** (for example the issue's `## Status` comment) rather than posting a new one.
+3. **One consolidated, structured review per PR head SHA.** All findings for that head go in that review; a new review is posted only for a new head.
+4. **Assignments:** humans are assigned on epics and submission features only. Tasks and findings are owned through the Project field `Implementer`, not through GitHub assignees.
+5. **Bulk setup and reconciliation** (creating or updating many issues, Project items or labels) make no mass assignments, mentions or comments.
+6. **Agent coordination stays in Orca**, not in GitHub comments.
+7. This policy never drops required review evidence or traceability: reviews still name their head SHA and verdict, deferred findings still have issues, and merges and releases are still recorded.

@@ -8,12 +8,14 @@ Live state, verified on 19 Dec 2026 with read-only calls (`gh api repos/Lior-Kar
 
 | Item | Verified value |
 |---|---|
-| Ruleset **29622745 `protect-main`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted from `~DEFAULT_BRANCH` on 19 Dec 2026; rules unchanged). Rules: `deletion`, `non_fast_forward`, `pull_request` with **0 required approvals** and **no code-owner review**. No bypass. |
-| Ruleset **29622898 `restrict-main-updates`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted 19 Dec 2026; rules unchanged). Rule: `update` (restrict updates). Bypass: **Repository admin**, mode **pull request only**. |
+| Ruleset **29622745 `protect-main`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted from `~DEFAULT_BRANCH` on 19 Dec 2026; rules unchanged). Rules: `deletion`, `non_fast_forward`, `pull_request` with **0 required approvals**, **no code-owner review**, no dismiss-stale, no last-push approval, no required thread resolution, `require_extra_approval_for_unattributed_changes: true`, allowed merge methods merge, squash and rebase. No bypass. |
+| Ruleset **29622898 `restrict-main-updates`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted 19 Dec 2026; rules unchanged). Rules: `deletion`, `non_fast_forward`, `update` (restrict updates). Bypass: **Repository admin**, mode **pull request only**. |
 | Required status checks | **None yet.** CI runs, but no check is required by any ruleset. |
 | CODEOWNERS | `.github/CODEOWNERS` (`* @Lior-Karayev`) exists, but **code-owner review is NOT enforced**: no ruleset requires it. |
 | `develop` | Not protected yet (no ruleset targets it). |
 | Recovery | An export of the rulesets as they were before the re-targeting is kept by Lior **outside the repository**. |
+| Who applied the re-target | Both rulesets were re-targeted on **19 Dec 2026** (ruleset `updated_at` 10:55 UTC) through the `Lior-Karayev` account by the desktop Orca agent, under Lior's approval of item **B1** of the migration approval request. |
+| Admin bypass | The `Lior-Karayev` account (Lior and every agent acting through it) holds the admin bypass, so approval independence is enforced by policy only (`ORCA_OPERATING_MODEL.md` §2.3). A dedicated identity for the Project Director (Stage 2, GitHub App) is tracked in issue #104. |
 
 The re-targeting is step 1 of the D-73 migration below; it is what makes it safe to change the default branch later, because rulesets that target `~DEFAULT_BRANCH` would otherwise move from `main` to `develop`.
 
