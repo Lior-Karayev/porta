@@ -12,13 +12,14 @@ This file is an **index**, not a second specification: each row points to the on
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | Docs only | none |
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (read, schema), Daniel (writes) | S-04, S-06, push | Local only; server schema missing | none |
-| K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; no Firebase config | fakes |
+| K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; the remote engine calls K14 (not built) | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | Server helper proposed | `test/core/request_id_test.dart` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers only | pgTAP `00_`, `10_` |
 | K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69 | Lior | composition root | Implemented; Firebase and invite base URL missing | `test/core/build_flavor_test.dart` |
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry | per-feature |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned | canary vector only |
+| K14 | AI draft API (Edge Function `ai-draft`: request `{ text ≤ 300, referenceInstant, timeZone }` with the user's session → `{ draft }` or `{ error: { code } }`, codes `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE`; `porta_private.consume_ai_quota()` atomic 20 per user / 200 global per Asia/Jerusalem day; kill switch; 8 s timeout; secret `GEMINI_API_KEY`, Lior only) | P-F06 §11.2–11.3; D-75 (amends D-55); #112, #113, #114 | Lior | P-F06 app adapter (`ProxyAiDraftService`) | Docs only | none |
 
 ## 2. Known incompatibilities to resolve (from the 19 Dec audit)
 
@@ -56,5 +57,5 @@ This file is an **index**, not a second specification: each row points to the on
 2. K11 error-code registry + K9 enum mapping + id/key/trim vectors (Lior).
 3. Baseline migration: `profiles`, `communities`, `community_members`, `gates`, `porta_now()`, membership helpers, `normalise_request_key`; seed with fixed UUIDs (Lior).
 4. One joint schema PR: P-F02 `permissions`/recurrence (Daniel) + P-F05 `access_events`, E-09, global switch (Avishag), reviewed by both.
-5. Parallel: P-F02 RPCs (Daniel) · `create_invitation`/`link_for` (Avishag, after O-8) · P-F01 Supabase adapter (Lior) · P-F06 Gemini (Lior, no Supabase dependency).
+5. Parallel: P-F02 RPCs (Daniel) · `create_invitation`/`link_for` (Avishag, after O-8) · P-F01 Supabase adapter (Lior) · P-F06 Gemini through the Edge Function `ai-draft` (Lior, after the baseline's `require_approved_member`; D-75, #111–#114).
 6. P-F04 `request_gate_open` (Daniel) → P-F05 server reads and push (Avishag) → guest page (Daniel).

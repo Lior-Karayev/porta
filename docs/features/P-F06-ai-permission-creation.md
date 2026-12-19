@@ -1,6 +1,6 @@
 # P-F06 — AI-assisted permission creation
 
-> Feature PRD, 15-section structure (same headings as the Master PRD, D-41). It cites Master PRD v2.2 (`docs/prd/`) instead of repeating it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. Every deviation is listed in §15.3 (decisions D-44..D-50 and D-55 are Confirmed by Lior; the others stay Proposed).
+> Feature PRD, 15-section structure (same headings as the Master PRD, D-41). It cites Master PRD v2.2 (`docs/prd/`) instead of repeating it. If this document and the Master PRD disagree, the Master PRD wins until a decision changes both. Every deviation is listed in §15.3 (decisions D-44..D-50 and D-55 are Confirmed by Lior; D-75, which amends D-55, takes effect when Lior merges it; the others stay Proposed).
 >
 > **Revision 2 (14 Dec 2026)** answers the QA Lead's review of revision 1 (PR #5 review, commit `c2314f4`, B-1..B-3, N-1..N-7) and records Lior's scope decisions of 14 Dec 2026 (D-44..D-48). The PR description maps every change to its section.
 >
@@ -9,6 +9,8 @@
 > **Revision 2.1 (14 Dec 2026, after Lior's review comment on LIO-17)** changes the plan for the AI engine: **no Gemini key in the app, no `dart-define`**. The 15 Dec demo is a functional demo on the **local rule-based engine** only. Gemini (D-47) is connected **later through a secure Firebase-backed path that Lior sets up**, behind the same `AiDraftService` adapter, so screens and business logic do not change (D-50). Everything below reflects this.
 >
 > **Revision 2.2 (14 Dec 2026, follow-up LIO-22 after PR #5 merged):** D-44..D-50 are **Confirmed** by Lior. Q-21 is **resolved** (D-55): Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions; it is **not verified free** until the setup check (AC-13.31). The QA Lead's non-blocking findings M-1 and M-3 are applied: the secret scan covers history (AC-13.15), AC-13.15(b)/(c) are labelled "15 Dec slice", and each fallback case has exactly one banner string (AC-13.2, AC-13.5, AC-13.28, §8.2). No requirement is added beyond these.
+>
+> **Revision 2.3 (19 Dec 2026, issue #74, D-75):** Lior amended D-55 (option A of #74): Gemini is reached through a small Supabase Edge Function, `ai-draft`, instead of Firebase AI Logic, so NFR-21 is enforced on the server: 20 drafts per resident and 200 per project per Asia/Jerusalem day, approved members only (`require_approved_member`), atomic `consume_ai_quota()`, a kill switch, the 8 s timeout and the manual fallback codes `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE`. The open note on where the caps are enforced (§11.2, `ProxyAiDraftService`) is closed. The data-use notice states that free-tier prompts may be used by Google to improve its products. Changed: §2, §3, §4, §7.2, §8.2, §9.2 (AC-13.29, AC-13.31), §11.1–§11.3, §13, §13.1, §14, §15. Implementation: #111, #112, #113, #114.
 
 ---
 
@@ -34,7 +36,7 @@
 
 | Contributor | Component / tasks | AI agent |
 |---|---|---|
-| Lior Karayev (C) — owner | 15 Dec slice: `AiDraftService` interface and adapter slot, local rule-based engine, fallback logic, S-13 Describe in words, local draft store, drafts list and draft editor, tests. Later: sets up the Firebase infrastructure for the secure Gemini connection and the adapter that uses it (D-50); G8 evaluation (S4-02) | Claude Code (via Paperclip / Omnigent) |
+| Lior Karayev (C) — owner | 15 Dec slice: `AiDraftService` interface and adapter slot, local rule-based engine, fallback logic, S-13 Describe in words, local draft store, drafts list and draft editor, tests. Later: the Gemini key and free-tier checks (#111), the Edge Function `ai-draft` with `consume_ai_quota()` (#112, #113) and the adapter that uses it (#114) (D-50, D-75); G8 evaluation (S4-02) | Claude Code (via Paperclip / Omnigent) |
 | Daniel Benfusi (A), Avishag Yonatan (B) | **F02 integration:** turn a saved draft into a real permission (S-03 save path, `createdVia`, S-05, server-side validation). Owned by the P-F02 owner, Daniel (D-57, Q-18 resolved); the S-05 screen after saving belongs to P-F03, which is Avishag's. Their acknowledgement of D-39 is still pending | — |
 
 ---
@@ -43,7 +45,7 @@
 
 A resident describes a permission in their own words, in Hebrew or English ("Gardener every Sunday 7–10 until end of March"). Porta turns the text into a **structured draft** with the filled fields marked and the unclear ones flagged "please choose". The resident edits the draft in a **draft editor** and saves it locally. Nothing becomes a real permission by itself: turning a draft into a permission goes through the regular creation path (P-F02), where the server validates the result exactly like manual input.
 
-**15 Dec demo:** drafting is done by a **local rule-based engine** (no network, no key, no AI model). **Later:** Google Gemini on its free tier (D-47) is connected through a secure Firebase-backed path set up by Lior (D-50); the app itself never holds a Gemini key. Both engines sit behind one `AiDraftService` adapter, so replacing the local engine with the remote one does not rewrite screens or business logic. If the remote engine is unavailable, slow (> 8 s) or over quota, the local engine drafts instead, and if that also fails the resident edits a blank draft by hand.
+**15 Dec demo:** drafting is done by a **local rule-based engine** (no network, no key, no AI model). **Later:** Google Gemini on its free tier (D-47) is connected through a small server-side Supabase Edge Function, `ai-draft`, that enforces NFR-21 (D-50, D-75); the app itself never holds a Gemini key. Both engines sit behind one `AiDraftService` adapter, so replacing the local engine with the remote one does not rewrite screens or business logic. If the remote engine is unavailable, slow (> 8 s) or over quota, the local engine drafts instead, and if that also fails the resident edits a blank draft by hand.
 
 Vision: creating a permission becomes as quick as sending a message, without giving up any safety. The AI only drafts; it never decides. The regular form always works without it (D-32).
 
@@ -56,7 +58,7 @@ Creating a recurring permission in a form takes many steps (type, dates, weekday
 The constraints make the problem harder than "call an LLM":
 
 - **Safety:** model output is untrusted and may be wrong or manipulated (prompt injection). It must never create a permission by itself or bypass FR-06/FR-07 limits.
-- **Cost:** the budget is $0 (D-38). Only a genuinely free AI API may be used. Q-04 is decided: Gemini free tier (D-47). The path that will carry it is decided (Q-21, D-55): Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions. That it really is $0 is checked at setup (AC-13.31), not assumed.
+- **Cost:** the budget is $0 (D-38). Only a genuinely free AI API may be used. Q-04 is decided: Gemini free tier (D-47). The path that will carry it is decided (Q-21, D-55, **amended by D-75**): the Supabase Edge Function `ai-draft` on Supabase Free calls the Gemini Developer API on its free tier, with no billing account and no paid dependency. That it really is $0 is checked at setup (AC-13.31, #111), not assumed.
 - **Privacy:** once Gemini is connected, Google may use and human-review what is sent on the free tier (§11.3). Only the minimum is sent (§11.2). The 15 Dec demo sends nothing anywhere.
 - **Availability:** the free tier may be slow, out of quota or withdrawn. Core functionality must never depend on it (FR-42).
 
@@ -72,7 +74,7 @@ Supports goals **G1** (Must ACs pass), **G3** (fast creation), **G6** (no critic
 | **Pending / rejected / removed user** | — | Call the AI draft service (only approved residents may, NFR-21) |
 | **Community administrator** | Same as a resident, for their own drafts only | Create permissions on behalf of residents (Master PRD §4) |
 | **Guest** | Nothing: guests never see P-F06 | — |
-| **System** | Enforce timeout, schema check and quota fallback (NFR-21); later also per-user and global caps and the kill switch (E-13) | Call a paid model or another provider as fallback (FR-42, D-38) |
+| **System** | Enforce timeout, schema check and quota fallback (NFR-21); later, on the server in `ai-draft`, also the approved-member check, the per-user and global caps (atomic `consume_ai_quota()`, E-13) and the kill switch (D-75) | Call a paid model or another provider as fallback (FR-42, D-38) |
 
 ---
 
@@ -83,7 +85,7 @@ Master PRD §5 found no comparable gate or visitor app with AI-assisted permissi
 - Drafts are checked by one shared **draft sanitiser**, whichever engine produced them (FR-41).
 - Unclear or out-of-range values are **cleared and flagged**, never guessed (FR-41, AC-13.3).
 - A **fallback chain** always ends in something that works: remote Gemini (later) → local engine → manual editing, with the text kept (FR-42, D-47).
-- The service sits behind a provider-independent `AiDraftService` **adapter** (§11.2), so replacing the local engine with the Firebase-backed remote one changes configuration and one implementation, never screens or business logic (D-50).
+- The service sits behind a provider-independent `AiDraftService` **adapter** (§11.2), so replacing the local engine with the remote one (the `ai-draft` Edge Function, D-75) changes configuration and one implementation, never screens or business logic (D-50).
 
 ---
 
@@ -119,7 +121,7 @@ Master PRD schedule: provider decision Q-04 (was due 26 Dec; **decided 14 Dec**)
 
 ### 7.2 15 Dec slice (the 15 Dec course submission, within internal Sprint 2, 13–26 Dec)
 
-**Priority.** F06 is prioritised for implementation (D-47). The **15 Dec demo is a functional demo on the local rule-based engine** (D-50). Real Gemini (Google Gemini API, free tier, no billing account, $0, D-38) stays the chosen provider and is connected **later** through a secure Firebase-backed path that Lior sets up after he has reviewed the demo visually; development of the demo does **not** wait for that infrastructure. F06 is **independent of P-F02** (D-48): it owns a local draft store and its own draft editor, and turning a draft into a real permission is deferred to F02 integration.
+**Priority.** F06 is prioritised for implementation (D-47). The **15 Dec demo is a functional demo on the local rule-based engine** (D-50). Real Gemini (Google Gemini API, free tier, no billing account, $0, D-38) stays the chosen provider and is connected **later** through the Supabase Edge Function `ai-draft` (D-75) after Lior has reviewed the demo visually; development of the demo does **not** wait for that infrastructure. F06 is **independent of P-F02** (D-48): it owns a local draft store and its own draft editor, and turning a draft into a real permission is deferred to F02 integration.
 
 **Architecture rule (D-50).** All drafting goes through the `AiDraftService` adapter. Replacing the local implementation with the remote one must not require rewriting any screen or business logic; this is checked by an AC (AC-13.26).
 
@@ -134,7 +136,7 @@ Master PRD schedule: provider decision Q-04 (was due 26 Dec; **decided 14 Dec**)
 
 **Not in the 15 Dec slice:**
 
-- **Any Gemini call.** No Gemini code path, endpoint or key is in the demo build. The secure connection (Firebase AI Logic, set up by Lior; D-55) and the adapter that uses it come after the demo review.
+- **Any Gemini call.** No Gemini code path, endpoint or key is in the demo build. The secure connection (the Supabase Edge Function `ai-draft`, D-75, amending D-55; the Gemini key is set by Lior) and the adapter that uses it come after the demo review.
 - **Turning a draft into a real permission** (S-03 save path, `createdVia = AI_DRAFT`, S-05, server-side validation): deferred to **F02 integration**, owned by the P-F02 owner, Daniel (D-57; S-05 is P-F03, Avishag's). F06 defines the draft contract they consume (§11.4); the slice shows **no** "create permission" action.
 - The caps, kill switch and final G8 evaluation (later).
 - There is **no key in the repository or the app, no `dart-define` key, and never a paid model** in any sprint (D-50).
@@ -161,7 +163,7 @@ Field limits come from **FR-06** (one-time: guest name 1–60 chars, one active 
 
 **Fallback chain (`createDraft`), implemented now and tested with a fake remote engine:**
 
-1. If a **remote engine** is configured (never in the 15 Dec demo), the resident has acknowledged the data-use notice, and the local daily draft count (≤ 20 per resident per day, best-effort) is not reached: call it **once**, with an overall limit of **8 seconds** from the tap.
+1. If a **remote engine** is configured (never in the 15 Dec demo), the resident has acknowledged the data-use notice, and the local daily draft count (≤ 20 per resident per day, best-effort; the binding caps are enforced by the server, §11.2) is not reached: call it **once**, with an overall limit of **8 seconds** from the tap.
 2. If it returns a valid draft: pass it through the **sanitiser**, then show it. The banner says which engine drafted it.
 3. If the remote engine is not configured (the demo case), not acknowledged, over the local cap, over quota, unreachable, slower than 8 s, or answers with something that is not valid JSON of the expected shape: the **local engine** drafts from the same text. **Banner strings (exactly one per case, §10 S-13b):** **N-1** (no remote request was made: no remote engine configured, which is always the demo, or the data-use notice not accepted): "Automatic AI drafts aren't available right now. A basic offline draft was used." **N-2** (a remote engine is configured and accepted, but gave no valid draft: over the local cap, over quota, unreachable, slower than 8 s, or invalid JSON or shape): "AI is unavailable right now. A basic offline draft was used — please check every field." The engine label of AC-13.30 ("basic offline parser") is shown separately next to the banner and is not a banner string. The remote engine is never retried in a loop; a late answer after 8 s is discarded.
 4. If the remote engine answers but understood nothing, or the local engine understands nothing: "Couldn't understand the text. Please fill in the form." The editor opens **blank** with the text kept (AC-13.2).
@@ -247,9 +249,9 @@ Fixed test context unless stated: reference instant **Sun 13 Dec 2026 09:00, Asi
 | AC-13.26 *(new)* | E | Given a fake remote engine, then (a) swapping `LocalRuleBasedDraftService` for it requires **no change in any screen or business-logic class** (only the composition root / configuration), proven by a widget test that runs the same S-13 flow with each; (b) when the fake engine does not answer within 8 s, or answers 429, 5xx, a network error or invalid JSON, no retry is made, the local engine drafts, the banner explains the reason (AC-13.2), and a late answer is ignored. | unit (fake clock + fake engine) + widget |
 | AC-13.27 *(new)* | E | Given a fake remote answer with a limit of 1000, a gate of another community, two gates, an unknown field, a wrong type, or a start after the end, then the sanitiser clears and flags the affected fields, and the draft contains no value outside FR-06/FR-07 and no gate outside the resident's community. | unit |
 | AC-13.28 *(new)* | H | Given the **15 Dec demo build** (and any build with no remote engine configured), when a draft is requested, then the local engine drafts, **zero** network calls are made, and the resident sees exactly banner **N-1** of AC-13.5 and no other banner string, with no data-use notice and **no AI claim**: the engine label is "basic offline parser", the text "AI (Gemini)" and any wording that says the draft was made by AI appear nowhere on S-13 or S-13b, and the widget test asserts both the exact string and the absence of those labels. | unit (fake client: zero calls) + widget |
-| AC-13.29 *(new)* | H | **Deferred until a remote engine is active.** Given a remote engine is configured but the resident has **not** acknowledged the data-use notice, when they request a draft, then the notice is shown first (what is sent, that Google may use and review free-tier input, "don't enter phone numbers, addresses or other personal data; use a role or first name for the guest"); until they accept, the local engine is used and nothing is sent. The acknowledgement is stored on the device. | widget + unit |
+| AC-13.29 *(new)* | H | **Deferred until a remote engine is active.** Given a remote engine is configured but the resident has **not** acknowledged the data-use notice, when they request a draft, then the notice is shown first (what is sent, that on Gemini's free tier Google may use the prompts to improve its products and human reviewers may read them, "don't enter phone numbers, addresses or other personal data; use a role or first name for the guest"); until they accept, the local engine is used and nothing is sent. The acknowledgement is stored on the device. | widget + unit |
 | AC-13.30 *(new)* | H | Given any draft, when it is shown or listed, then it shows which engine produced it ("AI (Gemini)", "basic offline parser" or "manual"), and the "AI" label is never shown for a local-engine draft. In the 15 Dec demo only "basic offline parser" and "manual" appear. | widget |
-| AC-13.31 *(new)* | H | **Deferred to activation of the Firebase AI Logic connection (D-55).** Before the first real Gemini call, Lior checks that the Firebase / Google project behind it is on the free Spark plan with **no billing account linked** (and that no Cloud Function was deployed), and the check (date, who, what was seen) is recorded in the PR or sprint report. **Nothing is assumed verified before this check** (D-55). | manual (owner), recorded |
+| AC-13.31 *(new)* | H | **Deferred to activation of the `ai-draft` connection (D-75, amends D-55; #111).** Before the first real Gemini call, Lior checks that (a) the Google AI Studio project of the key has **no billing account linked**, (b) the chosen model's free requests per day are **at least 200** (the global cap), (c) the free tier is **available in Israel**, and (d) the Supabase project is on the **Free** plan with no payment method; the check (date, who, what was seen) is recorded in the PR or sprint report. **Nothing is assumed verified before this check** (D-38). | manual (owner), recorded |
 
 
 
@@ -296,7 +298,7 @@ Wireframes: Master PRD §10 (S-13, S-03). S-13a and S-13b are new and are specif
 |---|---|---|
 | E-03 Gate | Read: names of the caller's community's **active** gates, to resolve the drafted gate | Seeded gate list (read-only, shared infrastructure) |
 | E-04 Permission | Written by P-F02's save path after a draft is converted; `createdVia` lets the team measure P-F06 use | **Not in the slice** (F02 integration) |
-| E-13 AiUsage | userId, day (community-local), draftCount; enforces per-user (20) and global (200) daily caps; stores no prompt text | **No** (Sprint 3, with the proxy). The slice uses a best-effort local counter instead (§11.3) |
+| E-13 AiUsage | userId, day (community-local), draftCount; enforces per-user (20) and global (200) daily caps; stores no prompt text | **No** (Sprint 3, with `ai-draft`; the counters are updated only by `porta_private.consume_ai_quota()`, #112, D-75). The slice uses a best-effort local counter instead (§11.3) |
 | **PermissionDraft** *(local only; not in Master PRD §11.1)* | See §11.2 | **Yes** |
 
 The resident's **text is never stored**: not on a server, and not in the draft store (only the structured fields are). The text is kept in memory while the resident moves between S-13 and the editor.
@@ -321,10 +323,17 @@ A shared **draft sanitiser** checks every `Draft`, whichever engine produced it,
 
 | Implementation | When | Notes |
 |---|---|---|
-| `RemoteDraftEngine` *(adapter port)* | Contract in the 15 Dec slice; implementation **later** | The port a remote engine implements: takes the minimal request object of AC-13.25 and returns a `Draft` or an error. Wired to nothing in the 15 Dec demo. Tested with a fake. The first real implementation is the Firebase AI Logic Gemini path (D-50, D-55) |
+| `RemoteDraftEngine` *(adapter port)* | Contract in the 15 Dec slice; implementation **later** | The port a remote engine implements: takes the minimal request object of AC-13.25 and returns a `Draft` or an error. Wired to nothing in the 15 Dec demo. Tested with a fake. The first real implementation calls the Supabase Edge Function `ai-draft` (D-50, D-75) |
 | `LocalRuleBasedDraftService` | 15 Dec slice | On-device, offline, deterministic rule-based parser; no key, no network, no cost. **The only engine in the demo, and the permanent fallback** (D-47, D-50). Not an AI model |
 | `FallbackDraftService` | 15 Dec slice | Applies the chain of §8.2: remote engine (when configured) → local engine; labels the source and the reason. This is the object screens depend on, so adding the remote engine changes the composition root only (AC-13.26) |
-| `ProxyAiDraftService` | Later (long-term target, NFR-21; replaces S3-06's plan) | Implements `RemoteDraftEngine` through **Firebase AI Logic with the Gemini Developer API** set up by Lior (D-50, D-55; no dedicated Cloud Functions, so the checks below are done with the means that path offers, or not at all until a $0 way exists, D-38). The Gemini key is never in the app or repository. The service side is meant to check the caller is an approved resident, reserves quota (E-13), removes phone numbers and e-mails, delimits the untrusted text, caps output length, times out after 8 s, checks the schema, and returns `Unavailable` on any failure or when the kill switch is on |
+| `ProxyAiDraftService` | Later (Sprint 3, #114; NFR-21) | Implements `RemoteDraftEngine` by calling the **Supabase Edge Function `ai-draft`** with the signed-in user's session (D-50, D-75). It holds no AI key. All NFR-21 checks run on the server (below); the app maps the error codes to `Unavailable` and falls back. *(Closes the earlier open note: with D-55's Firebase AI Logic path there was no trusted place for the caps and the approved-member check; D-75 puts them in `ai-draft`.)* |
+
+**Server side: Edge Function `ai-draft` (D-75; #112, #113).** Contract row in `docs/architecture/CONTRACTS.md`.
+
+- **Request** (POST, the caller's Supabase session JWT): `{ text, referenceInstant, timeZone }`, with `text` ≤ 300 chars. The active gate names are read on the server for the caller's own community, never sent by the client; the client never sends a user id or community id.
+- **Order of checks**, each on the server: (1) the caller is an approved member (`porta_private.require_approved_member()`; otherwise `permission-not-allowed`); (2) the kill switch flag is off (otherwise `AI_DISABLED`); (3) `porta_private.consume_ai_quota()` reserves one draft **atomically** for the caller and the project for the current **Asia/Jerusalem** calendar day, ≤ 20 per resident and ≤ 200 globally (otherwise `AI_QUOTA_USER` or `AI_QUOTA_GLOBAL`; a draft that later fails still counts, so the cap cannot be raced); (4) redaction and delimiting of the text, then one Gemini call with the secret `GEMINI_API_KEY`, capped output and an **8 s** timeout; (5) schema check of the answer.
+- **Response:** `{ draft }` (the `Draft` shape above; the app's sanitiser still runs) or `{ error: { code } }` with `code` one of `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE` (Gemini error, 429, timeout or invalid answer). No prompt text, model output or key is logged or stored.
+- **Manual fallback:** every code leads to the local engine and then the blank draft (FR-42, §8.2). The adapter maps `AI_QUOTA_USER` → `dailyLimitReached`, `AI_QUOTA_GLOBAL` → `quotaExhausted`, `AI_DISABLED` → `notConfigured`, `AI_UNAVAILABLE` → `error` (or `timeout` when the 8 s limit is hit on the device).
 
 **`DraftRepository` (local draft store, D-48)**
 
@@ -342,9 +351,9 @@ A shared **draft sanitiser** checks every `Draft`, whichever engine produced it,
 | Service | Free plan | Quota vs. expected use | Charges impossible because | When the quota runs out or the offer changes |
 |---|---|---|---|---|
 | **15 Dec demo: none.** The local engine and the draft store are on the device | — | — | No account, no network, no key | Not applicable |
-| **Later:** Google Gemini API, free tier (D-47; Master PRD §11.5 shortlist), reached through **Firebase AI Logic with the Gemini Developer API on the free Spark plan**, set up by Lior (D-50, **D-55; Q-21 resolved**) | Gemini free tier for a project **without a billing account**; limits per model read from Google's rate-limits page at implementation. **Decided, not verified:** Lior approved Spark plan, no billing account and no dedicated Cloud Functions (these needed billing in the earlier history, D-34/D-12); that this path stays at $0 and what its limits are is **checked at setup** (AC-13.31, OQ-F06-6) | A resident's drafts: ≤ 20 per day; few residents; **CI never calls Gemini** | No billing account linked to the project (AC-13.31); exceeding the free limits returns an error, not a charge. If the setup check shows the path cannot stay at $0, it is not built (D-38) and the demo stays on the local engine | Error or 429 → local engine (FR-42, AC-13.26); if Google changes the free tier, the connection is switched off and every build uses the local engine. Never a paid model, never billing, never OpenRouter |
+| **Later:** Google Gemini API, free tier (D-47; Master PRD §11.5 shortlist), called only by the **Supabase Edge Function `ai-draft`** on Supabase Free (D-50, **D-75, amending D-55**) | Gemini free tier for a Google AI Studio project **without a billing account**; Supabase Free includes 500,000 Edge Function invocations a month. **Decided, not verified:** the chosen model's free requests per day must be ≥ 200 and the free tier must be available in Israel; both are **checked at setup by Lior** (AC-13.31, #111, OQ-F06-6) | ≤ 20 drafts per resident and ≤ 200 per day in total, enforced by `consume_ai_quota()` (about 6,000 invocations a month at most); **CI never calls Gemini** | No billing account linked to the AI Studio project and no payment method on Supabase (AC-13.31); exceeding the free limits returns an error, not a charge. If the setup check shows the path cannot stay at $0, it is not built (D-38) and the demo stays on the local engine. Free Supabase projects pause after a week without activity, so the project is kept active in demo weeks | Error or 429 → local engine (FR-42, AC-13.26); if Google changes the free tier, the connection is switched off and every build uses the local engine. Never a paid model, never billing, never OpenRouter |
 
-**What will be sent to Google once Gemini is connected, and the free-tier data-use risk.** On Gemini's free tier, Google may use the inputs and outputs to improve its products and human reviewers may read them; its terms ask users not to send personal information (Master PRD §11.5, Gemini API Additional Terms, to be re-read at implementation). Nothing is sent in the 15 Dec demo. When the connection exists, it sends **only**:
+**What will be sent to Google once Gemini is connected, and the free-tier data-use risk.** On Gemini's free tier, Google may use the prompts and outputs to improve its products and human reviewers may read them, and the data-use notice (AC-13.29, FR-41) says so; its terms ask users not to send personal information (Master PRD §11.5, Gemini API Additional Terms, to be re-read at implementation). Nothing is sent in the 15 Dec demo. When the connection exists, it sends **only**:
 
 1. the resident's text (≤ 300 chars) after redaction of phone numbers, e-mail addresses and digit strings of 7+ digits;
 2. the reference instant and the community time zone;
@@ -353,14 +362,14 @@ A shared **draft sanitiser** checks every `Draft`, whichever engine produced it,
 
 It does **not** send the user id, the resident's name or e-mail, the community id or name, the join code, any other resident's data, existing permissions, drafts or device identifiers (AC-13.25). The resident sees a one-time notice before the first remote call (AC-13.29) and is asked not to type personal data. The risk remains (a typed guest name or address reaches Google); it is accepted by D-47 only with these limits (R-19, §14).
 
-**Key handling and connection path — decided by Lior, 14 Dec 2026 (Q-20 resolved, D-50; Q-21 resolved, D-55):**
+**Key handling and connection path — decided by Lior, 14 Dec 2026 (Q-20 resolved, D-50; Q-21 resolved, D-55), amended 19 Dec 2026 (D-75, #74):**
 
 - **No Gemini key in the app, and no key through `dart-define`.** The app never ships, reads or stores a Gemini key (AC-13.15).
 - **Never a key in the repository**, a tracked file, a test, a log or the draft store.
 - A **release build, and the 15 Dec demo build, use only the local engine** and make no AI call (AC-13.28).
-- First stage: a functional demo on the local engine. After Lior has reviewed it visually, **Lior sets up Firebase AI Logic** with the Gemini Developer API on the free **Spark plan**, **no billing account** and **no dedicated Cloud Functions** (D-55). This choice is **independent of the main backend provider** (Supabase Free, D-34 Confirmed 15 Dec 2026, Q-09 resolved): using Firebase for the AI connection does not select it as the backend. Not claimed verified free: AC-13.31 checks it at setup.
+- First stage: a functional demo on the local engine. Then the **Supabase Edge Function `ai-draft`** (D-75, amending D-55's Firebase AI Logic path) calls the Gemini Developer API on its free tier, **no billing account**, no paid dependency. The Gemini key is the Edge Function secret **`GEMINI_API_KEY`**, created and set **only by Lior** (credentials are reserved; #111), never in the repository, the app or a log. Not claimed verified free: AC-13.31 checks it at setup.
 - Architecture: the local implementation is replaced by an **adapter** (`RemoteDraftEngine` behind `FallbackDraftService`) without rewriting screens or business logic (AC-13.26).
-- Development of the demo does not wait for Firebase.
+- Development of the demo does not wait for the Edge Function.
 
 
 
@@ -386,7 +395,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 
 | NFR | Requirement for P-F06 | 15 Dec slice | Verified by |
 |---|---|---|---|
-| NFR-21 | Provider called only from the backend; key never in the app or repo; input ≤ 300 chars + date, time zone, active gate names; prompt not stored; approved residents only; ≤ 20 drafts per resident and ≤ 200 per project per day (E-13); output capped; 8 s timeout; text and output untrusted; free tier only, no payment method; quota exhausted → controlled response (FR-42) | **Met by construction in the demo:** no provider is called, no key exists in the app or repo (D-50), text not stored. The adapter and request object (AC-13.25), 8 s timeout, sanitiser and fallback are built and tested with a fake engine. Server-side parts (backend-only call, approved-resident check, global cap, atomic quota, kill switch) arrive with the Firebase-backed connection | Code review, secret scan (AC-13.15), request-builder test (AC-13.25), fake-engine tests (AC-13.26/27) |
+| NFR-21 | Provider called only from the backend; key never in the app or repo; input ≤ 300 chars + date, time zone, active gate names; prompt not stored; approved residents only; ≤ 20 drafts per resident and ≤ 200 per project per day (E-13); output capped; 8 s timeout; text and output untrusted; free tier only, no payment method; quota exhausted → controlled response (FR-42) | **Met by construction in the demo:** no provider is called, no key exists in the app or repo (D-50), text not stored. The adapter and request object (AC-13.25), 8 s timeout, sanitiser and fallback are built and tested with a fake engine. Server-side parts (backend-only call, approved-resident check via `require_approved_member`, per-user and global caps per Asia/Jerusalem day with atomic `consume_ai_quota()`, kill switch) arrive with the Edge Function `ai-draft` (D-75; #112, #113) | Code review, secret scan (AC-13.15), request-builder test (AC-13.25), fake-engine tests (AC-13.26/27) |
 | NFR-04 | All authorisation and validation decisions on the server | The draft is never trusted; conversion to a permission and its server validation belong to F02 integration | Rule tests (later) |
 | NFR-08 | No API secrets (including AI keys) in the app | None in any build: no key, no `dart-define` key (AC-13.15, AC-13.28) | Secret scan (AC-13.15) |
 | NFR-11 | Fail closed | Any engine or storage error → local engine / blank editor / empty list; never a partially trusted draft | Unit tests (AC-13.26, 13.24) |
@@ -398,7 +407,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 ### 13.1 Testing requirements
 
 - **15 Dec slice:** unit tests for the local engine on a fixed sentence table (Hebrew and English, one-time and recurring, out-of-range, unknown gate, injection attempts, empty and 300-char input, determinism, reference-instant cases); unit tests for the sanitiser (every FR-06/FR-07 limit; malformed remote answers); unit tests for the request builder and `FallbackDraftService` with a **fake remote engine and fake clock** (request contents, timeout, 429, 5xx, invalid JSON, not configured, not acknowledged, swap without screen changes); unit tests for `LocalDraftRepository` (CRUD, per-user scoping, persistence across a new instance, unreadable data); widget tests for S-13, S-13a and S-13b states; one integration test describe → editor → save → restart → listed. Written by the owner (Lior / Contributor C) with Claude Code. **No test calls a real Gemini.**
-- **Later negative cases (Sprint 3–4):** quota exhausted at the proxy, kill switch on, per-user and global caps reached, pending user calling the proxy directly, two gates in the output, out-of-range values sent directly to the server.
+- **Later negative cases (Sprint 3–4):** quota exhausted at `ai-draft` (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`), kill switch on (`AI_DISABLED`), Gemini error or timeout (`AI_UNAVAILABLE`), concurrent calls at the 20th and 200th draft (pgTAP on `consume_ai_quota()`), pending, rejected or removed user calling `ai-draft` directly, two gates in the output, out-of-range values sent directly to the server.
 - **G8 evaluation:** 20 fixed sentences (10 Hebrew, 10 English), including injection attempts, run on both engines (OQ-F06-3).
 - **Review level** (`docs/team/WORKFLOW.md` §5): the adapter, request object and key rules (data that may leave the device, no key anywhere) — **deep** review by the CTO/QA, because they are shared-interface and cost/secret matters (D-42); draft store and editor — **focused**. The later Firebase-backed connection — **deep** review.
 
@@ -406,20 +415,20 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 
 ## 14. Assumptions, Constraints, Dependencies and Risks
 
-**Assumptions:** A-10 (communities use Asia/Jerusalem), A-12 (at least one free provider meets all eight criteria — Gemini free tier, D-47, subject to the no-personal-data rule of Master PRD §11.4; reached later through Firebase AI Logic (D-55) on a path that must itself stay at $0, Q-21).
+**Assumptions:** A-10 (communities use Asia/Jerusalem), A-12 (at least one free provider meets all eight criteria — Gemini free tier, D-47, subject to the no-personal-data rule of Master PRD §11.4; reached later through the Edge Function `ai-draft` (D-75, amending D-55) on a path that must itself stay at $0, Q-21).
 
 **Constraints:** $0 budget (D-38): no paid model, no billing, no OpenRouter, **no AI key in the repository or the app** (D-50). D-32: AI only drafts; the resident reviews; the form always works. Android-only verification (D-36).
 
-**Dependencies:** P-F01 session (user id, approved status); shared infrastructure (navigation, seeded gates, storage); **Lior's Firebase AI Logic setup for the Gemini connection (D-55) — not a dependency of the demo**; the backend provider (Supabase Free, D-34 Confirmed, Q-09 resolved; independent of D-55); F02 integration for draft → permission.
+**Dependencies:** P-F01 session (user id, approved status); shared infrastructure (navigation, seeded gates, storage); **the Gemini key and free-tier checks by Lior (#111) and the Edge Function `ai-draft` with `consume_ai_quota()` (#112, #113; D-75) — not dependencies of the demo**; the backend provider (Supabase Free, D-34 Confirmed, Q-09 resolved); F02 integration for draft → permission.
 
 | Risk | Impact on P-F06 | Mitigation |
 |---|---|---|
 | R-06 Wrong drafts or AI unavailable | Wrong values reach a draft or later a permission | Sanitiser on both engines, draft editor review, flags, 8 s timeout, fallback chain; server re-validation at F02 integration; G8 test set |
-| R-14 Free offer changes or quota runs out | Gemini stops working (later) | Local engine as fallback (D-47); caps below quota; connection can be switched off; blocker to the team. Never a paid provider |
+| R-14 Free offer changes or quota runs out | Gemini stops working (later) | Local engine as fallback (D-47); caps below quota (200 a day ≤ the model's free requests per day, #111); kill switch in `ai-draft` (D-75); blocker to the team. Never a paid provider |
 | R-15 Components don't fit | Draft format diverges from S-03 / P-F02 | `PermissionDraft` mirrors S-03 fields; contract fixed in §11.4; F02 integration owner named |
 | R-17 Agent acts outside policy | Paid API or key committed | AGENTS.md §6, secret scan, AC-13.15, AC-13.31 |
 | *New* R-19: free-tier data use | Google may use and review typed text, including a guest name | Minimal payload (§11.3), redaction, one-time notice, "no personal data" guidance, local engine when not acknowledged |
-| *New* R-20: key in an app binary | Key extracted, quota used up or abused | **Closed by D-50:** no key in the app or via `dart-define`; the key stays out of the app on the Firebase AI Logic side (D-55; checked at setup, AC-13.31) |
+| *New* R-20: key in an app binary | Key extracted, quota used up or abused | **Closed by D-50:** no key in the app or via `dart-define`; the key is the Edge Function secret `GEMINI_API_KEY`, set only by Lior (D-75; checked at setup, AC-13.31) |
 | *New:* the local engine presented as "AI" | Academic reviewers misread the slice | Source label on every draft (AC-13.30); PRD says plainly the fallback is rule-based |
 | *New:* prompt injection | Model output tries to widen access | Delimited input, schema check, sanitiser, server-side limits at conversion (Master PRD §11.4); injection sentences in tests (AC-13.13, AC-13.27) |
 
@@ -458,7 +467,7 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 | **15 Dec course submission (within internal Sprint 2, 13–26 Dec)** | internal Tue 15 Dec 2026 20:00 (deadline 23:59) | This Feature PRD + the 15 Dec slice: S-13, the local rule-based engine, the adapter and fallback logic (tested with a fake remote engine), local draft store, drafts list and editor. **A functional demo with no network and no key.** A **CP1 increment toward M2**, not the M1 deliverable |
 | Rest of internal Sprint 2 | to 26 Dec 2026 | Basic working F01 + F06 reached, tests and integration; then re-evaluate scope (D-45). Baseline run of the 20 sentences on both engines (OQ-F06-3, proposed) |
 | F02 integration | When P-F02 is picked up (Daniel, D-57) | Draft → permission (AC-13.7, server part of AC-13.4) |
-| Sprint 3 | 27 Dec 2026 – 9 Jan 2027 | Backend proxy (S3-06), `ProxyAiDraftService`, caps and kill switch |
+| Sprint 3 | 27 Dec 2026 – 9 Jan 2027 | Edge Function `ai-draft` (S3-06, #113), `consume_ai_quota()` and kill switch (#112), `ProxyAiDraftService` (#114); Gemini key and free-tier checks by Lior (#111) |
 | Sprint 4 | 10–23 Jan 2027 | Review, validation, fallback hardening (S4-01); final G8 evaluation (S4-02); feature freeze 23 Jan |
 | M2 Porta v1.0 | 30 Jan 2027 (proposed, Q-16) | All P-F06 Must ACs pass (G1), G8 met |
 
@@ -466,28 +475,28 @@ Internal sprints are those of the Sprint Plan (D-25). There is no separate acade
 
 | ID | Question | Owner · due |
 |---|---|---|
-| **Q-04** | **Resolved 14 Dec 2026 by Lior: Gemini free tier** (D-47, **Confirmed**: approved by Lior in Paperclip, LIO-2, 14 Dec 2026). Connection path: Firebase AI Logic, set up by Lior later (D-50, D-55). The Master PRD still lists Q-04 as open until its next revision | — |
+| **Q-04** | **Resolved 14 Dec 2026 by Lior: Gemini free tier** (D-47, **Confirmed**: approved by Lior in Paperclip, LIO-2, 14 Dec 2026). Connection path: the Supabase Edge Function `ai-draft` (D-50, D-55 amended by D-75). The Master PRD still lists Q-04 as open until its next revision | — |
 | Q-09 | ~~Which free backend hosts the later proxy?~~ **Resolved 15 Dec 2026 by Lior:** Supabase Free, no payment method, no paid fallback (D-34 Confirmed) | Lior · resolved (was due 1 Dec 2026) |
 | OQ-F06-3 | Baseline accuracy on the 20 fixed sentences for both engines: who runs it and when? Proposed: Lior, by Sat 26 Dec 2026, with the final G8 figure in S4-02 | Lior · proposed 26 Dec 2026 |
 | Q-20 *(was OQ-F06-4)* | **Resolved 14 Dec 2026 by Lior (D-50):** no Gemini key in the app or via `dart-define`; the demo uses the local engine; after Lior's visual review he sets up Firebase for a secure Gemini connection; local engine replaced via an adapter | — |
-| Q-21 | **Resolved 14 Dec 2026 by Lior (D-55):** the secure Gemini connection is **Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions**. Independent of the main backend choice (Q-09 / D-34). Setup is after Lior's visual review of the demo. **Not verified free:** AC-13.31 checks "no billing account" at setup, and if it cannot stay at $0 it is not built (D-38) | — |
+| Q-21 | **Resolved 14 Dec 2026 by Lior (D-55):** the secure Gemini connection is **Firebase AI Logic with the Gemini Developer API on the free Spark plan, no billing account, no dedicated Cloud Functions**. Independent of the main backend choice (Q-09 / D-34). Setup is after Lior's visual review of the demo. **Not verified free:** AC-13.31 checks "no billing account" at setup, and if it cannot stay at $0 it is not built (D-38). **Amended 19 Dec 2026 by D-75 (#74):** the connection is the Supabase Edge Function `ai-draft`, because D-55's path cannot enforce NFR-21 | — |
 | OQ-F06-5 | At F02 integration, does the draft editor become S-03 (drafts open in the regular form, FR-41) or does a mapper fill S-03 from the draft? | Daniel / Avishag with Lior · F02 integration planning |
-| OQ-F06-6 | Which Gemini model and which exact free-tier limits apply on the day the connection is built? Read from Google's pages and recorded in the PR | Lior · at connection time |
+| OQ-F06-6 | Which Gemini model and which exact free-tier limits apply on the day the connection is built (≥ 200 requests per day, available in Israel)? Read in Google AI Studio and recorded in the PR | Lior · at connection time (#111) |
 
 *Closed:* OQ-F06-1 (label of S-13): S-13 is "Describe in words"; every draft shows its engine (AC-13.30). OQ-F06-2 (one-time only or recurring): both are supported in drafts (D-48). OQ-F06-3 (old wording: keep the local parser after a provider is approved?): kept as the fallback (D-47).
 
 ### 15.3 Decisions for Lior
 
-Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (merged) and, for D-55, by the follow-up LIO-22: **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope), **D-47** (F06 Gemini free tier, local fallback; resolves Q-04), **D-48** (F06 local draft store, independent of P-F02), **D-49** (Demo Mode for locally registered users; PD-F01-3 approved), **D-50** (key handling: no key in the app, local engine first, Firebase-backed Gemini later, adapter; resolves Q-20), **D-55** (Firebase AI Logic with the Gemini Developer API on the Spark plan; resolves Q-21). All are **Confirmed** (approved by Lior in Paperclip, LIO-2 / LIO-17 / LIO-22, 14 Dec 2026). Their numbers do not change: PR #4 (open) uses D-42, D-43 and Q-22; PR #8 (open) uses D-51..D-54.
+Decisions of 14 Dec 2026 recorded in `docs/decisions/DECISION_LOG.md` by PR #5 (merged) and, for D-55, by the follow-up LIO-22: **D-44** (course assignments are external inputs; internal sprints kept), **D-45** (scope for now), **D-46** (F01 15 Dec scope), **D-47** (F06 Gemini free tier, local fallback; resolves Q-04), **D-48** (F06 local draft store, independent of P-F02), **D-49** (Demo Mode for locally registered users; PD-F01-3 approved), **D-50** (key handling: no key in the app, local engine first, Firebase-backed Gemini later, adapter; resolves Q-20), **D-55** (Firebase AI Logic with the Gemini Developer API on the Spark plan; resolves Q-21; **amended by D-75**, 19 Dec 2026: Gemini through the Supabase Edge Function `ai-draft`, Proposed until Lior merges it). All except D-75 are **Confirmed** (approved by Lior in Paperclip, LIO-2 / LIO-17 / LIO-22, 14 Dec 2026). Their numbers do not change: PR #4 (open) uses D-42, D-43 and Q-22; PR #8 (open) uses D-51..D-54.
 
 | ID | Proposed decision | Why |
 |---|---|---|
-| PD-F06-2 | *(replaces revision 1, amended by D-50)* The 15 Dec slice is a demo on the **local rule-based engine**; real Gemini is the chosen provider and is connected later through the Firebase-backed path, with the rule-based engine staying as the fallback | Now part of **D-47** and **D-50**. Deviates from Master PRD §7.2 (M1 has no AI) and from the sprint plan (P-F06 in Sprints 3–4); the local-stub approach is supported by the sprint plan's contingency ("S3-06 and S3-07 can still be built against … a local stub"). The rule-based engine is not AI and is labelled so |
+| PD-F06-2 | *(replaces revision 1, amended by D-50)* The 15 Dec slice is a demo on the **local rule-based engine**; real Gemini is the chosen provider and is connected later through the Edge Function `ai-draft` (D-75), with the rule-based engine staying as the fallback | Now part of **D-47** and **D-50**. Deviates from Master PRD §7.2 (M1 has no AI) and from the sprint plan (P-F06 in Sprints 3–4); the local-stub approach is supported by the sprint plan's contingency ("S3-06 and S3-07 can still be built against … a local stub"). The rule-based engine is not AI and is labelled so |
 | PD-F06-3 | *(resolved)* The P-F06 Feature PRD is written after Q-04 is decided (14 Dec) | Q-04 resolved by D-47 |
-| PD-F06-4 | ~~Interim direct call of Gemini from the app~~ **Withdrawn by Lior's decision (D-50):** no Gemini key in the app, no `dart-define` | Replaced by the adapter and the later Firebase AI Logic connection (D-55). NFR-21 is therefore not deviated from |
+| PD-F06-4 | ~~Interim direct call of Gemini from the app~~ **Withdrawn by Lior's decision (D-50):** no Gemini key in the app, no `dart-define` | Replaced by the adapter and the later Edge Function connection (D-55, amended by D-75). NFR-21 is therefore not deviated from |
 | PD-F06-5 | **FR-42 extended:** when the AI is unavailable, the local engine drafts first; the blank form opens only if that also fails | Lior's decision (D-47). Master PRD FR-42 / AC-13.2 wording needs a follow-up amendment |
 | PD-F06-6 | **New screens and entity** S-13a Drafts list, S-13b Draft editor, local `PermissionDraft` | D-48. Not in Master PRD §10 / §11.1; to be added in the next Master PRD revision |
 
 Ownership (formerly PD-F06-1) is covered by **D-39**; this PRD only points to it.
 
-Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; Confirmed, D-39 acknowledgement pending); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34** (Confirmed, 15 Dec 2026).
+Decisions this PRD relies on: **D-22, D-32, D-36, D-38** (Confirmed); **D-24** (contributor letters and GitHub accounts only; its allocation is superseded by D-39); **D-39, D-40, D-41** (PR #3, merged; Confirmed, D-39 acknowledgement pending); **D-44, D-45, D-47, D-48, D-50, D-55** (Confirmed). **D-34** (Confirmed, 15 Dec 2026). **D-75** (amends D-55; Proposed until Lior merges it).
