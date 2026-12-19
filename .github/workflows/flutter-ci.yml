@@ -1,15 +1,18 @@
 # Flutter CI for Porta (Sprint 1, S1-05; updated by LIO-25 with Lior's decisions of 14 Dec 2026).
-# Two jobs on every PR to main and on pushes to s01/** branches:
+# PROPOSED change (Orca operating model, D-73, awaiting Lior): run on every pull request whatever its base
+# (develop, main and stacked PRs), on pushes to main and develop, and add the "Supabase pgTAP" and
+# "Release guard" jobs. Jobs:
 #   1. "Format, analyze, test"  - dart format, flutter analyze, flutter test
 #   2. "Android debug build"    - flutter build apk --debug (compile check only, nothing is published)
-# Free GitHub-hosted runners only (D-38). No deployment. Actions are pinned by major version (no SHA pinning for now).
+#   3. "Supabase pgTAP"         - local Supabase database + pgTAP, only when supabase/ or test/fixtures/ change
+#   4. "Release guard"          - PRs into main only: head must be develop or hotfix/*; lists reserved paths
+# Free GitHub-hosted runners only (D-38). No deployment, no secrets. Actions are pinned by major version.
 name: Flutter CI
 
 on:
   pull_request:
-    branches: [main]
   push:
-    branches: ['s01/**']
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -101,3 +104,86 @@ jobs:
       - name: Build debug APK
         if: steps.detect.outputs.app == 'true'
         run: flutter build apk --debug
+
+      # Release evidence: the APK built from each main commit is kept as an artifact (no desktop builds).
+      - name: Keep APK for main
+        if: steps.detect.outputs.app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: porta-debug-apk-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 90
+
+  supabase-pgtap:
+    name: Supabase pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Reports success without starting Docker when nothing database-related changed,
+      # so the job can be a required check without slowing every PR.
+      - name: Decide whether database tests are needed
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(supabase/|test/fixtures/)' ; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=pgTAP skipped::No change under supabase/ or test/fixtures/."
+          fi
+
+      - name: Set up Supabase CLI
+        if: steps.scope.outputs.run == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local database
+        if: steps.scope.outputs.run == 'true'
+        run: supabase db start
+
+      - name: Run pgTAP tests
+        if: steps.scope.outputs.run == 'true'
+        run: supabase test db
+
+  release-guard:
+    name: Release guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Only develop (release) and hotfix/* may enter main. Reserved paths are listed for the reviewer;
+      # Lior's approval for them is checked by the Project Director under the operating model.
+      - name: Check source branch and list reserved paths
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "${HEAD_REF}" in
+            develop|hotfix/*) ;;
+            *) echo "::error title=Not a release or hotfix::PRs into main must come from develop or hotfix/*, not ${HEAD_REF}."; exit 1 ;;
+          esac
+          reserved=$(git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(AGENTS\.md|CLAUDE\.md|\.github/|docs/team/|docs/decisions/|docs/reviews/)' || true)
+          {
+            echo "### Reserved paths in this release"
+            if [ -n "${reserved}" ]; then echo "${reserved}" | sed 's/^/- /'; echo; echo "Lior's approval is required."; else echo "None."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Not a pull request into main
+        if: ${{ !(github.event_name == 'pull_request' && github.base_ref == 'main') }}
+        run: echo "Release guard applies only to pull requests into main."
