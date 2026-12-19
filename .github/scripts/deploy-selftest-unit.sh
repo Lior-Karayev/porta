@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Self-test of the deployment scripts that needs no database (D-77, PR #122): the destructive scan,
+# the release check on a throwaway git repository, the Edge Function name check, the password mask,
+# the backup encryption round trip, the argument order of the function deploy, and the log lint.
+# Run by the "Deploy simulation" job. Exit 0 = every case behaved as expected.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOY="$HERE/supabase-deploy.sh"
+SCAN="$HERE/destructive-scan.py"
+LINT="$HERE/lint-deploy-logging.sh"
+PY="${PYTHON:-python3}"
+export PYTHON="$PY"
+
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+failures=0
+pass() { echo "ok   $1"; }
+fail() { echo "FAIL $1"; failures=$((failures + 1)); }
+
+# ---------------------------------------------------------------- destructive scan (F4)
+
+scan_case() { # <flag|clean> <name> <sql> [expected text in the output]
+  local want="$1" name="$2" out rc=0
+  printf '%b' "$3" > "$T/m.sql"
+  out="$("$PY" "$SCAN" "$T/m.sql")" || rc=$?
+  if [ "$want" = flag ] && [ "$rc" = 1 ] && { [ -z "${4:-}" ] || [[ "$out" == *"$4"* ]]; }; then pass "scan flags: $name"
+  elif [ "$want" = clean ] && [ "$rc" = 0 ] && [ -z "$out" ]; then pass "scan clean: $name"
+  else fail "scan $want: $name (exit $rc: $out)"; fi
+}
+
+scan_case flag  'drop table'                       'drop table t;\n'
+scan_case flag  'drop column'                      'alter table t drop column c;\n'
+scan_case flag  'truncate'                         'truncate t;\n'
+scan_case flag  'delete from'                      'delete from t where x = 1;\n'
+scan_case flag  'delete split over lines'          'delete\n  from t;\n'
+scan_case flag  'alter column type'                'alter table t alter column c type text;\n'
+scan_case flag  'alter column set data type'       'alter table t alter column c set data type text;\n'
+scan_case flag  'alter without COLUMN'             'alter table t alter c type text;\n'
+scan_case flag  'alter column split over lines'    'alter table t\n  alter column c\n  type text;\n'
+scan_case flag  'disable row level security'       'alter table t disable row level security;\n'
+scan_case flag  'no force row level security'      'alter table t no force row level security;\n'
+scan_case flag  'drop inside a DO block'           'do $$ begin drop table t; end $$;\n'
+scan_case flag  'EXECUTE of a dropping string'     "do \$\$ begin execute 'drop table t'; end \$\$;\n"
+scan_case flag  'drop policy without a re-create'  'drop policy if exists "p" on public.t;\n'
+scan_case flag  'drop policy without IF EXISTS'    'drop policy "p" on public.t;\ncreate policy "p" on public.t for select using (true);\n'
+scan_case flag  'drop function with CASCADE'       'drop function if exists public.f(int) cascade;\ncreate function public.f(a int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop trigger on another table'    'drop trigger if exists trg on public.a;\ncreate trigger trg before insert on public.b for each row execute function f();\n'
+scan_case flag  'drop after the re-create'         'create policy "p" on public.t for select using (true);\ndrop policy if exists "p" on public.t;\n'
+scan_case flag  'line number after comments'       '-- one\n-- two\ndrop table t;\n' 'm.sql:3:'
+scan_case flag  'second statement of a file'       'select 1;\n\ndrop table t;\n' 'm.sql:3:'
+scan_case clean 'drop in a line comment'           '-- drop table t;\nselect 1;\n'
+scan_case clean 'drop in a block comment'          '/* drop table t;\n   delete from t; */ select 1;\n'
+scan_case clean 'drop in a nested block comment'   '/* a /* drop table t; */ delete from t; */ select 1;\n'
+scan_case clean 'drop in a string literal'         "select 'drop table t; delete from t';\n"
+scan_case clean 'semicolon in a string'            "insert into t values ('a;b');\n"
+scan_case clean 'delete inside a function body'    'create function f() returns void language plpgsql as $$ begin delete from t; end $$;\n'
+scan_case clean 'ON DELETE CASCADE'                'create table t (a int references u(id) on delete cascade);\n'
+scan_case clean 'delete trigger event'             'create trigger trg after delete on public.t for each row execute function f();\n'
+scan_case clean 'set default'                      'alter table t alter column c set default 1;\n'
+scan_case clean 'alter type add value'             "alter type e add value 'x';\n"
+scan_case clean 'drop+create policy'               'drop policy if exists "p" on public.t;\ncreate policy "p" on public.t for select using (true);\n'
+scan_case clean 'drop+create trigger'              'drop trigger if exists trg on public.t;\ncreate trigger trg before insert on public.t for each row execute function f();\n'
+scan_case clean 'drop+create function (schema)'    'drop function if exists public.f(int);\ncreate or replace function public.f(a int, b int) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'dollar tag in a function'         'create function f() returns void language plpgsql as $body$ begin truncate t; end $body$;\n'
+
+# An unreadable or unterminated file must fail the scan (exit 2), never pass it.
+printf "select 'open;\n" > "$T/bad.sql"
+rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && pass "scan fails on an unterminated string" || fail "scan fails on an unterminated string (exit $rc)"
+rc=0; "$PY" "$SCAN" "$T/missing.sql" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && pass "scan fails on a missing file" || fail "scan fails on a missing file (exit $rc)"
+
+# ---------------------------------------------------------------- release check (F1)
+
+R="$T/repo"
+mkdir -p "$R" && cd "$R" || exit 1
+git init -q --bare -b main origin.git
+git clone -q origin.git work 2>/dev/null
+cd work || exit 1
+git config user.email t@example.invalid; git config user.name t
+git symbolic-ref HEAD refs/heads/main
+echo a > a; git add a; git commit -q -m a
+git tag v1.0.0                                    # first-parent commit of main
+git checkout -q -b side
+echo s > s; git add s; git commit -q -m side
+git tag v0.9.0                                    # commit of a merged side branch
+git checkout -q main
+git merge -q --no-ff side -m merge
+git tag -a v1.1.0 -m annotated                    # annotated tag on the merge commit
+git push -q origin main --tags 2>/dev/null
+
+rcheck() { # <tag> <ref> [expect-sha]  -> exit code, output in $T/rc.out
+  ( TAG="$1" GITHUB_REF="$2" EXPECT_SHA="${3:-}" GITHUB_OUTPUT="$T/gh-out" GITHUB_STEP_SUMMARY="$T/sum" \
+      bash "$DEPLOY" release-check ) > "$T/rc.out" 2>&1
+}
+: > "$T/gh-out"
+rcheck v1.0.0 refs/heads/main;      [ $? = 0 ] && grep -q "^sha=$(git rev-parse v1.0.0^{commit})$" "$T/gh-out" && pass "release check accepts a first-parent tag" || fail "release check accepts a first-parent tag"
+rcheck v1.1.0 refs/heads/main;      [ $? = 0 ] && pass "release check accepts an annotated tag" || fail "release check accepts an annotated tag"
+rcheck v0.9.0 refs/heads/main;      [ $? = 9 ] && pass "release check refuses a side-branch commit" || fail "release check refuses a side-branch commit"
+rcheck v1.0.0 refs/heads/feature;   [ $? = 9 ] && pass "release check refuses a dispatch from another ref" || fail "release check refuses a dispatch from another ref"
+rcheck v1.0.0 refs/tags/v1.0.0;     [ $? = 9 ] && pass "release check refuses a dispatch from a tag ref" || fail "release check refuses a dispatch from a tag ref"
+rcheck v9.9.9 refs/heads/main;      [ $? = 9 ] && pass "release check refuses a missing tag" || fail "release check refuses a missing tag"
+rcheck 'v1.0' refs/heads/main;      [ $? = 9 ] && pass "release check refuses a malformed tag" || fail "release check refuses a malformed tag"
+rcheck 'main' refs/heads/main;      [ $? = 9 ] && pass "release check refuses a branch name" || fail "release check refuses a branch name"
+approved="$(git rev-parse 'v1.0.0^{commit}')"
+rcheck v1.0.0 refs/heads/main "$approved"; [ $? = 0 ] && pass "release check accepts an unmoved tag" || fail "release check accepts an unmoved tag"
+git tag -f v1.0.0 "$(git rev-parse 'v1.1.0^{commit}')" >/dev/null && git push -q -f origin v1.0.0 2>/dev/null
+rcheck v1.0.0 refs/heads/main "$approved"; rc=$?
+[ "$rc" = 9 ] && grep -q "Tag moved" "$T/rc.out" && pass "release check refuses a tag moved after validation" || fail "release check refuses a tag moved after validation (exit $rc)"
+cd "$T" || exit 1
+
+# ---------------------------------------------------------------- Edge Function names (F3)
+
+REL="$T/release"
+mkdir -p "$REL/supabase/functions/ai-draft" "$REL/supabase/functions/push_send" "$REL/supabase/functions/_shared"
+fcheck() { # <FUNCTIONS value> -> exit code
+  ( cd "$REL" && FUNCTIONS="$1" OUT_DIR="$T/fo" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" functions-check ) > "$T/f.out" 2>&1
+}
+fcheck '';                     [ $? = 0 ] && pass "functions: empty means none" || fail "functions: empty means none"
+fcheck 'ai-draft';             [ $? = 0 ] && pass "functions: one name" || fail "functions: one name"
+fcheck ' ai-draft , push_send ' ; [ $? = 0 ] && [ "$(cat "$T/fo/functions.txt")" = "$(printf 'ai-draft\npush_send')" ] && pass "functions: spaces are trimmed" || fail "functions: spaces are trimmed"
+for bad in '--prune' '--no-verify-jwt' 'ai-draft,--prune' 'missing' 'ai-draft,,push_send' 'ai-draft,' 'AI-Draft' 'ai-draft,ai-draft' '../release' '_shared' 'ai draft' 'ai-draft;ls'; do
+  fcheck "$bad"; [ $? = 10 ] && pass "functions: refuses '$bad'" || fail "functions: refuses '$bad'"
+done
+
+# "--" ends the options before the names, one deploy per name, nothing runs for a refused list.
+mkdir -p "$T/bin"
+cat > "$T/bin/supabase" <<'STUB'
+#!/usr/bin/env bash
+printf '%s ' "$@" >> "${STUB_LOG:?}"; echo >> "$STUB_LOG"
+# a dump writes something into the file named after -f
+while [ "$#" -gt 0 ]; do if [ "$1" = -f ]; then printf -- '-- dump of %s\ncreate table t (a int);\n' "$2" > "$2"; fi; shift; done
+STUB
+chmod +x "$T/bin/supabase"
+mkdir -p "$T/oa" && : > "$T/oa/pending.txt"
+run_apply() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL='postgresql://u:pw@127.0.0.1:1/db' OUT_DIR="$T/oa" SUPABASE_PROJECT_REF=abcdefghijklmnopqrst FUNCTIONS="$1" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" apply ) > "$T/apply.out" 2>&1; }
+: > "$T/stub.log"
+run_apply 'ai-draft, push_send'
+if [ $? = 0 ] && [ "$(cat "$T/stub.log")" = "$(printf 'functions deploy --remote=abcdefghijklmnopqrst --use-api --yes -- ai-draft \nfunctions deploy --remote=abcdefghijklmnopqrst --use-api --yes -- push_send ')" ] \
+   && [ "$(cat "$T/oa/functions-result.txt")" = "$(printf 'ai-draft ok\npush_send ok')" ]; then pass "apply: deploys each name after --"; else fail "apply: deploys each name after --"; cat "$T/stub.log" "$T/apply.out"; fi
+: > "$T/stub.log"
+run_apply '--prune'
+[ $? = 10 ] && [ ! -s "$T/stub.log" ] && pass "apply: a refused list runs nothing" || fail "apply: a refused list runs nothing"
+
+# ---------------------------------------------------------------- password mask (F11)
+
+mask_out() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL="$1" OUT_DIR="$T/oa" FUNCTIONS= GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" apply ) 2>&1; }
+out="$(mask_out 'postgresql://u.ref:long%40password-123@host.example:5432/postgres?sslmode=require')"
+[[ "$out" == *"::add-mask::long%40password-123"* && "$out" == *"::add-mask::long@password-123"* ]] && pass "mask: password and decoded password" || fail "mask: password and decoded password"
+out="$(mask_out 'postgresql://postgres:postgres@127.0.0.1:54322/postgres')"
+[[ "$out" != *"::add-mask::"* ]] && pass "mask: a short local password is not masked" || fail "mask: a short local password is not masked"
+
+# ---------------------------------------------------------------- backup (F10)
+
+run_backup() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL='postgresql://u:pw@127.0.0.1:1/db' OUT_DIR="$T/ob" GITHUB_STEP_SUMMARY="$T/sum" BACKUP_PASSPHRASE="$1" bash "$DEPLOY" backup ) > "$T/backup.out" 2>&1; }
+: > "$T/stub.log"
+run_backup '';                  [ $? = 8 ] && [ ! -s "$T/stub.log" ] && pass "backup: refuses without a passphrase, before any dump" || fail "backup: refuses without a passphrase, before any dump"
+run_backup 'too-short-passphrase'; [ $? = 8 ] && [ ! -s "$T/stub.log" ] && pass "backup: refuses a short passphrase" || fail "backup: refuses a short passphrase"
+PASS='dummy-passphrase-for-the-simulation-0123456789'
+run_backup "$PASS"
+if [ $? = 0 ] && [ -s "$T/ob/schema.sql.enc" ] && [ -s "$T/ob/roles.sql.enc" ] && [ -s "$T/ob/data.sql.enc" ] && ! ls "$T"/ob/*.sql >/dev/null 2>&1; then pass "backup: encrypted files only, no plaintext left"; else fail "backup: encrypted files only, no plaintext left"; cat "$T/backup.out"; fi
+good=1
+for f in schema roles data; do
+  want="$(grep " $f.sql\$" "$T/ob/backup.sha256" | cut -d' ' -f1)"
+  got="$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "pass:$PASS" -in "$T/ob/$f.sql.enc" | sha256sum | cut -d' ' -f1)"
+  [ -n "$want" ] && [ "$want" = "$got" ] || good=0
+done
+[ "$good" = 1 ] && pass "backup: decrypt round trip matches the recorded hashes" || fail "backup: decrypt round trip matches the recorded hashes"
+if openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "pass:wrong-passphrase-wrong-passphrase-0000" -in "$T/ob/schema.sql.enc" 2>/dev/null | grep -q 'create table'; then
+  fail "backup: a wrong passphrase must not decrypt"; else pass "backup: a wrong passphrase does not decrypt"; fi
+
+# ---------------------------------------------------------------- log lint (F11)
+
+if bash "$LINT" "$DEPLOY" "$HERE/../workflows/supabase-deploy.yml" "$HERE/setup-supabase-environments.ps1" 2>"$T/lint.err"; then pass "lint: deployment files are clean"; else fail "lint: deployment files are clean"; cat "$T/lint.err"; fi
+lint_bad() { printf '%s\n' "$2" > "$T/lint.txt"; bash "$LINT" "$T/lint.txt" >/dev/null 2>&1 && fail "lint catches: $1" || pass "lint catches: $1"; }
+lint_bad 'set -x'                'set -x'
+lint_bad 'set -euxo pipefail'    'set -euxo pipefail'
+lint_bad 'set -o xtrace'         'set -o xtrace'
+lint_bad 'bash -x'               '        run: bash -x .github/scripts/supabase-deploy.sh plan'
+lint_bad 'bash -e -x'            'bash -e -x script.sh'
+lint_bad 'bash -ex'              'sh -ex script.sh'
+lint_bad 'shell: bash -x {0}'    '        shell: bash -x {0}'
+lint_bad '--debug'               'supabase db push --debug'
+lint_bad 'ACTIONS_STEP_DEBUG'    'ACTIONS_STEP_DEBUG: true'
+lint_bad 'Set-PSDebug'           'Set-PSDebug -Trace 1'
+lint_bad 'echo of DB_URL'        'echo "url $DB_URL"'
+lint_bad 'printf of the token'   'printf "%s" "${SUPABASE_ACCESS_TOKEN}"'
+printf '%s\n' '# set -x would print everything' 'set +x' 'set -euo pipefail' 'bash .github/scripts/x.sh plan' > "$T/lint.txt"
+bash "$LINT" "$T/lint.txt" >/dev/null 2>&1 && pass "lint: ignores comments and harmless lines" || fail "lint: ignores comments and harmless lines"
+
+echo
+if [ "$failures" = 0 ]; then echo "All unit cases passed."; else echo "$failures unit case(s) failed."; exit 1; fi

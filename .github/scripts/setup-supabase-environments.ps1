@@ -8,7 +8,7 @@
 
     supabase-plan        mode=plan    secret SUPABASE_DB_URL (read-only role porta_plan)
                                       variable SUPABASE_PROJECT_REF
-                                      no reviewer; branch main only
+                                      no reviewer, no admin bypass; branch main only
     supabase-production  mode=deploy  secrets SUPABASE_DB_URL (postgres), SUPABASE_ACCESS_TOKEN,
                                       BACKUP_PASSPHRASE; variable SUPABASE_PROJECT_REF
                                       required reviewer Lior; no admin bypass; branch main only
@@ -32,8 +32,10 @@
   Read the current state from GitHub and walk through every prompt, but write nothing.
 
 .PARAMETER TestAnswersFile
-  Validation only: a JSON file with dummy answers instead of prompts. Allowed only together
-  with -DryRun or a -GhPath test double, so it can never write real secrets.
+  Validation only: a JSON file with dummy answers instead of prompts. Allowed only with a
+  -GhPath test double: the script refuses it when -GhPath resolves to the real GitHub CLI (a
+  command named gh, or the same file as gh on the PATH), so it can never write real secrets. A
+  test double therefore must not be named gh.
 
 .PARAMETER GhPath
   The GitHub CLI to call. Default: gh. Validation uses a test double here.
@@ -61,7 +63,11 @@ $Owner = $Repo.Split('/')[0]
 
 $script:TestAnswers = $null
 if ($TestAnswersFile) {
-    if (-not $DryRun -and $GhPath -eq 'gh') { throw '-TestAnswersFile needs -DryRun or a -GhPath test double.' }
+    $ghCmd = Get-Command $GhPath -ErrorAction SilentlyContinue
+    if (-not $ghCmd) { throw "-GhPath '$GhPath' was not found." }
+    $realGh = Get-Command gh -ErrorAction SilentlyContinue
+    $isRealGh = ([IO.Path]::GetFileNameWithoutExtension($ghCmd.Source) -ieq 'gh') -or ($realGh -and $ghCmd.Source -ieq $realGh.Source)
+    if ($isRealGh) { throw '-TestAnswersFile never runs against the real GitHub CLI: pass a test double with -GhPath.' }
     $script:TestAnswers = Get-Content -Raw -LiteralPath $TestAnswersFile | ConvertFrom-Json
 } elseif ([Console]::IsInputRedirected) {
     throw 'Run this script interactively in a terminal (input is redirected).'
@@ -104,9 +110,14 @@ function Get-Json([string[]]$Arguments) {
     return $r.Out | ConvertFrom-Json
 }
 
+# Only HTTP 404 means the environment does not exist. Any other failure (network, rate limit,
+# permissions) stops the script: treating it as "missing" would make existing secrets look absent.
 function Get-Environment([string]$Name) {
     $r = Invoke-Gh @('api', "repos/$Repo/environments/$Name") -AllowFailure
-    if ($r.ExitCode -ne 0) { return $null }
+    if ($r.ExitCode -ne 0) {
+        if ($r.Err -match 'HTTP 404' -or $r.Out -match '"status"\s*:\s*"?404') { return $null }
+        throw "Cannot read environment ${Name} ($($r.ExitCode)): $($r.Err.Trim())"
+    }
     return $r.Out | ConvertFrom-Json
 }
 
@@ -255,9 +266,10 @@ if ($stray.Count) {
 
 function Set-EnvironmentConfig([string]$Name, [bool]$Reviewer) {
     $cur = $state[$Name].Env
-    $want = if ($Reviewer) { "required reviewer $Owner, no admin bypass, branch main only" } else { 'no reviewer, branch main only' }
+    $want = if ($Reviewer) { "required reviewer $Owner, no admin bypass, branch main only" } else { 'no reviewer, no admin bypass, branch main only' }
     Write-Host "  ${Name}: want $want"
-    $body = @{ wait_timer = 0; prevent_self_review = $false; can_admins_bypass = (-not $Reviewer)
+    # Every Porta bot acts through the owner's admin login, so admin bypass is off for both environments.
+    $body = @{ wait_timer = 0; prevent_self_review = $false; can_admins_bypass = $false
         deployment_branch_policy = @{ protected_branches = $false; custom_branch_policies = $true } }
     if ($Reviewer) { $body.reviewers = @(@{ type = 'User'; id = $userId }) } else { $body.reviewers = @() }
     $json = $body | ConvertTo-Json -Depth 5 -Compress
@@ -268,6 +280,7 @@ function Set-EnvironmentConfig([string]$Name, [bool]$Reviewer) {
     if ($cur -or -not $DryRun) {
         $r = Invoke-Gh @('api', "repos/$Repo/environments/$Name/deployment-branch-policies") -AllowFailure
         if ($r.ExitCode -eq 0) { $policies = @(($r.Out | ConvertFrom-Json).branch_policies) }
+        elseif ($r.Err -notmatch 'HTTP 404') { throw "Cannot read the deployment branch policies of ${Name} ($($r.ExitCode)): $($r.Err.Trim())" }
     }
     if (-not ($policies | Where-Object { $_.name -eq 'main' -and $_.type -eq 'branch' })) {
         if ($DryRun) { Write-Host "  [dry run] would allow only branch main on $Name" }
@@ -329,23 +342,8 @@ if (Test-Wanted $ProdEnv 'BACKUP_PASSPHRASE' $state[$ProdEnv].Secrets) {
     Write-Host '  BACKUP_PASSPHRASE encrypts the pre-deploy backups. The repository is public, so the encrypted'
     Write-Host '  backup artifacts are downloadable by any GitHub user for 30 days (ENV-6): use 32+ random characters,'
     Write-Host '  and keep it in your password manager; without it no backup can be restored.'
-    $mode = if ($script:TestAnswers) { Get-TestAnswer 'passphrase_mode' } else { (Read-Host '  [E]nter one from your password manager (recommended) or [G]enerate one here? [E/g]').Trim().ToLowerInvariant() }
-    if ($mode -eq 'g') {
-        $gen = New-RandomString 48
-        if (-not $script:TestAnswers) {
-            Set-Clipboard -Value $gen
-            Write-Host '  A new passphrase is on the clipboard. Paste it into a new password-manager entry now.' -ForegroundColor Yellow
-            [void](Read-Host '  Press Enter when it is saved (the clipboard is cleared next)')
-            Set-Clipboard -Value ' '
-            Write-Host '  Clipboard cleared. If Windows clipboard history (Win+V) is on, delete the entry there too.'
-        }
-        # Typing it back from the password manager proves it was saved before it is used.
-        $v = Read-Secret 'passphrase_check' '  Paste it back from your password manager (input hidden)' 32
-        if ($v -ne $gen) { throw 'The pasted passphrase differs from the generated one. Nothing was stored for BACKUP_PASSPHRASE; rerun the script.' }
-        $gen = $null
-    } else {
-        $v = Read-Secret 'passphrase' '  BACKUP_PASSPHRASE (input hidden, 32+ characters)' 32 '' -Confirm
-    }
+    # Typed from the password manager only: this script never generates it and never uses the clipboard.
+    $v = Read-Secret 'passphrase' '  BACKUP_PASSPHRASE (input hidden, 32+ characters)' 32 '' -Confirm
     Set-Secret $ProdEnv 'BACKUP_PASSPHRASE' $v; $v = $null
 }
 
@@ -354,7 +352,10 @@ if (Test-Wanted $ProdEnv 'BACKUP_PASSPHRASE' $state[$ProdEnv].Secrets) {
 Write-Host "`n5. ${PlanEnv}: read-only database role porta_plan (ENV-1)" -ForegroundColor Cyan
 if ($needPlanUrl) {
     $planPw = New-RandomString 40
-    $verifier = New-ScramVerifier $planPw
+    # A dry run discards the password, so a real verifier printed here would break a working plan secret
+    # if someone ran the SQL: it shows a placeholder instead.
+    $verifier = if ($DryRun) { 'SCRAM-SHA-256$4096:DRY-RUN-PLACEHOLDER$not-a-real-verifier:do-not-run-this' } else { New-ScramVerifier $planPw }
+    if ($DryRun) { Write-Host '  DRY RUN: the SQL below contains a placeholder, not a real verifier. Do not run it.' -ForegroundColor Yellow }
     Write-Host '  Run this in the Supabase dashboard of the Porta project > SQL Editor (it contains only a salted'
     Write-Host '  hash of a password generated here, which is stored only in GitHub):'
     Write-Host ''
@@ -362,6 +363,9 @@ if ($needPlanUrl) {
 do `$`$ begin
   if not exists (select from pg_roles where rolname = 'porta_plan') then create role porta_plan; end if;
 end `$`$;
+-- Read-only by default is only a guard against accidents: any session can lift it
+-- (SET default_transaction_read_only = off, or BEGIN READ WRITE). What limits the role is that it has no
+-- grants beyond the history table below.
 -- A new role has no superuser, createdb, createrole, replication or bypassrls attribute; Supabase's
 -- postgres role may not name those attributes at all, so they are left at their defaults.
 alter role porta_plan with login noinherit connection limit 3 password '$verifier';
