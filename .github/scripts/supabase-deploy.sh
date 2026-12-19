@@ -9,8 +9,12 @@
 #
 # Environment: DB_URL (target Postgres URL, required), OUT_DIR (default deploy-out),
 # FUNCTIONS (comma list, optional), SUPABASE_PROJECT_REF (for functions), BACKUP_PASSPHRASE
-# (encrypts the dumps when set). Exit codes: 0 ok, 2 usage, 3 destructive migration found,
-# 4 history drift or out-of-order migration, 5 verification failed.
+# (encrypts the dumps when set), PLAN_DRY_RUN (0 skips the CLI dry run, for the read-only role).
+# Exit codes: 0 ok, 2 usage, 3 destructive migration found, 4 history drift or out-of-order
+# migration, 5 verification failed, 6 the target's migration history cannot be read.
+#
+# The repository is public, so its logs are too: never enable xtrace (set -x) here and never
+# print DB_URL or another secret (ENV-6). psql errors name host and user, never the password.
 set -euo pipefail
 
 cmd="${1:-}"
@@ -20,9 +24,19 @@ OUT="${OUT_DIR:-deploy-out}"
 mkdir -p "$OUT"
 
 # Versions the target has applied. A fresh project has no history table yet: that means none.
+# Any other failure (wrong URL, network, missing privilege) stops with exit 6 instead of looking
+# like an empty history, which would list every migration as pending (ENV-3). pg_class is
+# readable by every role, so the existence check itself needs no grant.
 applied_versions() {
+  local exists
+  exists="$(psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 -c \
+    "select count(*) from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'supabase_migrations' and c.relname = 'schema_migrations'")" \
+    || { echo "::error title=Cannot read migration history::The target database did not answer (connection or credentials)" >&2; exit 6; }
+  [ "$exists" = 1 ] || return 0
   psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 -c \
-    "select version from supabase_migrations.schema_migrations order by version" 2>/dev/null || true
+    "select version from supabase_migrations.schema_migrations order by version" \
+    || { echo "::error title=Cannot read migration history::supabase_migrations.schema_migrations exists but cannot be read (missing grant?)" >&2; exit 6; }
 }
 
 # Versions in this release, from the file names (<timestamp>_<name>.sql).
@@ -65,7 +79,9 @@ plan() {
     echo "::error title=Destructive migration::Lior must approve this deploy himself (D-72). Lines: $(paste -sd';' "$OUT/destructive.txt")"
     exit 3
   fi
-  supabase db push --remote="$DB_URL" --dry-run
+  if [ "${PLAN_DRY_RUN:-1}" != 0 ]; then
+    supabase db push --remote="$DB_URL" --dry-run
+  fi
 }
 
 backup() {
@@ -74,7 +90,7 @@ backup() {
   supabase db dump --remote="$DB_URL" --data-only --use-copy -f "$OUT/data.sql"
   if [ -n "${BACKUP_PASSPHRASE:-}" ]; then
     for f in schema roles data; do
-      openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_PASSPHRASE -in "$OUT/$f.sql" -out "$OUT/$f.sql.enc"
+      openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -in "$OUT/$f.sql" -out "$OUT/$f.sql.enc"
       rm -f "$OUT/$f.sql"
     done
   fi
@@ -110,6 +126,14 @@ verify() {
     { echo "begin transaction read only;"; cat "$f"; echo "rollback;"; } | psql "$DB_URL" -q -v ON_ERROR_STOP=1 >/dev/null \
       || { echo "::error title=Smoke check failed::$f"; exit 5; }
   done
+  # The read-only plan role (supabase-plan) may read the history. The table only exists after the
+  # first deploy, so the write role renews the grant here, after every deploy.
+  psql "$DB_URL" -q -v ON_ERROR_STOP=1 -c "do \$\$ begin
+    if exists (select from pg_roles where rolname = 'porta_plan') then
+      grant usage on schema supabase_migrations to porta_plan;
+      grant select on supabase_migrations.schema_migrations to porta_plan;
+    end if;
+  end \$\$;"
   printf '{"migrations_applied":%s,"pending_after":0}\n' "$(comm -12 "$OUT/applied-after.txt" "$OUT/pending.txt" 2>/dev/null | wc -l)" > "$OUT/verify.json"
   echo "Verified: nothing pending."
 }

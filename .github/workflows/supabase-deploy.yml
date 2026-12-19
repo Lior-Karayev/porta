@@ -1,6 +1,11 @@
 # Controlled Supabase deployment (D-77). Reserved: changing this file changes deployment authority,
 # so only Lior merges it (AGENTS.md §4). Credentials live only in the GitHub environment
-# `supabase-production`, never on a machine or in the repository.
+# two GitHub environments, never on a machine or in the repository:
+#   supabase-plan        read-only database role (porta_plan), no reviewer: mode=plan (ENV-1)
+#   supabase-production  write role + Edge Function token, Lior as required reviewer: mode=deploy
+# Both environments allow only the branch main, and every run must be dispatched with
+# --ref main, so only the reviewed copy of this file can reach the secrets (ENV-2).
+# The repository is public: never enable xtrace or print a connection string (ENV-6).
 #
 # - workflow_dispatch: run by porta-supabase-engineer (or Lior) for a release tag on main.
 #   mode=plan changes nothing; mode=deploy backs up, applies, verifies and records.
@@ -51,10 +56,11 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag }}
           fetch-depth: 0
-      - name: Tag is a release on main
+      - name: Tag is a release on main, workflow from main
         env:
           TAG: ${{ inputs.tag }}
         run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Dispatch with --ref main (got $GITHUB_REF)"; exit 1; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
           git fetch origin main
           git merge-base --is-ancestor "$(git rev-list -n 1 "$TAG")" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
@@ -73,15 +79,18 @@ jobs:
     name: ${{ inputs.mode == 'deploy' && 'Deploy' || 'Plan' }} ${{ inputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Holds SUPABASE_DB_URL, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and BACKUP_PASSPHRASE.
-    # Lior configures it: allowed refs = tags v*; required reviewer = Lior until routine deploys
-    # are made autonomous by a later decision.
-    environment: supabase-production
+    # supabase-plan: secret SUPABASE_DB_URL (porta_plan), variable SUPABASE_PROJECT_REF.
+    # supabase-production: secrets SUPABASE_DB_URL (postgres), SUPABASE_ACCESS_TOKEN, BACKUP_PASSPHRASE,
+    # variable SUPABASE_PROJECT_REF; required reviewer Lior until a later decision makes routine
+    # deploys autonomous. Lior configures both (.github/scripts/setup-supabase-environments.ps1).
+    environment: ${{ inputs.mode == 'deploy' && 'supabase-production' || 'supabase-plan' }}
     env:
       DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      # The read-only plan role cannot run the CLI's dry run; deploy mode runs it before the backup.
+      PLAN_DRY_RUN: ${{ inputs.mode == 'deploy' && '1' || '0' }}
       FUNCTIONS: ${{ inputs.functions }}
       OUT_DIR: deploy-out
     steps:
@@ -141,6 +150,9 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Start the stand-in target (all current migrations applied)
         run: supabase db start
+      - name: Read-only plan role without grants yet (as in supabase-plan before the first deploy)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create role porta_plan login password 'plan-sim'"             -c "alter role porta_plan set default_transaction_read_only = on"             -c "create role porta_nogrant login password 'nogrant-sim'"
       - name: "Case 1: nothing pending"
         run: OUT_DIR=sim1 bash .github/scripts/supabase-deploy.sh plan && test ! -s sim1/pending.txt
       - name: "Case 2: one new migration is planned, backed up, applied and verified"
@@ -154,6 +166,25 @@ jobs:
           bash .github/scripts/supabase-deploy.sh apply
           bash .github/scripts/supabase-deploy.sh verify
           psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
+      - name: "Case 2b: the read-only plan role (granted by verify) plans and cannot write"
+        env:
+          PLAN_URL: postgresql://porta_plan:plan-sim@127.0.0.1:54322/postgres
+        run: |
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2b bash .github/scripts/supabase-deploy.sh plan
+          test ! -s sim2b/pending.txt
+          test "$(wc -l < sim2b/applied.txt)" -ge 1
+          if psql "$PLAN_URL" -v ON_ERROR_STOP=1 -c "create table public.plan_role_write (i int)" 2>/dev/null; then
+            echo "::error::porta_plan could write"; exit 1
+          fi
+      - name: "Case 2c: an unreadable history fails the plan instead of listing everything as pending (ENV-3)"
+        run: |
+          set +e
+          DB_URL=postgresql://porta_nogrant:nogrant-sim@127.0.0.1:54322/postgres PLAN_DRY_RUN=0 OUT_DIR=sim2c bash .github/scripts/supabase-deploy.sh plan; rc1=$?
+          DB_URL=postgresql://postgres:postgres@127.0.0.1:1/postgres PLAN_DRY_RUN=0 OUT_DIR=sim2d bash .github/scripts/supabase-deploy.sh plan; rc2=$?
+          set -e
+          echo "permission denied: $rc1, unreachable: $rc2"
+          test "$rc1" = 6 && test "$rc2" = 6
+          test ! -s sim2c/pending.txt && test ! -s sim2d/pending.txt
       - name: "Case 3: a destructive migration is blocked (exit 3)"
         run: |
           printf 'drop table deploy_sim.marker;\n' > supabase/migrations/29991231000001_deploy_simulation_drop.sql
@@ -166,6 +197,11 @@ jobs:
           psql "$DB_URL" -c "insert into supabase_migrations.schema_migrations(version, name) values ('29991231999999', 'applied_elsewhere')"
           set +e; OUT_DIR=sim4 bash .github/scripts/supabase-deploy.sh plan; rc=$?; set -e
           test "$rc" = 4
+      - name: "Case 5: nothing in the deploy files can print a secret in a public log (ENV-6)"
+        run: |
+          # The pattern lines of this step are excluded so the check does not match itself.
+          ! { grep -nE '^[[:space:]]*set[[:space:]]+-[a-zA-Z]*x|set -o xtrace|ACTIONS_STEP_DEBUG' .github/scripts/supabase-deploy.sh .github/workflows/supabase-deploy.yml | grep -v 'grep -nE'; }
+          ! grep -nE '(echo|printf)[^#]*\$\{?(DB_URL|SUPABASE_ACCESS_TOKEN|BACKUP_PASSPHRASE)' .github/scripts/supabase-deploy.sh .github/workflows/supabase-deploy.yml
       - name: Summary
         if: always()
         run: echo "Simulation finished with ${{ job.status }}; no hosted project was contacted." >> "$GITHUB_STEP_SUMMARY"
