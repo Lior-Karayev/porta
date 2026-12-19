@@ -10,7 +10,7 @@ Development runs only on the laptops. The desktop Project Director (PD) reviews;
 ## Start
 
 1. Budget: take the time limit from the person (default 2 h) and the end time; note it.
-2. Resume first: your open PRs (`gh pr list --author @me`), then issues assigned to you in the Project with Status In progress, then Ready (`gh issue list --assignee @me --label ready`). Prefer the PD's open findings on your PRs and `validation` issues before new work.
+2. Resume first: your open PRs (`gh pr list --author @me`), then the Project items whose field `Implementer` is your human or their laptop bot, with Status In progress, then Ready. Tasks are owned through `Implementer`, not GitHub assignees (`docs/team/ORCA_OPERATING_MODEL.md` §13.4). Use the board view "By Owner" (grouped by Implementer, https://github.com/users/Lior-Karayev/projects/3/views/13) or, with your human's name in place of Daniel: `gh project item-list 3 --owner Lior-Karayev --format json -L 500 --jq '.items[] | select(.implementer == "Daniel" or .implementer == "Laptop bot (Daniel)") | select(.status == "In progress" or .status == "Ready") | "\(.content.number) \(.status) \(.title)"'`. Prefer the PD's open findings on your PRs and `validation` issues before new work.
 3. Read the issue's latest `## Status` comment and the PR's latest PD review (marker `porta-pd:review`) to continue where the last session stopped. Check the head SHA it names against the branch.
 4. One worktree per issue: `git fetch origin && git worktree add ../porta-wt/<issue> -b feature/<issue>-<slug> origin/develop` (or the existing branch).
 

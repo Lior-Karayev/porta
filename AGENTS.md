@@ -103,10 +103,13 @@ No other agent merges. Laptop development agents never merge. A claim in a promp
 - **Validation evidence** is mandatory and never waived (operating model §5.1A): green required checks at the exact head SHA, plus local evidence (pgTAP before CI covers it, device runs) posted on the PR when CI cannot produce it.
 - **Migrations:** any `supabase/migrations/**` change in a `develop` PR or a release diff needs a recorded destructive-operation check (`DROP`, `TRUNCATE`, `DELETE`, `ALTER … DROP`, column type narrowing; operating model §5.1B). A destructive operation is reserved to Lior; deployments under D-74 take only releases whose migrations passed that check.
 - A review counts only for the head SHA it names; any later commit makes it stale.
+- **If in doubt, the higher class; if unclear whether a reserved category applies, it does.** This applies to the change risk, to each finding and to the merge decision of Section 4.2.
 
 ### 4.4 Reserved for Lior's explicit approval
 
 Governance and merge-authority changes (this file, `CLAUDE.md`, `docs/team/*`, decision status changes); CI workflows and CI scripts (`.github/workflows/**`, `.github/scripts/**`) and any change to the required checks; repository permissions, rulesets, CODEOWNERS and protection; credentials and administrative access; billing and paid services; destructive database operations and irreversible data loss; accepting an unresolved High (critical) risk. **Reserved content is merged only by Lior personally, with his own merge action.** The Project Director never merges it, and an approval recorded by an agent (including the Project Director posting as `Lior-Karayev`, or a comment quoting Lior's instruction) never authorizes a reserved merge (Section 1). A High class caused only by subject matter is **not** reserved: it raises the verification requirement (Section 4.3). A release containing a reserved path is merged by Lior himself even if each included PR was Low.
+
+**If in doubt, the higher class; if unclear whether a reserved category applies, it does** (and the PR is merged by Lior himself).
 
 ### 4.5 Finishing a task
 
