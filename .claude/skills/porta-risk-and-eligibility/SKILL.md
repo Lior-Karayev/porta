@@ -14,7 +14,7 @@ Final class = higher of matrix and **minimum by type** (never lowered):
 - **Low:** docs outside governance files, tests only, formatting, UI copy/styling in the author's own scope.
 - **Medium:** ordinary logic in the author's own feature; a free pub.dev dependency; an additive shared-interface change.
 - **High:** critical logic (auth, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data); significant architectural change (D-59 items 1–5); breaking shared-interface change; CI workflows; provider selection; secrets; academic submission artefacts; changes inside another owner's scope.
-- `docs/reviews/REVIEW_LOG.md`: in Stage 0 a reserved category (AGENTS.md §4.3A). In Stage 1 it is frozen history, because GitHub PR reviews and merges are the audit trail; a PR that adds entries is a governance-docs change (High, not reserved).
+- `docs/reviews/REVIEW_LOG.md`: before Stage 1 a reserved category (old AGENTS.md §4.3A). In Stage 1 it is frozen history, because GitHub PR reviews and merges are the audit trail; a PR that adds entries is a governance-docs change (High, not reserved).
 - **Reserved (Lior):** governance and merge authority (AGENTS.md, CLAUDE.md, `docs/team/*`, decision status changes), rulesets, CODEOWNERS, repository permissions, credentials/admin access, billing or paid services, destructive DB operations, irreversible data loss.
 
 Write the line in the review: `Risk: severity S × likelihood L = P → matrix X; minimum Y (reason); class Z; reserved: none|<what>`.
@@ -38,7 +38,7 @@ Each finding: severity × likelihood → Low/Medium/High, never below what the r
 
 ## D. Eligibility
 
-**Authority stage first.** Stage 0 (until Lior approves the operating model): the `AGENTS.md` §4 in force applies. The PD is not a designated merge agent, so it never merges; every PR by Daniel or Avishag, or by their bots, is Lior-only. Report "eligible under the proposed model: yes/no" separately. The rules below are Stage 1.
+**Authority stage first.** Until the governance PR adding `docs/team/ORCA_OPERATING_MODEL.md` is merged into `main` (Stage 1A), the previous `AGENTS.md` §4 is in force: nobody but Lior merges, and every PR by Daniel or Avishag (or their bots) is Lior-only; report "eligible under the new model: yes/no" separately. From that merge on (Stage 1), the rules below apply.
 
 **Author identity.** Laptop bots of all three students push through their humans' accounts, and Lior's bots through `Lior-Karayev`. Take the accountable author from the PR body's declared author or the linked issue's assignee, not from the account alone. An undeclared author on a shared account is a Low finding: "declare the author".
 
