@@ -48,7 +48,7 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/permissions/` (P-F02) | Daniel (P-F02 and P-F04 to Daniel, P-F03 and P-F05 to Avishag; D-57, Q-18 resolved 15 Dec 2026). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
 | `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag (D-57). Lior's agents do not implement these on their behalf |
 | `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05; D-39, D-57) |
-| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
+| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and publishable key (`SUPABASE_PUBLISHABLE_KEY`, D-60). **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
 | `config/.gitignore` | Lior. It keeps `config/local.json` (your local `--dart-define-from-file` values) out of Git (§4.1a) |
 | `docs/architecture/`, `.github/workflows/` | Lior: shared infrastructure, cross-feature contracts, CI |
 | `test/` | Same owner as the `lib/` file it tests |
@@ -281,14 +281,14 @@ implementations, which may have different owners. To change one:
 
 The full rules are in [`WORKFLOW.md`](WORKFLOW.md) §3 and `AGENTS.md` §4. In short:
 
-- One branch per task from the latest `main`: `<type>/<issue>-<short-name>`, e.g.
-  `feat/21-activity-screen`. Sprint 01 agent tasks use `s01/<name>`.
-- Push with `git push -u origin <branch>`. Never push to `main`, never force-push a shared branch.
+- One branch per task from the latest `develop`: `feature|fix|integration|docs/<issue>-<desc>`, e.g.
+  `feature/21-activity-screen` (hotfixes only: `hotfix/<issue>-<desc>` from `main`).
+- Push with `git push -u origin <branch>`. Never push to `main` or `develop`, never force-push a shared branch.
 - Commits: `feat:`, `fix:`, `docs:`, `test:`, `chore:`; small and focused; no secrets.
-- Open the PR with `gh pr create --base main`, copy the PR checklist from `WORKFLOW.md` §3, link
+- Open the PR with `gh pr create --base develop`, copy the PR checklist from `WORKFLOW.md` §3, link
   the Issue, and write "Depends on #N" when the PR builds on another open PR.
 - An agent-written PR starts with `Agent: <role> (…)`.
-- Merging follows `AGENTS.md` §4 (D-42); agents never enable auto-merge, and nobody merges or approves another
+- Merging follows `AGENTS.md` §4 (D-72, D-73); agents never enable auto-merge, and nobody merges or approves another
   contributor's PR on their behalf.
 
 ---
