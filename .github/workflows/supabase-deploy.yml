@@ -1,0 +1,171 @@
+# Controlled Supabase deployment (D-77). Reserved: changing this file changes deployment authority,
+# so only Lior merges it (AGENTS.md §4). Credentials live only in the GitHub environment
+# `supabase-production`, never on a machine or in the repository.
+#
+# - workflow_dispatch: run by porta-supabase-engineer (or Lior) for a release tag on main.
+#   mode=plan changes nothing; mode=deploy backs up, applies, verifies and records.
+# - pull_request: self-test of this mechanism against a throwaway local database (no secrets,
+#   no hosted project), whenever the workflow or its script changes.
+name: Supabase deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag on main to deploy (vX.Y.Z)
+        required: true
+      mode:
+        description: plan (no changes) or deploy
+        type: choice
+        options: [plan, deploy]
+        default: plan
+      functions:
+        description: Edge Functions to deploy, comma separated (empty = none)
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/supabase-deploy.yml
+      - .github/scripts/supabase-deploy.sh
+
+permissions:
+  contents: read
+
+# One deployment at a time; a second run waits instead of cancelling the first.
+concurrency:
+  group: supabase-production
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 3.6.0
+
+jobs:
+  # Only a tagged commit that is on main may be deployed, and its database tests must pass from zero.
+  validate:
+    if: github.event_name == 'workflow_dispatch'
+    name: Validate release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+      - name: Tag is a release on main
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          git fetch origin main
+          git merge-base --is-ancestor "$(git rev-list -n 1 "$TAG")" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          echo "Release $TAG = $(git rev-list -n 1 "$TAG")" >> "$GITHUB_STEP_SUMMARY"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Migrations from zero and pgTAP
+        run: |
+          supabase db start
+          supabase test db
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    name: ${{ inputs.mode == 'deploy' && 'Deploy' || 'Plan' }} ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds SUPABASE_DB_URL, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and BACKUP_PASSPHRASE.
+    # Lior configures it: allowed refs = tags v*; required reviewer = Lior until routine deploys
+    # are made autonomous by a later decision.
+    environment: supabase-production
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      FUNCTIONS: ${{ inputs.functions }}
+      OUT_DIR: deploy-out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Plan (history, order, destructive check, dry run)
+        run: bash .github/scripts/supabase-deploy.sh plan
+      - name: Backup before changes
+        if: inputs.mode == 'deploy'
+        run: bash .github/scripts/supabase-deploy.sh backup
+      - name: Keep the backup
+        if: inputs.mode == 'deploy'
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ inputs.tag }}-${{ github.run_id }}
+          path: deploy-out/*.enc
+          if-no-files-found: error
+          retention-days: 30
+      - name: Apply
+        if: inputs.mode == 'deploy'
+        run: bash .github/scripts/supabase-deploy.sh apply
+      - name: Verify
+        if: inputs.mode == 'deploy'
+        run: bash .github/scripts/supabase-deploy.sh verify
+      - name: Record
+        if: always()
+        env:
+          TAG: ${{ inputs.tag }}
+          MODE: ${{ inputs.mode }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Supabase ${MODE} record"
+            echo "- Tag: ${TAG} ($(git rev-parse HEAD))"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Outcome: ${OUTCOME}"
+            echo "- Pending before: $(cat deploy-out/pending.txt 2>/dev/null | paste -sd, - || echo n/a)"
+            echo "- Functions: ${FUNCTIONS:-none}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Self-test of the mechanism. "Production" here is a throwaway local database in the runner.
+  simulate:
+    if: github.event_name == 'pull_request'
+    name: Deploy simulation (local, no secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start the stand-in target (all current migrations applied)
+        run: supabase db start
+      - name: "Case 1: nothing pending"
+        run: OUT_DIR=sim1 bash .github/scripts/supabase-deploy.sh plan && test ! -s sim1/pending.txt
+      - name: "Case 2: one new migration is planned, backed up, applied and verified"
+        run: |
+          printf 'create schema if not exists deploy_sim;\ncreate table deploy_sim.marker (id int primary key);\n' \
+            > supabase/migrations/29991231000000_deploy_simulation.sql
+          export OUT_DIR=sim2
+          bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2/pending.txt)" = 29991231000000
+          bash .github/scripts/supabase-deploy.sh backup
+          bash .github/scripts/supabase-deploy.sh apply
+          bash .github/scripts/supabase-deploy.sh verify
+          psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
+      - name: "Case 3: a destructive migration is blocked (exit 3)"
+        run: |
+          printf 'drop table deploy_sim.marker;\n' > supabase/migrations/29991231000001_deploy_simulation_drop.sql
+          set +e; OUT_DIR=sim3 bash .github/scripts/supabase-deploy.sh plan; rc=$?; set -e
+          rm supabase/migrations/29991231000001_deploy_simulation_drop.sql
+          test "$rc" = 3
+          psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
+      - name: "Case 4: history drift on the target is blocked (exit 4)"
+        run: |
+          psql "$DB_URL" -c "insert into supabase_migrations.schema_migrations(version, name) values ('29991231999999', 'applied_elsewhere')"
+          set +e; OUT_DIR=sim4 bash .github/scripts/supabase-deploy.sh plan; rc=$?; set -e
+          test "$rc" = 4
+      - name: Summary
+        if: always()
+        run: echo "Simulation finished with ${{ job.status }}; no hosted project was contacted." >> "$GITHUB_STEP_SUMMARY"
