@@ -1,11 +1,11 @@
 ---
 name: porta-dev-session
-description: Start, run and end a time-bounded Porta development session on a laptop - pick the next issue from GitHub Projects, work in an isolated worktree, checkpoint to GitHub, stop safely. Use when a person starts a Porta development session, says "continue", "resume", or gives a time budget.
+description: Start, run and end a time-bounded Porta development session directed by a person on their own machine - pick the next issue from GitHub Projects, work in an isolated worktree, checkpoint to GitHub, stop safely. Use when a person starts a Porta development session, says "continue", "resume", or gives a time budget.
 ---
 
-# Porta development session (laptop)
+# Porta development session (human-directed, own machine)
 
-Development runs only on the laptops. The desktop Project Director (PD) reviews; it never builds or runs code, and it does not wake you. GitHub is the only shared queue and memory.
+This skill is for sessions a student directs on their own machine (Lior's laptop included). Lior's autonomous agents run on the desktop as Orca bots (D-76) with their own skills. The Project Director reviews; it never wakes you. GitHub is the only shared queue and memory.
 
 ## Start
 
@@ -24,4 +24,4 @@ Commit and push work in progress to your branch (draft PR if none). Update **one
 
 ## End (budget reached or work done)
 
-Finish the current small step, run the checks, push, update the Status comment and the Project status (In review when the PR is ready). Stop workers and Docker/Supabase containers you started (`supabase stop`). Never leave uncommitted work only on the laptop.
+Finish the current small step, run the checks, push, update the Status comment and the Project status (In review when the PR is ready). Stop workers and Docker/Supabase containers you started (`supabase stop`). Never leave uncommitted work only on your machine.

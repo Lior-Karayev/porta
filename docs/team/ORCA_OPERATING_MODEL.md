@@ -1,13 +1,13 @@
-# Porta — Orca operating model (D-72, D-73, D-74, D-76)
+# Porta — Orca operating model (D-72, D-73, D-74, D-76, D-77)
 
 **Status:** Approved by Lior on 19 Dec 2026; **takes effect when Lior merges the Pull Request that adds this file**. It replaces the Paperclip mechanisms of the previous `AGENTS.md` §4 (D-42 as amended by D-58, D-43) and updates `docs/team/GITHUB_PROTECTION.md`. Paperclip is permanently retired and is not part of this model. **Precedence:** this file is the detailed procedure under `AGENTS.md` §4 and is subordinate to `AGENTS.md`. If the two differ, `AGENTS.md` wins and the difference is a defect to fix.
 
 ## 1. Principles
 
 - **GitHub is the single source of truth**: Issues and the Project "Porta — Product & Engineering" for tasks and state; `develop`/`main` for code, decisions (`DECISION_LOG.md`), contracts (`docs/architecture/CONTRACTS.md`) and releases (tags, GitHub Releases).
-- **Desktop = always-available review host, with one lightweight development bot (D-76).** `porta-project-director` (PD) is available 24/7, idle until a person invokes it. It reviews, verifies requirements, detects semantic conflicts, assesses risk, manages the Project, merges and coordinates releases; it never builds or executes PR code. `porta-feature-engineer` (FE) is a second, separate desktop bot that implements **Lior's** explicitly assigned work packages (P-F01, P-F06, INF), one at a time, on demand only, and has **no merge authority**. The desktop has a pinned Flutter SDK for formatting, analysis and unit/widget tests only: no Android Studio, emulators, APK or web builds, Docker or local Supabase; database development and deployment stay on the laptop. The PD's review availability takes priority over FE work. Heavy validation evidence comes from GitHub Actions. No automations, schedules, webhooks, polling or heartbeats; ordinary deterministic CI stays.
-- **Laptop = on-demand development host.** Its own Orca runtime, development bots and workers, Flutter, Docker and Supabase; sessions started by Lior, time-bounded, checkpointed to GitHub. Daniel and Avishag develop on their own machines the same way.
-- **Neither machine needs the other.** GitHub Issues/Projects are the work queue and repository documents the shared context. When development or local-only validation is needed while the laptop is off, the PD leaves a ready-to-run issue; it never wakes, polls or retries laptop agents. **Mandatory validation is never waived because the laptop is offline**: missing evidence is a validation gap and the PR is not eligible.
+- **Desktop = the permanent execution host (D-76).** Three persistent Orca bots share the Porta project and its Project Brain, all on demand only: `porta-project-director` (PD, Claude Opus: coordination, the GitHub Project, delivery planning, delegation, independent review, integration, risk, merges and releases within its authority; it never implements and never executes PR code), `porta-feature-engineer` (FE, Claude Sonnet: Feature PRDs, the Flutter app, Supabase client SDK and API integration, unit, widget and integration tests, PRs and review remediation) and `porta-supabase-engineer` (SE, Claude Sonnet: PostgreSQL and Supabase schema, migrations, SQL functions, RLS, Edge Functions, authentication infrastructure, pgTAP, and deployments through the controlled workflow of D-77). FE and SE work only in Lior's scope (P-F01, P-F06, INF and the shared schema; D-39, D-57), never implement P-F02–P-F05, and have **no merge, approval or review authority**. One message from Lior starts a work package (§2.4); resource limits keep the shared machine usable (§2.5). Heavy validation evidence comes from GitHub Actions. No automations, schedules, webhooks, GitHub-triggered bot runs, polling or heartbeats; ordinary deterministic CI stays.
+- **Lior's laptop = personal use only:** his own development, demonstrations, device testing and remote control of Orca. No Porta agent runs there, and no autonomous workflow depends on it being online. Daniel and Avishag develop on their own machines with their own approved tools.
+- **Nothing waits for a machine.** GitHub Issues and the Project are the work queue, repository documents the shared context, and Orca mail carries agent-to-agent coordination on the desktop. **Mandatory validation is never waived**: missing evidence is a validation gap and the PR is not eligible. Evidence only a device can give is a human task for the feature owner.
 - **Risk-based, evidence-based**: risk = severity × likelihood (1–3 each); minimum classes for sensitive change types; a High finding blocks; independent review proportional to risk.
 - **Small PRs, contract-first, parallel work**: one issue → one short-lived branch → one PR to `develop`.
 
@@ -18,9 +18,10 @@
 | **Lior** (admin) | Everything; sole approver and sole merger of reserved content and matrix-High changes (§2.1) | — |
 | **Daniel, Avishag** (write) | Open PRs to `develop`; merge eligible PRs into `develop` (§5.1); approve each other's and Lior's PRs | Merge into `main`; change rulesets, CI, CODEOWNERS, governance without Lior |
 | **PD** (Orca bot, acts through Lior's `gh` account) | Review; create/update issues and Project items; merge eligible PRs into `develop`; resolve straightforward conflicts (with independent review of its own code); promote eligible releases to `main`; tag releases | Merge any PR or release with reserved content or a matrix-High change (§2.1), whatever approval is quoted; database credentials or remote DB deployment; direct pushes; force-push; deleting branches, issues or data |
-| **Desktop Feature Engineer** (`porta-feature-engineer`, Orca bot, acts through Lior's `gh` account; D-76) | Implement one work package of Lior's (P-F01, P-F06, INF) that Lior assigned explicitly: claim the task, write the Feature PRD, code and tests, PR to `develop`, request the PD's independent review, answer findings | Merge, approve or review PRs; pick work itself; P-F02–P-F05; migrations, pgTAP, seeds, Docker, local or remote Supabase; credentials; governance, CI, rulesets |
-| **Laptop development bots** (one set per student, on that student's machine) | Implement assigned issues on `feature/…` branches, open PRs to `develop`, answer review findings, produce local-only validation evidence (pgTAP before CI covers it, device runs) | Merge anything; touch another owner's scope without the owner's agreement on the issue |
-| **Database & Supabase Engineer** (laptop Orca agent; D-70 as bound by D-74, once effective) | Autonomous routine remote deployments of migrations/Edge Functions released on `main`, after the required reviews, tests, merge and the PD's release record | Destructive operations, data loss, billing, credential or admin changes without Lior |
+| **Feature Engineer** (`porta-feature-engineer`, desktop Orca bot, acts through Lior's `gh` account; D-76) | Take tasks the PD delegates (or Lior assigns) in Lior's scope: claim, Feature PRD, Flutter code, client SDK and API integration, tests, PR to `develop`, remediation of review findings; agree contracts directly with the SE | Merge, approve or review PRs; pick work itself; P-F02–P-F05; `supabase/**`; credentials; governance, CI, rulesets |
+| **Supabase Engineer** (`porta-supabase-engineer`, desktop Orca bot; D-76, D-77) | Take database tasks the PD delegates in Lior's scope: schema, migrations, SQL functions, RLS, Edge Functions, auth infrastructure, pgTAP, PR to `develop`, remediation; agree contracts directly with the FE; run the `Supabase deploy` workflow for released tags (plan mode always; deploy mode as D-77 allows) | Merge, approve or review PRs; hold database or provider credentials on the desktop; deploy anything that is not a release tag on `main`; destructive operations, data loss, billing, credential or deployment-authority changes without Lior; P-F02–P-F05 migrations |
+| **Students' own development agents** (Daniel, Avishag; on their own machines) | Implement their assigned issues on `feature/…` branches, open PRs to `develop`, answer review findings | Merge anything; touch another owner's scope without the owner's agreement on the issue |
+| **Deployment credentials** (GitHub environment `supabase-production`, D-77) | Used only by the `Supabase deploy` workflow for release tags on `main` | Read by any agent or machine; changed by anyone but Lior |
 
 ### 2.1 Reserved for Lior's explicit approval
 
@@ -41,6 +42,14 @@ Governance and merge-authority changes · CI workflows and CI scripts (`.github/
 ### 2.3 Honest limitation of Stage 1
 
 While the PD acts through Lior's account, GitHub cannot distinguish Lior's actions from the PD's: a PD approval is not a second person's approval, and the admin bypass of `develop-review` lets that account merge into `develop` with no GitHub approval, so independence is enforced by policy only. This is why reserved content is merged only by Lior himself (§2.1) and never on an approval that an agent records. PD-authored code is always reviewed by an isolated independent reviewer (fresh Claude worker) or a teammate before merge. A dedicated PD identity (Stage 2, §6.4) is tracked in issue #104.
+
+### 2.4 Work-package orchestration (D-76)
+
+Lior starts a work package with one message to the PD ("Start work package W<n>" or a named feature). The PD reads the Project and the delivery plan, keeps the tasks in Lior's scope whose readiness gate holds (approved Feature PRD, `develop`, dependencies), routes app work to the FE and database work to the SE, and splits a task that needs both into two linked tasks with a contract between them. Contracts come first: the owner (SE for database and server APIs, FE for app-side interfaces) proposes the `CONTRACTS.md` change, the other engineer confirms the same commit, the PD reviews it. Independent tasks then run in parallel. Each engineer opens its PR and asks the PD for review through Orca; the PD reviews with isolated workers and sends findings straight back to that engineer. **Loop limits:** at most three review rounds per PR; the same finding or the same CI failure in two consecutive rounds stops the loop and goes to Lior. The PD merges only within its stage (§2.2) and asks the SE to deploy only released tags (§7). Business decisions, unresolved architectural conflicts, reserved actions and irreversible operations go to Lior, batched. Agents never message Daniel or Avishag; their tasks stay theirs.
+
+### 2.5 Resources on the shared desktop (D-76)
+
+The desktop (i7-9700F, 16 GB) also runs other Orca projects. A shared coordinator script in the Project Brain enforces: at most **two active Porta workers** (engineer sessions and PD review workers together), one when free RAM is 2–3 GB, no new work and no heavy step below 2 GB (checkpoint and pause); **one resource-intensive operation at a time** (`flutter analyze`, full `flutter test`, Docker, `supabase db start/reset/test`); PD reviews first (engineers yield their slot at the next checkpoint). Docker starts only for a heavy SE step; the local database is Postgres only (`supabase db start`), the full stack only with exclusions. Android builds and the authoritative pgTAP run stay in GitHub Actions. No agent stops a process or container it did not start.
 
 ## 3. Branching
 
@@ -67,7 +76,7 @@ While the PD acts through Lior's account, GitHub cannot distinguish Lior's actio
 
 | Area | Effect of default = `develop` | Mitigation |
 |---|---|---|
-| PR target | New PRs (humans and laptop bots) target `develop` by default; fewer accidental PRs to `main` | Release guard check (§6.2) refuses PRs into `main` from any branch other than `develop` or `hotfix/*` |
+| PR target | New PRs (humans and agents) target `develop` by default; fewer accidental PRs to `main` | Release guard check (§6.2) refuses PRs into `main` from any branch other than `develop` or `hotfix/*` |
 | Issue closing | `Closes #N` closes the issue when the PR merges into **develop**, i.e. at *Integrated*, not *Released* | The Project tracks Integrated vs Released explicitly; PD moves items to Released at tag time |
 | Actions | Scheduled and `workflow_dispatch` workflows run from the default branch; README badges and clone default change | No scheduled workflows exist; update README |
 | **Rulesets** | Both existing rulesets target `~DEFAULT_BRANCH`: switching the default **moves main's protection onto develop** and would block students from merging to develop | **Re-target both rulesets to `refs/heads/main` first** (§6.1 order) |
@@ -113,8 +122,8 @@ Base `develop` · reviewed head = current head · required checks green at that 
 | Change | Evidence required at the head SHA | Produced by |
 |---|---|---|
 | Dart/Flutter | `Format, analyze, test` and `Android debug build` green | GitHub Actions |
-| SQL / migrations | `Supabase pgTAP` green | GitHub Actions once §6.2 lands; until then a laptop run posted on the PR (commands, SHA, results) |
-| Behaviour only visible on a device | device/emulator run posted by the author | laptop |
+| SQL / migrations | `Supabase pgTAP` green | GitHub Actions once §6.2 lands; until then the SE's local run posted on the PR (commands, SHA, results) |
+| Behaviour only visible on a device | device/emulator run posted by the feature owner | the owner's device (a human task; no agent depends on it) |
 
 Missing evidence = validation gap = not eligible, whichever machine is online. The PD records the gap as a ready-to-run issue or PR comment.
 
@@ -168,12 +177,12 @@ A GitHub App owned by Lior, installed only on `porta`, as the PD's identity (byp
 
 ## 7. Release requirements
 
-Defined milestone/scope · acceptance criteria verified · required reviews at head · green CI on the release commit · integration and regression tests (CI) and the demo script run on a device by its owner on a laptop · no unresolved blocking defect · migrations verified from zero by the `Supabase pgTAP` job (or a laptop run until it exists) with a recovery plan · destructive-operation check recorded for every migration in the release diff (§5.1B) · release notes · reproducible build (CI APK artifact, pinned Flutter version, SHA) · merge commit on `main` tagged `vX.Y.Z` with a GitHub Release. **Repository promotion is separate from database deployment**: remote Supabase changes are applied afterwards by the laptop Database & Supabase Engineer (D-70 as bound by D-74) or by Lior. The engineer deploys only releases whose migrations passed the §5.1B check; a destructive operation stays with Lior. The PD holds no database credentials.
+Defined milestone/scope · acceptance criteria verified · required reviews at head · green CI on the release commit · integration and regression tests (CI) and the demo script run on a device by its owner · no unresolved blocking defect · migrations verified from zero by the `Supabase pgTAP` job (or an SE local run until it exists) with a recovery plan · destructive-operation check recorded for every migration in the release diff (§5.1B) · release notes · reproducible build (CI APK artifact, pinned Flutter version, SHA) · merge commit on `main` tagged `vX.Y.Z` with a GitHub Release. **Repository promotion is separate from database deployment**: remote Supabase changes are applied afterwards only through the `Supabase deploy` workflow (D-77): the SE runs it for a release tag on `main` (D-70 as amended by D-74 and D-76); it validates the tag, plans against the hosted migration history, blocks drift, out-of-order and destructive migrations, backs up, applies, verifies and records the run, one deployment at a time. A destructive operation stays with Lior. No agent and no machine holds database credentials; they live only in the GitHub environment `supabase-production`, configured by Lior.
 
 ## 8. Migration from Paperclip (permanent retirement)
 
-1. **Export, backup, shutdown (laptop):** a laptop Claude session exports all open tasks, pending approvals, unresolved findings, review evidence and sprint evidence (read-only), backs up the Paperclip data, then shuts Paperclip down. No ongoing Paperclip dependency remains.
-2. **Ingest (PD):** each exported item is matched against existing issues first (search by `LIO-nnn`, PR number and title); only still-valid work becomes a new issue, with `Source ID: LIO-nnn` in the body and the Project's Source ID field. Every "blocked" task is re-checked against current repository evidence; obsolete blockers are recorded as closed history in the migration issue, not migrated as active work. Accepted decisions stay in `DECISION_LOG.md`; review evidence is linked from the PR.
+1. **Archive and shutdown (Lior, not a dependency):** Paperclip ran only on Lior's laptop. Lior may export its data for the archive (#106) and shuts it down; no Porta workflow depends on Paperclip or on that export, and nothing waits for it.
+2. **Ingest (PD, only if an export arrives):** each exported item is matched against existing issues first (search by `LIO-nnn`, PR number and title); only still-valid work becomes a new issue, with `Source ID: LIO-nnn` in the body and the Project's Source ID field. Every "blocked" task is re-checked against current repository evidence; obsolete blockers are recorded as closed history in the migration issue, not migrated as active work. Accepted decisions stay in `DECISION_LOG.md`; review evidence is linked from the PR.
 3. **No concurrent modification:** from the moment the export starts, Paperclip agents make no further changes; Orca touches a task or branch only after the export has listed it. The migration issue records the export time and the shutdown time.
 4. **Agent knowledge:** only durable, non-secret facts move to Project Brain memory; history stays in the backup.
 
@@ -181,7 +190,7 @@ Defined milestone/scope · acceptance criteria verified · required reviews at h
 
 | PR | State | Transition |
 |---|---|---|
-| #35 decisions D-61..D-71 | No review on current head `4052855`; D-70 stays Proposed (D-74 binds it to the Orca DB engineer); Paperclip wording ("Paperclip task per owner") | Fresh independent review at head; Lior merges into `main` before `develop` is created (it unblocks the Supabase baseline). Its follow-ups become GitHub issues |
+| #35 decisions D-61..D-71 | No review on current head `4052855`; D-70 stays Proposed (D-74 binds it to the Orca DB engineer; D-76 and D-77 move it to the desktop Supabase Engineer and the deploy workflow); Paperclip wording ("Paperclip task per owner") | Fresh independent review at head; Lior merges into `main` before `develop` is created (it unblocks the Supabase baseline). Its follow-ups become GitHub issues |
 | #36 D-64 token vectors | Approvals stale (on `6463f7a`, head `38851bb`); includes a `REVIEW_LOG.md` R6 entry | Fresh independent review at head; Lior merges into `main` after #35 (D-64 is the agreed invitation contract and is preserved unchanged) |
 | #37 P-F03/P-F05 owner rows | Approvals stale; one false claim ("confirmation pending") | Retarget to `develop` once it exists; the PD reviews it under the new model |
 | #39 CI: Supabase pgTAP and Release guard jobs | CI change (reserved) | Lior merges into `main` after #35, so `develop` inherits the jobs (§6.1 step 2) |
@@ -202,19 +211,21 @@ Project **Porta — Product & Engineering** (user-owned). Fields and views: see 
 
 | Where | Skills |
 |---|---|
-| Desktop FE only (bot home) | `porta-fe-work-package`, `porta-feature-prd-authoring`, `porta-flutter-implementation`, `porta-flutter-testing`, `porta-review-handoff`, `porta-resource-guard`, `porta-fe-checkpoint`, plus copies of `porta-feature-prd-review` and `porta-risk-and-eligibility` |
-| Desktop PD only (bot home) | `porta-pr-review`, `porta-integration-check`, `porta-safe-conflict-resolution`, `porta-github-projects`, `porta-release`, `porta-delivery-planning`, `porta-checkpoint` |
-| Repository `.claude/skills/` (shared, authoritative, every student's sessions) | `porta-risk-and-eligibility`, `porta-feature-prd-review`, `porta-dev-session`, `porta-implement-issue`, `porta-local-validation` |
-| Laptops only | Supabase agent skills, `orca-emulator` |
-| Both | Orca `orca-cli`, `orchestration` |
+| Desktop engineers, shared (FE and SE bot homes) | `porta-work-package`, `porta-contract-collaboration`, `porta-review-handoff`, `porta-resource-guard`, `porta-engineer-checkpoint`, plus copies of `porta-feature-prd-review` and `porta-risk-and-eligibility` |
+| Desktop FE only | `porta-feature-prd-authoring`, `porta-flutter-implementation`, `porta-flutter-testing` |
+| Desktop SE only | `porta-supabase-schema`, `porta-supabase-testing`, `porta-edge-functions`, `porta-supabase-deploy` |
+| Desktop PD only (bot home) | `porta-work-package-orchestration`, `porta-pr-review`, `porta-integration-check`, `porta-safe-conflict-resolution`, `porta-github-projects`, `porta-release`, `porta-delivery-planning`, `porta-checkpoint`, `porta-resource-guard` |
+| Repository `.claude/skills/` (shared, authoritative; human-directed sessions on any contributor's machine) | `porta-risk-and-eligibility`, `porta-feature-prd-review`, `porta-dev-session`, `porta-implement-issue`, `porta-local-validation` |
+| Students' own machines | Supabase agent skills, `orca-emulator`, as each student chooses |
+| All | Orca `orca-cli`, `orchestration` |
 
-The PD and the FE keep copies of the two shared repository skills and refresh them from `develop` when they change. The laptop skills `porta-dev-session`, `porta-implement-issue` and `porta-local-validation` (Docker, Supabase, devices) are never installed on the desktop; the FE has its own desktop-safe equivalents.
+The desktop bots keep copies of the two shared repository skills and refresh them from `develop` when they change. Bot sources live in the Project Brain (`bot/`, `bot-fe/`, `bot-se/`, `bot-shared/`).
 
-**Task claiming across machines (D-76).** One claimant per task. Before work, a development agent (desktop FE or laptop bot) checks the issue for an open PR, a `feature/<issue>-*` branch and an unreleased claim marker `<!-- porta-claim issue=<N> host=<desktop|laptop> agent=<name> branch=<branch> -->`; if the task is free, it posts the marker in its one status comment, pushes the branch and sets the Project `Implementer`. The earliest unreleased claim wins; a claim is released by editing the marker to `released`. Each agent works only in its own worktree and branch.
+**Task claiming (D-76).** One claimant per task, whoever the agent is. Before work, a development agent checks the issue for an open PR, a `feature/<issue>-*` branch and an unreleased claim marker `<!-- porta-claim issue=<N> agent=<name> branch=<branch> -->`; if the task is free, it posts the marker in its one status comment, pushes the branch and sets the Project `Implementer`. The earliest unreleased claim wins; a claim is released by editing the marker to `released`. Each agent works only in its own worktree (`E:\Projects\porta-wt\<fe|se>-<issue>` for the desktop engineers) and branch, and saves checkpoints in the Project Brain so it resumes after an interruption or a restart.
 
 ## 13. GitHub notification policy
 
-Binding on every agent, on the desktop and on the laptops, whichever GitHub account it acts through.
+Binding on every agent (the desktop bots and every contributor's agents), whichever GitHub account it acts through.
 
 1. **Mention a teammate only when their direct action is required** (a decision, an approval, a fix in their scope). Otherwise write plain names, without `@`.
 2. **No repetitive progress comments.** Routine status lives in the GitHub Project fields. When a status comment is needed, **edit the existing comment** (for example the issue's `## Status` comment) rather than posting a new one.

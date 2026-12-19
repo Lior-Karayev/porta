@@ -119,9 +119,9 @@ Feature PRD approved by the Sunday before its week (earlier when implementation 
 |---|---|
 | INF baseline or connectivity slips past 29 Dec | W2 features demo on the local Supabase stack with the joint schema; INF.1 demos the local integration and adds the hosted part when D-70/D-74 are effective |
 | A planned feature is not demonstrable by Friday | submit a reserve feature of the same student that is ready (e.g. P-F01.4, P-F02.4), never two halves of one feature |
-| P-F04.3 misses its 19 Jan internal target | P-F04.4 (S-10) continues on P-F05.2 recorded events and P-F04.5 integrates the INF limiter in the status lookup first; Daniel's laptop bot takes the remaining P-F04 tasks in parallel; the PD raises a scope decision to Lior on 19 Jan (what is integrated by 22 Jan, what moves to the buffer); P-F05.3 demos on recorded attempts |
+| P-F04.3 misses its 19 Jan internal target | P-F04.4 (S-10) continues on P-F05.2 recorded events and P-F04.5 integrates the INF limiter in the status lookup first; Daniel's development agent takes the remaining P-F04 tasks in parallel; the PD raises a scope decision to Lior on 19 Jan (what is integrated by 22 Jan, what moves to the buffer); P-F05.3 demos on recorded attempts |
 | The course needs more than three features in a week | pull from the reserve backlog in dependency order |
-| Remote deploy unavailable | demos on the local stack; the laptop Database & Supabase Engineer deploys when available |
+| Remote deploy unavailable | demos on the local stack; the Supabase Engineer deploys through the `Supabase deploy` workflow (D-77) once Lior has configured it |
 
 ## 8. Cross-cutting Must NFRs
 

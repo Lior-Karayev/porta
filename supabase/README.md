@@ -8,7 +8,8 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 1. **Nothing is ever pushed to the remote project from an agent or contributor machine.** Do not run
    `supabase link`, `supabase db push`, `supabase config push`, `supabase functions deploy` or
    `supabase secrets set` against the hosted project. Applying remote changes and changing project
-   settings belong to the Supabase management role, coordinated with Lior.
+   settings happen only through the `Supabase deploy` workflow (D-77) for release tags on `main`, run by
+   the Supabase Engineer or Lior; project settings and secrets are Lior's.
 2. Never commit a key, token, `.env`, project ref or service account. See `../config/SERVER_SECRETS.md`
    for the names of what exists and where each value lives.
 3. Free tier only, no billing (D-38, AGENTS.md §6).

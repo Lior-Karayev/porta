@@ -1,9 +1,9 @@
 ---
 name: porta-local-validation
-description: Produce validation evidence that only the laptop can produce (local Supabase/pgTAP before CI covers it, device or emulator runs, demo scripts) and post it on GitHub with the exact SHA. Use when an issue or PR is labelled validation or the Project Director reports a validation gap.
+description: Produce validation evidence that only a local machine or a device can produce (local Supabase/pgTAP before CI covers it, device or emulator runs, demo scripts) and post it on GitHub with the exact SHA. Use when an issue or PR is labelled validation or the Project Director reports a validation gap.
 ---
 
-# Local validation evidence (laptop)
+# Local validation evidence (own machine or device)
 
 The desktop never runs code; when CI cannot produce the evidence, the PD opens a `validation` issue (or a PR comment) with the commands and the SHA. Produce it exactly:
 
@@ -12,7 +12,7 @@ The desktop never runs code; when CI cannot produce the evidence, the PD opens a
    - SQL: `supabase start` → `supabase db reset` → `supabase test db`
    - Flutter: `flutter test`, `flutter build apk --debug`
    - Device: run the PRD demo script on an emulator or phone; capture screenshots for UI claims
-3. Post one comment on the PR or issue: SHA, machine (laptop, OS), tool versions (`flutter --version`, `supabase --version`), each command with exit status and counts (tests passed/failed/skipped), screenshots if relevant, and anything that could not be run.
+3. Post one comment on the PR or issue: SHA, machine (OS), tool versions (`flutter --version`, `supabase --version`), each command with exit status and counts (tests passed/failed/skipped), screenshots if relevant, and anything that could not be run.
 4. Clean up: `supabase stop`, remove the worktree.
 
 Evidence is valid only for the SHA it names. Report failures as they are; never edit results.
