@@ -14,12 +14,17 @@ String literals and function bodies are blanked before matching: they are data o
 definition, not something the migration executes. A DO block does run, so its body (and its
 string literals, for EXECUTE '...') is scanned.
 
-Flagged: drop (any object, also ALTER TABLE ... DROP ...), truncate, delete from, ALTER [COLUMN] c
-[SET DATA] TYPE, disable row level security, no force row level security.
+Flagged: drop (any object, also ALTER TABLE ... DROP ...), truncate, delete from, MERGE ... THEN
+DELETE, ALTER [COLUMN] c [SET DATA] TYPE, disable row level security, no force row level security.
 
-Not flagged: DROP POLICY/TRIGGER/FUNCTION IF EXISTS (no CASCADE) that the same migration re-creates
-later in the file (the idempotent redefinition pattern). A drop without that re-create, or with
-CASCADE, stays blocked.
+Not flagged (proposed D-77 amendment, Lior decides): DROP POLICY / TRIGGER / FUNCTION IF EXISTS
+(no CASCADE) that the same migration re-creates later in the file, the idempotent redefinition
+pattern. The match is exact: policy and trigger by schema-qualified table and name, function by
+schema-qualified name and the normalised argument types (an unqualified name means schema
+public). A different schema, a different overload or a drop without the re-create stays blocked.
+
+Residual, for the reviewer: function bodies are not scanned, so a function created and then called
+in the same migration (select f(); call p();) runs unscanned code.
 """
 import re
 import sys
@@ -146,43 +151,115 @@ PATTERNS = [
     ('drop', re.compile(r'\bdrop\b')),
     ('truncate', re.compile(r'\btruncate\b')),
     ('delete from', re.compile(r'\bdelete from\b')),
+    ('merge ... then delete', re.compile(r'\bthen delete\b')),
     ('alter column type', re.compile(r'\balter (?:column )?' + NAME + r' (?:set data )?type\b')),
     ('disable row level security', re.compile(r'\bdisable row level security\b')),
     ('no force row level security', re.compile(r'\bno force row level security\b')),
 ]
 
 DROP_PT = re.compile(r'^drop (policy|trigger) if exists ' + NAME + r' on ' + QUAL + r'(?: restrict)?$')
-DROP_FN = re.compile(r'^drop (function) if exists ' + QUAL + r' ?\([^()]*\)(?: restrict)?$')
+DROP_FN = re.compile(r'^drop function if exists ' + QUAL + r' ?\(')
 CREATE_POLICY = re.compile(r'^create (policy) ' + NAME + r' on ' + QUAL)
 CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' .*? on ' + QUAL)
-CREATE_FN = re.compile(r'^create (?:or replace )?(function) ' + QUAL + r' ?\(')
+CREATE_FN = re.compile(r'^create (?:or replace )?function ' + QUAL + r' ?\(')
+
+ALIASES = {
+    'int': 'integer', 'int4': 'integer', 'int2': 'smallint', 'int8': 'bigint', 'bool': 'boolean',
+    'float8': 'double precision', 'float4': 'real', 'varchar': 'character varying', 'char': 'character',
+    'bpchar': 'character', 'decimal': 'numeric', 'timestamptz': 'timestamp with time zone',
+    'timetz': 'time with time zone',
+}
+MULTIWORD = ('double precision', 'character varying', 'character', 'timestamp with time zone',
+             'timestamp without time zone', 'time with time zone', 'time without time zone',
+             'bit varying', 'interval')
 
 
-def last(identifier):
-    return identifier.split('.')[-1].strip('"')
+def parts(qual):
+    return [m.group(1) if m.group(1) is not None else m.group(2).lower()
+            for m in re.finditer(r'"([^"]+)"|([^."]+)', qual)]
 
 
-def key(kind, name, table=None):
-    return (kind, last(name), last(table) if table else None)
+def qname(qual):
+    """(schema, name); an unqualified name is in schema public."""
+    p = parts(qual)
+    return (p[-2] if len(p) > 1 else 'public', p[-1])
+
+
+def ident(name):
+    return parts(name)[-1]
+
+
+def paren_args(text, start):
+    """(text inside the parentheses that open at text[start], text after them) or None."""
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == '(':
+            depth += 1
+        elif text[i] == ')':
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:i], text[i + 1:].strip()
+    return None
+
+
+def split_top(s):
+    out, depth, cur = [], 0, []
+    for c in s:
+        if c == ',' and depth == 0:
+            out.append(''.join(cur))
+            cur = []
+            continue
+        depth += (c == '(') - (c == ')')
+        cur.append(c)
+    out.append(''.join(cur))
+    return out
+
+
+def arg_types(args):
+    """Identity argument types of a function signature (names, modes, defaults and OUT args dropped)."""
+    types = []
+    for a in split_top(args):
+        a = re.split(r' default | = ', ' ' + a.strip() + ' ', maxsplit=1)[0].strip()
+        if not a:
+            continue
+        m = re.match(r'(inout|in|out|variadic) ', a)
+        mode = m.group(1) if m else None
+        if m:
+            a = a[m.end():]
+        if mode == 'out':
+            continue
+        a = ' '.join(re.sub(r'\([^()]*\)', '', a).split())
+        words = a.split(' ')
+        if len(words) > 1 and not any(a == t or a.startswith(t + ' ') or a.startswith(t + '[') for t in MULTIWORD):
+            a = ' '.join(words[1:])  # the first word is the argument name
+        suffix = re.search(r'(\[\d*\])*$', a).group(0)
+        base = a[:len(a) - len(suffix)].strip()
+        base = ALIASES.get(base, base).replace('pg_catalog.', '')
+        types.append(base + suffix)
+    return tuple(types)
 
 
 def drop_key(text):
     m = DROP_PT.match(text)
     if m:
-        return key(m.group(1), m.group(2), m.group(3))
+        return (m.group(1), qname(m.group(3)), ident(m.group(2)))
     m = DROP_FN.match(text)
     if m:
-        return key(m.group(1), m.group(2))
+        got = paren_args(text, m.end() - 1)
+        if got and got[1] in ('', 'restrict'):
+            return ('function', qname(m.group(1)), arg_types(got[0]))
     return None
 
 
 def create_key(text):
     m = CREATE_POLICY.match(text) or CREATE_TRIGGER.match(text)
     if m:
-        return key(m.group(1), m.group(2), m.group(3))
+        return (m.group(1), qname(m.group(3)), ident(m.group(2)))
     m = CREATE_FN.match(text)
     if m:
-        return key(m.group(1), m.group(2))
+        got = paren_args(text, m.end() - 1)
+        if got:
+            return ('function', qname(m.group(1)), arg_types(got[0]))
     return None
 
 

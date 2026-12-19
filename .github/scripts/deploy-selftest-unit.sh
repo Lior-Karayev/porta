@@ -45,6 +45,16 @@ scan_case flag  'EXECUTE of a dropping string'     "do \$\$ begin execute 'drop 
 scan_case flag  'drop policy without a re-create'  'drop policy if exists "p" on public.t;\n'
 scan_case flag  'drop policy without IF EXISTS'    'drop policy "p" on public.t;\ncreate policy "p" on public.t for select using (true);\n'
 scan_case flag  'drop function with CASCADE'       'drop function if exists public.f(int) cascade;\ncreate function public.f(a int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop function, create is another overload' 'drop function if exists public.f(int);\ncreate function public.f(a int, b int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop function, create has another type'     'drop function if exists public.f(int);\ncreate function public.f(a text) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop function, create has no arguments'     'drop function if exists public.f(int);\ncreate function public.f() returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop function, create in another schema'    'drop function if exists public.f(int);\ncreate function audit.f(int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'unqualified drop means public'              'drop function if exists f(int);\ncreate function audit.f(int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop policy, create in another schema'      'drop policy if exists "p" on porta_private.t;\ncreate policy "p" on public.t for select using (true);\n'
+scan_case flag  'drop trigger, create in another schema'     'drop trigger if exists trg on public.t;\ncreate trigger trg before insert on audit.t for each row execute function f();\n'
+scan_case flag  'drop function without an argument list'     'drop function if exists public.f;\ncreate function public.f(int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'drop several functions'                     'drop function if exists public.f(int), public.g(int);\ncreate function public.f(int) returns int language sql as $$ select 1 $$;\n'
+scan_case flag  'merge then delete'                          'merge into t using s on t.id = s.id when matched then delete;\n'
 scan_case flag  'drop trigger on another table'    'drop trigger if exists trg on public.a;\ncreate trigger trg before insert on public.b for each row execute function f();\n'
 scan_case flag  'drop after the re-create'         'create policy "p" on public.t for select using (true);\ndrop policy if exists "p" on public.t;\n'
 scan_case flag  'line number after comments'       '-- one\n-- two\ndrop table t;\n' 'm.sql:3:'
@@ -61,7 +71,12 @@ scan_case clean 'set default'                      'alter table t alter column c
 scan_case clean 'alter type add value'             "alter type e add value 'x';\n"
 scan_case clean 'drop+create policy'               'drop policy if exists "p" on public.t;\ncreate policy "p" on public.t for select using (true);\n'
 scan_case clean 'drop+create trigger'              'drop trigger if exists trg on public.t;\ncreate trigger trg before insert on public.t for each row execute function f();\n'
-scan_case clean 'drop+create function (schema)'    'drop function if exists public.f(int);\ncreate or replace function public.f(a int, b int) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function, names and aliases differ' 'drop function if exists public.f(int);\ncreate or replace function public.f(a integer) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function, default and OUT args'   'drop function if exists public.f(int);\ncreate function public.f(a int default 1, out b int) language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function, multiword types'        'drop function if exists f(double precision, timestamptz);\ncreate function public.f(x double precision, y timestamp with time zone) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function, typmod ignored'         'drop function if exists f(varchar);\ncreate function public.f(a varchar(10)) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'unqualified drop, public-qualified create'    'drop policy if exists "p" on t;\ncreate policy "p" on public.t for select using (true);\n'
+scan_case clean 'drop+create function in another schema'       'drop function if exists audit.f(int);\ncreate function audit.f(int) returns int language sql as $$ select 1 $$;\n'
 scan_case clean 'dollar tag in a function'         'create function f() returns void language plpgsql as $body$ begin truncate t; end $body$;\n'
 
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
@@ -103,8 +118,11 @@ rcheck v1.0.0 refs/tags/v1.0.0;     [ $? = 9 ] && pass "release check refuses a 
 rcheck v9.9.9 refs/heads/main;      [ $? = 9 ] && pass "release check refuses a missing tag" || fail "release check refuses a missing tag"
 rcheck 'v1.0' refs/heads/main;      [ $? = 9 ] && pass "release check refuses a malformed tag" || fail "release check refuses a malformed tag"
 rcheck 'main' refs/heads/main;      [ $? = 9 ] && pass "release check refuses a branch name" || fail "release check refuses a branch name"
+rrecheck() { ( TAG="$1" GITHUB_REF=refs/heads/main EXPECT_SHA="${2:-}" GITHUB_OUTPUT="$T/gh-out" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" release-recheck ) > "$T/rc.out" 2>&1; }
+rrecheck v1.0.0 "";                 [ $? != 0 ] && grep -q "EXPECT_SHA" "$T/rc.out" && pass "recheck refuses an empty EXPECT_SHA" || fail "recheck refuses an empty EXPECT_SHA"
 approved="$(git rev-parse 'v1.0.0^{commit}')"
 rcheck v1.0.0 refs/heads/main "$approved"; [ $? = 0 ] && pass "release check accepts an unmoved tag" || fail "release check accepts an unmoved tag"
+rrecheck v1.0.0 "$approved";        [ $? = 0 ] && pass "recheck accepts the validated SHA" || fail "recheck accepts the validated SHA"
 git tag -f v1.0.0 "$(git rev-parse 'v1.1.0^{commit}')" >/dev/null && git push -q -f origin v1.0.0 2>/dev/null
 rcheck v1.0.0 refs/heads/main "$approved"; rc=$?
 [ "$rc" = 9 ] && grep -q "Tag moved" "$T/rc.out" && pass "release check refuses a tag moved after validation" || fail "release check refuses a tag moved after validation (exit $rc)"
@@ -134,14 +152,14 @@ while [ "$#" -gt 0 ]; do if [ "$1" = -f ]; then printf -- '-- dump of %s\ncreate
 STUB
 chmod +x "$T/bin/supabase"
 mkdir -p "$T/oa" && : > "$T/oa/pending.txt"
-run_apply() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL='postgresql://u:pw@127.0.0.1:1/db' OUT_DIR="$T/oa" SUPABASE_PROJECT_REF=abcdefghijklmnopqrst FUNCTIONS="$1" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" apply ) > "$T/apply.out" 2>&1; }
+run_apply() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" OUT_DIR="$T/oa" SUPABASE_PROJECT_REF=abcdefghijklmnopqrst FUNCTIONS="$1" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" functions ) > "$T/apply.out" 2>&1; }
 : > "$T/stub.log"
 run_apply 'ai-draft, push_send'
 if [ $? = 0 ] && [ "$(cat "$T/stub.log")" = "$(printf 'functions deploy --remote=abcdefghijklmnopqrst --use-api --yes -- ai-draft \nfunctions deploy --remote=abcdefghijklmnopqrst --use-api --yes -- push_send ')" ] \
-   && [ "$(cat "$T/oa/functions-result.txt")" = "$(printf 'ai-draft ok\npush_send ok')" ]; then pass "apply: deploys each name after --"; else fail "apply: deploys each name after --"; cat "$T/stub.log" "$T/apply.out"; fi
+   && [ "$(cat "$T/oa/functions-result.txt")" = "$(printf 'ai-draft ok\npush_send ok')" ]; then pass "functions: deploys each name after --"; else fail "functions: deploys each name after --"; cat "$T/stub.log" "$T/apply.out"; fi
 : > "$T/stub.log"
 run_apply '--prune'
-[ $? = 10 ] && [ ! -s "$T/stub.log" ] && pass "apply: a refused list runs nothing" || fail "apply: a refused list runs nothing"
+[ $? = 10 ] && [ ! -s "$T/stub.log" ] && pass "functions: a refused list runs nothing" || fail "functions: a refused list runs nothing"
 
 # ---------------------------------------------------------------- password mask (F11)
 
@@ -177,6 +195,9 @@ lint_bad() { printf '%s\n' "$2" > "$T/lint.txt"; bash "$LINT" "$T/lint.txt" >/de
 lint_bad 'set -x'                'set -x'
 lint_bad 'set -euxo pipefail'    'set -euxo pipefail'
 lint_bad 'set -o xtrace'         'set -o xtrace'
+lint_bad 'set -e -x'             'set -e -x'
+lint_bad 'set -eo xtrace'        'set -eo xtrace'
+lint_bad 'set -o errexit -o xtrace' 'set -o errexit -o xtrace'
 lint_bad 'bash -x'               '        run: bash -x .github/scripts/supabase-deploy.sh plan'
 lint_bad 'bash -e -x'            'bash -e -x script.sh'
 lint_bad 'bash -ex'              'sh -ex script.sh'
@@ -186,6 +207,8 @@ lint_bad 'ACTIONS_STEP_DEBUG'    'ACTIONS_STEP_DEBUG: true'
 lint_bad 'Set-PSDebug'           'Set-PSDebug -Trace 1'
 lint_bad 'echo of DB_URL'        'echo "url $DB_URL"'
 lint_bad 'printf of the token'   'printf "%s" "${SUPABASE_ACCESS_TOKEN}"'
+bash "$LINT" "$T/no-such-file" >/dev/null 2>&1; rc=$?
+[ "$rc" = 2 ] && pass "lint: a missing file is an error, not clean" || fail "lint: a missing file is an error, not clean (exit $rc)"
 printf '%s\n' '# set -x would print everything' 'set +x' 'set -euo pipefail' 'bash .github/scripts/x.sh plan' > "$T/lint.txt"
 bash "$LINT" "$T/lint.txt" >/dev/null 2>&1 && pass "lint: ignores comments and harmless lines" || fail "lint: ignores comments and harmless lines"
 

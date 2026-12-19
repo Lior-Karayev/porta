@@ -12,7 +12,7 @@
 #
 # Which code runs with the secrets: the scripts are checked out from this workflow's own commit
 # (github.sha, the tip of main) into main-code/ and run from there. The release tag supplies only
-# supabase/ (checked out sparsely into release/): migrations, config, tests, Edge Functions. The
+# /supabase/ only (non-cone sparse checkout into release/): migrations, config, tests, Edge Functions. The
 # tag is resolved once, in validate, to a commit SHA that must be on main's first-parent chain
 # (a reviewed merge result, not a side commit of a merged branch). plan and deploy check out that
 # SHA and re-assert that the tag still points at it, so a tag moved while a run waits for approval
@@ -84,7 +84,8 @@ jobs:
         with:
           ref: ${{ steps.release.outputs.sha }}
           path: release
-          sparse-checkout: supabase
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Edge Function names exist in this release
         working-directory: release
@@ -129,12 +130,13 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           EXPECT_SHA: ${{ needs.validate.outputs.sha }}
-        run: bash .github/scripts/supabase-deploy.sh release-check
+        run: bash .github/scripts/supabase-deploy.sh release-recheck
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           path: release
-          sparse-checkout: supabase
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Plan (history, order, destructive scan)
         working-directory: release
@@ -144,7 +146,9 @@ jobs:
       - name: Pending set for the next job
         id: pending
         working-directory: release
-        run: echo "list=$(paste -sd, deploy-out/pending.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          list="$(paste -sd, deploy-out/pending.txt)"
+          echo "list=${list:-none}" >> "$GITHUB_OUTPUT"
       - name: Record
         if: always()
         working-directory: release
@@ -199,12 +203,13 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           EXPECT_SHA: ${{ needs.validate.outputs.sha }}
-        run: bash .github/scripts/supabase-deploy.sh release-check
+        run: bash .github/scripts/supabase-deploy.sh release-recheck
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
           path: release
-          sparse-checkout: supabase
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
@@ -230,17 +235,32 @@ jobs:
             release/deploy-out/backup.sha256
           if-no-files-found: error
           retention-days: 30
-      - name: Apply
+      - name: Apply migrations
+        id: apply
         working-directory: release
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" apply
+      # Its own step, after Apply whatever its result: a first deploy that dies midway must not
+      # leave the plan role without access to the history (every later plan would fail and this
+      # job needs the plan).
+      - name: Let the plan role read the history
+        if: always() && steps.apply.conclusion != 'skipped'
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" grant-plan-role
       - name: Verify
+        if: always() && steps.apply.conclusion != 'skipped'
         working-directory: release
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" verify
+      - name: Deploy Edge Functions
+        working-directory: release
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" functions
       - name: Record
         if: always()
         working-directory: release
@@ -299,7 +319,11 @@ jobs:
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create role porta_plan login password 'plan-sim'" -c "alter role porta_plan set default_transaction_read_only = on" -c "create role porta_nogrant login password 'nogrant-sim'"
       - name: "Case 1: nothing pending"
-        run: OUT_DIR=sim1 bash .github/scripts/supabase-deploy.sh plan && test ! -s sim1/pending.txt
+        run: |
+          OUT_DIR=sim1 bash .github/scripts/supabase-deploy.sh plan
+          test ! -s sim1/pending.txt
+          # the plan job hands over "none" for an empty set
+          EXPECT_PENDING=none OUT_DIR=sim1b bash .github/scripts/supabase-deploy.sh plan
       - name: "Case 2: one new migration is planned, backed up (encrypted), applied and verified"
         run: |
           printf 'create schema if not exists deploy_sim;\ncreate table deploy_sim.marker (id int primary key);\n' \
@@ -316,6 +340,7 @@ jobs:
             test -n "$want" && test "$want" = "$got"
           done
           bash .github/scripts/supabase-deploy.sh apply
+          bash .github/scripts/supabase-deploy.sh grant-plan-role
           bash .github/scripts/supabase-deploy.sh verify
           psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
           test "$(cat sim2/applied-now.txt)" = 29991231000000
@@ -373,10 +398,40 @@ jobs:
           set +e
           EXPECT_PENDING=29991231000009 PLAN_DRY_RUN=0 OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh plan; rc1=$?
           EXPECT_PENDING=29991231000002 PLAN_DRY_RUN=0 OUT_DIR=sim2f bash .github/scripts/supabase-deploy.sh plan; rc2=$?
+          EXPECT_PENDING=none PLAN_DRY_RUN=0 OUT_DIR=sim2g bash .github/scripts/supabase-deploy.sh plan; rc3=$?
+          EXPECT_PENDING= PLAN_DRY_RUN=0 OUT_DIR=sim2h bash .github/scripts/supabase-deploy.sh plan; rc4=$?
           set -e
           rm supabase/migrations/29991231000002_deploy_simulation_second.sql
           test "$rc1" = 4
           test "$rc2" = 0
+          test "$rc3" = 4
+          test "$rc4" = 4
+      - name: "Case 2e: a failed apply does not lock the plan role out (the grant step runs after it)"
+        env:
+          PLAN_URL: postgresql://porta_plan:plan-sim@127.0.0.1:54322/postgres
+        run: |
+          # The state of a first deploy that died before the grant: the plan role cannot read the history.
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke select on supabase_migrations.schema_migrations from porta_plan" -c "revoke usage on schema supabase_migrations from porta_plan"
+          printf 'select 1/0;\n' > supabase/migrations/29991231000003_deploy_simulation_fail.sql
+          PLAN_DRY_RUN=0 OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2e/pending.txt)" = 29991231000003
+          set +e
+          OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh apply; rc_apply=$?
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2e1 bash .github/scripts/supabase-deploy.sh plan > sim2e1.log 2>&1; rc_locked=$?
+          set -e
+          cat sim2e1.log
+          test "$rc_apply" != 0
+          test "$rc_locked" = 6
+          grep -q 'Recovery' sim2e1.log
+          # What the workflow does after Apply, whatever its result:
+          OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh grant-plan-role
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2e2 bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2e2/pending.txt)" = 29991231000003
+          # verify reports what is still pending and still writes verify.json
+          set +e; OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh verify; rc_verify=$?; set -e
+          rm supabase/migrations/29991231000003_deploy_simulation_fail.sql
+          test "$rc_verify" = 5
+          grep -q '"pending_after":1' sim2e/verify.json
       - name: "Case 3: a destructive migration is blocked (exit 3)"
         run: |
           printf 'drop table deploy_sim.marker;\n' > supabase/migrations/29991231000001_deploy_simulation_drop.sql

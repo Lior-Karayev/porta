@@ -4,18 +4,22 @@
 # supplies only supabase/). See the workflow header for the trust model.
 #
 #   release-check    the tag is a release on main's first-parent chain; prints its commit SHA
+#   release-recheck  the same, and the tag must still point at EXPECT_SHA (required, never empty)
 #   functions-check  validates the requested Edge Function names against supabase/functions/
 #   plan             pending migrations vs. the target's history; blocks drift, out-of-order and
 #                    destructive migrations
 #   backup           schema, roles and data dump of the target before any change, encrypted
-#   apply            apply the pending migrations, then the named Edge Functions
-#   verify           nothing pending any more, optional smoke checks, record
+#   apply            apply the pending migrations
+#   grant-plan-role  let the read-only plan role read the migration history (idempotent)
+#   verify           nothing pending any more; writes verify.json even when it fails
+#   functions        deploy the named Edge Functions (after verify)
 #
 # Environment: DB_URL (target Postgres URL, required except for release-check and functions-check),
 # OUT_DIR (default deploy-out), FUNCTIONS (comma list, optional), SUPABASE_PROJECT_REF (for functions),
 # BACKUP_PASSPHRASE (32+ characters; the backup refuses to run without it), PLAN_DRY_RUN (0 skips the
 # CLI dry run, for the read-only role), EXPECT_PENDING (plan: the pending set that was shown for
-# approval; a different set stops the deploy), TAG and EXPECT_SHA (release-check).
+# approval, comma separated, "none" for an empty set; a different or empty value stops the deploy),
+# TAG and EXPECT_SHA (release-check, release-recheck).
 # Exit codes: 0 ok, 2 usage, 3 destructive migration found, 4 history drift, out-of-order or changed
 # plan, 5 verification failed, 6 the target's migration history cannot be read, 7 the destructive scan
 # could not run, 8 backup passphrase missing or too short, 9 release check failed, 10 invalid
@@ -53,11 +57,12 @@ mask_db_password() {
 }
 
 case "$cmd" in
-  plan|backup|apply|verify)
+  plan|backup|apply|verify|grant-plan-role)
     : "${DB_URL:?DB_URL must point at the target database}"
     mask_db_password
     mkdir -p "$OUT"
     ;;
+  functions) mkdir -p "$OUT" ;;
 esac
 
 # Versions the target has applied. A fresh project has no history table yet: that means none.
@@ -73,7 +78,7 @@ applied_versions() {
   [ "$exists" = 1 ] || return 0
   psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 -c \
     "select version from supabase_migrations.schema_migrations order by version" \
-    || { echo "::error title=Cannot read migration history::supabase_migrations.schema_migrations exists but cannot be read (missing grant?)" >&2; exit 6; }
+    || { echo "::error title=Cannot read migration history::supabase_migrations.schema_migrations exists but cannot be read (missing grant?). Recovery, once, by Lior in the SQL editor of the Porta project: grant usage on schema supabase_migrations to porta_plan; grant select on supabase_migrations.schema_migrations to porta_plan; then run the plan again. A deploy renews this grant itself after its apply step." >&2; exit 6; }
 }
 
 # Versions in this release, from the file names (<timestamp>_<name>.sql).
@@ -87,6 +92,8 @@ release_versions() {
 # GITHUB_OUTPUT as sha=<sha>. EXPECT_SHA: the SHA that validate approved; a tag moved since then fails.
 release_check() {
   local tag="${TAG:?TAG must name the release tag}" ref="${GITHUB_REF:-}" sha fp
+  # plan and deploy re-check against the SHA validate approved; an empty value would skip the check.
+  if [ "${1:-}" = recheck ]; then : "${EXPECT_SHA:?EXPECT_SHA (the validated commit) must not be empty}"; fi
   [ "$ref" = refs/heads/main ] || { echo "::error title=Wrong ref::Dispatch with --ref main (got ${ref:-none})"; exit 9; }
   [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo "::error title=Not a release tag::$tag"; exit 9; }
   git fetch --force --no-tags origin '+refs/heads/main:refs/remotes/origin/main' "+refs/tags/$tag:refs/tags/$tag" \
@@ -160,9 +167,18 @@ plan() {
     exit 4
   fi
   # The set the reviewer saw before approving must be the set that is applied.
-  if [ -n "${EXPECT_PENDING+x}" ] && [ "$(paste -sd, "$OUT/pending.txt")" != "$EXPECT_PENDING" ]; then
-    echo "::error title=Plan changed::Pending '$(paste -sd, "$OUT/pending.txt")' differs from the plan shown for approval '$EXPECT_PENDING'"
-    exit 4
+  if [ -n "${EXPECT_PENDING+x}" ]; then
+    local now
+    now="$(paste -sd, "$OUT/pending.txt")"
+    now="${now:-none}"
+    if [ -z "$EXPECT_PENDING" ]; then
+      echo "::error title=Plan hand-off empty::EXPECT_PENDING is set but empty (the plan job passes a list, or none)"
+      exit 4
+    fi
+    if [ "$now" != "$EXPECT_PENDING" ]; then
+      echo "::error title=Plan changed::Pending '$now' differs from the plan shown for approval '$EXPECT_PENDING'"
+      exit 4
+    fi
   fi
   list="$(parse_functions)" || exit 10
   [ -z "$list" ] || shown="$(paste -sd, - <<< "$list")"
@@ -223,63 +239,71 @@ backup() {
 }
 
 apply() {
-  local fn list
-  list="$(parse_functions)" || exit 10
   if [ -s "$OUT/pending.txt" ]; then
     supabase db push --remote="$DB_URL" --yes
   else
     echo "No pending migrations."
   fi
-  : > "$OUT/functions-result.txt"
-  if [ -n "$list" ]; then
-    : "${SUPABASE_PROJECT_REF:?Edge Functions need SUPABASE_PROJECT_REF}"
-    while read -r fn; do
-      # "--" ends the options: a name can never be read as a flag.
-      if supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --use-api --yes -- "$fn"; then
-        echo "$fn ok" >> "$OUT/functions-result.txt"
-      else
-        echo "$fn failed" >> "$OUT/functions-result.txt"
-        exit 1
-      fi
-    done <<< "$list"
-  fi
 }
 
-verify() {
-  applied_versions > "$OUT/applied-after.txt"
-  release_versions > "$OUT/release.txt"
-  comm -13 "$OUT/applied-after.txt" "$OUT/release.txt" > "$OUT/still-pending.txt"
-  if [ -s "$OUT/still-pending.txt" ]; then
-    echo "::error title=Verification failed::Still pending after apply: $(paste -sd, "$OUT/still-pending.txt")"
-    exit 5
-  fi
-  # Optional read-only smoke checks: each file must succeed inside a read-only transaction.
-  for f in supabase/tests/smoke/*.sql; do
-    [ -e "$f" ] || continue
-    { echo "begin transaction read only;"; cat "$f"; echo "rollback;"; } | psql "$DB_URL" -q -v ON_ERROR_STOP=1 >/dev/null \
-      || { echo "::error title=Smoke check failed::$f"; exit 5; }
-  done
-  # The read-only plan role (supabase-plan) may read the history. The table only exists after the
-  # first deploy, so the write role renews the grant here, after every deploy.
+# The Edge Functions go last, after verify, so a failing function never hides which migrations
+# were applied.
+deploy_functions() {
+  local fn list
+  list="$(parse_functions)" || exit 10
+  : > "$OUT/functions-result.txt"
+  [ -n "$list" ] || { echo "No Edge Functions requested."; return 0; }
+  : "${SUPABASE_PROJECT_REF:?Edge Functions need SUPABASE_PROJECT_REF}"
+  while read -r fn; do
+    # "--" ends the options: a name can never be read as a flag.
+    if supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --use-api --yes -- "$fn"; then
+      echo "$fn ok" >> "$OUT/functions-result.txt"
+    else
+      echo "$fn failed" >> "$OUT/functions-result.txt"
+      exit 1
+    fi
+  done <<< "$list"
+}
+
+# The read-only plan role (supabase-plan) may read the migration history. The table only exists
+# after the first apply, and a first apply that fails midway must not leave the plan role without
+# the grant (every later plan would exit 6 and the deploy job, which needs the plan, could never
+# run again). The workflow runs this in its own step that always runs after Apply.
+grant_plan_role() {
   psql "$DB_URL" -q -v ON_ERROR_STOP=1 -c "do \$\$ begin
-    if exists (select from pg_roles where rolname = 'porta_plan') then
+    if exists (select from pg_roles where rolname = 'porta_plan')
+       and to_regclass('supabase_migrations.schema_migrations') is not null then
       grant usage on schema supabase_migrations to porta_plan;
       grant select on supabase_migrations.schema_migrations to porta_plan;
     end if;
   end \$\$;"
-  # The migrations this run applied: pending before, present after.
+}
+
+# verify.json is written before the verdict, so the record shows what was applied even when
+# something is still pending.
+verify() {
+  applied_versions > "$OUT/applied-after.txt"
+  release_versions > "$OUT/release.txt"
+  comm -13 "$OUT/applied-after.txt" "$OUT/release.txt" > "$OUT/still-pending.txt"
   comm -12 "$OUT/applied-after.txt" "$OUT/pending.txt" > "$OUT/applied-now.txt"
-  printf '{"migrations_applied":[%s],"pending_after":0}\n' \
-    "$(sed 's/.*/"&"/' "$OUT/applied-now.txt" | paste -sd, -)" > "$OUT/verify.json"
+  printf '{"migrations_applied":[%s],"pending_after":%s}
+'     "$(sed 's/.*/"&"/' "$OUT/applied-now.txt" | paste -sd, -)" "$(wc -l < "$OUT/still-pending.txt" | tr -d ' ')" > "$OUT/verify.json"
+  if [ -s "$OUT/still-pending.txt" ]; then
+    echo "::error title=Verification failed::Still pending after apply: $(paste -sd, "$OUT/still-pending.txt")"
+    exit 5
+  fi
   echo "Verified: nothing pending."
 }
 
 case "$cmd" in
   release-check) release_check ;;
+  release-recheck) release_check recheck ;;
   functions-check) functions_check ;;
   plan) plan ;;
   backup) backup ;;
   apply) apply ;;
+  grant-plan-role) grant_plan_role ;;
   verify) verify ;;
-  *) echo "usage: $0 release-check|functions-check|plan|backup|apply|verify" >&2; exit 2 ;;
+  functions) deploy_functions ;;
+  *) echo "usage: $0 release-check|release-recheck|functions-check|plan|backup|apply|grant-plan-role|verify|functions" >&2; exit 2 ;;
 esac
