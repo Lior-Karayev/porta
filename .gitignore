@@ -48,7 +48,9 @@ app.*.map.json
 .widget_preview/
 
 # Agent working copies (never commit)
-.claude/
+# Local Claude Code settings stay private; shared Porta skills are versioned (Orca operating model §12).
+.claude/*
+!.claude/skills/
 
 # Supabase CLI local state and secrets (LIO-107). Never commit.
 supabase/.branches/
