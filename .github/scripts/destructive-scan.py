@@ -27,7 +27,15 @@ D-78 privilege condition, functions only: a re-created function gets the default
 after the last create of that exact function (same key; statements before it do not count) the
 migration must contain (a) a revoke of execute (or all) on it from public and (b) for each of
 anon and authenticated a grant or revoke of execute (or all) on it that names that role. Without
-both the drop is flagged, and the finding says what is missing.
+both the drop is flagged, and the finding says what is missing. Only the last statement about
+public counts: a grant to public after the revoke undoes it.
+
+The exemption fails closed (PR #122 round 4): it is never applied inside a DO body (control flow
+decides what runs), and not at all in a file that changes search_path or the role (set [session|
+local] search_path / role / session authorization, reset, set_config of those), or that contains
+top-level transaction control (begin, commit, rollback, end). Quoted identifiers keep their case
+("F" is not f). T array is T[]; a multi-word type the scan does not recognise gives no key, so no
+exemption.
 
 Residual, for the reviewer: function bodies are not scanned, so a function created and then called
 in the same migration (select f(); call p();) runs unscanned code.
@@ -146,8 +154,16 @@ def split_statements(text, line0=1):
     return stmts
 
 
+QUOTED_OR_PLAIN = re.compile(r'"(?:[^"]|"")*"|[^"]+|"')
+
+
 def norm(s):
-    return re.sub(r'\s+', ' ', s).strip().lower()
+    """Collapse whitespace and lower-case, except inside "quoted identifiers" (their case is significant)."""
+    out = []
+    for m in QUOTED_OR_PLAIN.finditer(s):
+        part = m.group(0)
+        out.append(part if part.startswith('"') and len(part) > 1 else re.sub(r'\s+', ' ', part).lower())
+    return re.sub(r' +', ' ', ''.join(out)).strip()
 
 
 NAME = r'("[^"]+"|[a-z_][a-z0-9_$]*)'
@@ -222,7 +238,10 @@ def split_top(s):
 
 
 def arg_types(args):
-    """Identity argument types of a function signature (names, modes, defaults and OUT args dropped)."""
+    """Identity argument types of a function signature (names, modes, defaults and OUT args dropped).
+
+    None when a type is not recognised (an unknown multi-word type): the caller then has no key.
+    """
     types = []
     for a in split_top(args):
         a = re.split(r' default | = ', ' ' + a.strip() + ' ', maxsplit=1)[0].strip()
@@ -235,12 +254,15 @@ def arg_types(args):
         if mode == 'out':
             continue
         a = ' '.join(re.sub(r'\([^()]*\)', '', a).split())
+        a = re.sub(r' array(?: ?\[\d*\])?$', '[]', a)  # T array and T array[n] are T[]
         words = a.split(' ')
         if len(words) > 1 and not any(a == t or a.startswith(t + ' ') or a.startswith(t + '[') for t in MULTIWORD):
             a = ' '.join(words[1:])  # the first word is the argument name
         suffix = re.search(r'(\[\d*\])*$', a).group(0)
         base = a[:len(a) - len(suffix)].strip()
-        base = ALIASES.get(base, base).replace('pg_catalog.', '')
+        base = ALIASES.get(base.replace('pg_catalog.', ''), base.replace('pg_catalog.', ''))
+        if ' ' in base and base not in MULTIWORD:
+            return None  # a type this scan does not recognise: no key, so no exemption
         types.append(base + suffix)
     return tuple(types)
 
@@ -252,8 +274,9 @@ def drop_key(text):
     m = DROP_FN.match(text)
     if m:
         got = paren_args(text, m.end() - 1)
-        if got and got[1] in ('', 'restrict'):
-            return ('function', qname(m.group(1)), arg_types(got[0]))
+        types = arg_types(got[0]) if got and got[1] in ('', 'restrict') else None
+        if types is not None:
+            return ('function', qname(m.group(1)), types)
     return None
 
 
@@ -264,8 +287,9 @@ def create_key(text):
     m = CREATE_FN.match(text)
     if m:
         got = paren_args(text, m.end() - 1)
-        if got:
-            return ('function', qname(m.group(1)), arg_types(got[0]))
+        types = arg_types(got[0]) if got else None
+        if types is not None:
+            return ('function', qname(m.group(1)), types)
     return None
 
 
@@ -290,7 +314,10 @@ def privilege_stmt(text):
         got = paren_args(rest, q.end() - 1)
         if not got:
             return None
-        keys.append(('function', qname(q.group(1)), arg_types(got[0])))
+        types = arg_types(got[0])
+        if types is None:
+            return None
+        keys.append(('function', qname(q.group(1)), types))
         rest = got[1]
         if not rest.startswith(','):
             break
@@ -306,21 +333,48 @@ def privilege_stmt(text):
 
 def missing_privileges(stmts, key, after):
     """What D-78 still asks for after statement index `after` for the function `key`."""
-    revoked_public, named = False, set()
+    revoked_public, regranted, ever_revoked, named = False, False, False, set()
     for s in stmts[after + 1:]:
         p = privilege_stmt(norm(s['blank']))
         if not p or key not in p[1]:
             continue
         verb, _, roles = p
-        if verb == 'revoke' and 'public' in roles:
-            revoked_public = True
+        if 'public' in roles:  # only the last statement about public counts
+            revoked_public, regranted = verb == 'revoke', verb == 'grant'
+            ever_revoked = ever_revoked or revoked_public
         named.update(r for r in roles if r in RESTORE_ROLES)
     gaps = [] if revoked_public else ['missing revoke from public after re-create']
+    if regranted and ever_revoked:
+        gaps = ['grant to public after the revoke undoes it']
     gaps += ['missing grant or revoke for %s after re-create' % r for r in RESTORE_ROLES if r not in named]
     return gaps
 
 
-def check(stmts, use_raw, path, findings):
+SESSION_STMT = re.compile(r'^(?:set (?:(?:session|local) )?(?:search_path|role|session authorization)\b|reset\b)')
+SESSION_ANY = re.compile(r"\bset (?:(?:session|local) )?(?:search_path|role|session authorization)\b|\breset\b")
+SESSION_FN = re.compile(r"set_config\s*\(\s*'(?:search_path|role|session_authorization)'")
+TRANSACTION = re.compile(r'^(?:begin|commit|rollback|end|abort|start transaction)\b')
+
+
+def no_exemption_reason(stmts):
+    """Why the exemption cannot be trusted in this file (None when it can).
+
+    The match of a drop with its re-create and of a grant with its function assumes the default
+    search_path and role, and that the statements run as one unit: a file that changes them, or
+    ends the transaction, is scanned with no exemption at all.
+    """
+    for s in stmts:
+        blank, raw = norm(s['blank']), norm(s['raw'])
+        is_do = re.match(r'do\b', blank)
+        if SESSION_FN.search(raw) or (SESSION_ANY.search(raw) if is_do else SESSION_STMT.match(blank)):
+            return 'the file changes search_path or the role'
+        if not is_do and TRANSACTION.match(blank):
+            return 'the file controls the transaction'
+    return None
+
+
+def check(stmts, use_raw, path, findings, no_exempt=None):
+    """no_exempt: why no drop is exempted here (a reason string) or None."""
     created = {}  # key -> index of the last statement that creates it
     for idx, s in enumerate(stmts):
         k = create_key(norm(s['blank']))
@@ -331,11 +385,12 @@ def check(stmts, use_raw, path, findings):
         if re.match(r'do\b', norm(s['blank'])):
             if s['bodies']:
                 for body_line, body in s['bodies']:
-                    check(split_statements(body, body_line), True, path, findings)
+                    # What runs in a DO body depends on its control flow: nothing is exempted there.
+                    check(split_statements(body, body_line), True, path, findings, 'inside a DO block')
                 continue
             text = norm(s['raw'])  # DO 'string body': the literal is the code
         k = drop_key(text)
-        if k and created.get(k, -1) > idx:
+        if k and created.get(k, -1) > idx and not no_exempt:
             gaps = missing_privileges(stmts, k, created[k]) if k[0] == 'function' else []
             if gaps:
                 findings.append('%s:%d: drop function re-created without its privileges restored (D-78): %s: %s'
@@ -343,6 +398,8 @@ def check(stmts, use_raw, path, findings):
             continue
         for reason, pattern in PATTERNS:
             if pattern.search(text):
+                if reason == 'drop' and no_exempt:
+                    reason += ' (no exemption: %s)' % no_exempt
                 findings.append('%s:%d: %s: %s' % (path, s['line'], reason, text[:100]))
                 break
 
@@ -353,7 +410,8 @@ def main(paths):
         try:
             with open(path, encoding='utf-8') as f:
                 text = f.read()
-            check(split_statements(text), False, path, findings)
+            stmts = split_statements(text)
+            check(stmts, False, path, findings, no_exemption_reason(stmts))
         except (OSError, UnicodeDecodeError, ScanError) as e:
             print('destructive-scan: cannot scan %s: %s' % (path, e), file=sys.stderr)
             return 2

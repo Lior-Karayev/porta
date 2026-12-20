@@ -119,6 +119,55 @@ scan_case flag  'D-78 function dropped without a re-create, privileges present' 
 scan_case flag  'D-78 policy exemption unchanged: no privilege needed, drop without create still flagged' 'drop policy if exists "p" on public.t;\n'
 scan_case clean 'D-78 policy and trigger exemption unchanged (no privilege statements needed)' 'drop policy if exists "p" on public.t;\ncreate policy "p" on public.t for select using (true);\ndrop trigger if exists trg on public.t;\ncreate trigger trg before insert on public.t for each row execute function f();\n'
 
+# Round 4 (PR122-R4-A-01 to A-06): the exemption fails closed.
+FULL="$DROP_F$CREATE_F$RP$GA$GU"
+NO_DO='inside a DO block'
+NO_SESSION='the file changes search_path or the role'
+NO_TXN='the file controls the transaction'
+MISS_PUBLIC_RE='grant to public after the revoke undoes it'
+# A-01: nothing is exempted inside a DO body (control flow decides what runs).
+scan_case flag  'R4-01 DO body: re-create then return before the grants'  'do $d$ begin perform 1; drop function if exists public.f(int); create function public.f(a int) returns int language sql as $$ select 1 $$; if true then return; end if; revoke execute on function public.f(int) from public; grant execute on function public.f(int) to anon, authenticated; end $d$;\n' "$NO_DO"
+scan_case flag  'R4-01 DO body: return before the re-create'               'do $d$ begin perform 1; drop function if exists public.f(int); if true then return; end if; create function public.f(a int) returns int language sql as $$ select 1 $$; end $d$;\n' "$NO_DO"
+scan_case flag  'R4-01 DO body: restrictive policy dropped, create skipped' 'do $d$ begin perform 1; drop policy if exists deny_anon on public.t; if true then return; end if; create policy deny_anon on public.t as restrictive for all to anon using (false); end $d$;\n' "$NO_DO"
+scan_case flag  'R4-01 DO body: a complete drop+create+grants pair is still not exempt' 'do $d$ begin drop function if exists public.f(int); create function public.f(a int) returns int language sql as $$ select 1 $$; revoke execute on function public.f(int) from public; grant execute on function public.f(int) to anon, authenticated; end $d$;\n' "$NO_DO"
+scan_case flag  'R4-01 DO body with a string body'                         "do 'begin drop policy if exists p on public.t; create policy p on public.t for select using (true); end';\n"
+# A-02: a file that changes search_path or the role gets no exemption.
+scan_case flag  'R4-02 set search_path before the pair'                    "set search_path = porta_private, public;\n$FULL" "$NO_SESSION"
+scan_case flag  'R4-02 set local search_path to'                           "set local search_path to porta_private;\n$FULL" "$NO_SESSION"
+scan_case flag  'R4-02 set search_path after the pair'                     "${FULL}set search_path = porta_private;\n" "$NO_SESSION"
+scan_case flag  'R4-02 set search_path, policy pair'                       'set search_path = porta_private;\ndrop policy if exists "p" on t;\ncreate policy "p" on public.t for select using (true);\n' "$NO_SESSION"
+scan_case flag  'R4-02 set search_path, trigger pair'                      'set search_path = porta_private;\ndrop trigger if exists trg on t;\ncreate trigger trg before insert on public.t for each row execute function f();\n' "$NO_SESSION"
+scan_case flag  'R4-02 set role around the grants'                         "$DROP_F${CREATE_F}set role anon;\n$RP$GA${GU}reset role;\n" "$NO_SESSION"
+scan_case flag  'R4-02 set session authorization'                          "set session authorization anon;\n$FULL" "$NO_SESSION"
+scan_case flag  'R4-02 reset all'                                          "${FULL}reset all;\n" "$NO_SESSION"
+scan_case flag  'R4-02 set_config search_path'                             "select set_config('search_path', 'porta_private', false);\n$FULL" "$NO_SESSION"
+scan_case flag  'R4-02 set search_path inside a DO block'                  "do \$d\$ begin set local search_path = porta_private; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R4-02 EXECUTE of set role in a DO block'                  "do \$d\$ begin execute 'set role anon'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case clean 'R4-02 set search_path as a function attribute is not a session change' 'drop function if exists public.f();\ncreate function public.f() returns int language sql security definer set search_path = '"''"' as $$ select 1 $$;\nrevoke execute on function public.f() from public;\ngrant execute on function public.f() to anon;\nrevoke execute on function public.f() from authenticated;\n'
+scan_case clean 'R4-02 alter function set search_path is not a session change' "${FULL}alter function public.f(int) set search_path = '';\n"
+# A-03: the case of a quoted identifier is significant.
+scan_case flag  'R4-03 grants on "F" do not count for f'                  "$DROP_F${CREATE_F}$(priv 'public."F"' int)"
+scan_case flag  'R4-03 drop of "F" is not exempted by a create of f'       "drop function if exists public.\"F\"(int);\n$CREATE_F$RP$GA$GU"
+scan_case flag  'R4-03 drop policy "Restrict" vs create policy restrict'   'drop policy if exists "Restrict" on public.t;\ncreate policy restrict on public.t for select using (true);\n'
+scan_case flag  'R4-03 drop trigger on "T" vs create on t'                 'drop trigger if exists trg on public."T";\ncreate trigger trg before insert on public.t for each row execute function f();\n'
+scan_case clean 'R4-03 quoted names that match exactly'                    "drop function if exists public.\"F\"(int);\ncreate function public.\"F\"(a int) returns int language sql as \$\$ select 1 \$\$;\n$(priv 'public."F"' int)"
+scan_case clean 'R4-03 unquoted names are case-insensitive'                "drop function if exists public.F(int);\ncreate function PUBLIC.f(a int) returns int language sql as \$\$ select 1 \$\$;\n$RP$GA$GU"
+# A-04: T array is T[]; an unrecognised multi-word type has no key.
+scan_case flag  'R4-04 grants on f(bigint array) do not count for f(int array)' "drop function if exists public.f(int array);\ncreate function public.f(a int array) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'bigint array')"
+scan_case flag  'R4-04 drop f(int array), create f(text array)'            "drop function if exists public.f(int array);\ncreate function public.f(a text array) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'text array')"
+scan_case flag  'R4-04 unrecognised multi-word type has no key'            "drop function if exists public.f(interval day to second);\ncreate function public.f(a interval day to second) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'interval day to second')"
+scan_case clean 'R4-04 int array, integer[] and int[] are one type'       "drop function if exists public.f(int array);\ncreate function public.f(a integer[]) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'int[]')"
+scan_case clean 'R4-04 text array[3] is text[]'                            "drop function if exists public.f(text array[3]);\ncreate function public.f(a text[]) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'text array')"
+# A-05: only the last statement about public counts.
+scan_case flag  'R4-05 grant execute to public after the revoke'           "${FULL}grant execute on function public.f(int) to public;\n" "$MISS_PUBLIC_RE"
+scan_case flag  'R4-05 grant all to public between the grants'             "$DROP_F$CREATE_F${RP}grant all on function public.f(int) to public;\n$GA$GU" "$MISS_PUBLIC_RE"
+scan_case clean 'R4-05 grant to public, then revoke from public'          "$DROP_F${CREATE_F}grant execute on function public.f(int) to public;\n$RP$GA$GU"
+# A-06: transaction control at the top level ends the one-unit assumption.
+scan_case flag  'R4-06 commit between the drop and the create'             "${DROP_F}commit;\n$CREATE_F$RP$GA$GU" "$NO_TXN"
+scan_case flag  'R4-06 begin at the top of the file'                       "begin;\n$FULL"
+scan_case flag  'R4-06 rollback'                                           "${FULL}rollback;\n" "$NO_TXN"
+scan_case flag  'R4-06 end'                                                "${FULL}end;\n" "$NO_TXN"
+
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"
 rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?
