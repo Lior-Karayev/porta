@@ -29,6 +29,16 @@ scan_case() { # <flag|clean> <name> <sql> [expected text in the output]
   else fail "scan $want: $name (exit $rc: $out)"; fi
 }
 
+# D-78: privilege statements that restore a re-created function's grants (the full set; a case removes or moves parts).
+priv() { # <schema.name> <argument types>
+  printf 'revoke execute on function %s(%s) from public;\ngrant execute on function %s(%s) to authenticated;\nrevoke execute on function %s(%s) from anon;\n' "$1" "$2" "$1" "$2" "$1" "$2"
+}
+DROP_F='drop function if exists public.f(int);\n'
+CREATE_F='create function public.f(a int) returns int language sql as $$ select 1 $$;\n'
+RP='revoke execute on function public.f(int) from public;\n'
+GA='grant execute on function public.f(int) to anon;\n'
+GU='grant execute on function public.f(int) to authenticated;\n'
+
 scan_case flag  'drop table'                       'drop table t;\n'
 scan_case flag  'drop column'                      'alter table t drop column c;\n'
 scan_case flag  'truncate'                         'truncate t;\n'
@@ -71,13 +81,43 @@ scan_case clean 'set default'                      'alter table t alter column c
 scan_case clean 'alter type add value'             "alter type e add value 'x';\n"
 scan_case clean 'drop+create policy'               'drop policy if exists "p" on public.t;\ncreate policy "p" on public.t for select using (true);\n'
 scan_case clean 'drop+create trigger'              'drop trigger if exists trg on public.t;\ncreate trigger trg before insert on public.t for each row execute function f();\n'
-scan_case clean 'drop+create function, names and aliases differ' 'drop function if exists public.f(int);\ncreate or replace function public.f(a integer) returns int language sql as $$ select 1 $$;\n'
-scan_case clean 'drop+create function, default and OUT args'   'drop function if exists public.f(int);\ncreate function public.f(a int default 1, out b int) language sql as $$ select 1 $$;\n'
-scan_case clean 'drop+create function, multiword types'        'drop function if exists f(double precision, timestamptz);\ncreate function public.f(x double precision, y timestamp with time zone) returns int language sql as $$ select 1 $$;\n'
-scan_case clean 'drop+create function, typmod ignored'         'drop function if exists f(varchar);\ncreate function public.f(a varchar(10)) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function, names and aliases differ' 'drop function if exists public.f(int);\ncreate or replace function public.f(a integer) returns int language sql as $$ select 1 $$;\n'"$(priv public.f 'int')"
+scan_case clean 'drop+create function, default and OUT args'   'drop function if exists public.f(int);\ncreate function public.f(a int default 1, out b int) language sql as $$ select 1 $$;\n'"$(priv public.f 'int')"
+scan_case clean 'drop+create function, multiword types'        'drop function if exists f(double precision, timestamptz);\ncreate function public.f(x double precision, y timestamp with time zone) returns int language sql as $$ select 1 $$;\n'"$(priv public.f 'double precision, timestamptz')"
+scan_case clean 'drop+create function, typmod ignored'         'drop function if exists f(varchar);\ncreate function public.f(a varchar(10)) returns int language sql as $$ select 1 $$;\n'"$(priv public.f 'varchar')"
 scan_case clean 'unqualified drop, public-qualified create'    'drop policy if exists "p" on t;\ncreate policy "p" on public.t for select using (true);\n'
-scan_case clean 'drop+create function in another schema'       'drop function if exists audit.f(int);\ncreate function audit.f(int) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'drop+create function in another schema'       'drop function if exists audit.f(int);\ncreate function audit.f(int) returns int language sql as $$ select 1 $$;\n'"$(priv audit.f 'int')"
 scan_case clean 'dollar tag in a function'         'create function f() returns void language plpgsql as $body$ begin truncate t; end $body$;\n'
+
+# D-78 privilege condition: after the create, revoke from public and an explicit grant or revoke for anon and authenticated.
+MISS_PUB='missing revoke from public after re-create'
+MISS_ANON='missing grant or revoke for anon after re-create'
+MISS_AUTH='missing grant or revoke for authenticated after re-create'
+scan_case clean 'D-78 full set: revoke public, grant anon, grant authenticated' "$DROP_F$CREATE_F$RP$GA$GU"
+scan_case clean 'D-78 revoke all from public, anon and authenticated in one statement' "$DROP_F$CREATE_F"'revoke all on function public.f(int) from public, anon, authenticated;\n'
+scan_case clean 'D-78 create or replace after the drop, grants named by role list' "$DROP_F"'create or replace function public.f(a int) returns int language sql as $$ select 1 $$;\nrevoke all privileges on function public.f(int) from public;\ngrant execute on function public.f(int) to anon, authenticated;\n'
+scan_case clean 'D-78 privileges on other statements in between'   "$DROP_F$CREATE_F"'select 1;\n'"$RP$GA"'comment on function public.f(int) is '"'x'"';\n'"$GU"
+scan_case clean 'D-78 create or replace without a drop (not exempted, nothing dropped)' 'create or replace function public.f(a int) returns int language sql as $$ select 1 $$;\n'
+scan_case clean 'D-78 create without a drop and without privileges'  "$CREATE_F"
+scan_case flag  'D-78 no privilege statement at all'              "$DROP_F$CREATE_F" "$MISS_PUB"
+scan_case flag  'D-78 no revoke from public'                      "$DROP_F$CREATE_F$GA$GU" "$MISS_PUB"
+scan_case flag  'D-78 grant to public is not a revoke from public' "$DROP_F$CREATE_F"'grant execute on function public.f(int) to public;\n'"$GA$GU" "$MISS_PUB"
+scan_case flag  'D-78 revoke from public but nothing about anon'  "$DROP_F$CREATE_F$RP$GU" "$MISS_ANON"
+scan_case flag  'D-78 revoke from public but nothing about authenticated' "$DROP_F$CREATE_F$RP$GA" "$MISS_AUTH"
+scan_case flag  'D-78 revoke from public only'                     "$DROP_F$CREATE_F$RP" "$MISS_ANON; $MISS_AUTH"
+scan_case flag  'D-78 grants placed before the create'             "$DROP_F$RP$GA$GU$CREATE_F" "$MISS_PUB; $MISS_ANON; $MISS_AUTH"
+scan_case flag  'D-78 grants before the drop'                      "$RP$GA$GU$DROP_F$CREATE_F" "$MISS_PUB"
+scan_case flag  'D-78 grants on another signature (overload)'      "$DROP_F$CREATE_F"'revoke execute on function public.f(int, int) from public;\ngrant execute on function public.f(int, int) to anon, authenticated;\n' "$MISS_PUB"
+scan_case flag  'D-78 grants on another schema'                    "$DROP_F$CREATE_F"'revoke execute on function audit.f(int) from public;\ngrant execute on function audit.f(int) to anon, authenticated;\n' "$MISS_PUB"
+scan_case flag  'D-78 grants on another function name'             "$DROP_F$CREATE_F"'revoke execute on function public.g(int) from public;\ngrant execute on function public.g(int) to anon, authenticated;\n' "$MISS_PUB"
+scan_case flag  'D-78 grants on all functions in schema do not count' "$DROP_F$CREATE_F"'revoke execute on all functions in schema public from public;\ngrant execute on all functions in schema public to anon, authenticated;\n' "$MISS_PUB"
+scan_case flag  'D-78 revoke grant option for is not a revoke'     "$DROP_F$CREATE_F"'revoke grant option for execute on function public.f(int) from public;\n'"$GA$GU" "$MISS_PUB"
+scan_case flag  'D-78 privilege other than execute does not count' "$DROP_F$CREATE_F"'revoke usage on schema public from public;\n'"$GA$GU" "$MISS_PUB"
+scan_case flag  'D-78 reports the drop line'                       'select 1;\n'"$DROP_F$CREATE_F" 'm.sql:2:'
+scan_case flag  'D-78 does not relax CASCADE'                      'drop function if exists public.f(int) cascade;\n'"$CREATE_F$RP$GA$GU"
+scan_case flag  'D-78 function dropped without a re-create, privileges present' "$DROP_F$RP$GA$GU"
+scan_case flag  'D-78 policy exemption unchanged: no privilege needed, drop without create still flagged' 'drop policy if exists "p" on public.t;\n'
+scan_case clean 'D-78 policy and trigger exemption unchanged (no privilege statements needed)' 'drop policy if exists "p" on public.t;\ncreate policy "p" on public.t for select using (true);\ndrop trigger if exists trg on public.t;\ncreate trigger trg before insert on public.t for each row execute function f();\n'
 
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"

@@ -17,11 +17,17 @@ string literals, for EXECUTE '...') is scanned.
 Flagged: drop (any object, also ALTER TABLE ... DROP ...), truncate, delete from, MERGE ... THEN
 DELETE, ALTER [COLUMN] c [SET DATA] TYPE, disable row level security, no force row level security.
 
-Not flagged (proposed D-77 amendment, Lior decides): DROP POLICY / TRIGGER / FUNCTION IF EXISTS
-(no CASCADE) that the same migration re-creates later in the file, the idempotent redefinition
-pattern. The match is exact: policy and trigger by schema-qualified table and name, function by
-schema-qualified name and the normalised argument types (an unqualified name means schema
-public). A different schema, a different overload or a drop without the re-create stays blocked.
+Not flagged (D-78, proposed): DROP POLICY / TRIGGER / FUNCTION IF EXISTS (no CASCADE) that the
+same migration re-creates later in the file, the idempotent redefinition pattern. The match is
+exact: policy and trigger by schema-qualified table and name, function by schema-qualified name
+and the normalised argument types (an unqualified name means schema public). A different schema,
+a different overload or a drop without the re-create stays blocked.
+
+D-78 privilege condition, functions only: a re-created function gets the default grants again, so
+after the last create of that exact function (same key; statements before it do not count) the
+migration must contain (a) a revoke of execute (or all) on it from public and (b) for each of
+anon and authenticated a grant or revoke of execute (or all) on it that names that role. Without
+both the drop is flagged, and the finding says what is missing.
 
 Residual, for the reviewer: function bodies are not scanned, so a function created and then called
 in the same migration (select f(); call p();) runs unscanned code.
@@ -263,6 +269,57 @@ def create_key(text):
     return None
 
 
+PRIV_HEAD = re.compile(r'^(grant|revoke) (grant option for )?(execute|all(?: privileges)?) on (?:function|routine) ')
+ROLE_TAIL = re.compile(r' (?:with grant option|granted by \S+|cascade|restrict)$')
+RESTORE_ROLES = ('anon', 'authenticated')
+
+
+def privilege_stmt(text):
+    """(verb, [function keys], [roles]) of an exact GRANT/REVOKE EXECUTE ON FUNCTION f(args)[, ...], else None.
+
+    revoke grant option for ... is not a revoke of the privilege and does not count.
+    """
+    m = PRIV_HEAD.match(text)
+    if not m or m.group(2):
+        return None
+    verb, keys, rest = m.group(1), [], text[m.end():]
+    while True:
+        q = re.match(QUAL + r' ?\(', rest)
+        if not q:
+            return None
+        got = paren_args(rest, q.end() - 1)
+        if not got:
+            return None
+        keys.append(('function', qname(q.group(1)), arg_types(got[0])))
+        rest = got[1]
+        if not rest.startswith(','):
+            break
+        rest = rest[1:].strip()
+    m = re.match(r'(to|from) (.+)$', rest)
+    if not m:
+        return None
+    roles = m.group(2)
+    while ROLE_TAIL.search(roles):
+        roles = ROLE_TAIL.sub('', roles)
+    return verb, keys, [ident(r.strip().removeprefix('group ').strip()) for r in roles.split(',')]
+
+
+def missing_privileges(stmts, key, after):
+    """What D-78 still asks for after statement index `after` for the function `key`."""
+    revoked_public, named = False, set()
+    for s in stmts[after + 1:]:
+        p = privilege_stmt(norm(s['blank']))
+        if not p or key not in p[1]:
+            continue
+        verb, _, roles = p
+        if verb == 'revoke' and 'public' in roles:
+            revoked_public = True
+        named.update(r for r in roles if r in RESTORE_ROLES)
+    gaps = [] if revoked_public else ['missing revoke from public after re-create']
+    gaps += ['missing grant or revoke for %s after re-create' % r for r in RESTORE_ROLES if r not in named]
+    return gaps
+
+
 def check(stmts, use_raw, path, findings):
     created = {}  # key -> index of the last statement that creates it
     for idx, s in enumerate(stmts):
@@ -279,6 +336,10 @@ def check(stmts, use_raw, path, findings):
             text = norm(s['raw'])  # DO 'string body': the literal is the code
         k = drop_key(text)
         if k and created.get(k, -1) > idx:
+            gaps = missing_privileges(stmts, k, created[k]) if k[0] == 'function' else []
+            if gaps:
+                findings.append('%s:%d: drop function re-created without its privileges restored (D-78): %s: %s'
+                                % (path, s['line'], '; '.join(gaps), text[:100]))
             continue
         for reason, pattern in PATTERNS:
             if pattern.search(text):
