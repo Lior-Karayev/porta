@@ -110,7 +110,7 @@ scan_case flag  'D-78 grants before the drop'                      "$RP$GA$GU$DR
 scan_case flag  'D-78 grants on another signature (overload)'      "$DROP_F$CREATE_F"'revoke execute on function public.f(int, int) from public;\ngrant execute on function public.f(int, int) to anon, authenticated;\n' "$MISS_PUB"
 scan_case flag  'D-78 grants on another schema'                    "$DROP_F$CREATE_F"'revoke execute on function audit.f(int) from public;\ngrant execute on function audit.f(int) to anon, authenticated;\n' "$MISS_PUB"
 scan_case flag  'D-78 grants on another function name'             "$DROP_F$CREATE_F"'revoke execute on function public.g(int) from public;\ngrant execute on function public.g(int) to anon, authenticated;\n' "$MISS_PUB"
-scan_case flag  'D-78 grants on all functions in schema do not count' "$DROP_F$CREATE_F"'revoke execute on all functions in schema public from public;\ngrant execute on all functions in schema public to anon, authenticated;\n' "$MISS_PUB"
+scan_case flag  'D-78 grants on all functions in schema do not count' "$DROP_F$CREATE_F"'revoke execute on all functions in schema public from public;\ngrant execute on all functions in schema public to anon, authenticated;\n' 'the scan cannot key'
 scan_case flag  'D-78 revoke grant option for is not a revoke'     "$DROP_F$CREATE_F"'revoke grant option for execute on function public.f(int) from public;\n'"$GA$GU" "$MISS_PUB"
 scan_case flag  'D-78 privilege other than execute does not count' "$DROP_F$CREATE_F"'revoke usage on schema public from public;\n'"$GA$GU" "$MISS_PUB"
 scan_case flag  'D-78 reports the drop line'                       'select 1;\n'"$DROP_F$CREATE_F" 'm.sql:2:'
@@ -122,7 +122,7 @@ scan_case clean 'D-78 policy and trigger exemption unchanged (no privilege state
 # Round 4 (PR122-R4-A-01 to A-06): the exemption fails closed.
 FULL="$DROP_F$CREATE_F$RP$GA$GU"
 NO_DO='inside a DO block'
-NO_SESSION='the file changes search_path or the role'
+NO_SESSION='the file changes session settings'
 NO_TXN='the file controls the transaction'
 MISS_PUBLIC_RE='grant to public after the revoke undoes it'
 # A-01: nothing is exempted inside a DO body (control flow decides what runs).
@@ -144,7 +144,6 @@ scan_case flag  'R4-02 set_config search_path'                             "sele
 scan_case flag  'R4-02 set search_path inside a DO block'                  "do \$d\$ begin set local search_path = porta_private; end \$d\$;\n$FULL" "$NO_SESSION"
 scan_case flag  'R4-02 EXECUTE of set role in a DO block'                  "do \$d\$ begin execute 'set role anon'; end \$d\$;\n$FULL" "$NO_SESSION"
 scan_case clean 'R4-02 set search_path as a function attribute is not a session change' 'drop function if exists public.f();\ncreate function public.f() returns int language sql security definer set search_path = '"''"' as $$ select 1 $$;\nrevoke execute on function public.f() from public;\ngrant execute on function public.f() to anon;\nrevoke execute on function public.f() from authenticated;\n'
-scan_case clean 'R4-02 alter function set search_path is not a session change' "${FULL}alter function public.f(int) set search_path = '';\n"
 # A-03: the case of a quoted identifier is significant.
 scan_case flag  'R4-03 grants on "F" do not count for f'                  "$DROP_F${CREATE_F}$(priv 'public."F"' int)"
 scan_case flag  'R4-03 drop of "F" is not exempted by a create of f'       "drop function if exists public.\"F\"(int);\n$CREATE_F$RP$GA$GU"
@@ -167,6 +166,66 @@ scan_case flag  'R4-06 commit between the drop and the create'             "${DR
 scan_case flag  'R4-06 begin at the top of the file'                       "begin;\n$FULL"
 scan_case flag  'R4-06 rollback'                                           "${FULL}rollback;\n" "$NO_TXN"
 scan_case flag  'R4-06 end'                                                "${FULL}end;\n" "$NO_TXN"
+
+# Round 5 (PR122-R5-01 to R5-07): a file with any set/reset, set_config, odd DO body or stray transaction control gets no exemption.
+NO_KEY='the scan cannot key'
+# R5-01: any top-level set or reset turns the exemption off, except a few harmless parameters.
+scan_case flag  'R5-01 set schema'                                         "set schema 'porta_private';\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 set local schema, policy pair'                      "set local schema 'porta_private';\ndrop policy if exists p on t;\ncreate policy p on public.t for select using (true);\n" "$NO_SESSION"
+scan_case flag  'R5-01 set "search_path" quoted'                           "set \"search_path\" = porta_private;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 set "role" quoted'                                  "set \"role\" = 'anon';\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 set time zone is not on the allowlist'              "set time zone 'UTC';\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 set constraints'                                    "set constraints all deferred;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 reset statement_timeout (reset is never allowed)'   "reset statement_timeout;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 upper-case SET ROLE'                                "SET ROLE anon;\n$FULL" "$NO_SESSION"
+scan_case clean 'R5-01 set statement_timeout is allowed'                   "set statement_timeout = 0;\n$FULL"
+scan_case clean 'R5-01 set local lock_timeout to, quoted'                  "set local \"lock_timeout\" to '5s';\n$FULL"
+scan_case clean 'R5-01 set client_min_messages and check_function_bodies'  "set client_min_messages = warning;\nset check_function_bodies = off;\nset idle_in_transaction_session_timeout = 0;\n$FULL"
+scan_case flag  'R5-01 set_config with a concatenated name'                "select set_config('search_' || 'path', 'porta_private', false);\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 quoted set_config function name'                    "select pg_catalog.\"set_config\"('search_path', 'porta_private', false);\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 set_config inside a function body also counts'      "create function public.g() returns void language sql as \$\$ select set_config('app.x', '1', true) \$\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 update pg_settings'                                 "update pg_settings set setting = 'porta_private' where name = 'search_path';\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: EXECUTE of format()'                            "do \$d\$ begin execute format('set %s %I', 'role', 'anon'); end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: EXECUTE of a concatenation'                     "do \$d\$ begin execute 'set ' || 'role anon'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: EXECUTE of a dollar-quoted string'              "do \$d\$ begin execute \$b\$ select 1 \$b\$; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: comment between set and the parameter'          "do \$d\$ begin set/**/search_path = porta_private; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: line comment between set and the parameter'     "do \$d\$ begin set -- x\nsearch_path = porta_private; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO: a lone quote in a comment before SET SEARCH_PATH' "do \$d\$ begin -- say \"hi\nSET SEARCH_PATH = porta_private; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R5-01 DO string body with set role'                       "do 'begin set role anon; end';\n$FULL" "$NO_SESSION"
+scan_case clean 'R5-01 DO that EXECUTEs one plain string and sets nothing' "do \$d\$ begin execute 'select 1'; end \$d\$;\n$FULL"
+# R5-02: keywords are matched on fully lower-cased text, whatever stray quotes surround them.
+scan_case flag  'R5-02 DROP POLICY in an EXECUTE string after a stray quote'  "do \$d\$ begin execute 'select ''\"''; DROP POLICY deny_anon ON public.t; select ''\"'''; end \$d\$;\n" 'drop'
+scan_case flag  'R5-02 DROP TABLE in a DO string body after a stray quote'    "do 'begin raise notice ''\"''; DROP TABLE public.t; raise notice ''\"''; end';\n" 'drop'
+scan_case flag  'R5-02 TRUNCATE after a stray quote in a string'              "do \$d\$ begin execute 'COMMENT ON TABLE t IS ''say \"hi''; TRUNCATE public.t; select ''\"'''; end \$d\$;\n" 'truncate'
+scan_case flag  'R5-02 upper-case DELETE FROM between quotes'                 "do \$d\$ begin execute 'select ''\"''; DELETE FROM t; select ''\"'''; end \$d\$;\n" 'delete from'
+# R5-03: begin first and commit last, together, is the house style and keeps the exemption.
+scan_case clean 'R5-03 begin ... commit around the pair'                   "begin;\n${FULL}commit;\n"
+scan_case clean 'R5-03 start transaction ... end'                          "start transaction;\n${FULL}end;\n"
+scan_case clean 'R5-03 begin atomic function body is not transaction control' "create function public.g(a int) returns int language sql begin atomic select a; end;\n$FULL"
+scan_case clean 'R5-03 begin atomic with two statements'                   "create function public.g(a int) returns int language sql begin atomic select 1; select a; end;\n$FULL"
+scan_case flag  'R5-03 commit in the middle'                               "begin;\n${DROP_F}commit;\n$CREATE_F$RP$GA${GU}commit;\n" "$NO_TXN"
+scan_case flag  'R5-03 commit without begin'                               "${FULL}commit;\n" "$NO_TXN"
+scan_case flag  'R5-03 begin without commit'                               "begin;\n$FULL" "$NO_TXN"
+scan_case flag  'R5-03 two begins'                                         "begin;\nbegin;\n${FULL}commit;\n" "$NO_TXN"
+scan_case flag  'R5-03 commit and chain'                                   "begin;\n${FULL}commit and chain;\n" "$NO_TXN"
+scan_case flag  'R5-03 savepoint and rollback to savepoint'                "begin;\nsavepoint s;\n${DROP_F}rollback to savepoint s;\n$CREATE_F$RP$GA${GU}commit;\n" "$NO_TXN"
+# R5-05: a later grant or alter function the scan cannot key turns the exemption off for that function.
+scan_case flag  'R5-05 grant to public without an argument list'           "${FULL}grant execute on function public.f to public;\n" "$NO_KEY"
+scan_case flag  'R5-05 grant to public on all functions in the schema'     "${FULL}grant execute on all functions in schema public to public;\n" "$NO_KEY"
+scan_case flag  'R5-05 grant to public inside a DO block'                  "${FULL}do \$d\$ begin grant execute on function public.f(int) to public; end \$d\$;\n" "$NO_KEY"
+scan_case flag  'R5-05 alter function owner to anon'                       "${FULL}alter function public.f(int) owner to anon;\n" "$NO_KEY"
+scan_case flag  'R5-05 alter function set search_path (same name)'         "${FULL}alter function public.f(int) set search_path = '';\n" "$NO_KEY"
+scan_case flag  'R5-05 grant to anon without an argument list'             "${FULL}grant execute on function public.f to anon;\n" "$NO_KEY"
+scan_case clean 'R5-05 grant on another function without an argument list' "${FULL}grant execute on function public.g to anon;\n"
+scan_case clean 'R5-05 grant on all functions in another schema'           "${FULL}grant execute on all functions in schema audit to public;\n"
+scan_case clean 'R5-05 alter function on another function'                 "${FULL}alter function public.g(int) owner to postgres;\n"
+scan_case clean 'R5-05 alter function before the create does not count'    "${DROP_F}alter function public.f(int) owner to postgres;\n$CREATE_F$RP$GA$GU"
+# R5-06: whitespace inside a quoted identifier is part of its name.
+scan_case flag  'R5-06 drop "f  x" vs create "f x"'                        "drop function if exists public.\"f  x\"(int);\ncreate function public.\"f x\"(a int) returns int language sql as \$\$ select 1 \$\$;\n$(priv 'public."f x"' int)"
+# R5-07: prepare transaction and commit/rollback in a DO body are transaction control.
+scan_case flag  'R5-07 prepare transaction'                                "${DROP_F}prepare transaction 'x';\n$CREATE_F$RP$GA$GU" "$NO_TXN"
+scan_case flag  'R5-07 DO body with commit between drop and create'        "${DROP_F}do \$d\$ begin commit; end \$d\$;\n$CREATE_F$RP$GA$GU" "$NO_TXN"
+scan_case flag  'R5-07 DO body with rollback'                              "${FULL}do \$d\$ begin rollback; end \$d\$;\n" "$NO_TXN"
 
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"

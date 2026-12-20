@@ -30,15 +30,28 @@ anon and authenticated a grant or revoke of execute (or all) on it that names th
 both the drop is flagged, and the finding says what is missing. Only the last statement about
 public counts: a grant to public after the revoke undoes it.
 
-The exemption fails closed (PR #122 round 4): it is never applied inside a DO body (control flow
-decides what runs), and not at all in a file that changes search_path or the role (set [session|
-local] search_path / role / session authorization, reset, set_config of those), or that contains
-top-level transaction control (begin, commit, rollback, end). Quoted identifiers keep their case
-("F" is not f). T array is T[]; a multi-word type the scan does not recognise gives no key, so no
-exemption.
+The exemption fails closed (PR #122 rounds 4 and 5). It is never applied inside a DO body (control
+flow decides what runs). It is not applied at all in a file that:
+- has a top-level set or reset statement, except set of statement_timeout, lock_timeout,
+  idle_in_transaction_session_timeout, client_min_messages or check_function_bodies (with or
+  without double quotes around the name);
+- mentions set_config or pg_settings anywhere (a function body too);
+- has a DO block that sets or resets search_path, schema, role or session authorization, resets
+  anything, runs EXECUTE of anything but one plain string literal (comments are stripped first), or
+  runs commit or rollback;
+- has transaction control other than one begin / start transaction as the first statement together
+  with one commit / end as the last (prepare transaction, savepoint, release, rollback, abort and
+  anything else count as control; begin atomic ... end function bodies do not).
+A grant to public, anon or authenticated that the scan cannot key (no argument list, on all
+functions in schema, inside a DO block) or an alter function of the same name after the create
+turns the exemption off for that function. Quoted identifiers keep their case ("F" is not f) in
+every key; keywords are matched on fully lower-cased text. T array is T[]; a multi-word type the
+scan does not recognise gives no key, so no exemption.
 
-Residual, for the reviewer: function bodies are not scanned, so a function created and then called
-in the same migration (select f(); call p();) runs unscanned code.
+Accepted residuals, for the reviewer of the migration: function bodies are not scanned, so a function
+created and then called in the same migration (select f(); call p();) runs unscanned code, also one
+whose body changes the session; a DO block that builds a session change by other means than the
+forms above.
 """
 import re
 import sys
@@ -163,7 +176,7 @@ def norm(s):
     for m in QUOTED_OR_PLAIN.finditer(s):
         part = m.group(0)
         out.append(part if part.startswith('"') and len(part) > 1 else re.sub(r'\s+', ' ', part).lower())
-    return re.sub(r' +', ' ', ''.join(out)).strip()
+    return ''.join(out).strip()
 
 
 NAME = r'("[^"]+"|[a-z_][a-z0-9_$]*)'
@@ -331,12 +344,46 @@ def privilege_stmt(text):
     return verb, keys, [ident(r.strip().removeprefix('group ').strip()) for r in roles.split(',')]
 
 
+def lnorm(s):
+    """Fully lower-cased, whitespace-collapsed text: for matching keywords, never for deriving keys."""
+    return re.sub(r'\s+', ' ', s).strip().lower()
+
+
+GRANT_ROLES = re.compile(r'\bto\b.*\b(?:public|anon|authenticated)\b')
+GRANT_FN = re.compile(r'^grant .*? on (?:function|routine) ' + QUAL)
+GRANT_ALL_FN = re.compile(r'^grant .*? on all (?:functions|routines) in schema ' + QUAL)
+ALTER_FN = re.compile(r'^alter (?:function|routine) ' + QUAL)
+UNKEYED = 'a later grant or alter function that the scan cannot key after re-create'
+
+
+def unkeyed_change(s, key):
+    """True if statement s may change the privileges of function `key` in a form the scan cannot key."""
+    blank, raw = lnorm(s['blank']), lnorm(s['raw'])
+    if re.match(r'do\b', blank):
+        return bool(re.search(r'\bgrant\b', raw) and GRANT_ROLES.search(raw))
+    m = ALTER_FN.match(norm(s['blank']))
+    if m and qname(m.group(1)) == key[1]:
+        return True
+    if blank.startswith('grant ') and GRANT_ROLES.search(blank):
+        m = GRANT_FN.match(norm(s['blank']))
+        if m:
+            return qname(m.group(1)) == key[1]
+        m = GRANT_ALL_FN.match(norm(s['blank']))
+        if m:
+            return parts(m.group(1))[-1] == key[1][0]
+    return False
+
+
 def missing_privileges(stmts, key, after):
     """What D-78 still asks for after statement index `after` for the function `key`."""
     revoked_public, regranted, ever_revoked, named = False, False, False, set()
     for s in stmts[after + 1:]:
         p = privilege_stmt(norm(s['blank']))
-        if not p or key not in p[1]:
+        if not p:
+            if unkeyed_change(s, key):
+                return [UNKEYED]
+            continue
+        if key not in p[1]:
             continue
         verb, _, roles = p
         if 'public' in roles:  # only the last statement about public counts
@@ -350,27 +397,89 @@ def missing_privileges(stmts, key, after):
     return gaps
 
 
-SESSION_STMT = re.compile(r'^(?:set (?:(?:session|local) )?(?:search_path|role|session authorization)\b|reset\b)')
-SESSION_ANY = re.compile(r"\bset (?:(?:session|local) )?(?:search_path|role|session authorization)\b|\breset\b")
-SESSION_FN = re.compile(r"set_config\s*\(\s*'(?:search_path|role|session_authorization)'")
-TRANSACTION = re.compile(r'^(?:begin|commit|rollback|end|abort|start transaction)\b')
+# --- when the exemption cannot be trusted: fail closed ------------------------------------------
+
+SESSION_REASON = 'the file changes session settings (set, reset, set_config)'
+TRANSACTION_REASON = 'the file controls the transaction'
+SET_OR_RESET = re.compile(r'^(?:set|reset)\b')
+HARMLESS_SET = re.compile(
+    r'^set (?:(?:session|local) )?"?(?:statement_timeout|lock_timeout|idle_in_transaction_session_timeout'
+    r'|client_min_messages|check_function_bodies)"? ?(?:=|to\b)')
+SESSION_IN_DO = re.compile(
+    r'\b(?:set|reset)\s+(?:(?:session|local)\s+)?"?(?:search_path|schema|role|session\s+authorization'
+    r'|session_authorization)\b|\breset\b')
+PRIVILEGE_EXECUTE = re.compile(r'\s+on\b|\s*,')
+EXECUTE_LITERAL = re.compile(r"\s*'(?:[^']|'')*'\s*(?:;|using\b|$)")
+DO_STRING = re.compile(r"^do\s+(?:language\s+\w+\s+)?'((?:[^']|'')*)'(?:\s+language\s+\w+)?$", re.S | re.I)
+TX_ANY = re.compile(r'^(?:begin|commit|rollback|end|abort|start transaction|prepare transaction|savepoint|release)\b')
+TX_OPEN = re.compile(r'^(?:begin|start transaction)(?: transaction| work)?$')
+TX_CLOSE = re.compile(r'^(?:commit|end)(?: transaction| work)?$')
+CREATE_ATOMIC = re.compile(r'^create (?:or replace )?(?:function|procedure)\b.*\bbegin atomic\b')
+
+
+def do_reason(s):
+    """Why a DO statement cannot be trusted (None when it can): its body is read without its comments."""
+    bodies = [b for _, b in s['bodies']]
+    if not bodies:  # DO 'string body'
+        m = DO_STRING.match(re.sub(r'\s+', ' ', s['raw']).strip())
+        if not m:
+            return SESSION_REASON
+        bodies = [m.group(1).replace("''", "'")]
+    for body in bodies:
+        text = lnorm(';'.join(st['raw'] for st in split_statements(body)))
+        if SESSION_IN_DO.search(text):
+            return SESSION_REASON
+        for m in re.finditer(r'\bexecute\b', text):
+            if PRIVILEGE_EXECUTE.match(text, m.end()):
+                continue  # grant/revoke execute on ...: the privilege, not the statement
+            if not EXECUTE_LITERAL.match(text, m.end()):
+                return SESSION_REASON  # EXECUTE of anything but one string literal
+        if re.search(r'\b(?:commit|rollback)\b', text):
+            return TRANSACTION_REASON
+    return None
+
+
+def transaction_reason(stmts):
+    """The only transaction control allowed is begin first and commit/end last, together."""
+    control, atomic = [], False
+    for idx, s in enumerate(stmts):
+        blank = lnorm(s['blank'])
+        if atomic:  # the body of a SQL-standard function: begin atomic ... end
+            atomic = blank != 'end'
+            continue
+        if CREATE_ATOMIC.match(blank):
+            atomic = True
+            continue
+        if TX_ANY.match(blank):
+            control.append((idx, blank))
+    if not control:
+        return None
+    if (len(control) == 2 and control[0][0] == 0 and TX_OPEN.match(control[0][1])
+            and control[1][0] == len(stmts) - 1 and TX_CLOSE.match(control[1][1])):
+        return None
+    return TRANSACTION_REASON
 
 
 def no_exemption_reason(stmts):
     """Why the exemption cannot be trusted in this file (None when it can).
 
     The match of a drop with its re-create and of a grant with its function assumes the default
-    search_path and role, and that the statements run as one unit: a file that changes them, or
-    ends the transaction, is scanned with no exemption at all.
+    search_path and role, and that the statements run as one unit. A file with any top-level set or
+    reset (other than a few harmless parameters), a set_config or pg_settings anywhere, a DO block
+    that changes the session or runs anything but a plain string with EXECUTE, or transaction
+    control other than one begin first and one commit last, is scanned with no exemption at all.
     """
     for s in stmts:
-        blank, raw = norm(s['blank']), norm(s['raw'])
-        is_do = re.match(r'do\b', blank)
-        if SESSION_FN.search(raw) or (SESSION_ANY.search(raw) if is_do else SESSION_STMT.match(blank)):
-            return 'the file changes search_path or the role'
-        if not is_do and TRANSACTION.match(blank):
-            return 'the file controls the transaction'
-    return None
+        blank, raw = lnorm(s['blank']), lnorm(s['raw'])
+        if 'set_config' in raw or 'pg_settings' in raw:
+            return SESSION_REASON
+        if re.match(r'do\b', blank):
+            reason = do_reason(s)
+            if reason:
+                return reason
+        elif SET_OR_RESET.match(blank) and not HARMLESS_SET.match(blank):
+            return SESSION_REASON
+    return transaction_reason(stmts)
 
 
 def check(stmts, use_raw, path, findings, no_exempt=None):
@@ -382,7 +491,7 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
             created[k] = idx
     for idx, s in enumerate(stmts):
         text = norm(s['raw'] if use_raw else s['blank'])
-        if re.match(r'do\b', norm(s['blank'])):
+        if re.match(r'do\b', lnorm(s['blank'])):
             if s['bodies']:
                 for body_line, body in s['bodies']:
                     # What runs in a DO body depends on its control flow: nothing is exempted there.
@@ -396,11 +505,12 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
                 findings.append('%s:%d: drop function re-created without its privileges restored (D-78): %s: %s'
                                 % (path, s['line'], '; '.join(gaps), text[:100]))
             continue
+        low = text.lower()  # keywords are matched on fully lower-cased text, whatever "quotes" surround them
         for reason, pattern in PATTERNS:
-            if pattern.search(text):
+            if pattern.search(low):
                 if reason == 'drop' and no_exempt:
                     reason += ' (no exemption: %s)' % no_exempt
-                findings.append('%s:%d: %s: %s' % (path, s['line'], reason, text[:100]))
+                findings.append('%s:%d: %s: %s' % (path, s['line'], reason, low[:100]))
                 break
 
 
