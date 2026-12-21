@@ -2,7 +2,16 @@
     <!-- The release build reaches the Supabase server (INF.1, QA133-07). The
          debug and profile manifests declare it for development only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No cloud backup and no device-to-device transfer of app data
+         (RQA-A-01, Master PRD 12): the session of the SDK, the saved record and
+         the drafts must not leave the device. allowBackup="false" alone does
+         not stop the transfer on Android 12 and up (targetSdk 31+), so the
+         data-extraction rules exclude every domain, and fullBackupContent
+         does the same for Android 11 and below. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:label="porta"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
