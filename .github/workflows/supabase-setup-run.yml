@@ -45,8 +45,10 @@ permissions:
 
 # PR202-01: no workflow-wide group. A privileged run that waits days for Lior's approval must not block or replace routine
 # dispatches or pull request self-tests. Pull request runs have a group per pull request; a dispatch has a group per file (a
-# second dispatch of the same file waits). Nothing is cancelled in progress. Runs of different files are serialised by the
-# database, not here: the advisory lock per checksum and the ledger's unique key.
+# newer dispatch of the same file replaces an older one that is still pending, nothing is cancelled in progress). Runs of
+# DIFFERENT files can therefore execute at the same time, and what must not overlap is serialised by the database, not here: a
+# lock per checksum and the ledger's unique key (the same file), a row lock on a community's gates (the last-active-gate rule)
+# and a per-user advisory lock (the one-active-membership rule, migration 20261221140000).
 concurrency:
   group: supabase-setup-run-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('file-{0}', inputs.file) }}
   cancel-in-progress: false

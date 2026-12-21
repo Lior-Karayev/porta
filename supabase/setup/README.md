@@ -70,9 +70,12 @@ node porta-deploy-dispatch.mjs setup --file supabase/setup/runs/20261230-demo-co
 this folder, which Lior applies: `patch -p1 porta-deploy-dispatch.mjs < dispatch-tool-setup-mode.patch`. The mode is refused
 until Lior creates the file `setup-enabled` next to `deploy-enabled`.)
 
-Concurrency: a pull request run has a group per pull request, a dispatch has a group per file; nothing is cancelled. A privileged
-run that waits for Lior's approval therefore never blocks a routine dispatch of another file; the database (an advisory lock per
-checksum and the ledger's unique key) serialises what must not overlap.
+Concurrency: a pull request run has a group per pull request, a dispatch has a group per file; a run that is already running
+is never cancelled, but a newer dispatch of the same file replaces an older one that is still pending (it leaves no tracking
+comment; the content is the same). A privileged run that waits for Lior's approval therefore never blocks a routine dispatch of
+another file. Different files can run at the same moment: the database serialises what must not overlap (a lock per checksum and
+the ledger's unique key for one file, a row lock on a community's gates for the last-active-gate rule, a per-user lock for the
+one-active-membership rule).
 
 The workflow:
 1. **Validate** (no secret): runs only from `main`; the file name rule; the file on `main` equals the dispatched commit; the

@@ -46,6 +46,8 @@ VERIFIES = {
     "verify_member": {"p_community": "s", "p_email": "s", "p_role": "s", "p_status": "s"},
 }
 PRIVILEGED_CALLS = {"make_administrator", "remove_member"}
+# letters and symbols that render as blank (Hangul fillers, the braille blank, the object replacement character)
+BLANK_LOOKALIKES = set("\u115f\u1160\u3164\uffa0\u2800\ufffc")
 
 STATEMENT = re.compile(r"^select\s+porta_setup\.([a-z_]+)\s*\((.*)\)\s*;$", re.S)
 STRING = re.compile(r"'(?:[^']|'')*'")
@@ -117,7 +119,8 @@ def parse_args(text, signature, where):
             if len(value) > MAX_STRING or re.search(r"[\x00-\x1f\x7f\\]", value):
                 raise RunFileError("%s: %s is too long or holds a control character or a backslash" % (where, name))
             # PR202-04: what a reviewer sees is what the database gets: no invisible, bidirectional or separator character
-            if any(unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp") or (ch != " " and unicodedata.category(ch) == "Zs") for ch in value):
+            if any(unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp", "Mn") or (ch != " " and unicodedata.category(ch) == "Zs")
+                   or ch in BLANK_LOOKALIKES for ch in value):
                 raise RunFileError("%s: %s holds an invisible, formatting or separator character" % (where, name))
         elif kind == "b":
             if literal not in ("true", "false"):

@@ -180,8 +180,9 @@ select porta_setup.verify_community(p_name => 'C');
 #    hold no connection string, no password and no argument value (PR202-03)
 [ -s "$W/alllogs.txt" ] || bad "log: nothing was collected to check"
 if grep -qiE 'postgres(ql)?://|local-setup-routine|local-setup-admin|password' "$W/alllogs.txt"; then bad "log: a connection string or a password appears"; else ok "log: no connection string and no password in any execution"; fi
-if grep -qE 'CI Setup Community|CI Gate|CI Bypass|CI Rolled Back|Never kept|Only gate|ci-admin@setup.test' "$W/alllogs.txt"; then bad "log: an argument value appears in a log or a summary"; else ok "log: no argument value appears in any execution ($(grep -c '' "$W/alllogs.txt") lines checked)"; fi
-grep -qE '^1 create_community: created' "$W/alllogs.txt" && ok "log: the checked logs include a run that applied calls (result lines present)" || bad "log: no applying run in the checked logs"
+if grep -qiE 'CI Setup Community|CI Gate|CI Bypass|CI Rolled Back|Never kept|Only gate|ci-admin@setup|ci-admin%40|Asia/Jerusalem' "$W/alllogs.txt"; then bad "log: an argument value appears in a log or a summary"; else ok "log: no argument value appears in any execution ($(grep -c '' "$W/alllogs.txt") lines checked)"; fi
+grep -qE '^1 create_community: created' "$W/alllogs.txt" && ok "log: the checked logs include the routine run that applied calls (result lines present)" || bad "log: the routine applying run is not in the checked logs"
+grep -qE '^[0-9]+ make_administrator: created' "$W/alllogs.txt" && ok "log: and the privileged run that applied calls" || bad "log: the privileged applying run is not in the checked logs"
 BADURL="postgresql://porta_setup:wrong-password@${HOSTPART}"
 exec_run "$BADURL" supabase/setup/runs/20261230-routine.sql >/dev/null 2>&1 && bad "a wrong password was accepted" || { grep -q 'wrong-password' "$W/last.log" "$W/last.stdout" && bad "log: the wrong password is printed" || ok "log: a failed login prints no password"; }
 

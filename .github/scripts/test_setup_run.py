@@ -117,7 +117,8 @@ class SetupRunTest(unittest.TestCase):
 
     def test_invisible_and_formatting_characters_in_a_string_are_refused(self):
         base = "select porta_setup.add_gate(p_community => 'C', p_gate => '%s');\n-- verify:\nselect porta_setup.verify_community(p_name => 'C');\n"
-        for ch in ("\u202e", "\u200b", "\u2028", "\u0085", "\u00a0", "\ufeff", "\u2029"):
+        for ch in ("\u202e", "\u200b", "\u2028", "\u0085", "\u00a0", "\ufeff", "\u2029",
+                   "\u3164", "\u115f", "\u2800", "\u034f", "\ufe0f", "\ufffc", "\u0336"):
             refused(self, base % ("Main" + ch + "gate"), "invisible")
         self.assertEqual(lint(base % "Main gate")["calls"], ["add_gate"])
         self.assertEqual(lint(base % "Hebrew \u05e9\u05e2\u05e8")["calls"], ["add_gate"])
