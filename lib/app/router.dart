@@ -5,6 +5,7 @@ import '../features/ai_draft/presentation/describe_screen.dart';
 import '../features/ai_draft/presentation/draft_editor_args.dart';
 import '../features/ai_draft/presentation/draft_editor_screen.dart';
 import '../features/ai_draft/presentation/drafts_list_screen.dart';
+import '../features/auth/presentation/no_community_screen.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
@@ -34,6 +35,12 @@ abstract final class AppRoutes {
 
   /// Path of [signUp].
   static const String signUpPath = '/sign-up';
+
+  /// Landing state for a signed-in user with status `none` (AC-14.40).
+  static const String noCommunity = 'no-community';
+
+  /// Path of [noCommunity].
+  static const String noCommunityPath = '/no-community';
 
   /// S-08 Community admin (administrators only; placeholder in Sprint 01).
   static const String admin = 'admin';
@@ -106,8 +113,12 @@ abstract final class AppRoutes {
 /// - a signed-out user is sent to `/sign-in` from every page except the
 ///   sign-in and sign-up pages (AC-14.8);
 /// - a signed-in user on the sign-in or sign-up page is sent to `/home`;
-/// - a signed-in user who is not an administrator is sent to `/home` from
-///   the admin page (AC-14.9).
+/// - a signed-in user whose membership status is `none` is sent to the
+///   landing state `/no-community` from every page (AC-14.40), and nobody else
+///   may stay there;
+/// - only an **approved administrator** may open the admin page (AC-14.9): the
+///   role grants nothing unless the status is `approved`, so a removed or
+///   rejected administrator is sent to `/home`.
 ///
 /// This is a client-side guard for showing the right screens. The backend
 /// checks every operation again (FR-03). It is a plain function so it can
@@ -116,12 +127,19 @@ String? redirectForSession({
   required bool isSignedIn,
   required String location,
   UserRole? role,
+  MembershipStatus? membershipStatus,
 }) {
   final onAuthPage =
       location == AppRoutes.signInPath || location == AppRoutes.signUpPath;
   if (!isSignedIn) return onAuthPage ? null : AppRoutes.signInPath;
-  if (onAuthPage) return AppRoutes.homePath;
-  if (location == AppRoutes.adminPath && role != UserRole.admin) {
+  final onLanding = location == AppRoutes.noCommunityPath;
+  if (membershipStatus == MembershipStatus.none) {
+    return onLanding ? null : AppRoutes.noCommunityPath;
+  }
+  if (onLanding || onAuthPage) return AppRoutes.homePath;
+  if (location == AppRoutes.adminPath &&
+      !(role == UserRole.admin &&
+          membershipStatus == MembershipStatus.approved)) {
     return AppRoutes.homePath;
   }
   return null;
@@ -156,6 +174,7 @@ GoRouter createRouter({
     redirect: (context, state) => redirectForSession(
       isSignedIn: session.isSignedIn,
       role: session.role,
+      membershipStatus: session.membershipStatus,
       location: state.matchedLocation,
     ),
     routes: [
@@ -168,6 +187,11 @@ GoRouter createRouter({
         name: AppRoutes.signUp,
         path: AppRoutes.signUpPath,
         builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        name: AppRoutes.noCommunity,
+        path: AppRoutes.noCommunityPath,
+        builder: (context, state) => const NoCommunityScreen(),
       ),
       GoRoute(
         name: AppRoutes.admin,
