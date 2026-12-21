@@ -37,9 +37,12 @@ select ok(
     where n.nspname = 'public'
       and c.relname in ('profiles', 'communities', 'community_members', 'gates')),
   'RLS is enabled on the four shared tables');
+-- #185: the only policies name the NOLOGIN owner of the setup procedures (porta_setup_owner) and nobody else, so every
+-- client role stays deny-by-default (D-67 SB-18 option A). Test 96_ proves the owner role cannot be used by a client.
 select is(
-  (select count(*)::int from pg_policies where schemaname in ('public', 'porta_private')),
-  0, 'no RLS policy exists: client access is deny-by-default (D-67 SB-18 option A)');
+  (select count(*)::int from pg_policies
+    where schemaname in ('public', 'porta_private') and roles <> array['porta_setup_owner']::name[]),
+  0, 'no RLS policy exists for any role but the setup owner: client access is deny-by-default (D-67 SB-18 option A)');
 
 -- Table privileges: none for anon and authenticated (explicit, then catch-all) ------------------------
 select table_privs_are('public', 'profiles', 'anon', array[]::text[], 'anon: no privilege on profiles');
