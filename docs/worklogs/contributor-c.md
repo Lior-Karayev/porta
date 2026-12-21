@@ -24,19 +24,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
-### 2026-12-22 · P-F01.2 slice 2: password recovery (W2, #83)
-
-| Field | Value |
-|---|---|
-| Sprint | W2 (27 Dec 2026 – 2 Jan 2027), started early |
-| Human contributor | Lior (C) |
-| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · review: `porta-project-director` |
-| GitHub Issue | #83 |
-| Work completed | Four recovery methods on `AuthRepository` (K1, additive): `requestPasswordReset` (neutral for unknown addresses and mailer refusals), `openRecoveryLink`, `completePasswordReset`, `cancelPasswordReset`; the adapter keeps the recovery session out of the signed-in state (no saved record, a restart ends it, a restore does not end it while the form is open, a link never replaces a running session); `mapRecoveryError` and the two client codes `auth-recovery-link-expired` and `auth-rate-limited`; S-01 sub-states (request, neutral confirmation, new-password form, link error) run by `PasswordRecoveryController`; the custom-scheme deep link `il.ac.kinneret.porta://recovery-callback/` with the Android intent filter and `app_links`; the SDK's own deep-link handling is off. CONTRACTS §8.4 |
-| Decisions | none (D-81 applies: recovery is demonstrated on the local stack with the mail inbox, on hosted only for organisation-member addresses) |
-| Problems encountered | The SDK reports an expired link with the error code in `statusCode` and the error in `code`, so the link step treats every Auth answer as the link error. A restore running at cold start could revoke the recovery session of a link that arrived meanwhile; `_revoke` now skips when a recovery session is held (test with a mutation check) |
-| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop (893 passed, 21 skipped); local full stack with the mail inbox, `supabase_recovery_test.dart` and `supabase_auth_test.dart` all passed (6 and 9 cases); see the PR for CI |
-| Commits / PR | branch `feature/83-password-recovery` (PR "Closes #83") |
+From 22 Dec 2026, each new entry is its own file in `docs/worklogs/contributor-c/` (one file per task, named `YYYY-MM-DD-<issue>-<slug>.md`); the entries below are earlier.
 
 ### 2026-12-21 · QA fixes for the auth adapter (W1, #140)
 
@@ -54,10 +42,6 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
 
-### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
-
-### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
-
 | Field | Value |
 |---|---|
 | Sprint | W1 (weekly package, 20–26 Dec 2026) |
@@ -70,14 +54,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
 | Commits / PR | PR into `develop` (link in the PR itself) |
 
-| GitHub Issue | #123 (closed by this PR) |
-| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
-| Decisions | none |
-| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
-| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
-| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
-
-### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
 
 | Field | Value |
 |---|---|
@@ -91,6 +68,26 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
 | Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
 
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
 | GitHub Issue | #135 (post-merge QA of #133) |
 | Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
