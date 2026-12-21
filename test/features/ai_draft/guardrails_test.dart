@@ -158,19 +158,37 @@ packages:
       if (path.startsWith('lib/features/ai_draft/data/remote/')) continue;
       final text = file.readAsStringSync();
       if (path == 'lib/app/dependencies.dart') {
-        // Exactly one build of each, inside `_createSupabase`.
-        final supabase = text.indexOf(
+        // Exactly one build of each, and both inside the body of
+        // `_createSupabase`, not just somewhere after its signature.
+        final body = functionBody(
+          text,
           'static Future<AppDependencies> _createSupabase',
         );
-        expect(supabase, greaterThan(0));
-        for (final match in builders.allMatches(text)) {
-          expect(match.start, greaterThan(supabase), reason: match[0]);
-        }
+        expect(body, isNotNull);
         expect(builders.allMatches(text), hasLength(2));
+        expect(builders.allMatches(body!), hasLength(2));
         continue;
       }
       expect(builders.hasMatch(text), isFalse, reason: path);
     }
+  });
+
+  test('the body helper stops at the closing brace of the function', () {
+    const source = '''
+class A {
+  static Future<A> _createSupabase({required int x}) async {
+    final s = '\${x}';
+    return A(ProxyAiDraftService());
+  }
+
+  static A other() => A(ProxyAiDraftService());
+}
+''';
+    final body = functionBody(source, 'static Future<A> _createSupabase');
+    expect(body, isNotNull);
+    expect(body, contains('ProxyAiDraftService'));
+    expect(body, isNot(contains('other')));
+    expect(RegExp(r'ProxyAiDraftService\s*\(').allMatches(body!), hasLength(1));
   });
 
   test('AC-13.23 ai_draft never imports permissions (P-F02)', () {
@@ -198,6 +216,24 @@ packages:
       );
     }
   });
+}
+
+/// The text between the braces of the function whose signature starts with
+/// [signature] (the body that follows its `) async {`), or null when there is
+/// none. Braces inside the body, such as those of `${...}`, are balanced.
+String? functionBody(String source, String signature) {
+  final start = source.indexOf(signature);
+  if (start < 0) return null;
+  final arrow = source.indexOf(') async {', start);
+  if (arrow < 0) return null;
+  final open = arrow + ') async '.length;
+  var depth = 0;
+  for (var i = open; i < source.length; i++) {
+    final c = source[i];
+    if (c == '{') depth++;
+    if (c == '}' && --depth == 0) return source.substring(open + 1, i);
+  }
+  return null;
 }
 
 /// Package names that must never be a direct dependency (AC-13.15).

@@ -87,7 +87,8 @@ class DescribeController extends ChangeNotifier {
   /// Whether the data-use notice must be shown before this request (F062-4):
   /// a remote engine is wired and this user has not accepted the current
   /// notice on this device. A storage failure counts as "no notice": the
-  /// policy of the service then makes no request either.
+  /// policy of the service then makes no request either and the banner is N-1
+  /// (nothing was asked of AI), never the N-2 text (PR183-04).
   Future<bool> mustShowNotice() async {
     final dataUse = _dataUse;
     if (dataUse == null) return false;
