@@ -247,11 +247,18 @@ class AppConfig {
     if (uri == null ||
         (scheme != 'https' && !isLoopbackHttp) ||
         uri.host.isEmpty ||
+        // The SDK and the health probe append their own paths (`/auth/v1`,
+        // `/rest/v1`): a base URL with a path, a query or a fragment passes
+        // here and fails later at run time (RQA-B-11).
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        uri.hasQuery ||
+        uri.hasFragment ||
         value.contains('@') ||
         (flavor == BuildFlavor.production && _isLoopbackHost(uri.host))) {
       throw const BackendConfigException(
-        'SUPABASE_URL must be an absolute https URL with a host and no '
-        'user info, and not a loopback host in a production build. Only a '
+        'SUPABASE_URL must be an absolute https URL with a host, no user '
+        'info, no path (other than /), no query and no fragment, and not a '
+        'loopback host in a production build. Only a '
         'development build may use plain http, and only for 127.0.0.1, '
         'localhost or 10.0.2.2.',
       );

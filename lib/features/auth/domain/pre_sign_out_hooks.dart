@@ -8,6 +8,14 @@ import 'dart:async';
 /// user is still signed in calls [register] once at start-up. Hooks never
 /// block sign-out: a hook that throws, or takes longer than its time limit,
 /// is skipped (AC-14.42, CONTRACTS.md K1).
+///
+/// **While a hook runs, the app may already show "signed out".** On the
+/// restore path (a session idle for over 30 days) the app is signed out for
+/// its screens at once and the hooks run afterwards, in the background, still
+/// before the server session is revoked (QA136-02, RQA-B-07). A hook must use
+/// the Supabase client's own session only: it must not read `SessionController`
+/// or `AuthRepository` (it would see nobody, or wait behind the sign-out that
+/// runs it).
 class PreSignOutHooks {
   /// Creates an empty list of hooks.
   PreSignOutHooks();
