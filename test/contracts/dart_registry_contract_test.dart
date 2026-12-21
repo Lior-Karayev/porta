@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/core/errors/app_failure.dart';
 import 'package:porta/features/auth/data/supabase/auth_error_mapper.dart';
+import 'package:porta/features/auth/data/supabase/recovery_error_mapper.dart';
 import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
@@ -79,6 +80,8 @@ void main() {
       'auth-email-already-used': const EmailAlreadyUsedFailure(),
       'auth-invalid-input': const InvalidInputFailure({AuthInputField.email}),
       'auth-unavailable': const AuthUnavailableFailure(),
+      'auth-recovery-link-expired': const AuthRecoveryLinkFailure(),
+      'auth-rate-limited': const AuthRateLimitedFailure(),
       'draft-storage': const DraftStorageFailure(),
     };
 
@@ -197,7 +200,47 @@ void main() {
         mapAuthError(api('weak_password', status: '422')).code,
         mapAuthError(api('anything_else')).code,
       };
+      // The two recovery codes come from the recovery mapper (K11, 8.4).
+      reached
+        ..add(mapRecoveryError(api(null), RecoveryStep.link)!.code)
+        ..add(
+          mapRecoveryError(
+            api('over_email_send_rate_limit', status: '429'),
+            RecoveryStep.request,
+          )!.code,
+        );
       expect(reached, clientCodes.where((c) => c.startsWith('auth-')).toSet());
+    });
+
+    test('sign-in and sign-up rate limits stay auth-unavailable (8.2)', () {
+      expect(
+        mapAuthError(api('over_request_rate_limit', status: '429')).code,
+        'auth-unavailable',
+      );
+    });
+
+    test('every code the recovery mapper can produce is registered', () {
+      final answers = <Object>[
+        api('over_email_send_rate_limit', status: '429'),
+        api('over_request_rate_limit', status: '429'),
+        api('email_address_invalid'),
+        api('email_address_not_authorized'),
+        api('unexpected_failure', status: '500'),
+        api('weak_password', status: '422'),
+        api('session_not_found', status: '403'),
+        api('flow_state_expired'),
+        api('brand_new_code', status: '418'),
+        AuthRetryableFetchException(),
+        StateError('not an auth error'),
+      ];
+      for (final step in RecoveryStep.values) {
+        for (final answer in answers) {
+          final code = mapRecoveryError(answer, step)?.code;
+          if (code != null) {
+            expect(clientCodes, contains(code), reason: '$step $answer');
+          }
+        }
+      }
     });
 
     test('an unknown answer is auth-unavailable and keeps its text out of '

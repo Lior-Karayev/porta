@@ -6,8 +6,10 @@ import '../../domain/auth_failure.dart';
 import '../../domain/auth_repository.dart';
 import '../../domain/auth_rules.dart';
 import '../../domain/pre_sign_out_hooks.dart';
+import '../../domain/recovery_link.dart';
 import 'auth_error_mapper.dart';
 import 'auth_port.dart';
+import 'recovery_error_mapper.dart';
 import 'session_record_store.dart';
 import 'session_row_mapper.dart';
 
@@ -41,6 +43,13 @@ class _NoProfile implements Exception {
 ///   read again from the server.
 /// - **Sign-out** runs the pre-sign-out hooks first, then revokes the session,
 ///   and always completes locally, even with no network (AC-14.30, AC-14.42).
+/// - **Password recovery** ([requestPasswordReset], [openRecoveryLink],
+///   [completePasswordReset]) is neutral about unknown addresses and mailer
+///   refusals (AC-14.35). The reset link is a PKCE link, so it works only in
+///   the install that asked for it (AC-14.37). A valid link gives a
+///   **recovery session**: the SDK holds it, but it is never published as a
+///   signed-in session, its saved record is removed and a restart ends it
+///   (fail closed). A link never replaces a running session.
 /// - Operations run one at a time, so a double tap makes one request.
 ///
 /// Errors become [AuthFailure]s through `mapAuthError`; anything the mapping
@@ -83,6 +92,10 @@ class SupabaseAuthRepository implements AuthRepository {
   /// True after an offline restore: the shown user is the display copy and
   /// has not been confirmed by the server since the app started.
   bool _unverified = false;
+
+  /// True between an accepted reset link and the end of the recovery session.
+  /// The SDK holds a session for this user, but the app is still signed out.
+  bool _recovery = false;
   Future<void> _queue = Future<void>.value();
 
   @override
@@ -91,6 +104,7 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) => _serialized(() async {
+    _recovery = false;
     final name = fullName.trim();
     final normalizedEmail = _normalizeEmail(email);
     final invalid = <AuthInputField>{
@@ -123,6 +137,7 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) => _serialized(() async {
+    _recovery = false;
     final AuthPortUser authUser;
     try {
       authUser = await _port
@@ -136,6 +151,69 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => _serialized(() => _endSession(runHooks: true));
+
+  @override
+  Future<void> requestPasswordReset({required String email}) =>
+      _serialized(() async {
+        final normalizedEmail = _normalizeEmail(email);
+        if (!AuthRules.isPlausibleEmail(normalizedEmail)) {
+          throw const InvalidInputFailure({AuthInputField.email});
+        }
+        try {
+          await _port
+              .requestPasswordReset(email: normalizedEmail)
+              .timeout(_requestTimeout);
+        } on Object catch (error) {
+          // null = an unknown address or a mailer refusal: look like success.
+          final failure = mapRecoveryError(error, RecoveryStep.request);
+          if (failure != null) throw failure;
+        }
+      });
+
+  @override
+  Future<RecoveryLinkOutcome> openRecoveryLink(Uri link) =>
+      _serialized(() async {
+        if (!isRecoveryCallback(link) || _current != null) {
+          return RecoveryLinkOutcome.ignored;
+        }
+        try {
+          await _port.exchangeRecoveryLink(link).timeout(_requestTimeout);
+        } on Object catch (error) {
+          throw _recoveryFailure(error, RecoveryStep.link);
+        }
+        // The SDK now holds a session for the user. It is not a sign-in:
+        // remove any saved record, so a restart cannot restore it.
+        _recovery = true;
+        await _clearRecordQuietly();
+        return RecoveryLinkOutcome.passwordFormReady;
+      });
+
+  @override
+  Future<void> completePasswordReset({required String newPassword}) =>
+      _serialized(() async {
+        if (newPassword.length < AuthRules.minPasswordLength) {
+          throw const InvalidInputFailure({AuthInputField.password});
+        }
+        if (!_recovery || _port.currentUser == null) {
+          _recovery = false;
+          throw const AuthRecoveryLinkFailure(
+            detail: 'There is no recovery session.',
+          );
+        }
+        try {
+          await _port.updatePassword(newPassword).timeout(_requestTimeout);
+        } on Object catch (error) {
+          final failure = _recoveryFailure(error, RecoveryStep.newPassword);
+          // The server ended the recovery session: nothing is left to retry.
+          if (failure is AuthRecoveryLinkFailure) await _endRecovery();
+          throw failure;
+        }
+        // The user signs in again with the new password (AC-14.36).
+        await _endRecovery();
+      });
+
+  @override
+  Future<void> cancelPasswordReset() => _serialized(_endRecovery);
 
   @override
   Future<AuthSession?> currentSession() => _serialized(_restore);
@@ -182,6 +260,9 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   Future<AuthSession?> _restore() async {
+    // A reset link was accepted before this restore ran: the SDK session is
+    // the recovery session, which must survive until the password is saved.
+    if (_recovery) return null;
     final authUser = _port.currentUser;
     if (authUser == null) {
       await _clearRecordQuietly();
@@ -292,6 +373,23 @@ class SupabaseAuthRepository implements AuthRepository {
       if (_verdict(error) == SessionVerdict.rejected) {
         await _endSession(runHooks: false);
       }
+    }
+  }
+
+  AuthFailure _recoveryFailure(Object error, RecoveryStep step) =>
+      mapRecoveryError(error, step) ??
+      AuthUnavailableFailure(detail: error.runtimeType.toString());
+
+  /// Removes the recovery session from the SDK and the server. Never throws.
+  Future<void> _endRecovery() async {
+    final held = _recovery;
+    _recovery = false;
+    if (!held) return;
+    try {
+      await _port.signOut().timeout(_signOutTimeout);
+    } on Object {
+      // The SDK removes its local session first; a failed revocation request
+      // leaves only an unused recovery session that expires on its own.
     }
   }
 

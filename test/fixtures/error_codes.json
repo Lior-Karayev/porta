@@ -73,7 +73,19 @@
       "code": "auth-unavailable",
       "status": "client",
       "owner": "Lior (P-F01)",
-      "meaning": "Network, timeout, Auth rate limit or any other Auth failure the user cannot fix. AppFailure.detail may carry the cause."
+      "meaning": "Network, timeout, a sign-in or sign-up rate limit, or any other Auth failure the user cannot fix. AppFailure.detail may carry the cause."
+    },
+    {
+      "code": "auth-recovery-link-expired",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Password recovery: the reset link has expired, was already used, was opened on another device or install (PKCE), or its recovery session ended before the new password was saved. No password was changed."
+    },
+    {
+      "code": "auth-rate-limited",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Password recovery: the Auth server limits how often a reset is requested or used (over_email_send_rate_limit, over_request_rate_limit, status 429). The user is told to try again later."
     },
     {
       "code": "draft-storage",

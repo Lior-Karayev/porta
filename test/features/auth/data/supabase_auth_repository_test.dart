@@ -965,5 +965,17 @@ class _HangingPort implements AuthPort {
       : _inner.fetchMySession();
 
   @override
+  Future<void> requestPasswordReset({required String email}) =>
+      _inner.requestPasswordReset(email: email);
+
+  @override
+  Future<void> exchangeRecoveryLink(Uri link) =>
+      _inner.exchangeRecoveryLink(link);
+
+  @override
+  Future<void> updatePassword(String newPassword) =>
+      _inner.updatePassword(newPassword);
+
+  @override
   Future<void> signOut() => _inner.signOut();
 }

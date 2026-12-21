@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n.dart';
@@ -6,6 +7,7 @@ import '../features/ai_draft/presentation/draft_editor_args.dart';
 import '../features/ai_draft/presentation/draft_editor_screen.dart';
 import '../features/ai_draft/presentation/drafts_list_screen.dart';
 import '../features/auth/presentation/no_community_screen.dart';
+import '../features/auth/presentation/password_recovery_controller.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
@@ -112,6 +114,9 @@ abstract final class AppRoutes {
 /// Returns the path to redirect to, or `null` to stay on [location]:
 /// - a signed-out user is sent to `/sign-in` from every page except the
 ///   sign-in and sign-up pages (AC-14.8);
+/// - while a password-reset link has taken over S-01 ([recoveryActive]), a
+///   signed-out user is sent to `/sign-in` from the sign-up page too, where
+///   the new-password form or the link error is shown;
 /// - a signed-in user on the sign-in or sign-up page is sent to `/home`;
 /// - a signed-in user whose membership status is `none` is sent to the
 ///   landing state `/no-community` from every page (AC-14.40), and nobody else
@@ -128,10 +133,16 @@ String? redirectForSession({
   required String location,
   UserRole? role,
   MembershipStatus? membershipStatus,
+  bool recoveryActive = false,
 }) {
   final onAuthPage =
       location == AppRoutes.signInPath || location == AppRoutes.signUpPath;
-  if (!isSignedIn) return onAuthPage ? null : AppRoutes.signInPath;
+  if (!isSignedIn) {
+    if (recoveryActive) {
+      return location == AppRoutes.signInPath ? null : AppRoutes.signInPath;
+    }
+    return onAuthPage ? null : AppRoutes.signInPath;
+  }
   final onLanding = location == AppRoutes.noCommunityPath;
   if (membershipStatus == MembershipStatus.none) {
     return onLanding ? null : AppRoutes.noCommunityPath;
@@ -149,7 +160,8 @@ String? redirectForSession({
 ///
 /// [session] is passed as `refreshListenable`: every time it notifies, the
 /// router re-runs [redirectForSession], so signing in or out moves the user
-/// automatically.
+/// automatically. The optional [recovery] controller does the same for a
+/// password-reset link.
 ///
 /// Home, Activity and Settings are tabs inside [MainShell] (bottom
 /// navigation). The creation screens open full screen above the shell.
@@ -163,6 +175,7 @@ String? redirectForSession({
 /// need [withPermissions].
 GoRouter createRouter({
   required SessionController session,
+  PasswordRecoveryController? recovery,
   String initialLocation = AppRoutes.homePath,
   bool withPermissions = false,
   bool withInvitations = false,
@@ -170,9 +183,12 @@ GoRouter createRouter({
 }) {
   return GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: session,
+    refreshListenable: recovery == null
+        ? session
+        : Listenable.merge([session, recovery]),
     redirect: (context, state) => redirectForSession(
       isSignedIn: session.isSignedIn,
+      recoveryActive: recovery?.isLinkFlow ?? false,
       role: session.role,
       membershipStatus: session.membershipStatus,
       location: state.matchedLocation,

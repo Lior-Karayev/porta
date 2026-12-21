@@ -1522,6 +1522,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Welcome, {name}. Your account exists. Joining a community comes later, so there is nothing more to do here yet.'**
   String noCommunityBody(String name);
+
+  /// Link on S-01 that opens the password-recovery email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPasswordLink;
+
+  /// Title of the S-01 recovery email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get recoveryRequestTitle;
+
+  /// Text above the email field of the recovery form.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address. If an account exists, we send a link to choose a new password.'**
+  String get recoveryRequestIntro;
+
+  /// Button that requests the reset email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send reset link'**
+  String get recoverySendLink;
+
+  /// Neutral confirmation after a reset request; it is the same for every address (AC-14.35).
+  ///
+  /// In en, this message translates to:
+  /// **'If an account exists for {email}, a reset link is on its way. Open it on this device.'**
+  String recoverySentMessage(String email);
+
+  /// Button on the confirmation that returns to the email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another address'**
+  String get recoveryUseAnotherAddress;
+
+  /// Button that returns to the sign-in form.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get recoveryBackToSignIn;
+
+  /// Title of the new-password form reached from the email link.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a new password'**
+  String get recoveryNewPasswordTitle;
+
+  /// Label of the new-password field.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get recoveryNewPasswordLabel;
+
+  /// Button that saves the new password.
+  ///
+  /// In en, this message translates to:
+  /// **'Save password'**
+  String get recoverySavePassword;
+
+  /// Shown on S-01 after the new password was saved (AC-14.36).
+  ///
+  /// In en, this message translates to:
+  /// **'Your password was changed. Sign in with the new password.'**
+  String get recoveryPasswordChanged;
+
+  /// Title of the link-error state (AC-14.37).
+  ///
+  /// In en, this message translates to:
+  /// **'This link cannot be used'**
+  String get recoveryLinkErrorTitle;
+
+  /// Body of the link-error state (AC-14.37).
+  ///
+  /// In en, this message translates to:
+  /// **'The link may have expired, been used already, or been opened on another device. No password was changed.'**
+  String get recoveryLinkErrorMessage;
+
+  /// Button of the link-error state that opens the email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a new link'**
+  String get recoveryRequestNewLink;
+
+  /// Shown when the server limits password-recovery requests (AC-14.38); never the server's own text.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please try again later.'**
+  String get errorRateLimited;
 }
 
 class _AppLocalizationsDelegate
