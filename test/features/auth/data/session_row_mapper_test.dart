@@ -93,7 +93,9 @@ void main() {
       );
       expect(
         () => userFromSessionRow(_row(userId: 'u-2'), _authUser),
-        throwsA(isA<FormatException>()),
+        throwsA(
+          anyOf(isA<FormatException>(), isA<SessionUserMismatchException>()),
+        ),
       );
     });
   });

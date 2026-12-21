@@ -118,7 +118,10 @@ abstract final class AppRoutes {
 ///   may stay there;
 /// - only an **approved administrator** may open the admin page (AC-14.9): the
 ///   role grants nothing unless the status is `approved`, so a removed or
-///   rejected administrator is sent to `/home`.
+///   rejected administrator is sent to `/home`. After an offline start the
+///   role and status are only the last display copy (`isVerified` is false):
+///   the admin page stays closed until the server has confirmed them
+///   (QA136-04).
 ///
 /// This is a client-side guard for showing the right screens. The backend
 /// checks every operation again (FR-03). It is a plain function so it can
@@ -128,6 +131,7 @@ String? redirectForSession({
   required String location,
   UserRole? role,
   MembershipStatus? membershipStatus,
+  bool isVerified = true,
 }) {
   final onAuthPage =
       location == AppRoutes.signInPath || location == AppRoutes.signUpPath;
@@ -138,7 +142,8 @@ String? redirectForSession({
   }
   if (onLanding || onAuthPage) return AppRoutes.homePath;
   if (location == AppRoutes.adminPath &&
-      !(role == UserRole.admin &&
+      !(isVerified &&
+          role == UserRole.admin &&
           membershipStatus == MembershipStatus.approved)) {
     return AppRoutes.homePath;
   }
@@ -175,6 +180,7 @@ GoRouter createRouter({
       isSignedIn: session.isSignedIn,
       role: session.role,
       membershipStatus: session.membershipStatus,
+      isVerified: session.isVerified,
       location: state.matchedLocation,
     ),
     routes: [

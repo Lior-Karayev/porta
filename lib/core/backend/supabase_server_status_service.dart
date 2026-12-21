@@ -7,8 +7,8 @@ import 'server_status.dart';
 
 /// Asks the Auth health endpoint whether the server answers.
 ///
-/// Returns true for an HTTP success, false for anything else, including a
-/// network failure. It never throws. Injected into
+/// Returns true for an HTTP 2xx answer, false for anything else, including a
+/// redirect and a network failure. It never throws. Injected into
 /// [SupabaseServerStatusService] so tests need no network.
 typedef HealthProbe = Future<bool> Function({
   required Uri healthUrl,
@@ -19,7 +19,8 @@ typedef HealthProbe = Future<bool> Function({
 /// The real [HealthProbe]: `GET <url>/auth/v1/health` with the publishable
 /// key. It uses `dart:io` so the project needs no direct `http` dependency
 /// (AC-13.15 (c)). The key goes only into the request header, never into a
-/// message or log.
+/// message or log. It never follows a redirect, so the key is not sent to
+/// another host (QA133-05).
 Future<bool> probeAuthHealth({
   required Uri healthUrl,
   required String publishableKey,
@@ -28,6 +29,7 @@ Future<bool> probeAuthHealth({
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final request = await client.getUrl(healthUrl).timeout(timeout);
+    request.followRedirects = false;
     request.headers.set('apikey', publishableKey);
     final response = await request.close().timeout(timeout);
     await response.drain<void>().timeout(timeout);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/auth_failure.dart';
+import 'session_row_mapper.dart';
 
 /// Turns what Supabase Auth (or the network) answered into an [AuthFailure]
 /// (CONTRACTS.md K11, the Auth error mapping table).
@@ -56,32 +57,54 @@ enum SessionVerdict {
   unreachable,
 }
 
+/// The Auth codes that say the stored session itself is no good (the user or
+/// the session is gone, the token is bad), whatever the status.
+const Set<String> _sessionRefusalCodes = {
+  'session_not_found',
+  'session_expired',
+  'user_not_found',
+  'bad_jwt',
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+};
+
+/// PostgREST's own refusals of the token: PGRST301 (JWT invalid or expired),
+/// PGRST302 (anonymous access disabled) and PGRST303 (JWT claims invalid).
+/// PGRST300 (no JWT secret configured on the server) is a server problem, not
+/// a refusal of this user's session, so it is not here (QA136-01).
+final RegExp _postgrestRefusal = RegExp(r'^PGRST30[123]$');
+
 /// Decides whether [error], thrown while checking a stored session, means the
 /// server **rejected** it or only could not be reached.
 ///
-/// Only a definite answer from the server rejects: an Auth error with a 4xx
-/// status, a missing session, or PostgREST's own refusal of the token. Every
-/// other error, including any one this function does not know, is
-/// [SessionVerdict.unreachable]: a network error never signs the user out.
+/// Only a definite refusal of this session rejects it: a missing or invalid
+/// session or JWT, an Auth answer with status 401 or 403 or with one of the
+/// session codes above, a PostgREST refusal of the token (PGRST301..303, or a
+/// bare 401 or 403 from the gateway), or a profile row for another user.
+/// Every other error, including any one this function does not know, a rate
+/// limit (429), a timeout (408) and any other status, is
+/// [SessionVerdict.unreachable]: a network or server problem never signs the
+/// user out.
 SessionVerdict classifySessionError(Object error) {
   if (error is TimeoutException) return SessionVerdict.unreachable;
   if (error is AuthRetryableFetchException) return SessionVerdict.unreachable;
+  if (error is SessionUserMismatchException) return SessionVerdict.rejected;
   if (error is AuthSessionMissingException ||
       error is AuthInvalidJwtException) {
     return SessionVerdict.rejected;
   }
   if (error is AuthException) {
     final status = int.tryParse(error.statusCode ?? '');
-    return status != null && status >= 400 && status < 500
-        ? SessionVerdict.rejected
-        : SessionVerdict.unreachable;
+    final refused =
+        status == 401 ||
+        status == 403 ||
+        _sessionRefusalCodes.contains(error.code);
+    return refused ? SessionVerdict.rejected : SessionVerdict.unreachable;
   }
   if (error is PostgrestException) {
     final code = error.code ?? '';
-    // PGRST301..303: the JWT is expired, invalid or anonymous access is off.
-    // A bare 401 or 403 comes from the gateway.
     final refused =
-        code == '401' || code == '403' || code.startsWith('PGRST30');
+        code == '401' || code == '403' || _postgrestRefusal.hasMatch(code);
     return refused ? SessionVerdict.rejected : SessionVerdict.unreachable;
   }
   return SessionVerdict.unreachable;
