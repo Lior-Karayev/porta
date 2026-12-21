@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://porta.example/schemas/ai-draft.json",
+  "title": "Porta AI draft (the object inside { \"draft\": ... })",
+  "$comment": "Single shared fixture of P-F06.2 (#110, Q-F062-4, CONTRACTS section 3 item 4). Read by the Dart tests (test/features/ai_draft/domain/ai_draft_schema_contract_test.dart) and by the Deno tests of the Edge Function ai-draft (#113). Keywords used, so every validator agrees: $comment, title, description, type, properties, additionalProperties, required, enum, const, pattern, minimum, maximum, minLength, maxLength, items, minItems, maxItems, uniqueItems, anyOf. The cases in ai_draft_schema_cases.json pin the behaviour. Ranges of maxOpenings, the date order and the gate names are NOT checked here: the app's sanitiser (sanitizeDraft) clears and flags them (AC-13.27, AC-13.37). Date-times are local wall-clock values in the community time zone, never with Z or an offset (Master PRD 11.4); referenceInstant of the request is the only UTC value.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "understood": {
+      "type": "boolean",
+      "description": "false means the model could not draft the sentence; the app then shows the not-understood state."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "ONE_TIME",
+        "RECURRING"
+      ],
+      "description": "ONE_TIME: one window (validFrom, validUntil). RECURRING: a date range, weekdays and a daily window."
+    },
+    "guestName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "A role or first name for the guest, as written by the resident (at most 60 characters, PermissionLimits)."
+    },
+    "gateName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Exactly one of the community's active gate names; omit when the sentence names none."
+    },
+    "validFrom": {
+      "type": "string",
+      "pattern": "^(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+      "description": "ONE_TIME start, local date-time without Z or offset."
+    },
+    "validUntil": {
+      "type": "string",
+      "pattern": "^(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+      "description": "ONE_TIME end, local date-time without Z or offset."
+    },
+    "startDate": {
+      "type": "string",
+      "pattern": "^(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+      "description": "RECURRING first day."
+    },
+    "endDate": {
+      "type": "string",
+      "pattern": "^(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+      "description": "RECURRING last day."
+    },
+    "daysOfWeek": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 7
+      },
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "description": "ISO weekdays, 1 = Monday ... 7 = Sunday (C10)."
+    },
+    "startTime": {
+      "type": "string",
+      "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d)$",
+      "description": "RECURRING daily window start, HH:mm."
+    },
+    "endTime": {
+      "type": "string",
+      "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+      "description": "RECURRING daily window end, HH:mm; 24:00 means midnight."
+    },
+    "maxOpenings": {
+      "type": "integer",
+      "description": "Number of openings. No range here: the sanitiser enforces 1 to 20 (ONE_TIME) or 1 to 500 (RECURRING)."
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "understood"
+      ],
+      "properties": {
+        "understood": {
+          "const": false
+        }
+      }
+    },
+    {
+      "required": [
+        "type"
+      ]
+    },
+    {
+      "required": [
+        "guestName"
+      ]
+    },
+    {
+      "required": [
+        "gateName"
+      ]
+    },
+    {
+      "required": [
+        "validFrom"
+      ]
+    },
+    {
+      "required": [
+        "validUntil"
+      ]
+    },
+    {
+      "required": [
+        "startDate"
+      ]
+    },
+    {
+      "required": [
+        "endDate"
+      ]
+    },
+    {
+      "required": [
+        "daysOfWeek"
+      ]
+    },
+    {
+      "required": [
+        "startTime"
+      ]
+    },
+    {
+      "required": [
+        "endTime"
+      ]
+    },
+    {
+      "required": [
+        "maxOpenings"
+      ]
+    }
+  ]
+}

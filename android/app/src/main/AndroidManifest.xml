@@ -2,7 +2,16 @@
     <!-- The release build reaches the Supabase server (INF.1, QA133-07). The
          debug and profile manifests declare it for development only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No cloud backup and no device-to-device transfer of app data
+         (RQA-A-01, Master PRD 12): the session of the SDK, the saved record and
+         the drafts must not leave the device. allowBackup="false" alone does
+         not stop the transfer on Android 12 and up (targetSdk 31+), so the
+         data-extraction rules exclude every domain, and fullBackupContent
+         does the same for Android 11 and below. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:label="porta"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -27,6 +36,25 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The password-reset email opens this link (P-F01.2, AC-14.36).
+                 A custom scheme, not an App Link: the scheme is the
+                 applicationId and the host is the one callback. The same
+                 string is in the Supabase redirect allow-list
+                 (supabase/config.toml, and the dashboard on hosted).
+                 P-F03.3 adds its own filter next to this one. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="il.ac.kinneret.porta"
+                      android:host="recovery-callback"/>
+            </intent-filter>
+            <!-- The app_links plugin delivers the link to the app itself;
+                 Flutter's own deep-link route handling must stay off, or
+                 go_router would also try to open the link as a route. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

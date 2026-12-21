@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/recovery_link.dart';
 import 'auth_port.dart';
 
 /// [AuthPort] over the app's one `SupabaseClient` (INF.1).
@@ -113,6 +114,27 @@ class SupabaseClientAuthPort implements AuthPort {
         else
           throw const FormatException('get_my_session: row is not an object'),
     ];
+  }
+
+  @override
+  Future<void> requestPasswordReset({required String email}) =>
+      _auth.resetPasswordForEmail(email, redirectTo: recoveryRedirectUrl);
+
+  @override
+  Future<void> exchangeRecoveryLink(Uri link) async {
+    final response = await _auth.getSessionFromUrl(link);
+    // The PKCE exchange names the kind of link it was started for; anything
+    // but a reset would be a sign-in through a link, which this app never
+    // starts. End it and report the link as unusable.
+    if (response.redirectType != AuthChangeEvent.passwordRecovery.name) {
+      await _auth.signOut(scope: SignOutScope.local);
+      throw AuthException('The link is not a password-reset link.');
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    await _auth.updateUser(UserAttributes(password: newPassword));
   }
 
   @override
