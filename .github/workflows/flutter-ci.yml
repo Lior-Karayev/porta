@@ -356,6 +356,10 @@ jobs:
     name: Release guard
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # PR200-06: the PR body is read at run time (gh api), so a re-run of an old run never judges an old body.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out code
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
@@ -375,6 +379,8 @@ jobs:
           THIS_REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: bash .github/scripts/release-guard.sh
 
