@@ -1,4 +1,4 @@
-// Request checks of ai-draft (CONTRACTS.md section 11). Pure.
+// Request checks of ai-draft (CONTRACTS.md section 12). Pure.
 import type { DraftRequest, LocalContext } from "./types.ts";
 
 export const MAX_BODY_BYTES = 4096;

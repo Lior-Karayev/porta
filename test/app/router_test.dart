@@ -75,6 +75,43 @@ void main() {
       );
     });
 
+    test('while a reset link has taken over S-01, a signed-out user is held '
+        'on /sign-in, also from the sign-up page', () {
+      expect(
+        redirectForSession(
+          isSignedIn: false,
+          location: AppRoutes.signUpPath,
+          recoveryActive: true,
+        ),
+        AppRoutes.signInPath,
+      );
+      expect(
+        redirectForSession(
+          isSignedIn: false,
+          location: AppRoutes.signInPath,
+          recoveryActive: true,
+        ),
+        isNull,
+      );
+      // Without a link the sign-up page stays reachable.
+      expect(
+        redirectForSession(isSignedIn: false, location: AppRoutes.signUpPath),
+        isNull,
+      );
+    });
+
+    test('a signed-in user is never held by the recovery flag', () {
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          location: AppRoutes.signInPath,
+          recoveryActive: true,
+          membershipStatus: MembershipStatus.approved,
+        ),
+        AppRoutes.homePath,
+      );
+    });
+
     test('sends a signed-in user from /sign-in to /home', () {
       expect(
         redirectForSession(isSignedIn: true, location: AppRoutes.signInPath),

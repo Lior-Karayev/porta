@@ -1,4 +1,4 @@
-// The request handler of ai-draft (CONTRACTS.md section 11, K14; D-75; P-F06.2 F062-1 to F062-7).
+// The request handler of ai-draft (CONTRACTS.md section 12, K14; D-75; P-F06.2 F062-1 to F062-7).
 // Order: check the request, ai_draft_authorize() with the caller's JWT, the caller's gate names, the provider
 // (6 s, no retry), the shared schema, the answer. Everything outside is in Deps, so the tests need no network.
 import { authorize, listGateNames } from "./postgrest.ts";

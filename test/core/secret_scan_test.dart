@@ -131,6 +131,32 @@ void main() {
       expect(result.inHistory.single, endsWith(key));
     });
 
+    test('a secret added only by a merge commit is found (git log needs -m, '
+        'RQA-A-03)', () async {
+      if (!gitAvailable) return;
+      await commitFile('a.txt', 'a\n');
+      await git(['checkout', '-q', '-b', 'side']);
+      await commitFile('b.txt', 'b\n');
+      await git(['checkout', '-q', '-']);
+      await commitFile('c.txt', 'c\n');
+      // An "evil merge": the merge itself adds the secret, no side commit has
+      // it.
+      await git(['merge', '--no-commit', '--no-ff', 'side']);
+      final key = _secretKey();
+      File('${repo.path}/a.txt').writeAsStringSync('a\nkey=$key\n');
+      await git(['add', 'a.txt']);
+      await git(['commit', '-q', '-m', 'merge side']);
+      // Remove it again, so only the history can show it.
+      await commitFile('a.txt', 'a\n');
+
+      final result = (await scanRepository(repo.path))!;
+      expect(result.inFiles, isEmpty);
+      expect(result.inHistory, isNotEmpty);
+      expect(result.inHistory.every((e) => e.endsWith(key)), isTrue);
+      // Git shows a merge once per parent; the value is reported once.
+      expect(result.inHistory.toSet().length, result.inHistory.length);
+    });
+
     test('a service_role JWT in a tracked file is found in both', () async {
       if (!gitAvailable) return;
       final token = _jwt({'role': 'service_role'});

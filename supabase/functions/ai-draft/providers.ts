@@ -1,4 +1,4 @@
-// The two providers of ai-draft: Gemini (the real one) and a fake for tests and the local demo (CONTRACTS.md section 11).
+// The two providers of ai-draft: Gemini (the real one) and a fake for tests and the local demo (CONTRACTS.md section 12).
 import { OPEN_MARK } from "./prompt.ts";
 import { toGeminiSchema } from "./schema.ts";
 import {

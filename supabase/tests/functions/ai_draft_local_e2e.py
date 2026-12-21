@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local end-to-end check of the Edge Function ai-draft (INF #113; CONTRACTS.md section 11) against a running local stack.
+"""Local end-to-end check of the Edge Function ai-draft (INF #113; CONTRACTS.md section 12) against a running local stack.
 
 Needs: `supabase start` (API + Auth + Postgres, seed applied, migrations of #112) and
 `supabase functions serve ai-draft --env-file <file with AI_DRAFT_PROVIDER=fake>` already running. Standard library

@@ -164,6 +164,8 @@ String? messageForFailure(BuildContext context, AppFailure? failure) {
     EmailAlreadyUsedFailure() => l10n.errorEmailAlreadyUsed,
     InvalidInputFailure() => null,
     AuthUnavailableFailure() => l10n.errorAuthUnavailable,
+    AuthRecoveryLinkFailure() => l10n.recoveryLinkErrorMessage,
+    AuthRateLimitedFailure() => l10n.errorRateLimited,
     _ => l10n.errorUnexpected,
   };
 }

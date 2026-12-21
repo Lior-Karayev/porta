@@ -1,5 +1,5 @@
 // The two database calls of ai-draft, over PostgREST with the CALLER's JWT and the project's publishable key
-// (CONTRACTS.md section 11). Never the service-role key, never a porta_private object.
+// (CONTRACTS.md section 12). Never the service-role key, never a porta_private object.
 import { type Code, type Deps, RPC_CODES, RPC_TIMEOUT_MS } from "./types.ts";
 
 export class RpcFailure extends Error {}

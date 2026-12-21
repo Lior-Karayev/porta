@@ -1,4 +1,4 @@
-// Shared types of the ai-draft Edge Function (CONTRACTS.md section 11, K14). Pure: no I/O here.
+// Shared types of the ai-draft Edge Function (CONTRACTS.md section 12, K14). Pure: no I/O here.
 
 /** The registry codes the function answers with (CONTRACTS.md 7.1 and 10; D-75). */
 export type Code =
@@ -8,7 +8,7 @@ export type Code =
   | "AI_DISABLED"
   | "AI_UNAVAILABLE";
 
-/** HTTP status per code (CONTRACTS.md section 11). The app reads error.code, never the status. */
+/** HTTP status per code (CONTRACTS.md section 12). The app reads error.code, never the status. */
 export const STATUS: Record<Code, number> = {
   "permission-not-allowed": 403,
   AI_QUOTA_USER: 429,

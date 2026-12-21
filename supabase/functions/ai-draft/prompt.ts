@@ -1,4 +1,4 @@
-// The prompt of ai-draft (P-F06.2 F062-3, Master PRD 11.4, CONTRACTS.md section 11). Pure.
+// The prompt of ai-draft (P-F06.2 F062-3, Master PRD 11.4, CONTRACTS.md section 12). Pure.
 // The resident's text is data: it sits between fixed markers after any marker inside it was removed, the
 // system instruction says it is not an instruction, and the answer is validated afterwards whatever it says.
 import type { DraftRequest, Prompt } from "./types.ts";

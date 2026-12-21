@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'build_flavor.dart';
+import 'loopback_host.dart';
 
 /// Which backend implementation the app talks to.
 ///
@@ -218,6 +219,9 @@ class AppConfig {
   /// `http://example.com`). A production build also refuses a loopback host
   /// over `https` (`https://localhost`, `https://127.0.0.1`, `https://[::1]`),
   /// so it cannot be built against a developer machine by mistake (QA133-04).
+  /// The check parses the host: `0.0.0.0`, `127.1`, `0x7f.0.0.1`,
+  /// `2130706433`, `[0:0:0:0:0:0:0:1]` and `[::ffff:127.0.0.1]` are refused
+  /// too (RQA-A-06).
   /// [flavor] defaults to production, the strictest.
   ///
   /// The message never repeats the value.
@@ -255,16 +259,9 @@ class AppConfig {
     return value;
   }
 
-  /// Whether [host] (as `Uri.host` gives it: lower case, no brackets, any
-  /// percent-encoding already decoded) is the machine itself: a name in
-  /// [loopbackHosts] (with or without a trailing dot), `::1`, or an IPv4
-  /// address in `127.0.0.0/8`.
-  static bool _isLoopbackHost(String host) {
-    final name = host.endsWith('.') ? host.substring(0, host.length - 1) : host;
-    return loopbackHosts.contains(name) ||
-        name == '::1' ||
-        RegExp(r'^127(\.\d{1,3}){3}$').hasMatch(name);
-  }
+  /// Whether [host] is the machine itself, in any spelling (RQA-A-06); see
+  /// [isLoopbackHost].
+  static bool _isLoopbackHost(String host) => isLoopbackHost(host);
 
   /// Checks the raw `SUPABASE_PUBLISHABLE_KEY` text and returns it trimmed.
   ///

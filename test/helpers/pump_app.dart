@@ -6,6 +6,7 @@ import 'package:porta/app/draft_conversion.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/core/backend/server_status.dart';
 import 'package:porta/core/config/app_config.dart';
+import 'package:porta/core/connectivity/connectivity_monitor.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/core/time/clock.dart';
 import 'package:porta/features/activity/data/local/local_access_event_store.dart';
@@ -18,6 +19,7 @@ import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
+import 'package:porta/features/auth/domain/recovery_link.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
@@ -119,6 +121,8 @@ Future<AppDependencies> buildDependencies({
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
   ServerStatusService? serverStatus,
+  ConnectivityMonitor? connectivity,
+  RecoveryLinkSource? recoveryLinks,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -193,6 +197,8 @@ Future<AppDependencies> buildDependencies({
         : null,
     shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
     serverStatus: serverStatus,
+    connectivity: connectivity,
+    recoveryLinks: recoveryLinks,
     accessEventRepository: accessEventRepository ?? activity,
     demoAccessEventRecorder: activity,
     notificationSettings: activity == null
@@ -245,6 +251,8 @@ Future<AppDependencies> pumpPortaApp(
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
   ServerStatusService? serverStatus,
+  ConnectivityMonitor? connectivity,
+  RecoveryLinkSource? recoveryLinks,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -266,6 +274,8 @@ Future<AppDependencies> pumpPortaApp(
     withActivity: withActivity,
     accessEventRepository: accessEventRepository,
     serverStatus: serverStatus,
+    connectivity: connectivity,
+    recoveryLinks: recoveryLinks,
   );
   await pumpAppWith(
     tester,

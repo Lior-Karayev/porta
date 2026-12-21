@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:porta/features/auth/data/supabase/auth_port.dart';
+import 'package:porta/features/auth/domain/recovery_link.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// One account on the [FakeAuthPort] "server": the Auth user plus the profile
@@ -82,6 +83,44 @@ class FakeAuthPort implements AuthPort {
 
   /// Thrown by the next [signIn], once.
   Object? nextSignInError;
+
+  /// The emails that got a reset request, in order.
+  final List<String> resetRequests = [];
+
+  /// The reset links that were exchanged, in order.
+  final List<Uri> exchangedLinks = [];
+
+  /// The passwords that were sent to [updatePassword], in order.
+  final List<String> updatedPasswords = [];
+
+  /// When set, the three recovery calls wait for it (a hanging network).
+  Completer<void>? recoveryGate;
+
+  /// Thrown by the next [requestPasswordReset], once. When null an unknown
+  /// address succeeds, like the real server (no enumeration).
+  Object? nextResetError;
+
+  /// Thrown by the next [exchangeRecoveryLink], once.
+  Object? nextExchangeError;
+
+  /// Thrown by the next [updatePassword], once.
+  Object? nextUpdateError;
+
+  /// The email this install asked a reset for: it holds the PKCE code
+  /// verifier. Null means this install never asked, so a link opened here
+  /// (another device) fails.
+  String? _verifierFor;
+
+  /// The accounts whose reset link was already used.
+  final Set<String> _usedLinks = {};
+
+  /// Whether the SDK's session is a recovery session.
+  bool get hasRecoverySession => _recoveryUser != null;
+  AuthPortUser? _recoveryUser;
+
+  /// A reset link as the mail would carry it, for [email].
+  Uri linkFor(String email) =>
+      Uri.parse('$recoveryRedirectUrl?code=code-$email');
 
   /// When set, [signOut] waits for it (to model a hanging network).
   Completer<void>? signOutGate;
@@ -264,9 +303,111 @@ class FakeAuthPort implements AuthPort {
     // Like gotrue: the local session goes first, then the request is sent.
     final had = _session != null;
     _session = null;
+    _recoveryUser = null;
+    _verifierFor = null;
     if (had) _events.add(const AuthPortEvent(AuthPortEventKind.signedOut));
     final gate = signOutGate;
     if (gate != null) await gate.future;
     if (offline) throw _offlineError();
+  }
+
+  @override
+  Future<void> requestPasswordReset({required String email}) async {
+    calls.add('requestPasswordReset');
+    resetRequests.add(email);
+    await recoveryGate?.future;
+    _requireNetwork();
+    final error = nextResetError;
+    if (error != null) {
+      nextResetError = null;
+      throw error;
+    }
+    // Like GoTrue: the same answer for a known and an unknown address. The
+    // PKCE code verifier is stored on this install either way.
+    _verifierFor = email;
+    _usedLinks.remove(email);
+  }
+
+  @override
+  Future<void> exchangeRecoveryLink(Uri link) async {
+    calls.add('exchangeRecoveryLink');
+    exchangedLinks.add(link);
+    await recoveryGate?.future;
+    _requireNetwork();
+    final error = nextExchangeError;
+    if (error != null) {
+      nextExchangeError = null;
+      throw error;
+    }
+    final errorDescription = link.queryParameters['error_description'];
+    if (errorDescription != null) {
+      // An expired link: the server redirects with the error in the URL and
+      // the SDK throws it (code and status are swapped by the SDK).
+      throw AuthException(
+        errorDescription,
+        statusCode: link.queryParameters['error_code'],
+        code: link.queryParameters['error'],
+      );
+    }
+    final email = _verifierFor;
+    if (email == null) {
+      throw AuthException('Code verifier could not be found in local storage.');
+    }
+    if (link.queryParameters['code'] != 'code-$email' ||
+        _usedLinks.contains(email)) {
+      throw const AuthApiException(
+        'invalid flow state, flow state has expired',
+        statusCode: '400',
+        code: 'flow_state_expired',
+      );
+    }
+    final account = accounts[email];
+    if (account == null) {
+      // No mail was ever sent for an unknown address, so there is no link.
+      throw const AuthApiException(
+        'invalid flow state, no valid flow state found',
+        statusCode: '404',
+        code: 'flow_state_not_found',
+      );
+    }
+    _usedLinks.add(email);
+    _verifierFor = null;
+    final user = AuthPortUser(id: account.id, email: email);
+    _session = user;
+    _recoveryUser = user;
+    revoked = false;
+    _events.add(AuthPortEvent(AuthPortEventKind.signedIn, user: user));
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    calls.add('updatePassword');
+    updatedPasswords.add(newPassword);
+    await recoveryGate?.future;
+    final session = _session;
+    if (session == null) throw AuthSessionMissingException();
+    _requireNetwork();
+    final error = nextUpdateError;
+    if (error != null) {
+      nextUpdateError = null;
+      throw error;
+    }
+    if (revoked) {
+      throw const AuthApiException(
+        'Session from session_id claim in JWT does not exist',
+        statusCode: '403',
+        code: 'session_not_found',
+      );
+    }
+    final account = accounts.values.firstWhere((a) => a.id == session.id);
+    accounts[account.email] = FakeAccount(
+      id: account.id,
+      email: account.email,
+      password: newPassword,
+      fullName: account.fullName,
+      role: account.role,
+      communityId: account.communityId,
+      status: account.status,
+    );
   }
 }
