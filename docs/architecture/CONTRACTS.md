@@ -14,7 +14,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (read, schema), Daniel (writes) | S-04, S-06, push | Local only; server schema missing | none |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; no Firebase config | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
-| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5) | pgTAP `00_`, `10_`, `20_`, `21_` |
+| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `30_` |
 | K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69 | Lior | composition root | Implemented; Firebase and invite base URL missing | `test/core/build_flavor_test.dart` |
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.6 | per-feature |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
@@ -24,7 +24,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | Id | Contract | Problem | Owner decides | Adapts |
 |---|---|---|---|---|
-| C1 | K9/K5 | Local seed ids (`'gate-main'`) are not UUIDs; P-F04 rejects non-UUID `gateId` | Lior | seed |
+| C1 | K9/K5 | Local seed ids (`'gate-main'`) are not UUIDs; P-F04 rejects non-UUID `gateId` | Lior | seed (**resolved by the #76 seed, §5.8**) |
 | C2 | K8/K6 | Local activity `requestId` is 32-hex; P-F04 requires UUID v4 | Daniel | Avishag |
 | C3 | K8 | Idempotency key: architecture doc and P-F02 E-04 (payload hash) vs D-66/D-67 (normalised 32-hex, no hash) | Lior | Daniel |
 | C5 | K2/K5 | `GateRepository.listActiveGates({communityId})` client-supplied vs D-67 server-derived community | Lior | Daniel |
@@ -122,6 +122,27 @@ Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth w
 
 ### 5.7 Not in this baseline
 
-`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); seed with fixed UUIDs (#76); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
+`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
 
 **Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its signature to the allow-list in `supabase/tests/database/20_baseline_privileges_test.sql` and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible).
+
+### 5.8 Local seed (INF #76; `supabase/seed.sql`)
+
+Status: proposed with the #76 PR; porta-feature-engineer replied `AGREE` to the ids, accounts and password below (Orca, 21 Dec 2026) and re-confirms at the head of this PR. Consumers: P-F01.2 adapter and integration tests (#82), INF.1 (#107), Daniel's and Avishag's tests. **Local stack only**: the file runs on `supabase start`, `supabase db start` (fresh volume) and `supabase db reset`; it is never applied to the hosted project (the hosted seed is one community, one gate and one administrator, run later through the deploy workflow with Lior's approval). The ids are fixed and do not collide with the pgTAP fixtures (`00000000-0000-4000-8000-0000000000NN`); the app's local seed (`'gate-main'` and so on) stays separate and shares no id with it (C1).
+
+| What | Id | Notes |
+|---|---|---|
+| Demo community | `5eed0001-0000-4000-8000-000000000001` | "Porta Demo Community", `Asia/Jerusalem`, join code `DEMOJOIN001` (returned only by the later admin RPC) |
+| Gate: Main gate | `5eed0002-0000-4000-8000-000000000001` | active |
+| Gate: Parking gate | `5eed0002-0000-4000-8000-000000000002` | active |
+| Gate: Service gate (closed) | `5eed0002-0000-4000-8000-000000000003` | `is_active = false`: `list_active_gates()` must not return it |
+| Approved resident | `5eed0003-0000-4000-8000-000000000001` | `resident@demo.porta.test`, "Demo Resident", `RESIDENT` / `APPROVED`, active community set, `decided_by` = the administrator |
+| Administrator | `5eed0003-0000-4000-8000-000000000002` | `admin@demo.porta.test`, "Demo Admin", `ADMIN` / `APPROVED`, active community set, `decided_by` null |
+| Pending member | `5eed0003-0000-4000-8000-000000000003` | `pending@demo.porta.test`, "Demo Pending", `RESIDENT` / `PENDING`, active community set (`get_my_session()` returns `PENDING`) |
+| No membership | `5eed0003-0000-4000-8000-000000000004` | `none@demo.porta.test`, "Demo Newcomer", no row in `community_members`, no active community (`NONE`) |
+
+All four accounts have the same **test-only, published** password `Porta-Demo-2026!` and a confirmed email. They exist in `auth.users` with an email identity, so password sign-in works against the local Auth; `profiles` rows come from the sign-up trigger. Seed ids are not secrets and the password must never be used on the hosted project.
+
+**Recovery redirect (K10/K12, owned by P-F01.2).** `config.toml` `additional_redirect_urls` lists `il.ac.kinneret.porta://recovery-callback/` and the same string without the trailing slash (the Android `applicationId` as the scheme; FE replied AGREE, 21 Dec 2026). The Android intent filter and the app side come with #83; the hosted allow-list is Lior's, on the dashboard.
+
+**Tests.** `supabase/tests/database/30_seed_demo_test.sql` checks the fixed ids, one row per id, the four accounts through `get_my_session()`, `list_active_gates()`, `get_community_context()` and `require_admin()`. Idempotency (a second run changes nothing) is checked by the manual re-run in `supabase/README.md`, because `supabase test db` mounts only `supabase/tests`. Tests of other features must not count global rows (`select count(*) from public.profiles`): filter by their own fixture ids.

@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · Seed script with fixed UUIDs (W1, #76)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20-26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #76 (parent #55) |
+| Work completed | Idempotent `supabase/seed.sql`: demo community, three gates (one closed), four demo accounts (approved resident, administrator, pending member, no membership) in `auth.users` with email identities so the sign-up trigger writes `profiles`; fixed ids and demo logins documented in `supabase/README.md` and `CONTRACTS.md` section 5.8; recovery redirect added to `config.toml` `additional_redirect_urls`; pgTAP `30_seed_demo_test.sql` |
+| Decisions | none; ids, accounts, password and redirect agreed with porta-feature-engineer through Orca |
+| Problems encountered | `supabase test db` mounts only `supabase/tests`, so a pgTAP file cannot re-run the seed; idempotency is checked by a manual double run instead. Test 21 counted every profile and had to filter by its fixture ids |
+| Tests performed | Local `supabase db reset` + `supabase test db` (all green, 19 new assertions); seed run twice more by hand with unchanged counts and row hashes; password sign-in and `get_my_session()` for all four accounts on the local Auth stack; CI `Supabase pgTAP` at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #76 |
+
 ### 2026-12-21 · INF baseline migration: shared tables, RLS deny-by-default and membership helpers (#75)
 
 | Field | Value |
