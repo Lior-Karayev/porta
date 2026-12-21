@@ -19,7 +19,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §7 (#77); Supabase Auth mapping in §8.2 (#82). Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
-| K14 | AI draft API (Edge Function `ai-draft`: request `{ text ≤ 300, referenceInstant, timeZone }` with the user's session → `{ draft }` or `{ error: { code } }`, codes `permission-not-allowed`, `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE`; authorization through the `public` `SECURITY DEFINER` RPC `ai_draft_authorize()` (`EXECUTE` for `authenticated` only, called with the caller's JWT), which runs `porta_private.require_approved_member()`, the kill switch (a `porta_private` configuration row, flipped only by Lior) and `porta_private.consume_ai_quota()` atomically, 20 per user / 200 global per Asia/Jerusalem day, no refund; `ai-draft` never calls `porta_private` directly; server Gemini timeout 6 s inside the app's 8 s; secret `GEMINI_API_KEY`, Lior only) | P-F06 §11.2–11.3; D-75 (amends D-55); #112, #113, #114 | Lior | P-F06 app adapter (`ProxyAiDraftService`) | Docs only | none |
+| K14 | AI draft API (Edge Function `ai-draft`: request `{ text ≤ 300, referenceInstant, timeZone }` with the user's session → `{ draft }` or `{ error: { code } }`, codes `permission-not-allowed`, `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE`; authorization through the `public` `SECURITY DEFINER` RPC `ai_draft_authorize()` (`EXECUTE` for `authenticated` only, called with the caller's JWT), which (§10) runs `porta_private.require_approved_member()`, the kill switch (a `porta_private` configuration row, flipped only by Lior) and `porta_private.consume_ai_quota()` atomically, 20 per user / 200 global per Asia/Jerusalem day, no refund; `ai-draft` never calls `porta_private` directly; server Gemini timeout 6 s inside the app's 8 s; secret `GEMINI_API_KEY`, Lior only) | P-F06 §11.2–11.3; D-75 (amends D-55); #112, #113, #114 | Lior | P-F06 app adapter (`ProxyAiDraftService`) | Docs only | none |
 | K15 | Rate-limiting infrastructure (counters, limit checks, window, trusted client-IP rule, `rate-limited` code, E-08 summary shape) | §9 here; D-68, NFR-06, FD-04.10, FD-04.11; `porta_private.rate_limit_*` (#108) | Lior (INF) | P-F04 (Daniel), P-F01.3 (Lior), P-F05 (E-08 summaries, Avishag) | Proposed with #108; the E-08 summary shape (§9.6) is **pending Avishag's agreement**; the trusted header name waits for the O-1 probe (D-68) | pgTAP `92_` (#108) |
 
 ## 2. Known incompatibilities to resolve (from the 19 Dec audit)
@@ -199,8 +199,13 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
 | `rate-limited` | proposed (raised once #108 lands) | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
 | `rate-limit-invalid` | proposed (raised once #108 lands) | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
+| `AI_DISABLED` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the AI kill switch is off (§10); no quota is consumed | Lior (P-F06, #112) |
+| `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
+| `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
 Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `invitation-`, `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+
+The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
 A new server code needs, in the same PR: its row here and in `error_codes.json`, the literal in the `91_` pgTAP test, and a pgTAP case that raises it. The test fails when a function raises a code that is not registered, uses another form of `raise` (a format string, another SQLSTATE), or a registered code is no longer raised.
 
@@ -320,3 +325,41 @@ E-08 is Avishag's (P-F05, #92) and P-F04's SQL writes its rows (PD-F04-9, FD-04.
 
 Questions for Avishag (relayed through Lior or the PD; no agent messages her): 1. the two unique keys and the atomic upsert as above; 2. `occurredAt` = window start for summary rows; 3. the system-only exception on `attemptCount` stays the only update path; 4. her read side needs no IP-related column.
 
+
+## 10. AI draft authorization, quota and kill switch (INF #112, K14)
+
+Status: proposed with the #112 PR (contract commit first, SQL after). Owner: Lior (SE implements). Consumers: the Edge Function `ai-draft` (#113, K14; it calls the RPC with the caller's JWT and never reads a table), the P-F06.3 demonstration of the caps and the kill switch (#70). The app never calls this RPC and never reads these tables; it sees only the `error.code` strings of K14. Design: D-75; PRD: P-F06.2 §11.
+
+### 10.1 `public.ai_draft_authorize()`
+
+| Item | Contract |
+|---|---|
+| Signature | `public.ai_draft_authorize() returns void`; no arguments; the caller is `auth.uid()` of the JWT |
+| Security | `SECURITY DEFINER`, `set search_path = ''`, `EXECUTE` for `authenticated` only (revoked from `public` and `anon`; added to the allow-list of `20_baseline_privileges_test.sql` with its caller-state rows) |
+| Success | returns nothing (PostgREST: HTTP 200 with a null body); exactly **one** unit is consumed from the caller's daily quota and from the global daily quota, atomically (both or neither) |
+| Failure | K11 form: `raise exception '<code>' using errcode = 'P0001'` (message = code, §7.1); nothing is consumed by a refusal |
+| Order of checks | 1. approved membership (`require_approved_member()`: `permission-not-allowed`); 2. kill switch (`AI_DISABLED`); 3. per-user cap (`AI_QUOTA_USER`); 4. global cap (`AI_QUOTA_GLOBAL`). A non-member never learns the state of the switch or the quota |
+| No refund | a unit consumed by a successful call is never given back, also when Gemini later fails or times out (D-75) |
+| Day | the Asia/Jerusalem calendar day of `porta_private.porta_now()` (K13); the counters start again at local midnight, DST included |
+| Limits | 20 per user and 200 global per day, stored as configuration (below), not as constants in the function |
+| Concurrency | the global row is locked first and the user row second, always in that order, so concurrent calls never exceed a cap and never deadlock; two sessions of one user or of two users are serialised on the global row |
+
+### 10.2 Objects (schema `porta_private`; no privilege for any client role; RLS enabled, no policy)
+
+| Object | Shape |
+|---|---|
+| `ai_settings` | one row (`singleton boolean primary key check (singleton)`): `ai_enabled boolean`, `user_daily_limit integer` (default 20, ≥ 1), `global_daily_limit integer` (default 200, ≥ 1), `updated_at timestamptz` |
+| `ai_usage_daily` | `(user_id uuid references public.profiles on delete cascade, usage_day date, used integer)`, primary key (`user_id`, `usage_day`); one row per user and day; no prompt text, no draft, nothing but a count (NFR-09) |
+| `ai_usage_global` | `(usage_day date primary key, used integer)` |
+| `consume_ai_quota() returns text` | internal: the membership check, the kill switch, both caps and both increments; returns `OK`, `AI_DISABLED`, `AI_QUOTA_USER` or `AI_QUOTA_GLOBAL` as data (it raises only `permission-not-allowed`); `ai_draft_authorize()` turns every code but `OK` into the raise above |
+| `ai_day(timestamptz) returns date` | the Asia/Jerusalem day of an instant |
+
+Usage rows older than 7 days are removed by `consume_ai_quota()` itself (at most 25 per call); nothing needs a scheduler.
+
+### 10.3 Kill switch and limits (Lior only)
+
+The kill switch is the column `ai_settings.ai_enabled`, changed in the Supabase SQL editor or by an admin script, never by the app and never by an agent (the hosted project is reached only through the deploy workflow, D-77): `update porta_private.ai_settings set ai_enabled = false, updated_at = porta_private.porta_now();` takes effect on the next call, with no deploy. **The migration ships the switch OFF** (`ai_enabled = false`): AI stays off until Lior has done the free-tier and region check of #111 and runs `update porta_private.ai_settings set ai_enabled = true, ...;` once. The caps are changed the same way (`user_daily_limit`, `global_daily_limit`); D-75 says they are not lowered without a decision.
+
+### 10.4 Mapping in `ai-draft` (#113, K14)
+
+`ai-draft` maps the P0001 message to the `error.code` of its JSON answer unchanged (`permission-not-allowed` 403, `AI_QUOTA_USER` and `AI_QUOTA_GLOBAL` 429, `AI_DISABLED` 503, K14); `AI_UNAVAILABLE` is the function's own code for Gemini failures and is never raised by SQL. Any other SQL failure is `AI_UNAVAILABLE` to the app.
