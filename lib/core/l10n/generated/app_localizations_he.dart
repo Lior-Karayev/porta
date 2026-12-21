@@ -793,4 +793,12 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get notificationsSaveFailed => 'ההגדרה לא נשמרה. נסו שוב.';
+
+  @override
+  String get noCommunityTitle => 'החשבון נוצר';
+
+  @override
+  String noCommunityBody(String name) {
+    return 'ברוכים הבאים, $name. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.';
+  }
 }
