@@ -1,10 +1,10 @@
 -- INF #77 / K11 + K9 registry contract test (SQL side).
 --
 -- Registry: test/fixtures/error_codes.json and test/fixtures/enums.json (prose: docs/architecture/CONTRACTS.md
--- section 6). The database container cannot read the repository files, so the registry values are repeated
+-- section 7). The database container cannot read the repository files, so the registry values are repeated
 -- below as literals; test/contracts/error_registry_contract_test.dart fails if a value in the fixtures is
 -- missing from this file (or the other way round), so the two cannot drift. When a code or an enum value
--- changes, change the fixture, the literals below and CONTRACTS.md section 6 in the same PR.
+-- changes, change the fixture, the literals below and CONTRACTS.md section 7 in the same PR.
 --
 -- What it proves:
 --   1. Every `raise` in a function of schema public or porta_private is the registry form

@@ -6,7 +6,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | # | Contract | Authoritative definition | Owner | Consumers | Status | Shared fixtures |
 |---|---|---|---|---|---|---|
-| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; Supabase adapter throws (`lib/app/dependencies.dart:103-110`); server side in PR #127 | fakes only |
+| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; with the Supabase backend `UnavailableAuthRepository` stands in until the adapter (#82); server side in PR #127 | fakes only |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
@@ -14,9 +14,9 @@ This file is an **index**, not a second specification: each row points to the on
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (read, schema), Daniel (writes) | S-04, S-06, push | Local only; server schema missing | none |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; no Firebase config | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
-| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5) | pgTAP `00_`, `10_`, `20_`, `21_` |
-| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69 | Lior | composition root | Implemented; Firebase and invite base URL missing | `test/core/build_flavor_test.dart` |
-| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §6 (#77, SQL side); the Dart mapper (C9 mapper to `AppFailure`) follows with #82. Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
+| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `30_` |
+| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); Firebase and invite base URL missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/secret_scan_test.dart` |
+| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §7 (#77, SQL side); the Dart mapper (C9 mapper to `AppFailure`) follows with #82. Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
 
@@ -24,14 +24,14 @@ This file is an **index**, not a second specification: each row points to the on
 
 | Id | Contract | Problem | Owner decides | Adapts |
 |---|---|---|---|---|
-| C1 | K9/K5 | Local seed ids (`'gate-main'`) are not UUIDs; P-F04 rejects non-UUID `gateId` | Lior | seed |
+| C1 | K9/K5 | Local seed ids (`'gate-main'`) are not UUIDs; P-F04 rejects non-UUID `gateId` | Lior | seed (**resolved by the #76 seed, §5.8**) |
 | C2 | K8/K6 | Local activity `requestId` is 32-hex; P-F04 requires UUID v4 | Daniel | Avishag |
 | C3 | K8 | Idempotency key: architecture doc and P-F02 E-04 (payload hash) vs D-66/D-67 (normalised 32-hex, no hash) | Lior | Daniel |
 | C5 | K2/K5 | `GateRepository.listActiveGates({communityId})` client-supplied vs D-67 server-derived community | Lior | Daniel |
 | C6 | K1/K2 | `users` table with role vs `profiles` + `community_members`; P-F04 lock order depends on it | Lior | Daniel |
 | C7 | K1 | Full name 1–80 UTF-16 units (app) vs 2–80 code points (proposal). **Resolved 21 Dec 2026 (PD, after the first review of PR #127):** the database copies the app rule, 1–80 characters after trim | Lior | — |
 | C8 | K3/K7 | Text length: `runes` (P-F02) vs UTF-16 (P-F06); trim set undefined (D-71) | Lior | Daniel, Lior |
-| C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper. **Rule fixed in §6.2 (#77):** the Dart name is the SQL value in lower case; the mapper is written with #82 | Lior | all |
+| C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper. **Rule fixed in §7.2 (#77):** the Dart name is the SQL value in lower case; the mapper is written with #82 | Lior | all |
 | C10 | K13 | `SystemClock.now()` device-local; one-time windows inclusive vs recurring exclusive; ISO weekday vs Postgres `dow` | Daniel | — |
 | C11 | K4/K3 | Local P-F03 creates invitations lazily on read; contract creates them in P-F02's create transaction | Daniel + Avishag | Avishag |
 | C12 | K4 | Plaintext owner link stored on device; D-65 requires Vault + owner-only `link_for` | Avishag | Avishag |
@@ -39,7 +39,7 @@ This file is an **index**, not a second specification: each row points to the on
 | C14 | K6 | Local events never set `invitationId`; E-08 keys need it | Avishag | Avishag |
 | C15 | K5/K6 | P-F05 contains its own simplified gate decision duplicating P-F04's table | Daniel | Avishag |
 | C16 | K6 | Global notification switch on device vs `profiles` (D-66); no E-09 contract | Avishag | Avishag |
-| C18 | K11 | Three error-code styles; membership failures reuse `permission-not-allowed`. **Resolved in §6.1 (#77):** one failure-code style (hyphenated lower case, message equals `AppFailure.code`); the upper-case P-F04 reason codes are decision results, not failures; `permission-not-allowed` stays the single membership refusal | Lior | all |
+| C18 | K11 | Three error-code styles; membership failures reuse `permission-not-allowed`. **Resolved in §7.1 (#77):** one failure-code style (hyphenated lower case, message equals `AppFailure.code`); the upper-case P-F04 reason codes are decision results, not failures; `permission-not-allowed` stays the single membership refusal | Lior | all |
 | C19 | K10 | Secret names differ between `config/SERVER_SECRETS.md` and proposal §8 | Lior | — |
 
 ## 3. Change procedure
@@ -122,15 +122,62 @@ Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth w
 
 ### 5.7 Not in this baseline
 
-`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); seed with fixed UUIDs (#76); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
+`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
 
 **Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its signature to the allow-list in `supabase/tests/database/20_baseline_privileges_test.sql` and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible).
 
-## 6. Error-code and enum registry (INF #77)
+### 5.8 Local seed (INF #76; `supabase/seed.sql`)
+
+Status: proposed with the #76 PR; porta-feature-engineer replied `AGREE` to the ids, accounts and password below (Orca, 21 Dec 2026) and re-confirms at the head of this PR. Consumers: P-F01.2 adapter and integration tests (#82), INF.1 (#107), Daniel's and Avishag's tests. **Local stack only**: the file runs on `supabase start`, `supabase db start` (fresh volume) and `supabase db reset`; it is never applied to the hosted project (the hosted seed is one community, one gate and one administrator, run later through the deploy workflow with Lior's approval). The ids are fixed and do not collide with the pgTAP fixtures (`00000000-0000-4000-8000-0000000000NN`); the app's local seed (`'gate-main'` and so on) stays separate and shares no id with it (C1).
+
+| What | Id | Notes |
+|---|---|---|
+| Demo community | `5eed0001-0000-4000-8000-000000000001` | "Porta Demo Community", `Asia/Jerusalem`, join code `DEMOJOIN001` (returned only by the later admin RPC) |
+| Gate: Main gate | `5eed0002-0000-4000-8000-000000000001` | active |
+| Gate: Parking gate | `5eed0002-0000-4000-8000-000000000002` | active |
+| Gate: Service gate (closed) | `5eed0002-0000-4000-8000-000000000003` | `is_active = false`: `list_active_gates()` must not return it |
+| Approved resident | `5eed0003-0000-4000-8000-000000000001` | `resident@demo.porta.test`, "Demo Resident", `RESIDENT` / `APPROVED`, active community set, `decided_by` = the administrator |
+| Administrator | `5eed0003-0000-4000-8000-000000000002` | `admin@demo.porta.test`, "Demo Admin", `ADMIN` / `APPROVED`, active community set, `decided_by` null |
+| Pending member | `5eed0003-0000-4000-8000-000000000003` | `pending@demo.porta.test`, "Demo Pending", `RESIDENT` / `PENDING`, active community set (`get_my_session()` returns `PENDING`) |
+| No membership | `5eed0003-0000-4000-8000-000000000004` | `none@demo.porta.test`, "Demo Newcomer", no row in `community_members`, no active community (`NONE`) |
+
+All four accounts have the same **test-only, published** password `Porta-Demo-2026!` and a confirmed email. They exist in `auth.users` with an email identity, so password sign-in works against the local Auth; `profiles` rows come from the sign-up trigger. Seed ids are not secrets and the password must never be used on the hosted project.
+
+**Recovery redirect (K10/K12, owned by P-F01.2).** `config.toml` `additional_redirect_urls` lists `il.ac.kinneret.porta://recovery-callback/` and the same string without the trailing slash (the Android `applicationId` as the scheme; FE replied AGREE, 21 Dec 2026). The Android intent filter and the app side come with #83; the hosted allow-list is Lior's, on the dashboard.
+
+**Tests.** `supabase/tests/database/30_seed_demo_test.sql` checks the fixed ids, one row per id, the four accounts through `get_my_session()`, `list_active_gates()`, `get_community_context()` and `require_admin()`. Idempotency (a second run changes nothing) is checked by the manual re-run in `supabase/README.md`, because `supabase test db` mounts only `supabase/tests`. Tests of other features must not count global rows (`select count(*) from public.profiles`): filter by their own fixture ids.
+
+## 6. App configuration and connectivity (INF.1, #107)
+
+Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (approved 21 Dec 2026), D-60, D-69. Owner: Lior (FE implements). Consumers: every server feature (they receive the one client from the composition root and never create their own, INF1-2).
+
+### 6.1 K10: `SUPABASE_URL` scheme rule (development-only loopback exception)
+
+| Flavor | `https` | `http` | Anything else |
+|---|---|---|---|
+| production | accepted | **refused**, including `http://127.0.0.1…` | refused |
+| development | accepted | accepted **only** for the hosts `127.0.0.1`, `localhost`, `10.0.2.2` (any port; the local stack has no TLS) | refused |
+| demo | no Supabase (`PORTA_BACKEND=supabase` is refused, D-60) | refused | refused |
+
+- A URL with user info (any `@`), no host, or a host that only starts or ends like a loopback host (`localhost.example.com`, `127.0.0.1.example.com`) is refused in every flavor. `[::1]` is not on the list.
+- A missing URL, an empty key, a key of secret format (`sb_secret_…`, or a JWT with `role` `service_role`) or an `http` URL in production stops the start with a `BackendConfigException`. The message names the setting only: never a URL or a key.
+- Start-up checks configuration only and makes no network call (INF1-6). There is no fallback to the local backend.
+- The names stay `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (D-60, D-69); values come from the git-ignored `config/local.json` (`--dart-define-from-file`); `config/local.example.json` has empty values. On the Android emulator the local stack is `http://10.0.2.2:54321`; on a device, `adb reverse tcp:54321 tcp:54321` and `http://127.0.0.1:54321`.
+- Secret scan (D-69): `test/core/secret_scan_test.dart` scans tracked files and history for `sb_secret_…` values and `service_role` JWTs; the only allowed literals are the two dummy strings in `test/core/build_flavor_test.dart`, matched exactly; new fixtures are assembled at run time.
+
+### 6.2 K9: connectivity check (endpoint only, no database object)
+
+| Interface | Call | Result |
+|---|---|---|
+| Auth health | `GET <SUPABASE_URL>/auth/v1/health` with the header `apikey: <publishable key>`; no sign-in | HTTP 2xx = reachable; anything else, a timeout or a network error = "not reachable" (5 s per step) |
+| Community name (signed in) | `get_my_session()` (array of at most one row; zero rows or `community_id` null = no community), then `get_community_context()` (§5.5) | `name` shown as stored. `permission-not-allowed` or zero rows = "connected" without a name |
+
+No anonymous RPC exists or is added (D-67 SB-18). S-12 shows "Server: connected · <community>", "Server: connected" or "Server: not reachable" for a signed-in user whenever the Supabase backend is active; it never shows a URL or key.
+## 7. Error-code and enum registry (INF #77)
 
 Status: proposed with PR "Refs #77" (SQL side). The Dart mapper and its contract test follow with #82 ("Closes #77"). Owner: Lior (SE implements). Consumers: every Supabase adapter (#82, #86, #94). Single machine-readable source: `test/fixtures/error_codes.json` and `test/fixtures/enums.json`; this section is the prose of those files, and the fixtures win if they disagree. Rows for Daniel's and Avishag's features are theirs (D-57): their namespaces are reserved below and their codes are added with their schema (#85, #92).
 
-### 6.1 Failure codes (K11, resolves C18)
+### 7.1 Failure codes (K11, resolves C18)
 
 | Rule | Value |
 |---|---|
@@ -153,7 +200,7 @@ Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-`
 
 A new server code needs, in the same PR: its row here and in `error_codes.json`, the literal in the `91_` pgTAP test, and a pgTAP case that raises it. The test fails when a function raises a code that is not registered, uses another form of `raise` (a format string, another SQLSTATE), or a registered code is no longer raised.
 
-### 6.2 Enums (K9, resolves the casing part of C9)
+### 7.2 Enums (K9, resolves the casing part of C9)
 
 | Enum | SQL (text with CHECK) | Values (SQL → Dart `.name`) |
 |---|---|---|
@@ -163,6 +210,6 @@ A new server code needs, in the same PR: its row here and in `error_codes.json`,
 
 Rule: the Dart name is the SQL value in lower case; an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). Enums of P-F02..P-F05 are added with their schema.
 
-### 6.3 Tests
+### 7.3 Tests
 
 `supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). The Dart mapper test against the same fixtures is part of #82.

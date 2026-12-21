@@ -1,5 +1,5 @@
 {
-  "description": "K9 / C9 (#77): the enums of the shared schema and their wire casing. SQL stores UPPER_CASE text (CHECK constraint, no PostgreSQL enum type); the Dart enum constant is the lower-case value (.name). supabase/tests/database/91_error_enum_registry_contract_test.sql checks the SQL side against these values (repeated there as literals); the Dart mapper test (#82) checks the Dart side. Prose version: docs/architecture/CONTRACTS.md section 6.",
+  "description": "K9 / C9 (#77): the enums of the shared schema and their wire casing. SQL stores UPPER_CASE text (CHECK constraint, no PostgreSQL enum type); the Dart enum constant is the lower-case value (.name). supabase/tests/database/91_error_enum_registry_contract_test.sql checks the SQL side against these values (repeated there as literals); the Dart mapper test (#82) checks the Dart side. Prose version: docs/architecture/CONTRACTS.md section 7.",
   "version": 1,
   "mapping": "The Dart name of a value is the SQL value in lower case. Mapping an unknown wire value is an error in the adapter (never a silent default), except where an enum row below says otherwise.",
   "enums": [

@@ -2,6 +2,20 @@
 
 This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md` §4.1, §4.5). Ruleset, CODEOWNERS and protection changes are reserved for Lior (`AGENTS.md` §4.4).
 
+## Status (21 Dec 2026)
+
+Live state, verified on 21 Dec 2026 with read-only calls (`gh api repos/Lior-Karayev/porta/rulesets` and `.../rulesets/<id>`). Lior applied these rulesets on 21 Dec 2026; `develop` is the default branch.
+
+| Ruleset | Target | Verified rules | Bypass |
+|---|---|---|---|
+| **30089139 `develop-integrity`** | `refs/heads/develop` | `deletion`, `non_fast_forward`, `pull_request` (**0 approvals**, **review-thread resolution required**, stale reviews dismissed on push, extra approval for unattributed changes, merge methods squash and merge), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP` (strict off) | none |
+| **29622745 `main-integrity`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `pull_request` (0 approvals, review-thread resolution required, stale reviews dismissed on push, extra approval for unattributed changes, merge method merge only), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP`, `Release guard` (strict on) | none |
+| **29622898 `main-restrict-updates`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `update` | Repository admin, pull-request mode |
+| **30089141 `release-tags`** | tags `refs/tags/v*` | `creation`, `update`, `deletion` | Repository admin, always |
+| `develop-review` | — | **Not applied, and retired by D-79** (one approval on `develop` is no longer required) | — |
+
+The 19 Dec 2026 status below is kept as history.
+
 ## Status (19 Dec 2026)
 
 Live state, verified on 19 Dec 2026 with read-only calls (`gh api repos/Lior-Karayev/porta/rulesets/<id>` and `.../rules/branches/main`):
@@ -21,7 +35,7 @@ The re-targeting is step 1 of the D-73 migration below; it is what makes it safe
 
 ## Target state (D-73)
 
-The target configuration is the exact JSON in [`docs/team/rulesets/`](rulesets/) (`main-integrity`, `main-restrict-updates`, `develop-integrity`, `develop-review`, `release-tags`), explained in [`ORCA_OPERATING_MODEL.md`](ORCA_OPERATING_MODEL.md) §6. Lior applies it in this order (operating model §6.1):
+The target configuration is the exact JSON in [`docs/team/rulesets/`](rulesets/) (`main-integrity`, `main-restrict-updates`, `develop-integrity`, `release-tags`; `develop-review` is retired by D-79), explained in [`ORCA_OPERATING_MODEL.md`](ORCA_OPERATING_MODEL.md) §6. Lior applies it in this order (operating model §6.1):
 
 1. Re-target `protect-main` and `restrict-main-updates` to `refs/heads/main` (no rule change). **Done 19 Dec 2026** (see Status).
 2. Merge the CI change (operating model §6.2) into `main` through a normal PR.

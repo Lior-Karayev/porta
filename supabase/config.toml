@@ -51,7 +51,9 @@ file_size_limit = "50MiB"
 enabled = true
 # Local-only URLs. The hosted project's redirect URLs are set by the Supabase management role.
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = []
+# Recovery link target (P-F01.2 K10/K12; custom scheme of the Android applicationId, with and without the
+# trailing slash). The hosted allow-list is set on the dashboard by Lior.
+additional_redirect_urls = ["il.ac.kinneret.porta://recovery-callback/", "il.ac.kinneret.porta://recovery-callback"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10

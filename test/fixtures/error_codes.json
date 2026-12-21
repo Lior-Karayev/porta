@@ -1,5 +1,5 @@
 {
-  "description": "K11 / C18 (#77): the Porta error-code registry. One source of truth for the SQL side (supabase/tests/database/91_error_enum_registry_contract_test.sql, which repeats the codes of status \"raised\" as literals because the database container cannot read this file) and the Dart side (test/contracts/error_registry_contract_test.dart now; the C9 mapper test with #82). Prose version: docs/architecture/CONTRACTS.md section 6.",
+  "description": "K11 / C18 (#77): the Porta error-code registry. One source of truth for the SQL side (supabase/tests/database/91_error_enum_registry_contract_test.sql, which repeats the codes of status \"raised\" as literals because the database container cannot read this file) and the Dart side (test/contracts/error_registry_contract_test.dart now; the C9 mapper test with #82). Prose version: docs/architecture/CONTRACTS.md section 7.",
   "version": 1,
   "convention": {
     "failureCode": "Lower-case words joined by hyphens, '<feature>-<reason>' (for example 'permission-not-allowed'). The same string is the server failure message and AppFailure.code.",

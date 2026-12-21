@@ -785,6 +785,30 @@ abstract class AppLocalizations {
   /// **'Signed in as {name}'**
   String settingsSignedInAs(String name);
 
+  /// S-12 status line while the server connection is being checked (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: checking…'**
+  String get settingsServerChecking;
+
+  /// S-12 status line when the server answered but there is no community to show (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: connected'**
+  String get settingsServerConnected;
+
+  /// S-12 status line when the server answered; the community name is shown as stored (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: connected · {community}'**
+  String settingsServerConnectedCommunity(String community);
+
+  /// S-12 status line when the server did not answer in time (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: not reachable'**
+  String get settingsServerNotReachable;
+
   /// S-02 filter: active and scheduled permissions (FR-14).
   ///
   /// In en, this message translates to:

@@ -275,6 +275,39 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
 | Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
 
+### Function-typed seam for a third-party client (`SupabaseClientFactory`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/supabase_client_factory.dart`, `lib/app/dependencies.dart` |
+| Class / method | `SupabaseClientFactory` (a `typedef`), `initializeSupabaseClient`, `AppDependencies.create` |
+| Explanation | A `typedef` names a function type. A parameter of that type lets the caller choose the function: the real one in the app, a different one in a test. |
+| Why it is used here | `Supabase.initialize` needs device plugins. The composition root takes the factory as a parameter, so a unit test creates the client without a plugin or a network and can count that exactly one client is made (AC-INF1.1). |
+| How it works in Porta | `main()` calls `AppDependencies.create` with the default `initializeSupabaseClient`; `test/app/dependencies_test.dart` passes `_CountingFactory.call`, which returns a plain `SupabaseClient` and records the call. |
+| Possible exam question | Why is a function parameter enough here, and when would you write a full interface instead? |
+
+### Sealed class with an exhaustive `switch` (`ServerStatus`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/server_status.dart`, `lib/features/settings/presentation/server_status_tile.dart` |
+| Class / method | `ServerStatus`, `ServerConnected`, `ServerNotReachable`, `_ServerStatusTileState.build` |
+| Explanation | A `sealed` class has a fixed set of subclasses in one library. A `switch` over it must handle each subclass, and the compiler reports a missing case. |
+| Why it is used here | The settings line has exactly three states (checking, connected, not reachable). A sealed type cannot carry an error message, so nothing sensitive can reach the screen. |
+| How it works in Porta | `ServerStatusService.check()` returns a `ServerStatus`; the tile's `FutureBuilder` maps `null` (still checking), `ServerConnected` and `ServerNotReachable` to an icon and a translated text. |
+| Possible exam question | What happens at compile time if a third subclass is added and the tile is not changed? |
+
+### Regular expressions and an exact-match allowlist (secret scan)
+
+| Field | Value |
+|---|---|
+| File | `test/helpers/secret_scan.dart`, `test/core/secret_scan_test.dart` |
+| Class / method | `findSecretFormats`, `scanRepository`, `allowedDummyLiterals` |
+| Explanation | A `RegExp` finds text of a given shape; a JWT is decoded (base64url, then JSON) to read its `role`. An allowlist is a `Set` of exact strings, checked with `contains`, so a longer or different string is not allowed. |
+| Why it is used here | The scan must catch real-format secrets in files and in history but allow the bare words in guard code (D-69). Only two dummy test strings are allowed, exactly. |
+| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. |
+| Possible exam question | Why is a value one character longer than an allowed dummy literal still caught? |
+
 ### Row-level security with no policy, plus privilege revocation (deny by default)
 
 | Field | Value |
@@ -297,6 +330,16 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | Every feature RPC will start with `porta_private.require_approved_member()`, which raises `permission-not-allowed` unless the caller's active membership is `APPROVED`. A catch-all pgTAP test fails for any function that lacks the pinned `search_path`. |
 | Possible exam question | What attack does `set search_path = ''` prevent in a `SECURITY DEFINER` function, and what must you do inside the function body because of it? |
 
+### Idempotent seed data with INSERT ... ON CONFLICT
+
+| Field | Value |
+|---|---|
+| File | `supabase/seed.sql` (communities, gates, `auth.users`, `auth.identities`, `community_members`) |
+| Class / method | `insert ... on conflict (id) do update set ...` and `on conflict ... do nothing` |
+| Explanation | A unique or primary key makes PostgreSQL detect that a row already exists. `ON CONFLICT` then updates it or skips it instead of raising an error, so running the same script again has the same result as running it once. |
+| Why it is used here | Tests and demos need the same fixed ids every time, and a developer may run the seed again without resetting the database. |
+| How it works in Porta | The seed uses fixed UUIDs as keys. Community, gates and memberships are re-asserted with `do update`; the accounts (and their password hash) are left alone with `do nothing`. The sign-up trigger writes the `profiles` rows when an `auth.users` row is inserted. |
+| Possible exam question | What is the difference between `on conflict do nothing` and `on conflict do update`, and why can a seed that generates random ids with `gen_random_uuid()` not be made idempotent this way? |
 ### One registry as the single source for two languages (contract fixture and drift guard)
 
 | Field | Value |
