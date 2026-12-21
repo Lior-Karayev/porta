@@ -24,6 +24,11 @@ typedef SupabaseClientFactory = Future<SupabaseClient> Function({
 /// kept in **secure storage**, not in `SharedPreferences` (RQA-A-01, #162);
 /// a session of an earlier build is moved there on the first start
 /// (`SecureSupabaseLocalStorage.initialize`).
+///
+/// The SDK's own deep-link handling is switched off: the app opens the
+/// password-reset link itself through `AuthRepository.openRecoveryLink`, so a
+/// link can never sign anybody in behind the repository's back (P-F01.2).
+/// The flow stays PKCE: a reset link works only in the install that asked.
 Future<SupabaseClient> initializeSupabaseClient({
   required String url,
   required String publishableKey,
@@ -47,6 +52,8 @@ Future<SupabaseClient> initializeSupabaseClient({
         ),
       ),
       pkceAsyncStorage: pkce,
+      authFlowType: AuthFlowType.pkce,
+      detectSessionInUri: false,
     ),
   );
   return supabase.client;

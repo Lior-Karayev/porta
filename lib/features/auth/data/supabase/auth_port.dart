@@ -141,6 +141,20 @@ abstract interface class AuthPort {
   /// §5.5); no rows means no profile or no session.
   Future<List<MySessionRow>> fetchMySession();
 
+  /// Asks the server to email a reset link to [email] (`resetPasswordForEmail`
+  /// with `recoveryRedirectUrl`). With PKCE the SDK stores the code verifier
+  /// on this install, so the link works only here (AC-14.37).
+  Future<void> requestPasswordReset({required String email});
+
+  /// Exchanges the reset [link] for a recovery session (PKCE code exchange).
+  /// Throws when the link carries an error (expired, used), when the code
+  /// verifier of this install is missing (another device) or when the server
+  /// refuses the code.
+  Future<void> exchangeRecoveryLink(Uri link);
+
+  /// Sets [newPassword] for the user of the current (recovery) session.
+  Future<void> updatePassword(String newPassword);
+
   /// Ends the SDK's session on this device and revokes it on the server.
   /// The local session is removed even when the server cannot be reached,
   /// and the error is then thrown.
