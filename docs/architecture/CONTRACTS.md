@@ -1,6 +1,6 @@
-# Porta shared-contract registry (PROPOSED, 19 Dec 2026)
+# Porta shared-contract registry (living index; rows last checked against `develop` @ `21dee0f`, 21 Dec 2026)
 
-This file is an **index**, not a second specification: each row points to the one authoritative definition. If a definition here disagrees with its source, the source wins and this row is fixed. Changing a contract follows §3. Audit basis: `main` @ `29f8242` plus open PRs #35 and #36.
+This file is an **index**, not a second specification: each row points to the one authoritative definition. If a definition here disagrees with its source, the source wins and this row is fixed. Changing a contract follows §3. First audit basis (19 Dec 2026): `main` @ `29f8242` plus open PRs #35 and #36; the rows have been updated with each contract PR since (release review REL-04, v0.3.0).
 
 ## 1. Registry
 
@@ -14,7 +14,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (read, schema), Daniel (writes) | S-04, S-06, push | Local only; server schema missing | none |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; the remote engine calls K14 (not built) | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
-| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `30_` |
+| K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `22_`, `30_`, `90_`, `91_`, `92_` |
 | K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); Firebase and invite base URL missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/secret_scan_test.dart` |
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §7 (#77); Supabase Auth mapping in §8.2 (#82). Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
@@ -197,8 +197,8 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
-| `rate-limited` | proposed (raised once #108 lands) | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
-| `rate-limit-invalid` | proposed (raised once #108 lands) | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
+| `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
+| `rate-limit-invalid` | raised | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
 
 Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `invitation-`, `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
 
