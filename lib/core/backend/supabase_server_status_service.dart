@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../connectivity/connectivity_monitor.dart';
 import 'server_status.dart';
 
 /// Asks the Auth health endpoint whether the server answers.
@@ -92,13 +93,7 @@ class SupabaseServerStatusService implements ServerStatusService {
     }
   }
 
-  Uri _healthUrl() {
-    final base = Uri.parse(_url);
-    final path = base.path.endsWith('/')
-        ? base.path.substring(0, base.path.length - 1)
-        : base.path;
-    return base.replace(path: '$path/auth/v1/health');
-  }
+  Uri _healthUrl() => authHealthUrl(_url);
 
   /// The community's name, or null when the user has none.
   ///
@@ -123,3 +118,27 @@ class SupabaseServerStatusService implements ServerStatusService {
     return row is Map<String, dynamic> ? row : null;
   }
 }
+
+/// The Auth health URL of the project at [url] (`<url>/auth/v1/health`), the
+/// one cheap request that needs no session.
+Uri authHealthUrl(String url) {
+  final base = Uri.parse(url);
+  final path = base.path.endsWith('/')
+      ? base.path.substring(0, base.path.length - 1)
+      : base.path;
+  return base.replace(path: '$path/auth/v1/health');
+}
+
+/// The [ConnectivityProbe] of the Supabase backend: the Auth health request
+/// of [SupabaseServerStatusService], with the publishable key only (D-69).
+ConnectivityProbe supabaseConnectivityProbe({
+  required String url,
+  required String publishableKey,
+  HealthProbe probe = probeAuthHealth,
+  Duration timeout = const Duration(seconds: 5),
+}) =>
+    () => probe(
+      healthUrl: authHealthUrl(url),
+      publishableKey: publishableKey,
+      timeout: timeout,
+    );

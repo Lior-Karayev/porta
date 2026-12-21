@@ -48,6 +48,7 @@ dependencies:
   share_plus: ^13.3.1
   qr: ^3.0.2 # 3.x API (QrCode.fromData, QrImage), used by the P-F03 QR code
   supabase_flutter: ^2.18.5
+  app_links: ^7.2.2 # password-reset deep link (P-F01.2); already used by supabase_flutter
 
 dev_dependencies:
   flutter_test:

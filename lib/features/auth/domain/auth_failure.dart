@@ -49,3 +49,22 @@ final class AuthUnavailableFailure extends AuthFailure {
   /// Creates the failure; [detail] is for developers only.
   const AuthUnavailableFailure({super.detail}) : super('auth-unavailable');
 }
+
+/// Password recovery: the reset link cannot be used. It has expired, was
+/// already used, was opened on another device or app install than the one
+/// that asked for it (PKCE, AC-14.37), or the recovery session has ended
+/// before the new password was saved. No password was changed; the user asks
+/// for a new link.
+final class AuthRecoveryLinkFailure extends AuthFailure {
+  /// Creates the failure; [detail] is for developers only.
+  const AuthRecoveryLinkFailure({super.detail})
+    : super('auth-recovery-link-expired');
+}
+
+/// Password recovery: the server limits how often a reset can be asked or
+/// used (AC-14.38). The user is told to try again later, never the server's
+/// own message.
+final class AuthRateLimitedFailure extends AuthFailure {
+  /// Creates the failure; [detail] is for developers only.
+  const AuthRateLimitedFailure({super.detail}) : super('auth-rate-limited');
+}
