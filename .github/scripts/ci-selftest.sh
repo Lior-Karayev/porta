@@ -133,5 +133,20 @@ git checkout -q --detach "$B"
 HEAD_SHA="$B" BASE_SHA="$A" mref 0 'HEAD is the PR head (no merge commit)'
 HEAD_SHA="$A" BASE_SHA="$A" mref 1 'HEAD is neither a merge nor the PR head'
 
+# ---------------------------------------------------------------- detect-app keeps a full clone full (PR182-02)
+DETECT="$HERE/detect-app.sh"
+cd "$T" || exit 1
+git init -q --bare -b main det-origin.git
+git clone -q det-origin.git det-seed 2>/dev/null
+( cd det-seed && git config user.email t@example.invalid && git config user.name t && git checkout -q -b main 2>/dev/null
+  mkdir -p test && echo 'name: x' > pubspec.yaml && echo 'void main() {}' > test/a_test.dart
+  git add . && git commit -q -m one && echo more > f && git add f && git commit -q -m two && git push -q origin main )
+git clone -q "file://$T/det-origin.git" det-full 2>/dev/null
+( cd det-full && GITHUB_OUTPUT="$T/det.out" bash "$DETECT" > "$T/det.log" 2>&1 ); rc=$?
+[ "$rc" = 0 ] && [ "$(git -C det-full rev-parse --is-shallow-repository)" = false ]   && pass "detect-app: a complete clone is still complete afterwards" || fail "detect-app: a complete clone became shallow or failed (exit $rc)"
+git clone -q --depth 1 "file://$T/det-origin.git" det-shallow 2>/dev/null
+( cd det-shallow && GITHUB_OUTPUT="$T/det.out" bash "$DETECT" > "$T/det.log" 2>&1 ); rc=$?
+[ "$rc" = 0 ] && grep -q '^app=true' "$T/det.out" && pass "detect-app: a shallow clone still detects the app" || fail "detect-app: a shallow clone failed (exit $rc)"
+
 echo
 if [ "$failures" = 0 ]; then echo "All CI helper cases passed."; else echo "$failures case(s) failed."; exit 1; fi
