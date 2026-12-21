@@ -36,7 +36,7 @@ $$;
 
 grant porta_setup, porta_setup_admin to current_user with set true, inherit false;
 
-select plan(111);
+select plan(114);
 
 -- 1. Structure ------------------------------------------------------------------------------------------------
 select has_role('porta_setup_owner', 'role porta_setup_owner exists');
@@ -263,7 +263,11 @@ select is((select m.status from public.community_members m join public.communiti
             where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'REMOVED',
   'the refused reinstatement changed nothing');
 select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
-  'updated', 'reinstate_member: the privileged role reinstates an administrator');
+  'updated', 'reinstate_member: the privileged role reinstates an administrator (back to PENDING, role kept)');
+select is((select m.role || '/' || m.status || '/' || (m.decided_at is null)::text || '/' || (m.decided_by is null)::text
+             from public.community_members m join public.communities c on c.id = m.community_id
+            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'ADMIN/PENDING/true/true',
+  'the reinstated member is PENDING with no decision (the in-app approval decides, NFR-20) and keeps the role');
 select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
   'unchanged', 'reinstate_member: a second run is unchanged');
 
@@ -272,11 +276,16 @@ select c.id, '5eed0003-0000-4000-8000-000000000001', 'RESIDENT', 'REMOVED', now(
   from public.communities c where c.name = 'Setup Test Community';
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'resident@demo.porta.test')$$),
   'updated', 'reinstate_member: a removed RESIDENT is reinstated by the routine role');
-insert into public.community_members (community_id, user_id, role, status)
-select c.id, '5eed0003-0000-4000-8000-000000000003', 'RESIDENT', 'PENDING'
+select is((select m.status || '/' || (m.decided_at is null)::text from public.community_members m join public.communities c on c.id = m.community_id
+            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000001'), 'PENDING/true',
+  'the reinstated resident is PENDING with no decision: gate access is not restored without an administrator''s approval');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'resident@demo.porta.test')$$),
+  'unchanged', 'reinstate_member: a member who is already PENDING is unchanged');
+insert into public.community_members (community_id, user_id, role, status, decided_at)
+select c.id, '5eed0003-0000-4000-8000-000000000003', 'RESIDENT', 'REJECTED', now()
   from public.communities c where c.name = 'Setup Test Community';
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'pending@demo.porta.test')$$),
-  'ERR P0001 setup-member-not-removed', 'reinstate_member: only a REMOVED member can be reinstated');
+  'ERR P0001 setup-member-not-removed', 'reinstate_member: only a REMOVED member can be reinstated (a REJECTED one cannot)');
 
 -- 4. Verify functions ---------------------------------------------------------------------------------------------------------
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_community('Setup Test Community', 'Asia/Jerusalem')$$), 'true',
@@ -286,8 +295,8 @@ select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_community('
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate('Setup Test Community', 'Gate Alpha', true)$$), 'true', 'verify_gate: active');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate('Setup Test Community', 'Gate Alpha', false)$$), 'false', 'verify_gate: not inactive');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate_count('Setup Test Community', true, 2)$$), 'true', 'verify_gate_count: two active gates');
-select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'ADMIN', 'APPROVED')$$), 'true',
-  'verify_member: the administrator');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'ADMIN', 'PENDING')$$), 'true',
+  'verify_member: the reinstated administrator (role kept, PENDING)');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'RESIDENT', 'APPROVED')$$), 'false',
   'verify_member: not a resident');
 

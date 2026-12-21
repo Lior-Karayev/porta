@@ -351,7 +351,10 @@ begin
 end;
 $$;
 
--- Reinstating a resident is routine; reinstating a former ADMINISTRATOR restores privileges, so it is privileged.
+-- Reinstating a REMOVED member puts them back to PENDING (P-F01.3, SB-23 option B): the administrator then approves in the
+-- app, with decided_by set (NFR-20). The setup path never approves. A member who is already PENDING or APPROVED is
+-- unchanged; a REJECTED member is not a removed one. A former ADMINISTRATOR keeps the role, and an in-app approval would
+-- restore administrator rights, so reinstating one is privileged (porta_setup_admin only).
 create function porta_setup.reinstate_member(p_community text, p_email text)
 returns text
 language plpgsql
@@ -372,7 +375,7 @@ begin
   if not found then
     raise exception 'setup-member-not-found' using errcode = 'P0001';
   end if;
-  if v_status = 'APPROVED' then
+  if v_status in ('PENDING', 'APPROVED') then
     return 'unchanged';
   end if;
   if v_status <> 'REMOVED' then
@@ -382,7 +385,7 @@ begin
     perform porta_setup._guard(true);
   end if;
   update public.community_members
-     set status = 'APPROVED', decided_at = porta_private.porta_now()
+     set status = 'PENDING', decided_at = null, decided_by = null
    where community_id = v_community and user_id = v_user;
   return 'updated';
 end;
