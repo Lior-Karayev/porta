@@ -329,3 +329,14 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | The helpers must read tables the client cannot read, and the caller identity must come from `auth.uid()`, never from a parameter. |
 | How it works in Porta | Every feature RPC will start with `porta_private.require_approved_member()`, which raises `permission-not-allowed` unless the caller's active membership is `APPROVED`. A catch-all pgTAP test fails for any function that lacks the pinned `search_path`. |
 | Possible exam question | What attack does `set search_path = ''` prevent in a `SECURITY DEFINER` function, and what must you do inside the function body because of it? |
+
+### Idempotent seed data with INSERT ... ON CONFLICT
+
+| Field | Value |
+|---|---|
+| File | `supabase/seed.sql` (communities, gates, `auth.users`, `auth.identities`, `community_members`) |
+| Class / method | `insert ... on conflict (id) do update set ...` and `on conflict ... do nothing` |
+| Explanation | A unique or primary key makes PostgreSQL detect that a row already exists. `ON CONFLICT` then updates it or skips it instead of raising an error, so running the same script again has the same result as running it once. |
+| Why it is used here | Tests and demos need the same fixed ids every time, and a developer may run the seed again without resetting the database. |
+| How it works in Porta | The seed uses fixed UUIDs as keys. Community, gates and memberships are re-asserted with `do update`; the accounts (and their password hash) are left alone with `do nothing`. The sign-up trigger writes the `profiles` rows when an `auth.users` row is inserted. |
+| Possible exam question | What is the difference between `on conflict do nothing` and `on conflict do update`, and why can a seed that generates random ids with `gen_random_uuid()` not be made idempotent this way? |
