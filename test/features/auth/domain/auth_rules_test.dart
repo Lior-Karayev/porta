@@ -64,6 +64,12 @@ void main() {
   test('the limits are the FR-01 / NFR-08 values', () {
     expect(AuthRules.minPasswordLength, 8);
     expect(AuthRules.fullNameMaxLength, 80);
+    // Length is counted in code points, like `char_length` in the database
+    // (QA136-09): an emoji is one character, although Dart's `length` says 2.
+    expect(AuthRules.fullNameLength('Noa'), 3);
+    expect(AuthRules.fullNameLength('\u{1F600}' * 40), 40);
+    expect('\u{1F600}' * 40, hasLength(80));
+    expect(AuthRules.fullNameLength('\u05E0\u05D5\u05E2\u05D4'), 4);
     expect(AuthRules.sessionMaxIdle, const Duration(days: 30));
   });
 

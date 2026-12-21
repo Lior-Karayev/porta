@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · QA fixes for the auth adapter (W1, #140)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #140 (post-merge QA of #136) |
+| Work completed | `classifySessionError` rejects only 401/403, session codes and PGRST301..303 (a 429, 408, other 4xx and PGRST300 keep the user signed in); the restore ends a session locally at once and runs hooks and revocation in the background, so only the 3 s check can block the first frame; `AuthSession.isVerified` and an admin guard that needs it; a retry timer revalidates an offline start; a profile row of another user is rejected; hooks run only while a session exists and the CONTRACTS note says a hook must not call `AuthRepository`; own revocation is no longer taken for a server-side sign-out; name length counted in code points (emoji vectors); an offline-restart widget test; CONTRACTS §8, PRD NFR-03 and AC-14.41 wording |
+| Decisions | none |
+| Problems encountered | `SessionController` ignored a change from unverified to verified when user and time were equal; it now compares `isVerified` too |
+| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop (752 passed, 15 skipped); see the PR for CI |
+| Commits / PR | branch `feature/140-qa136-session` (PR "Closes #140") |
+
 ### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
 
 | Field | Value |
