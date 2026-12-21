@@ -86,6 +86,27 @@ class FakeAuthPort implements AuthPort {
   /// When set, [signOut] waits for it (to model a hanging network).
   Completer<void>? signOutGate;
 
+  /// When set, [signIn] waits for it before answering (a slow network: the
+  /// repository's timeout can fire first and the call still succeeds later).
+  Completer<void>? signInGate;
+
+  /// When set, [verifySession] waits for it first.
+  Completer<void>? verifyGate;
+
+  /// Thrown by the next [verifySession], once.
+  Object? nextVerifyError;
+
+  /// Models the real SDK: a refresh that fails with anything but a network or
+  /// 5xx error removes the SDK's session and emits `signedOut` **before** the
+  /// error reaches the caller (gotrue `_callRefreshToken`, RQA-B-01). Applies
+  /// to the next [verifySession] that throws [nextVerifyError].
+  bool dropSessionOnVerifyError = false;
+
+  /// Runs inside [fetchMySession] after the rows are read and before they are
+  /// returned: a place to model the SDK dropping its session in between
+  /// (RQA-B-03).
+  void Function()? onFetchMySessionRead;
+
   /// Runs when [signOut] starts, before the session is removed.
   void Function()? onSignOutStart;
 
@@ -130,6 +151,14 @@ class FakeAuthPort implements AuthPort {
 
   /// Whether the SDK currently holds a session.
   bool get hasSession => _session != null;
+
+  /// The SDK drops its session on its own (a refresh the server refused) and
+  /// reports `signedOut`.
+  void dropSession() {
+    if (_session == null) return;
+    _session = null;
+    _events.add(const AuthPortEvent(AuthPortEventKind.signedOut));
+  }
 
   AuthRetryableFetchException _offlineError() =>
       AuthRetryableFetchException(message: 'no network');
@@ -187,6 +216,7 @@ class FakeAuthPort implements AuthPort {
   }) async {
     calls.add('signIn');
     lastEmail = email;
+    await signInGate?.future;
     _requireNetwork();
     final error = nextSignInError;
     if (error != null) {
@@ -211,9 +241,20 @@ class FakeAuthPort implements AuthPort {
   @override
   Future<void> verifySession() async {
     calls.add('verifySession');
+    await verifyGate?.future;
     final session = _session;
     if (session == null) throw AuthSessionMissingException();
     _requireNetwork();
+    final verifyError = nextVerifyError;
+    if (verifyError != null) {
+      nextVerifyError = null;
+      if (dropSessionOnVerifyError) {
+        dropSessionOnVerifyError = false;
+        _session = null;
+        _events.add(const AuthPortEvent(AuthPortEventKind.signedOut));
+      }
+      throw verifyError;
+    }
     if (revoked) {
       throw const AuthApiException(
         'Session from session_id claim in JWT does not exist',
@@ -246,7 +287,7 @@ class FakeAuthPort implements AuthPort {
     final account = accounts.values.where((a) => a.id == session.id);
     if (account.isEmpty) return const [];
     final a = account.first;
-    return [
+    final rows = [
       MySessionRow(
         userId: a.id,
         fullName: a.fullName,
@@ -255,6 +296,8 @@ class FakeAuthPort implements AuthPort {
         membershipStatus: a.status,
       ),
     ];
+    onFetchMySessionRead?.call();
+    return rows;
   }
 
   @override
