@@ -1,5 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../features/auth/data/local/local_string_storage.dart';
+import 'secure_supabase_storage.dart';
+
 /// Creates the one [SupabaseClient] of the app from the build-time values.
 ///
 /// The composition root takes a factory so tests can pass one that returns a
@@ -15,13 +18,30 @@ typedef SupabaseClientFactory = Future<SupabaseClient> Function({
 /// Only the project URL and the **publishable** key are passed. `initialize`
 /// reads a stored session from the device but makes no request when there is
 /// none; whether a stored session survives offline is P-F01.2's (INF1-6).
+///
+/// The SDK's session (refresh token included) and its PKCE code verifier are
+/// kept in **secure storage**, not in `SharedPreferences` (RQA-A-01, #162);
+/// a session of an earlier build is moved there on the first start
+/// (`SecureSupabaseLocalStorage.initialize`).
 Future<SupabaseClient> initializeSupabaseClient({
   required String url,
   required String publishableKey,
 }) async {
+  final legacy = await openSharedPreferencesStorage();
+  final secure = createSecureStorage();
+  final pkce = SecureGotrueAsyncStorage(secure: secure, legacy: legacy);
+  await pkce.scrubLegacy();
   final supabase = await Supabase.initialize(
     url: url,
     publishableKey: publishableKey,
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureSupabaseLocalStorage(
+        secure: secure,
+        legacy: legacy,
+        persistSessionKey: supabasePersistSessionKeyFor(url),
+      ),
+      pkceAsyncStorage: pkce,
+    ),
   );
   return supabase.client;
 }

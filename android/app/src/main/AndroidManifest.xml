@@ -2,7 +2,11 @@
     <!-- The release build reaches the Supabase server (INF.1, QA133-07). The
          debug and profile manifests declare it for development only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No Auto Backup or device transfer of app data (RQA-A-01, Master PRD
+         12): the session of the SDK, the saved record and the drafts must
+         not leave the device in a backup. -->
     <application
+        android:allowBackup="false"
         android:label="porta"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
