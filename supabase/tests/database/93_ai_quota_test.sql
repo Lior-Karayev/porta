@@ -1,4 +1,4 @@
--- INF #112: AI draft authorization, daily quota and kill switch (CONTRACTS.md section 10, K14; D-75; NFR-21).
+-- INF #112: AI draft authorization, daily quota and kill switch (CONTRACTS.md section 11, K14; D-75; NFR-21).
 --
 -- What this file proves:
 --   1. Structure and privileges: the three tables and the helpers exist; no client role touches a table;

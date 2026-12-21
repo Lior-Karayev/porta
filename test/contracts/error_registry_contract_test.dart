@@ -15,7 +15,7 @@ const _enumsPath = 'test/fixtures/enums.json';
 const _sqlTestPath =
     'supabase/tests/database/91_error_enum_registry_contract_test.sql';
 
-// Hyphenated lower case, plus the AI_ family D-75 fixed in UPPER_SNAKE (CONTRACTS.md 7.1, section 10).
+// Hyphenated lower case, plus the AI_ family D-75 fixed in UPPER_SNAKE (CONTRACTS.md 7.1, section 11).
 final _codeStyle = RegExp(r'^[a-z]+(-[a-z]+)+$|^AI_[A-Z]+(_[A-Z]+)*$');
 
 Map<String, dynamic> _load(String path) =>

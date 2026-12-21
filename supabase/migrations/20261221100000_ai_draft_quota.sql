@@ -1,4 +1,4 @@
--- Migration: AI draft authorization, daily quota and kill switch (INF #112; CONTRACTS.md section 10, K14; D-75; NFR-21)
+-- Migration: AI draft authorization, daily quota and kill switch (INF #112; CONTRACTS.md section 11, K14; D-75; NFR-21)
 -- Owner (D-57): Lior (P-F06 / INF)          Implemented by: porta-supabase-engineer
 --
 -- What this adds:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Concurrency check of public.ai_draft_authorize() (INF #112; D-71 SB-21; CONTRACTS.md section 10): many sessions at
+# Concurrency check of public.ai_draft_authorize() (INF #112; D-71 SB-21; CONTRACTS.md section 11): many sessions at
 # the same moment never exceed the per-user cap or the global cap, and the counters equal the successes.
 # pgTAP runs in one session and cannot prove this; this script opens real parallel psql sessions.
 #

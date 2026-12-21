@@ -84,7 +84,7 @@
       "raisedBy": [
         "public.ai_draft_authorize"
       ],
-      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 10); the ai-draft Edge Function passes the code through as error.code."
+      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
       "code": "AI_QUOTA_USER",
@@ -95,7 +95,7 @@
       "raisedBy": [
         "public.ai_draft_authorize"
       ],
-      "meaning": "The caller used the daily per-user draft quota (20 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 10); the ai-draft Edge Function passes the code through as error.code."
+      "meaning": "The caller used the daily per-user draft quota (20 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
       "code": "AI_QUOTA_GLOBAL",
@@ -106,7 +106,7 @@
       "raisedBy": [
         "public.ai_draft_authorize"
       ],
-      "meaning": "The project used the global daily draft quota (200 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 10); the ai-draft Edge Function passes the code through as error.code."
+      "meaning": "The project used the global daily draft quota (200 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
       "code": "auth-invalid-credentials",
