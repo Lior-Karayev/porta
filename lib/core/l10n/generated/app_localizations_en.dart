@@ -821,4 +821,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String offlineBannerSince(String time) {
     return 'Offline: last updated $time';
   }
+
+  @override
+  String get forgotPasswordLink => 'Forgot password?';
+
+  @override
+  String get recoveryRequestTitle => 'Reset password';
+
+  @override
+  String get recoveryRequestIntro =>
+      'Enter your email address. If an account exists, we send a link to choose a new password.';
+
+  @override
+  String get recoverySendLink => 'Send reset link';
+
+  @override
+  String recoverySentMessage(String email) {
+    return 'If an account exists for $email, a reset link is on its way. Open it on this device.';
+  }
+
+  @override
+  String get recoveryUseAnotherAddress => 'Use another address';
+
+  @override
+  String get recoveryBackToSignIn => 'Back to sign in';
+
+  @override
+  String get recoveryNewPasswordTitle => 'Choose a new password';
+
+  @override
+  String get recoveryNewPasswordLabel => 'New password';
+
+  @override
+  String get recoverySavePassword => 'Save password';
+
+  @override
+  String get recoveryPasswordChanged =>
+      'Your password was changed. Sign in with the new password.';
+
+  @override
+  String get recoveryLinkErrorTitle => 'This link cannot be used';
+
+  @override
+  String get recoveryLinkErrorMessage =>
+      'The link may have expired, been used already, or been opened on another device. No password was changed.';
+
+  @override
+  String get recoveryRequestNewLink => 'Request a new link';
+
+  @override
+  String get errorRateLimited => 'Too many attempts. Please try again later.';
 }

@@ -25,12 +25,14 @@ import '../features/auth/data/local/local_auth_repository.dart';
 import '../features/auth/data/local/local_session_store.dart';
 import '../features/auth/data/local/local_string_storage.dart';
 import '../features/auth/data/local/local_user_store.dart';
+import '../features/auth/data/supabase/app_links_recovery_source.dart';
 import '../features/auth/data/supabase/session_record_store.dart';
 import '../features/auth/data/supabase/supabase_auth_repository.dart';
 import '../features/auth/data/supabase/supabase_client_auth_port.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/domain/pre_sign_out_hooks.dart';
+import '../features/auth/domain/recovery_link.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
@@ -81,6 +83,7 @@ class AppDependencies {
     this.notificationSettings,
     this.serverStatus,
     this.connectivity,
+    this.recoveryLinks,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -244,6 +247,12 @@ class AppDependencies {
     final key = AppConfig.validatePublishableKey(
       config.supabasePublishableKey ?? '',
     );
+    // Nothing listens here yet: `app_links` keeps the link that started the
+    // app until the first listener (`PasswordRecoveryController`, created with
+    // the first frame) subscribes. `main` awaits the session restore before
+    // that, so a link is always handled after the restore and after the
+    // background revocation the restore queued.
+    final recoveryLinks = AppLinksRecoveryLinkSource();
     final client = await clientFactory(url: url, publishableKey: key);
     final connectivity = ConnectivityMonitor(
       probe: supabaseConnectivityProbe(url: url, publishableKey: key),
@@ -280,6 +289,7 @@ class AppDependencies {
         );
       },
       connectivity: connectivity,
+      recoveryLinks: recoveryLinks,
       serverStatus: SupabaseServerStatusService(
         client: client,
         url: url,
@@ -355,6 +365,10 @@ class AppDependencies {
   /// Whether the server can be reached, for the app-wide offline banner
   /// (NFR-14, #155), or null when there is no server (Demo Mode, tests).
   final ConnectivityMonitor? connectivity;
+
+  /// Where password-reset links arrive (P-F01.2, AC-14.36), or null when the
+  /// app has none (Demo Mode, tests).
+  final RecoveryLinkSource? recoveryLinks;
 
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).

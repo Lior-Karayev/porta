@@ -10,7 +10,8 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
    `supabase secrets set` against the hosted project. Migrations and Edge Functions reach the hosted
    project only through the `Supabase deploy` workflow (D-77, once #122 is merged) for release tags on
    `main`, dispatched by Lior or by the Supabase Engineer; the engineer dispatches deploy mode only under
-   its separate deploy-dispatch identity, which must exist before the first production deploy
+   its separate deploy-dispatch identity, the GitHub App `porta-deploy-agent` (issue #104), which must
+   exist before the first production deploy
    (`docs/team/ORCA_OPERATING_MODEL.md` §6.4). The workflow changes no project settings: settings and
    secrets are Lior's own administrative actions, outside this rule (D-77).
 2. Never commit a key, token, `.env`, project ref or service account. See `../config/SERVER_SECRETS.md`

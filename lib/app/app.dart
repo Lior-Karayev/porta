@@ -10,6 +10,7 @@ import '../core/connectivity/offline_banner.dart';
 import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
 import '../features/ai_draft/presentation/drafts_controller.dart';
+import '../features/auth/presentation/password_recovery_controller.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/permissions/presentation/permissions_controller.dart';
 import 'dependencies.dart';
@@ -47,9 +48,17 @@ class PortaApp extends StatefulWidget {
 }
 
 class _PortaAppState extends State<PortaApp> {
+  // The reset-link listener starts here, before the first frame, so the link
+  // that started the app (cold start) is not missed.
+  late final PasswordRecoveryController _recovery = PasswordRecoveryController(
+    authRepository: widget.dependencies.authRepository,
+    links: widget.dependencies.recoveryLinks?.links,
+  );
+
   // Created once, so hot reload and rebuilds keep the navigation stack.
   late final GoRouter _router = createRouter(
     session: widget.dependencies.session,
+    recovery: _recovery,
     initialLocation: widget.initialLocation,
     withPermissions: widget.dependencies.permissionRepository != null,
     withInvitations: widget.dependencies.invitationRepository != null,
@@ -66,6 +75,7 @@ class _PortaAppState extends State<PortaApp> {
   @override
   void dispose() {
     _router.dispose();
+    _recovery.dispose();
     super.dispose();
   }
 
@@ -76,6 +86,9 @@ class _PortaAppState extends State<PortaApp> {
         Provider<AppDependencies>.value(value: widget.dependencies),
         ChangeNotifierProvider<SessionController>.value(
           value: widget.dependencies.session,
+        ),
+        ChangeNotifierProvider<PasswordRecoveryController>.value(
+          value: _recovery,
         ),
         // Shared by Home ("My drafts") and the drafts list (S-13a).
         ChangeNotifierProvider<DraftsController>(

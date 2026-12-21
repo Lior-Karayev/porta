@@ -15,6 +15,11 @@ typedef SupabaseClientFactory = Future<SupabaseClient> Function({
 /// Only the project URL and the **publishable** key are passed. `initialize`
 /// reads a stored session from the device but makes no request when there is
 /// none; whether a stored session survives offline is P-F01.2's (INF1-6).
+///
+/// The SDK's own deep-link handling is switched off: the app opens the
+/// password-reset link itself through `AuthRepository.openRecoveryLink`, so a
+/// link can never sign anybody in behind the repository's back (P-F01.2).
+/// The flow stays PKCE: a reset link works only in the install that asked.
 Future<SupabaseClient> initializeSupabaseClient({
   required String url,
   required String publishableKey,
@@ -22,6 +27,10 @@ Future<SupabaseClient> initializeSupabaseClient({
   final supabase = await Supabase.initialize(
     url: url,
     publishableKey: publishableKey,
+    authOptions: const FlutterAuthClientOptions(
+      authFlowType: AuthFlowType.pkce,
+      detectSessionInUri: false,
+    ),
   );
   return supabase.client;
 }

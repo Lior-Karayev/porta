@@ -18,7 +18,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(76);
+select plan(97);
 
 -- 1. Structure and privileges ---------------------------------------------------------------------------
 select has_table('porta_private', 'rate_limit_buckets', 'the counter table exists');
@@ -212,6 +212,64 @@ select throws_ok($$select porta_private.rate_limit_ip_subject('203.0.113.7')$$, 
 select throws_ok($$select porta_private.rate_limit_ip_subject('2001:db8::1')$$, 'P0001', 'rate-limit-invalid', 'a raw IPv6 address is refused');
 select throws_ok($$select porta_private.rate_limit_ip_subject(repeat('a', 63))$$, 'P0001', 'rate-limit-invalid', 'a digest of 63 characters is refused');
 select throws_ok($$select porta_private.rate_limit_ip_subject(null)$$, 'P0001', 'rate-limit-invalid', 'null is refused');
+
+-- 5a. The IP scope accepts only constructor digests (INF #164, RQA-A-02) ---------------------------------------
+-- Every helper refuses a raw address or prefix for a scope named ip_*, not only the constructor itself.
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', '203.0.113.7', '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: a raw IPv4 address is refused by rate_limit_hit');
+select throws_ok($$select * from porta_private.rate_limit_check('ip_invalid_link', '2001:db8::1', 30, '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: a raw IPv6 address is refused by rate_limit_check');
+select throws_ok($$select porta_private.rate_limit_used('ip_invalid_link', '2001:db8:1:2', '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: an IPv6 /64 prefix is refused by rate_limit_used');
+select throws_ok($$select porta_private.rate_limit_require('ip_invalid_link', '203.0.113.7', 30, '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: a raw IPv4 address is refused by rate_limit_require');
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', '2001:db8:1:2::/64', '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: a prefix written with a slash is refused');
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', repeat('A', 64), '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: a digest in upper case is refused (the constructor lower-cases it)');
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', repeat('a', 63), '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: 63 hex characters are refused');
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', repeat('a', 65), '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: 65 hex characters are refused');
+select throws_ok($$select porta_private.rate_limit_hit('ip_invalid_link', repeat('a', 63) || ':', '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'ip scope: 64 characters that are not all hex are refused');
+select throws_ok($$select porta_private.rate_limit_hit('ip_other', '203.0.113.7', '2026-12-21 22:00:00+00', 60, 10)$$,
+  'P0001', 'rate-limit-invalid', 'the rule is by prefix: any scope named ip_* takes only digests');
+select lives_ok($$select porta_private.rate_limit_hit('join_code', 'user:1', '2026-12-21 22:00:00+00', 3600)$$,
+  'other scopes keep the general subject rule (an account key with a colon is accepted)');
+select is((select allowed from porta_private.rate_limit_check('ip_invalid_link', porta_private.rate_limit_ip_subject(repeat('C', 64)), 30, '2026-12-21 22:00:00+00', 60, 10)),
+  true, 'ip scope: a digest made by the constructor is accepted');
+-- The CHECK constraint is the second line of defence for any writer that skips the helpers.
+select is((select count(*)::int from pg_constraint
+            where conrelid = 'porta_private.rate_limit_buckets'::regclass and conname = 'rate_limit_buckets_ip_subject_digest'),
+  1, 'the table has the CHECK that binds ip_* scopes to digests');
+select throws_ok($$insert into porta_private.rate_limit_buckets (scope, subject, window_start, hits, expires_at)
+  values ('ip_invalid_link', '203.0.113.7', '2026-12-21 22:00:00+00', 1, '2026-12-21 22:10:00+00')$$,
+  '23514', null, 'the table refuses a raw IPv4 address for an ip scope');
+select throws_ok($$insert into porta_private.rate_limit_buckets (scope, subject, window_start, hits, expires_at)
+  values ('ip_invalid_link', repeat('A', 64), '2026-12-21 22:00:00+00', 1, '2026-12-21 22:10:00+00')$$,
+  '23514', null, 'the table refuses an upper-case digest for an ip scope');
+select is((select count(*)::int from porta_private.rate_limit_buckets
+            where scope like 'ip\_%' and subject !~ '^[0-9a-f]{64}$'),
+  0, 'no row of an ip scope holds anything but a 64 hex digest');
+
+-- 5b. Purge on the deny path (INF #164, RQA-A-05) -----------------------------------------------------------------
+-- 80 expired buckets of another scope; one subject of ip_invalid_link is allowed once (limit 1), then only denied.
+insert into porta_private.rate_limit_buckets (scope, subject, window_start, hits, expires_at)
+select 'retention2', 'x' || i, '2026-12-22 00:00:00+00', 1, '2026-12-22 00:01:00+00' from generate_series(1, 80) i;
+select cmp_ok((select count(*)::int from porta_private.rate_limit_buckets where expires_at <= '2026-12-22 03:00:00+00'), '>', 75,
+  'deny path: more than 75 expired buckets wait');
+select is((select allowed from porta_private.rate_limit_check('ip_invalid_link', repeat('d', 64), 1, '2026-12-22 03:00:00+00', 60, 1)),
+  true, 'deny path: the first call of the subject is allowed (limit 1)');
+create temporary table purge_probe (before_count integer) on commit drop;
+insert into purge_probe select count(*)::int from porta_private.rate_limit_buckets where expires_at <= '2026-12-22 03:00:00+00';
+select is((select allowed from porta_private.rate_limit_check('ip_invalid_link', repeat('d', 64), 1, '2026-12-22 03:00:10+00', 60, 1)),
+  false, 'deny path: the second call is denied');
+select is((select before_count - (select count(*)::int from porta_private.rate_limit_buckets where expires_at <= '2026-12-22 03:00:00+00')
+            from purge_probe),
+  25, 'deny path: the denial removed 25 expired buckets (the bound)');
+select is(porta_private.rate_limit_used('ip_invalid_link', repeat('d', 64), '2026-12-22 03:00:10+00', 60, 1), 1,
+  'deny path: the denial counted nothing');
 
 -- 6. Summary rows (the pattern of CONTRACTS.md 9.6, modelled on a temporary table) ----------------------------
 -- One row per window; first denial inserts, each further denial adds one; a minute boundary gives a second
