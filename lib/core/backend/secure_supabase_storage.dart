@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/data/local/local_string_storage.dart';
@@ -7,6 +9,10 @@ import '../../features/auth/data/local/local_string_storage.dart';
 /// app uses in secure storage.
 String supabasePersistSessionKeyFor(String url) =>
     'sb-${Uri.parse(url).host.split('.').first}-auth-token';
+
+/// The keys under which any earlier build kept a session in
+/// `SharedPreferences`: `sb-<first label of a host>-auth-token`.
+final RegExp legacySessionKeyPattern = RegExp(r'^sb-.+-auth-token$');
 
 /// The SDK's own key for the PKCE code verifier. The SDK writes it through
 /// `GotrueAsyncStorage`, by default to `SharedPreferences`.
@@ -32,6 +38,15 @@ const String pkceCodeVerifierKey = 'supabase.auth.token-code-verifier';
 /// **Failure.** A read that fails answers "no session" (fail closed); a
 /// failed write throws, and the SDK logs it and keeps working with the
 /// session it holds in memory.
+///
+/// **Time bound.** The SDK initialises before the first frame, so reads and
+/// the migration are bounded by [ioTimeout]: a keystore that hangs reads as
+/// "no session" (fail closed) and the app still starts.
+///
+/// **Other hosts.** A development build pointed at a local stack stores its
+/// session under another key (`sb-127-auth-token`). [otherLegacyKeys] lists
+/// such keys in the old store; they are removed, not migrated, so no refresh
+/// token of any project stays in `SharedPreferences` (PR169-03).
 class SecureSupabaseLocalStorage extends LocalStorage {
   /// Creates the store. [legacy] is the old `SharedPreferences` store to
   /// migrate from and scrub; pass null when there is none (tests).
@@ -39,6 +54,8 @@ class SecureSupabaseLocalStorage extends LocalStorage {
     required this.secure,
     required this.persistSessionKey,
     this.legacy,
+    this.otherLegacyKeys,
+    this.ioTimeout = const Duration(seconds: 3),
   });
 
   /// Where the session is kept now.
@@ -50,10 +67,27 @@ class SecureSupabaseLocalStorage extends LocalStorage {
   /// The store of the earlier builds, or null.
   final LocalStringStorage? legacy;
 
+  /// Lists the keys of sessions of other hosts in [legacy] to remove, or
+  /// null.
+  final Future<Iterable<String>> Function()? otherLegacyKeys;
+
+  /// How long one secure-storage step may take before it counts as failed.
+  final Duration ioTimeout;
+
   @override
   Future<void> initialize() async {
+    try {
+      await _migrate().timeout(ioTimeout);
+    } on Object {
+      // A storage that hangs or fails must not stop the start; the next start
+      // tries again.
+    }
+  }
+
+  Future<void> _migrate() async {
     final old = legacy;
     if (old == null) return;
+    await _removeOtherHosts(old);
     String? oldValue;
     try {
       oldValue = await old.read(persistSessionKey);
@@ -80,13 +114,24 @@ class SecureSupabaseLocalStorage extends LocalStorage {
     }
   }
 
+  Future<void> _removeOtherHosts(LocalStringStorage old) async {
+    try {
+      final keys = (await otherLegacyKeys?.call() ?? const <String>[]).toList();
+      for (final key in keys) {
+        if (key != persistSessionKey) await old.remove(key);
+      }
+    } on Object {
+      // Nothing more can be done.
+    }
+  }
+
   @override
   Future<bool> hasAccessToken() async => await accessToken() != null;
 
   @override
   Future<String?> accessToken() async {
     try {
-      return await secure.read(persistSessionKey);
+      return await secure.read(persistSessionKey).timeout(ioTimeout);
     } on Object {
       return null;
     }

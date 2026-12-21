@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Assembled at run time so no key-shaped literal is committed (D-69).
 final _key =
@@ -53,6 +54,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       _sessionKey: _session,
       'supabase.auth.token-code-verifier': 'old-verifier',
+      // A session of another host (a development build against a local stack).
+      'sb-127-auth-token': 'LOCAL-STACK-SESSION',
       'porta.drafts.user-a': 'drafts',
     });
 
@@ -67,6 +70,7 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     await preferences.reload();
     expect(preferences.containsKey(_sessionKey), isFalse);
+    expect(preferences.containsKey('sb-127-auth-token'), isFalse);
     expect(
       preferences.containsKey('supabase.auth.token-code-verifier'),
       isFalse,
@@ -74,5 +78,19 @@ void main() {
     expect(preferences.getString('porta.drafts.user-a'), 'drafts');
     expect(secure[_sessionKey], isNotNull);
     expect(secure[_sessionKey], contains('REFRESH'));
+
+    // A NEW PKCE verifier goes to secure storage too, not to SharedPreferences
+    // (PR169-02). Building a sign-in URL starts a PKCE flow and makes no
+    // request. Without `pkceAsyncStorage: pkce` in the factory the SDK would
+    // fall back to SharedPreferences and this would fail.
+    await client.auth.getOAuthSignInUrl(provider: OAuthProvider.google);
+    const verifierKey = 'porta.supabase.pkce.supabase.auth.token-code-verifier';
+    expect(secure[verifierKey], isNotNull, reason: 'the verifier is stored');
+    await preferences.reload();
+    expect(
+      preferences.getKeys().where((k) => k.contains('code-verifier')),
+      isEmpty,
+      reason: 'no verifier in SharedPreferences',
+    );
   });
 }

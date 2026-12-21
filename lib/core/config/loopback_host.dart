@@ -43,7 +43,8 @@ bool isLoopbackHost(String host) {
 
 /// `127.0.0.0/8` (loopback) and `0.0.0.0/8` ("this host", `0.0.0.0`).
 bool _isLoopbackV4(int address) {
-  final first = (address >> 24) & 0xFF;
+  // Division, not a shift: a shift is 32-bit on the web compiler.
+  final first = address ~/ 16777216;
   return first == 127 || first == 0;
 }
 
@@ -52,10 +53,10 @@ bool _isLoopbackV6(List<int> g) {
   // ::  and  ::1
   if (g.take(7).every((v) => v == 0) && (g[7] == 0 || g[7] == 1)) return true;
   // ::ffff:a.b.c.d (IPv4-mapped): the IPv4 part decides.
-  if (firstFive && g[5] == 0xFFFF) return _isLoopbackV4((g[6] << 16) | g[7]);
+  if (firstFive && g[5] == 0xFFFF) return _isLoopbackV4(g[6] * 65536 + g[7]);
   // ::a.b.c.d (IPv4-compatible, deprecated): only 127.0.0.0/8; `::2` is just
   // an unused IPv6 address, not 0.0.0.2.
-  if (firstFive && g[5] == 0) return (g[6] >> 8) == 127;
+  if (firstFive && g[5] == 0) return g[6] ~/ 256 == 127;
 
   return false;
 }
@@ -72,15 +73,19 @@ int? _parseIPv4(String text) {
     if (n == null) return null;
     numbers.add(n);
   }
+  // Plain arithmetic keeps the result right on the web compiler too, where
+  // shifts and bit operations work on 32 bits (PR169-06).
   var address = 0;
+  var unit = 16777216; // 2^24
   for (var i = 0; i < numbers.length - 1; i++) {
     if (numbers[i] > 0xFF) return null;
-    address |= numbers[i] << (24 - 8 * i);
+    address += numbers[i] * unit;
+    unit ~/= 256;
   }
-  final remainingBits = 32 - 8 * (numbers.length - 1);
+  // The last part fills the remaining bytes: it may be up to unit * 256 - 1.
   final last = numbers.last;
-  if (last >= (1 << remainingBits)) return null;
-  return address | last;
+  if (last >= unit * 256) return null;
+  return address + last;
 }
 
 int? _parseCNumber(String part) {
@@ -110,8 +115,8 @@ List<int>? _parseIPv6(String text) {
     final v4 = _parseIPv4Strict(tail);
     if (v4 == null) return null;
     tail =
-        '${((v4 >> 16) & 0xFFFF).toRadixString(16)}:'
-        '${(v4 & 0xFFFF).toRadixString(16)}';
+        '${(v4 ~/ 65536).toRadixString(16)}:'
+        '${(v4 % 65536).toRadixString(16)}';
     value = '${value.substring(0, lastColon + 1)}$tail';
   }
 
@@ -148,7 +153,7 @@ int? _parseIPv4Strict(String text) {
     if (!RegExp(r'^\d{1,3}$').hasMatch(part)) return null;
     final n = int.parse(part);
     if (n > 255) return null;
-    address = (address << 8) | n;
+    address = address * 256 + n;
   }
   return address;
 }

@@ -1,5 +1,6 @@
 // The Supabase session in secure storage, with the migration of a session an
 // earlier build left in SharedPreferences (RQA-A-01, #162).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,18 @@ class _BrokenStorage implements LocalStringStorage {
 
   @override
   Future<void> remove(String key) async => throw StateError('keystore');
+}
+
+/// A store whose every call never answers (a hung keystore).
+class _HangingStorage implements LocalStringStorage {
+  @override
+  Future<String?> read(String key) => Completer<String?>().future;
+
+  @override
+  Future<void> write(String key, String value) => Completer<void>().future;
+
+  @override
+  Future<void> remove(String key) => Completer<void>().future;
 }
 
 /// A store whose write is accepted but does not read back.
@@ -216,30 +229,117 @@ void main() {
     });
   });
 
-  group('Android backup (RQA-A-01)', () {
-    test('the manifest turns Auto Backup off', () {
+  group('other hosts and a hanging keystore (PR169-03)', () {
+    test('sessions of other hosts are removed from SharedPreferences, not '
+        'migrated', () async {
+      legacy.values['sb-127-auth-token'] = 'LOCAL-STACK-SESSION';
+      legacy.values['sb-oldref-auth-token'] = 'OLD-PROJECT-SESSION';
+      legacy.values[_key] = _session;
+      legacy.values['porta.drafts.user-a'] = 'drafts';
+      final other = SecureSupabaseLocalStorage(
+        secure: secure,
+        legacy: legacy,
+        persistSessionKey: _key,
+        otherLegacyKeys: () async =>
+            legacy.values.keys.where(legacySessionKeyPattern.hasMatch),
+      );
+
+      await other.initialize();
+
+      expect(legacy.values, {'porta.drafts.user-a': 'drafts'});
+      expect(secure.values, {_key: _session}, reason: 'only this host moves');
+    });
+
+    test('the key pattern matches session keys only', () {
+      expect(legacySessionKeyPattern.hasMatch('sb-abc-auth-token'), isTrue);
+      expect(legacySessionKeyPattern.hasMatch('sb-127-auth-token'), isTrue);
+      expect(legacySessionKeyPattern.hasMatch('porta.auth.record.v1'), isFalse);
+      expect(legacySessionKeyPattern.hasMatch('sb-abc-other'), isFalse);
+      expect(
+        legacySessionKeyPattern.hasMatch('x-sb-abc-auth-token-x'),
+        isFalse,
+      );
+    });
+
+    test('a keystore that never answers reads as no session, and the start '
+        'goes on (PR169-05)', () async {
+      final hung = SecureSupabaseLocalStorage(
+        secure: _HangingStorage(),
+        legacy: legacy,
+        persistSessionKey: _key,
+        ioTimeout: const Duration(milliseconds: 30),
+      );
+      legacy.values[_key] = _session;
+
+      await hung.initialize(); // returns after the time bound
+      expect(await hung.accessToken(), isNull);
+      expect(await hung.hasAccessToken(), isFalse);
+    });
+  });
+
+  group('Android backup and device transfer (RQA-A-01, PR169-01)', () {
+    String manifestApplication() {
       final manifest = File('android/app/src/main/AndroidManifest.xml')
           .readAsStringSync()
           .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
-      final application = RegExp(
+      return RegExp(
         r'<application\b[^>]*>',
         dotAll: true,
       ).firstMatch(manifest)!.group(0)!;
+    }
+
+    String xml(String name) =>
+        File('android/app/src/main/res/xml/$name.xml')
+            .readAsStringSync()
+            .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
+
+    const domains = ['root', 'file', 'database', 'sharedpref', 'external'];
+
+    void expectExcludesEverything(String section) {
+      for (final domain in domains) {
+        expect(
+          RegExp('<exclude\\s+domain="$domain"\\s+path="\\."\\s*/>')
+              .hasMatch(section),
+          isTrue,
+          reason: 'domain $domain is excluded',
+        );
+      }
+    }
+
+    test('the manifest turns Auto Backup off and names both rule files', () {
+      final application = manifestApplication();
       expect(application, contains('android:allowBackup="false"'));
+      expect(
+        application,
+        contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
+      );
+      expect(
+        application,
+        contains('android:fullBackupContent="@xml/backup_rules"'),
+      );
     });
 
-    test('no backup rule file re-enables it', () {
-      final res = Directory('android/app/src/main/res');
-      final xml = res.existsSync()
-          ? res
-                .listSync(recursive: true)
-                .whereType<File>()
-                .where((f) => f.path.endsWith('.xml'))
-                .map((f) => f.readAsStringSync())
-                .join('\n')
-          : '';
-      expect(xml, isNot(contains('<full-backup-content')));
-      expect(xml, isNot(contains('<data-extraction-rules')));
+    test('allowBackup alone does not stop device transfer on Android 12+: '
+        'the extraction rules exclude every domain from cloud backup AND '
+        'device transfer', () {
+      final rules = xml('data_extraction_rules');
+      final cloud = RegExp(
+        r'<cloud-backup\b.*?</cloud-backup>',
+        dotAll: true,
+      ).firstMatch(rules)!.group(0)!;
+      final transfer = RegExp(
+        r'<device-transfer\b.*?</device-transfer>',
+        dotAll: true,
+      ).firstMatch(rules)!.group(0)!;
+      expectExcludesEverything(cloud);
+      expectExcludesEverything(transfer);
+      expect(rules, isNot(contains('<include')), reason: 'nothing is allowed');
+    });
+
+    test('the Android 11 and below rules exclude every domain too', () {
+      final rules = xml('backup_rules');
+      expectExcludesEverything(rules);
+      expect(rules, isNot(contains('<include')));
     });
   });
 }

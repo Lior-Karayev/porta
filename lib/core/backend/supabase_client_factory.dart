@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/data/local/local_string_storage.dart';
@@ -27,7 +28,8 @@ Future<SupabaseClient> initializeSupabaseClient({
   required String url,
   required String publishableKey,
 }) async {
-  final legacy = await openSharedPreferencesStorage();
+  final preferences = await SharedPreferences.getInstance();
+  final legacy = SharedPreferencesStringStorage(preferences);
   final secure = createSecureStorage();
   final pkce = SecureGotrueAsyncStorage(secure: secure, legacy: legacy);
   await pkce.scrubLegacy();
@@ -39,6 +41,10 @@ Future<SupabaseClient> initializeSupabaseClient({
         secure: secure,
         legacy: legacy,
         persistSessionKey: supabasePersistSessionKeyFor(url),
+        // Sessions of other hosts (a development build against a local stack).
+        otherLegacyKeys: () async => preferences.getKeys().where(
+          (key) => legacySessionKeyPattern.hasMatch(key),
+        ),
       ),
       pkceAsyncStorage: pkce,
     ),
