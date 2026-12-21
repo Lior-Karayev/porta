@@ -15,6 +15,7 @@ import 'package:porta/features/activity/domain/access_event_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
+import 'package:porta/features/ai_draft/domain/data_use_acknowledgement.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
@@ -111,6 +112,7 @@ Future<AppDependencies> buildDependencies({
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
+  DataUseAcknowledgement? dataUseAcknowledgement,
   DraftRepository? draftRepository,
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
@@ -171,6 +173,7 @@ Future<AppDependencies> buildDependencies({
           local: const LocalRuleBasedDraftService(),
           sanitize: sanitizeDraft,
         ),
+    dataUseAcknowledgement: dataUseAcknowledgement,
     draftRepository:
         draftRepository ??
         LocalDraftRepository(storage: preferences, clock: effectiveClock),
@@ -241,6 +244,7 @@ Future<AppDependencies> pumpPortaApp(
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
+  DataUseAcknowledgement? dataUseAcknowledgement,
   DraftRepository? draftRepository,
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
@@ -264,6 +268,7 @@ Future<AppDependencies> pumpPortaApp(
     config: config,
     debugCredentials: debugCredentials,
     aiDraftService: aiDraftService,
+    dataUseAcknowledgement: dataUseAcknowledgement,
     draftRepository: draftRepository,
     withPermissions: withPermissions,
     permissionRepository: permissionRepository,

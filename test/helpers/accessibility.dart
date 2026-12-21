@@ -51,13 +51,20 @@ const double largeTextScale = 2.0;
 /// `contrast: false` only for a screen with a known failure, and name its
 /// issue next to the call.
 ///
-/// The contrast check runs at a device pixel ratio of **1.0**. Flutter's
-/// guideline matches each semantics rectangle to pixels of a screenshot, and
-/// at the test default of 3.0 that match is wrong for some layouts (#172):
-/// on Home in Hebrew it reported 1.23:1 for the "My drafts" heading, whose
-/// real colours are dark on light, because it measured the pale green of the
-/// floating button instead. The two tap-target guidelines do not use pixels
+/// The contrast check runs at a device pixel ratio of **1.0** and on the
+/// **same logical layout** as the other checks. Flutter's guideline matches
+/// each semantics rectangle to pixels of a screenshot, and at the test default
+/// of 3.0 that match was wrong for some layouts (#172). Changing the ratio
+/// alone would also change the logical size (800 x 600 becomes 2400 x 1800),
+/// so the helper sets the physical size to the logical size as well: the
+/// contrast of the layout that the other guidelines and the 200 % check use is
+/// what is measured (PMQ-01). The two tap-target guidelines do not use pixels
 /// and run at the normal ratio.
+///
+/// Call it **once per test**: a second contrast check in the same test, after
+/// the view size was changed and restored, can miss text that the first
+/// check would have reported (a faint grey on white passed on the second
+/// call in a probe), so a second call proves nothing.
 Future<void> expectMeetsAccessibilityGuidelines(
   WidgetTester tester, {
   bool contrast = true,
@@ -67,13 +74,18 @@ Future<void> expectMeetsAccessibilityGuidelines(
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     if (contrast) {
-      final before = tester.view.devicePixelRatio;
-      tester.view.devicePixelRatio = 1.0;
+      final view = tester.view;
+      final ratio = view.devicePixelRatio;
+      final size = view.physicalSize;
+      // Same logical size at ratio 1.0: physical size = logical size.
+      view.devicePixelRatio = 1.0;
+      view.physicalSize = size / ratio;
       try {
         await tester.pumpAndSettle();
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       } finally {
-        tester.view.devicePixelRatio = before;
+        view.devicePixelRatio = ratio;
+        view.physicalSize = size;
         await tester.pumpAndSettle();
       }
     }

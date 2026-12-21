@@ -83,6 +83,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.';
 
   @override
+  String get describeAiNotice =>
+      'Drafts are made by AI (Gemini) when it is available, and by a basic offline parser when it is not. Check every field before you save.';
+
+  @override
+  String get aiNoticeTitle => 'Before AI drafts your sentence';
+
+  @override
+  String get aiNoticeSent =>
+      'When you tap “Create draft”, your sentence is sent to Google’s Gemini through Porta’s server. The server also adds the names of your community’s active gates. E-mail addresses and phone-like numbers are removed first.';
+
+  @override
+  String get aiNoticeFreeTier =>
+      'On Gemini’s free tier, Google may use what is sent to improve its products, and human reviewers may read it.';
+
+  @override
+  String get aiNoticePersonalData =>
+      'Please don’t enter phone numbers, addresses or other personal data. Use a role or a first name for the guest.';
+
+  @override
+  String get aiNoticeAccept => 'Accept';
+
+  @override
+  String get aiNoticeUseBasic => 'Use basic draft';
+
+  @override
   String get describePrivacyHint =>
       'Please don\'t type phone numbers, addresses or other personal data.';
 

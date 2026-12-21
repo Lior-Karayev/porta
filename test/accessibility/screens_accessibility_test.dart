@@ -4,6 +4,7 @@
 // Each screen owner adds their own screens to the same pattern (see the
 // header of `accessibility.dart`). TalkBack, focus order and "status never by
 // colour alone" stay manual checks (NFR verification plan, section 4.6).
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
@@ -77,7 +78,45 @@ void main() {
       locale: locale,
       clock: clock,
     ),
+    // The "new permission" button (PMQ-07).
+    actions: [find.byType(FloatingActionButton)],
   );
+
+  // The cause of the S-02 Hebrew report of #172 (1.23:1 for "My drafts"): the
+  // guideline said it measured the pale button, so the geometry is checked
+  // directly. The heading's glyphs never reach the floating button, in either
+  // direction of writing, so the dark-on-light heading is not covered (PMQ-01).
+  for (final locale in accessibilityLocales) {
+    testWidgets('S-02 [${locale.languageCode}] the floating button does not '
+        'cover the heading text', (tester) async {
+      await pumpPortaApp(
+        tester,
+        withPermissions: true,
+        locale: locale,
+        clock: clock,
+      );
+      final heading = find.text(
+        locale.languageCode == 'he' ? 'הטיוטות שלי' : 'My drafts',
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(heading);
+      final origin = paragraph.localToGlobal(Offset.zero);
+      final button = tester.getRect(find.byType(FloatingActionButton));
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: 0,
+          extentOffset: paragraph.text.toPlainText().length,
+        ),
+      );
+      expect(boxes, isNotEmpty);
+      for (final box in boxes) {
+        expect(
+          box.toRect().shift(origin).overlaps(button),
+          isFalse,
+          reason: 'the heading text must not sit under the floating button',
+        );
+      }
+    });
+  }
 
   // S-03: create a permission.
   registerScreenAccessibilityTests(
@@ -118,6 +157,8 @@ void main() {
       clock: clock,
       initialLocation: '/activity',
     ),
+    // The permission filter, the screen's first control (PMQ-07).
+    actions: [find.byKey(const Key('activity-permission-filter'))],
   );
 
   // S-12: settings (with sign-out).
@@ -130,5 +171,8 @@ void main() {
       clock: clock,
       initialLocation: '/settings',
     ),
+    // Sign out, found by its icon so the finder is the same in both
+    // languages (PMQ-07).
+    actions: [find.byIcon(Icons.logout)],
   );
 }

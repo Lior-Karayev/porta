@@ -19,6 +19,45 @@ AppConfig _resolve(BuildFlavor flavor, String url, {String key = ''}) =>
 /// The URL rule of INF1-3: `https` everywhere; plain `http` only for the
 /// loopback and emulator hosts, and only in a development build.
 void main() {
+  group('a base URL has no path, query or fragment (RQA-B-11)', () {
+    for (final flavor in [BuildFlavor.development, BuildFlavor.production]) {
+      for (final url in [
+        'https://abc.supabase.test/rest/v1',
+        'https://abc.supabase.test/auth/v1/',
+        'https://abc.supabase.test/x',
+        'https://abc.supabase.test?x=1',
+        'https://abc.supabase.test/?x=1',
+        'https://abc.supabase.test#frag',
+        'https://abc.supabase.test/#',
+      ]) {
+        test('${flavor.name} refuses $url', () {
+          expect(
+            () => _resolve(flavor, url),
+            throwsA(isA<BackendConfigException>()),
+          );
+        });
+      }
+
+      test('${flavor.name} accepts the bare host, with or without a slash', () {
+        expect(
+          _resolve(flavor, 'https://abc.supabase.test').supabaseUrl,
+          'https://abc.supabase.test',
+        );
+        expect(
+          _resolve(flavor, 'https://abc.supabase.test/').supabaseUrl,
+          'https://abc.supabase.test/',
+        );
+      });
+    }
+
+    test('the local stack keeps working with a port and no path', () {
+      expect(
+        _resolve(BuildFlavor.development, 'http://127.0.0.1:54321').supabaseUrl,
+        'http://127.0.0.1:54321',
+      );
+    });
+  });
+
   group('development build (the local stack)', () {
     for (final host in ['127.0.0.1', 'localhost', '10.0.2.2']) {
       test('accepts http://$host', () {
