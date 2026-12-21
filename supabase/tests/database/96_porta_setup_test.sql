@@ -1,6 +1,6 @@
 -- INF #185 (P-F01.4 F014-8, AC-10.26, AC-10.32): the setup procedures, the two execution roles and the run ledger.
 -- Migration 20261221130000_porta_setup_procedures.sql. The real two-session proofs (concurrent runs, concurrent
--- last-gate deactivations, rollback of a whole run) are in supabase/tests/setup/setup_run_check.sh.
+-- last-gate deactivations, rollback of a whole run) are in supabase/tests/setup/setup_concurrency.sh (and the executor end to end in setup_run_check.sh).
 --
 -- What this file proves:
 --   1. structure: the roles carry no dangerous attribute; the schema, its functions and the ledger have the owner, the
@@ -36,7 +36,7 @@ $$;
 
 grant porta_setup, porta_setup_admin to current_user with set true, inherit false;
 
-select plan(114);
+select plan(127);
 
 -- 1. Structure ------------------------------------------------------------------------------------------------
 select has_role('porta_setup_owner', 'role porta_setup_owner exists');
@@ -73,7 +73,7 @@ select is(
   0, 'every verify_* function is STABLE (read-only)');
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'porta_setup'$$,
-  $$values ('_caller'), ('_guard'), ('_community_id'), ('create_community'), ('add_gate'), ('rename_gate'),
+  $$values ('_caller'), ('_guard'), ('_require_run'), ('_community_id'), ('create_community'), ('add_gate'), ('rename_gate'),
            ('set_gate_active'), ('make_administrator'), ('remove_member'), ('reinstate_member'),
            ('verify_community'), ('verify_gate'), ('verify_gate_count'), ('verify_member'),
            ('run_begin'), ('run_call'), ('run_verify'), ('run_finish')$$,
@@ -136,6 +136,14 @@ select is(has_table_privilege('porta_setup_owner', 'porta_private.setup_runs', '
   'the owner cannot update the ledger (append-only)');
 select is(has_table_privilege('porta_setup_owner', 'porta_private.setup_runs', 'delete'), false,
   'the owner cannot delete from the ledger');
+select is(has_table_privilege('authenticated', 'porta_private.setup_runs', 'insert'), false, 'authenticated cannot write the ledger');
+select is(has_table_privilege('service_role', 'porta_private.setup_runs', 'insert'), false, 'service_role cannot write the ledger');
+select is(has_function_privilege('service_role', 'porta_private.setup_user_id(text)', 'execute'), false,
+  'service_role cannot call the e-mail lookup (no e-mail to id oracle)');
+select is(has_column_privilege('porta_setup_owner', 'public.communities', 'time_zone', 'update'), true, 'PR201-03: the owner can update a time zone');
+select is(has_column_privilege('porta_setup_owner', 'public.communities', 'join_code', 'update'), false, 'PR201-03: but not a join code');
+select is(has_column_privilege('porta_setup_owner', 'public.gates', 'community_id', 'update'), false, 'PR201-03: nor move a gate to another community');
+select is(has_column_privilege('porta_setup_owner', 'public.community_members', 'user_id', 'update'), false, 'PR201-03: nor change whose membership it is');
 select is(has_table_privilege('authenticated', 'porta_private.setup_runs', 'select'), false, 'authenticated cannot read the ledger');
 select is(has_table_privilege('anon', 'porta_private.setup_runs', 'select'), false, 'anon cannot read the ledger');
 select is(
@@ -156,6 +164,12 @@ select matches(pg_temp.as_role('service_role', $$select porta_setup.run_begin('a
   'service_role cannot call run_begin');
 
 -- 3. Behaviour: the routine role ---------------------------------------------------------------------------------------
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.add_gate('Setup Test Community', 'Gate Z')$$),
+  'ERR P0001 setup-run-not-started', 'PR201-02: a mutating procedure refuses outside a run');
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('Setup Test Community', 'none@demo.porta.test')$$),
+  'ERR P0001 setup-run-not-started', 'PR201-02: and the privileged ones too');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.run_begin('supabase/setup/runs/20261222-pgtap.sql', repeat('9', 64), repeat('8', 40), '1')$$),
+  'run', 'a run is started: the procedures below run inside it (one transaction, like the executor)');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.create_community('Setup Test Community', 'Asia/Jerusalem')$$),
   'created', 'create_community: created');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.create_community('Setup Test Community', 'Asia/Jerusalem')$$),
@@ -249,6 +263,8 @@ select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_adminis
   'ERR P0001 setup-user-not-found', 'make_administrator: an unknown user is refused');
 select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('No Such Community', 'none@demo.porta.test')$$),
   'ERR P0001 setup-community-not-found', 'make_administrator: an unknown community is refused');
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('Setup Test Community', 'resident@demo.porta.test')$$),
+  'ERR P0001 setup-member-elsewhere', 'PR201-08: a user who is APPROVED in another community is refused (one active membership, AC-10.7a)');
 
 select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.remove_member('Setup Test Community', 'none@demo.porta.test')$$),
   'updated', 'remove_member: updated');
@@ -257,19 +273,19 @@ select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.remove_membe
 select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.remove_member('Setup Test Community', 'resident@demo.porta.test')$$),
   'ERR P0001 setup-member-not-found', 'remove_member: a user who is no member is refused');
 
-select matches(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
-  '^ERR 42501 setup-privileged-required$', 'reinstate_member: a former ADMINISTRATOR cannot be reinstated by the routine role');
-select is((select m.status from public.community_members m join public.communities c on c.id = m.community_id
-            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'REMOVED',
-  'the refused reinstatement changed nothing');
-select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
-  'updated', 'reinstate_member: the privileged role reinstates an administrator (back to PENDING, role kept)');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
+  'updated', 'PR201-01: reinstate_member is routine: a former ADMINISTRATOR is reinstated by the routine role');
 select is((select m.role || '/' || m.status || '/' || (m.decided_at is null)::text || '/' || (m.decided_by is null)::text
              from public.community_members m join public.communities c on c.id = m.community_id
-            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'ADMIN/PENDING/true/true',
-  'the reinstated member is PENDING with no decision (the in-app approval decides, NFR-20) and keeps the role');
-select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
-  'unchanged', 'reinstate_member: a second run is unchanged');
+            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'RESIDENT/PENDING/true/true',
+  'the former administrator is a RESIDENT again and PENDING with no decision: administrator rights return only through make_administrator');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'none@demo.porta.test')$$),
+  'unchanged', 'reinstate_member: a second run is unchanged (PENDING)');
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('Setup Test Community', 'none@demo.porta.test')$$),
+  'updated', 'make_administrator: promotes an existing PENDING resident (privileged run only)');
+select is((select m.role || '/' || m.status from public.community_members m join public.communities c on c.id = m.community_id
+            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000004'), 'ADMIN/APPROVED',
+  'and the member is an approved administrator again');
 
 insert into public.community_members (community_id, user_id, role, status, decided_at)
 select c.id, '5eed0003-0000-4000-8000-000000000001', 'RESIDENT', 'REMOVED', now()
@@ -295,12 +311,14 @@ select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_community('
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate('Setup Test Community', 'Gate Alpha', true)$$), 'true', 'verify_gate: active');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate('Setup Test Community', 'Gate Alpha', false)$$), 'false', 'verify_gate: not inactive');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_gate_count('Setup Test Community', true, 2)$$), 'true', 'verify_gate_count: two active gates');
-select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'ADMIN', 'PENDING')$$), 'true',
-  'verify_member: the reinstated administrator (role kept, PENDING)');
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'ADMIN', 'APPROVED')$$), 'true',
+  'verify_member: the administrator');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.verify_member('Setup Test Community', 'none@demo.porta.test', 'RESIDENT', 'APPROVED')$$), 'false',
   'verify_member: not a resident');
 
 -- 5. The ledger functions -------------------------------------------------------------------------------------------------------
+select matches(pg_temp.as_role('porta_setup', $$select porta_setup.run_finish()::text$$), '"sha256": "9{64}"', 'the behaviour run is finished and recorded');
+select is((select count(*)::int from porta_private.setup_runs where sha256 = repeat('9', 64)), 1, 'one ledger row for it');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.run_call(1, 'create_community', 'created')$$),
   'ERR P0001 setup-run-not-started', 'run_call before run_begin is refused');
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.run_begin('supabase/setup/runs/a.sql', repeat('a', 64), repeat('b', 40), '1')$$),

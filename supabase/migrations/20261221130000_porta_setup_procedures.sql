@@ -10,7 +10,7 @@
 --       porta_setup        routine: create_community, add_gate, rename_gate, set_gate_active, reinstate_member,
 --                          the verify_* functions and the run_* ledger functions. Nothing else.
 --       porta_setup_admin  privileged: all of the above plus make_administrator and remove_member, and it is the only
---                          role that may switch off a community's LAST active gate or reinstate a former administrator.
+--                          role that may switch off a community's LAST active gate.
 --     Neither has a table privilege, CREATE, BYPASSRLS, superuser or a membership in the other. The database refuses a
 --     sensitive call made by the routine role (a missing EXECUTE grant, or setup-privileged-required inside the
 --     function), whatever the workflow decided.
@@ -21,7 +21,8 @@
 -- P0001 with a code ('setup-...'); a missing privilege is 42501. They are raised only on the setup path, never reach a
 -- client, and are documented in CONTRACTS.md section 13, not in the client registry of section 7.
 --
--- A run file is executed by .github/scripts/setup-run-exec.sh in ONE transaction: run_begin, one run_call per call, one
+-- Mutating procedures also refuse to run outside a run (run_begin first). A run file is executed by
+-- .github/scripts/setup-run-exec.sh in ONE transaction: run_begin, one run_call per call, one
 -- run_verify per verify call, run_finish (the ledger insert). A failed verify, or any error, rolls everything back and
 -- writes no ledger row.
 
@@ -36,6 +37,20 @@ begin
         'create role %I nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls noreplication', v_role);
     end if;
   end loop;
+  -- A role of that name may already exist (roles are cluster-wide). Every dangerous attribute that it has is switched off
+  -- (LOGIN is left alone: Lior sets it with the password), and a role that still has one makes the migration fail.
+  for v_role in
+    select r.rolname::text from pg_catalog.pg_roles r
+     where r.rolname in ('porta_setup_owner', 'porta_setup', 'porta_setup_admin')
+       and (r.rolsuper or r.rolinherit or r.rolcreatedb or r.rolcreaterole or r.rolreplication or r.rolbypassrls)
+  loop
+    execute pg_catalog.format('alter role %I nosuperuser noinherit nocreatedb nocreaterole noreplication nobypassrls', v_role);
+  end loop;
+  if exists (select 1 from pg_catalog.pg_roles r
+              where r.rolname in ('porta_setup_owner', 'porta_setup', 'porta_setup_admin')
+                and (r.rolsuper or r.rolinherit or r.rolcreatedb or r.rolcreaterole or r.rolreplication or r.rolbypassrls)) then
+    raise exception 'setup-role-attributes: a porta_setup role has a dangerous attribute that could not be removed';
+  end if;
 end;
 $$;
 
@@ -76,7 +91,11 @@ comment on table porta_private.setup_runs is
 
 -- 4. The owner role: only the privileges the procedures need ----------------------------------------------------------
 grant usage on schema public, porta_private to porta_setup_owner;
-grant select, insert, update on public.communities, public.gates, public.community_members to porta_setup_owner;
+grant select, insert on public.communities, public.gates, public.community_members to porta_setup_owner;
+-- UPDATE only on the columns the procedures change (no join_code, no ids, no user_id)
+grant update (time_zone) on public.communities to porta_setup_owner;
+grant update (name, is_active) on public.gates to porta_setup_owner;
+grant update (role, status, requested_at, decided_at, decided_by) on public.community_members to porta_setup_owner;
 grant select on public.profiles to porta_setup_owner;
 grant update (active_community_id) on public.profiles to porta_setup_owner;
 grant select, insert on porta_private.setup_runs to porta_setup_owner;
@@ -141,6 +160,20 @@ begin
 end;
 $$;
 
+-- A mutating procedure runs only inside a run (after run_begin): a call outside one is refused. This is hardening, not a
+-- barrier: the run state is a transaction-local setting that the executor script sets through run_begin (CONTRACTS 13.3).
+create function porta_setup._require_run()
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if coalesce(pg_catalog.current_setting('porta_setup.run_sha', true), '') = '' then
+    raise exception 'setup-run-not-started' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
 create function porta_setup._community_id(p_community text)
 returns uuid
 language plpgsql
@@ -175,6 +208,7 @@ declare
   v_rows     integer;
 begin
   perform porta_setup._guard(false);
+  perform porta_setup._require_run();
   select c.id, c.time_zone into v_id, v_zone from public.communities c where lower(c.name) = lower(p_name) for update;
   if v_id is null then
     -- 12 characters, 5 random bits each, from the bytes of a CSPRNG uuid that carry no fixed version or variant bit
@@ -205,6 +239,7 @@ declare
   v_rows      integer;
 begin
   perform porta_setup._guard(false);
+  perform porta_setup._require_run();
   v_community := porta_setup._community_id(p_community);
   insert into public.gates (community_id, name) values (v_community, p_gate)
   on conflict (community_id, (lower(name))) do nothing;
@@ -225,6 +260,7 @@ declare
   v_name      text;
 begin
   perform porta_setup._guard(false);
+  perform porta_setup._require_run();
   v_community := porta_setup._community_id(p_community);
   select g.id, g.name into v_id, v_name
     from public.gates g where g.community_id = v_community and lower(g.name) = lower(p_gate) for update;
@@ -262,6 +298,7 @@ declare
   v_current   boolean;
 begin
   perform porta_setup._guard(false);
+  perform porta_setup._require_run();
   if p_active is null then
     raise exception 'setup-argument-invalid' using errcode = 'P0001';
   end if;
@@ -295,26 +332,37 @@ declare
   v_user      uuid;
   v_role      text;
   v_status    text;
+  v_rows      integer;
 begin
   perform porta_setup._guard(true);
+  perform porta_setup._require_run();
   v_community := porta_setup._community_id(p_community);
   v_user := porta_private.setup_user_id(p_email);
   if v_user is null then
     raise exception 'setup-user-not-found' using errcode = 'P0001';
   end if;
-  select m.role, m.status into v_role, v_status
-    from public.community_members m where m.community_id = v_community and m.user_id = v_user for update;
-  if not found then
-    insert into public.community_members (community_id, user_id, role, status, decided_at)
-    values (v_community, v_user, 'ADMIN', 'APPROVED', porta_private.porta_now());
+  -- one active membership per user (AC-10.7a): refuse a user who is PENDING or APPROVED in another community
+  if exists (select 1 from public.community_members m
+              where m.user_id = v_user and m.community_id <> v_community and m.status in ('PENDING', 'APPROVED')) then
+    raise exception 'setup-member-elsewhere' using errcode = 'P0001';
+  end if;
+  insert into public.community_members (community_id, user_id, role, status, decided_at)
+  values (v_community, v_user, 'ADMIN', 'APPROVED', porta_private.porta_now())
+  on conflict (community_id, user_id) do nothing;
+  get diagnostics v_rows = row_count;
+  if v_rows = 1 then
     v_status := 'created';
-  elsif v_role = 'ADMIN' and v_status = 'APPROVED' then
-    v_status := 'unchanged';
   else
-    update public.community_members
-       set role = 'ADMIN', status = 'APPROVED', decided_at = coalesce(decided_at, porta_private.porta_now())
-     where community_id = v_community and user_id = v_user;
-    v_status := 'updated';
+    select m.role, m.status into v_role, v_status
+      from public.community_members m where m.community_id = v_community and m.user_id = v_user for update;
+    if v_role = 'ADMIN' and v_status = 'APPROVED' then
+      v_status := 'unchanged';
+    else
+      update public.community_members
+         set role = 'ADMIN', status = 'APPROVED', decided_at = coalesce(decided_at, porta_private.porta_now())
+       where community_id = v_community and user_id = v_user;
+      v_status := 'updated';
+    end if;
   end if;
   -- an administrator lands in their community: set the active pointer when none is set yet
   update public.profiles set active_community_id = v_community where id = v_user and active_community_id is null;
@@ -334,6 +382,7 @@ declare
   v_status    text;
 begin
   perform porta_setup._guard(true);
+  perform porta_setup._require_run();
   v_community := porta_setup._community_id(p_community);
   v_user := porta_private.setup_user_id(p_email);
   select m.status into v_status
@@ -352,9 +401,10 @@ end;
 $$;
 
 -- Reinstating a REMOVED member puts them back to PENDING (P-F01.3, SB-23 option B): the administrator then approves in the
--- app, with decided_by set (NFR-20). The setup path never approves. A member who is already PENDING or APPROVED is
--- unchanged; a REJECTED member is not a removed one. A former ADMINISTRATOR keeps the role, and an in-app approval would
--- restore administrator rights, so reinstating one is privileged (porta_setup_admin only).
+-- app, with decided_by set (NFR-20), so decided_at and decided_by are cleared and requested_at starts again. The setup path
+-- never approves. A member who is already PENDING or APPROVED is unchanged; a REJECTED member is not a removed one. A former
+-- ADMINISTRATOR comes back as a RESIDENT: administrator rights return only through the privileged make_administrator run, so
+-- an in-app approval can never restore them (AC-10.26, F014-5). This procedure is therefore routine.
 create function porta_setup.reinstate_member(p_community text, p_email text)
 returns text
 language plpgsql
@@ -364,13 +414,13 @@ as $$
 declare
   v_community uuid;
   v_user      uuid;
-  v_role      text;
   v_status    text;
 begin
   perform porta_setup._guard(false);
+  perform porta_setup._require_run();
   v_community := porta_setup._community_id(p_community);
   v_user := porta_private.setup_user_id(p_email);
-  select m.role, m.status into v_role, v_status
+  select m.status into v_status
     from public.community_members m where m.community_id = v_community and m.user_id = v_user for update;
   if not found then
     raise exception 'setup-member-not-found' using errcode = 'P0001';
@@ -381,11 +431,8 @@ begin
   if v_status <> 'REMOVED' then
     raise exception 'setup-member-not-removed' using errcode = 'P0001';
   end if;
-  if v_role = 'ADMIN' then
-    perform porta_setup._guard(true);
-  end if;
   update public.community_members
-     set status = 'PENDING', decided_at = null, decided_by = null
+     set status = 'PENDING', role = 'RESIDENT', requested_at = porta_private.porta_now(), decided_at = null, decided_by = null
    where community_id = v_community and user_id = v_user;
   return 'updated';
 end;
@@ -532,7 +579,7 @@ $$;
 
 -- 8. Explicit grants (nothing is executable by default) ---------------------------------------------------------------------
 revoke all on function
-  porta_setup._caller(), porta_setup._guard(boolean), porta_setup._community_id(text),
+  porta_setup._caller(), porta_setup._guard(boolean), porta_setup._require_run(), porta_setup._community_id(text),
   porta_setup.create_community(text, text), porta_setup.add_gate(text, text), porta_setup.rename_gate(text, text, text),
   porta_setup.set_gate_active(text, text, boolean), porta_setup.make_administrator(text, text),
   porta_setup.remove_member(text, text), porta_setup.reinstate_member(text, text),
