@@ -1,0 +1,57 @@
+{
+  "description": "K9 / C9 (#77): the enums of the shared schema and their wire casing. SQL stores UPPER_CASE text (CHECK constraint, no PostgreSQL enum type); the Dart enum constant is the lower-case value (.name). supabase/tests/database/91_error_enum_registry_contract_test.sql checks the SQL side against these values (repeated there as literals); the Dart mapper test (#82) checks the Dart side. Prose version: docs/architecture/CONTRACTS.md section 6.",
+  "version": 1,
+  "mapping": "The Dart name of a value is the SQL value in lower case. Mapping an unknown wire value is an error in the adapter (never a silent default), except where an enum row below says otherwise.",
+  "enums": [
+    {
+      "name": "membership_role",
+      "sql": {
+        "column": "public.community_members.role",
+        "storage": "text with CHECK"
+      },
+      "dart": "UserRole",
+      "values": [
+        { "sql": "RESIDENT", "dart": "resident" },
+        { "sql": "ADMIN", "dart": "admin" }
+      ],
+      "owner": "Lior",
+      "note": "get_my_session() returns role null when there is no active membership; the adapter maps null to resident (least privilege), PD decision 21 Dec 2026."
+    },
+    {
+      "name": "membership_status",
+      "sql": {
+        "column": "public.community_members.status",
+        "storage": "text with CHECK"
+      },
+      "dart": "MembershipStatus",
+      "values": [
+        { "sql": "PENDING", "dart": "pending" },
+        { "sql": "APPROVED", "dart": "approved" },
+        { "sql": "REJECTED", "dart": "rejected" },
+        { "sql": "REMOVED", "dart": "removed" }
+      ],
+      "owner": "Lior"
+    },
+    {
+      "name": "session_membership_status",
+      "sql": {
+        "column": "get_my_session().membership_status",
+        "storage": "text, the four stored values plus NONE"
+      },
+      "dart": "MembershipStatus",
+      "values": [
+        { "sql": "NONE", "dart": "none" },
+        { "sql": "PENDING", "dart": "pending" },
+        { "sql": "APPROVED", "dart": "approved" },
+        { "sql": "REJECTED", "dart": "rejected" },
+        { "sql": "REMOVED", "dart": "removed" }
+      ],
+      "owner": "Lior",
+      "note": "NONE means no active membership and is never stored in community_members."
+    }
+  ],
+  "notLists": [
+    "gates.is_active is a boolean: there is no gate-state enum in the shared schema (D-67).",
+    "P-F02..P-F05 enums (permission status, event kinds, notification kinds) are owned by Daniel and Avishag and are added with their schema (#85, #92)."
+  ]
+}
