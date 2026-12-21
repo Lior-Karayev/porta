@@ -48,7 +48,11 @@ class _Device {
   final FakeClock clock = FakeClock(DateTime.utc(2026, 12, 22, 9));
   final List<SupabaseAuthRepository> _made = [];
 
-  SupabaseAuthRepository repository({PreSignOutHooks? hooks}) {
+  SupabaseAuthRepository repository({
+    PreSignOutHooks? hooks,
+    Duration signOutTimeout = const Duration(milliseconds: 50),
+    Duration revalidateInterval = const Duration(minutes: 5),
+  }) {
     final repository = SupabaseAuthRepository(
       port: port,
       clock: clock,
@@ -57,7 +61,8 @@ class _Device {
       requestTimeout: const Duration(milliseconds: 200),
       restoreTimeout: const Duration(milliseconds: 200),
       hookTimeout: const Duration(milliseconds: 50),
-      signOutTimeout: const Duration(milliseconds: 50),
+      signOutTimeout: signOutTimeout,
+      revalidateInterval: revalidateInterval,
     );
     _made.add(repository);
     return repository;
@@ -580,6 +585,7 @@ void main() {
       await signedInThenRestart();
       device.port.revoked = true;
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
       expect(device.storage.values, isEmpty);
     });
@@ -588,6 +594,7 @@ void main() {
       await signedInThenRestart();
       device.port.accounts.remove(_residentEmail);
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
       expect(device.storage.values, isEmpty);
     });
@@ -596,6 +603,7 @@ void main() {
       await signedInThenRestart();
       device.port.rowsOverride = const [];
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
     });
 
@@ -606,6 +614,7 @@ void main() {
         code: 'PGRST301',
       );
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
     });
 
@@ -636,6 +645,7 @@ void main() {
         device.port.restoreStoredSession(_residentEmail);
         device.storage.values[SessionRecordStore.storageKey] = garbage;
         expect(await auth.currentSession(), isNull, reason: garbage);
+        await auth.whenIdle();
         expect(device.port.hasSession, isFalse, reason: garbage);
         expect(device.storage.values, isEmpty, reason: garbage);
       }
@@ -645,6 +655,7 @@ void main() {
       await signedInThenRestart();
       device.port.restoreStoredSession(_adminEmail);
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
     });
 
@@ -653,6 +664,7 @@ void main() {
       await device.port.signOut();
       auth = device.repository();
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.storage.values, isEmpty);
     });
 
@@ -665,6 +677,7 @@ void main() {
       // That restore was an authenticated use, so the 30 days start again.
       device.clock.advance(const Duration(days: 30, seconds: 1));
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.calls, contains('signOut'));
       expect(device.port.hasSession, isFalse);
       expect(device.storage.values, isEmpty);
@@ -675,7 +688,126 @@ void main() {
       device.clock.advance(const Duration(days: 31));
       device.port.offline = true;
       expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
       expect(device.port.hasSession, isFalse);
+    });
+
+    test('a profile row of another user fails closed, not "keep the copy" '
+        '(QA136-05)', () async {
+      await signedInThenRestart();
+      device.port.rowsOverride = [
+        MySessionRow(
+          userId: '99999999-9999-4999-8999-999999999999',
+          fullName: 'Someone Else',
+          communityId: _communityId,
+          role: 'ADMIN',
+          membershipStatus: 'APPROVED',
+        ),
+      ];
+      expect(await auth.currentSession(), isNull);
+      await auth.whenIdle();
+      expect(device.port.hasSession, isFalse);
+      expect(device.storage.values, isEmpty);
+    });
+
+    group('rate limits and server trouble never sign the user out '
+        '(QA136-01)', () {
+      for (final error in <Object>[
+        const AuthApiException(
+          'slow down',
+          statusCode: '429',
+          code: 'over_request_rate_limit',
+        ),
+        const AuthApiException('timeout', statusCode: '408'),
+        const AuthApiException('odd', statusCode: '422', code: 'weird'),
+        const PostgrestException(message: 'no secret', code: 'PGRST300'),
+      ]) {
+        test('$error keeps the user signed in with the display copy', () async {
+          await signedInThenRestart();
+          device.port.nextFetchError = error;
+          final session = await auth.currentSession();
+          await auth.whenIdle();
+          expect(session, isNotNull);
+          expect(session!.isVerified, isFalse);
+          expect(device.port.hasSession, isTrue);
+          expect(device.record, isNotNull);
+        });
+      }
+    });
+
+    group('before the first frame (QA136-02, NFR-03)', () {
+      test('a session that must end is closed at once, the slow revocation '
+          'and hooks run afterwards', () async {
+        var hookDone = false;
+        final hooks = PreSignOutHooks()
+          ..register(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            hookDone = true;
+          });
+        await signedInThenRestart();
+        await auth.dispose();
+        final gate = Completer<void>();
+        device.port.signOutGate = gate;
+        auth = device.repository(
+          hooks: hooks,
+          signOutTimeout: const Duration(seconds: 5),
+        );
+        device.clock.advance(const Duration(days: 31));
+
+        final changes = <AuthSession?>[];
+        final subscription = auth.sessionChanges().listen(changes.add);
+        addTearDown(subscription.cancel);
+        final watch = Stopwatch()..start();
+        expect(await auth.currentSession(), isNull);
+
+        // Restore returned while the hook had not finished and the
+        // revocation request still hangs: the first frame is not held.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(hookDone, isFalse);
+        expect(device.storage.values, isEmpty);
+        await pumpEventQueue();
+        expect(changes.last, isNull);
+
+        gate.complete();
+        await auth.whenIdle();
+        expect(hookDone, isTrue);
+        expect(device.port.calls, contains('signOut'));
+        expect(device.port.hasSession, isFalse);
+      });
+
+      test(
+        'a rejected session does not wait for the revocation either',
+        () async {
+          await signedInThenRestart();
+          await auth.dispose();
+          final gate = Completer<void>();
+          device.port.signOutGate = gate;
+          auth = device.repository(signOutTimeout: const Duration(seconds: 5));
+          device.port.revoked = true;
+
+          final watch = Stopwatch()..start();
+          expect(await auth.currentSession(), isNull);
+          expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+
+          gate.complete();
+          await auth.whenIdle();
+          expect(device.port.hasSession, isFalse);
+        },
+      );
+
+      test('a sign-in tapped right after waits for the revocation, so the '
+          'old session cannot end the new one', () async {
+        await signedInThenRestart();
+        device.clock.advance(const Duration(days: 31));
+        expect(await auth.currentSession(), isNull);
+        final session = await auth.signIn(
+          email: _adminEmail,
+          password: _residentPassword,
+        );
+        expect(session.user.email, _adminEmail);
+        expect(device.port.hasSession, isTrue);
+        expect(device.record, isNotNull);
+      });
     });
 
     group('no network at start (AC-14.41, NFR-14)', () {
@@ -692,6 +824,8 @@ void main() {
         expect(session.role, UserRole.resident);
         expect(session.membershipStatus, MembershipStatus.approved);
         expect(session.lastAuthenticatedAt, savedAt);
+        // The display copy is not confirmed by the server (QA136-04).
+        expect(session.isVerified, isFalse);
         expect(device.port.hasSession, isTrue);
         expect(device.port.calls, isNot(contains('signOut')));
         expect(device.record, isNotNull);
@@ -764,6 +898,47 @@ void main() {
 
         expect(changes.last?.membershipStatus, MembershipStatus.removed);
         expect(device.record!['membershipStatus'], 'REMOVED');
+      });
+
+      test('the server is asked again on a timer, no token refresh needed, '
+          'and the session becomes verified (QA136-03)', () async {
+        await signedInThenRestart();
+        await auth.dispose();
+        auth = device.repository(
+          revalidateInterval: const Duration(milliseconds: 30),
+        );
+        device.port.offline = true;
+        final changes = <AuthSession?>[];
+        final subscription = auth.sessionChanges().listen(changes.add);
+        addTearDown(subscription.cancel);
+        expect((await auth.currentSession())!.isVerified, isFalse);
+
+        // Still offline: the timer keeps trying and nothing changes.
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(changes.last!.isVerified, isFalse);
+
+        device.port.offline = false;
+        device.port.accounts[_residentEmail]!.status = 'REMOVED';
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+
+        expect(changes.last!.isVerified, isTrue);
+        expect(changes.last!.membershipStatus, MembershipStatus.removed);
+        expect(device.record!['membershipStatus'], 'REMOVED');
+      });
+
+      test('once verified the timer stops asking', () async {
+        await signedInThenRestart();
+        await auth.dispose();
+        auth = device.repository(
+          revalidateInterval: const Duration(milliseconds: 30),
+        );
+        device.port.offline = true;
+        await auth.currentSession();
+        device.port.offline = false;
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        device.port.calls.clear();
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(device.port.calls, isEmpty);
       });
 
       test(
@@ -902,7 +1077,35 @@ void main() {
       await auth.signIn(email: _residentEmail, password: _residentPassword);
       device.clock.advance(const Duration(days: 31));
       await auth.currentSession();
+      await auth.whenIdle();
       expect(ran, 1);
+    });
+
+    test('a second sign-out, with nobody signed in, runs no hook '
+        '(QA136-06)', () async {
+      var ran = 0;
+      final hooks = PreSignOutHooks()..register(() async => ran++);
+      await auth.dispose();
+      auth = device.repository(hooks: hooks);
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      await auth.signOut();
+      await auth.signOut();
+      await auth.signOut();
+      expect(ran, 1);
+    });
+
+    test('our own sign-out is published once and is not mistaken for the '
+        'server ending the session (QA136-07)', () async {
+      final values = <String?>[];
+      final subscription = auth.sessionChanges().listen(
+        (s) => values.add(s?.user.email),
+      );
+      addTearDown(subscription.cancel);
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      await auth.signOut();
+      await pumpEventQueue();
+      expect(values, [null, _residentEmail, null]);
+      expect(device.storage.values, isEmpty);
     });
 
     test('the hook does not run when the server already rejected the '
@@ -914,6 +1117,7 @@ void main() {
       await auth.signIn(email: _residentEmail, password: _residentPassword);
       device.port.revoked = true;
       await auth.currentSession();
+      await auth.whenIdle();
       expect(ran, 0);
     });
   });

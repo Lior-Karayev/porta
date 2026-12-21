@@ -331,6 +331,24 @@ void main() {
     });
   });
 
+  test('cold start with a stale SDK session: the restore ends it, and a link '
+      'that arrived meanwhile keeps its recovery session', () async {
+    // The SDK still holds a session (no saved record), a reset was asked
+    // earlier, and the link starts the app while the restore runs.
+    device.port.restoreStoredSession(_email);
+    await auth.requestPasswordReset(email: _email);
+    final restored = auth.currentSession();
+    final opened = auth.openRecoveryLink(device.port.linkFor(_email));
+
+    expect(await restored, isNull);
+    expect(await opened, RecoveryLinkOutcome.passwordFormReady);
+    // Let the restore's background revocation run behind the link.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(device.port.hasRecoverySession, isTrue);
+    await auth.completePasswordReset(newPassword: _newPassword);
+    expect(device.port.accounts[_email]!.password, _newPassword);
+  });
+
   group('saving the new password (AC-14.36, AC-14.38)', () {
     test('saves the password, ends the recovery session and the user signs in '
         'with the new password only', () async {

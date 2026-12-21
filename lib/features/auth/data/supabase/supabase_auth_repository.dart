@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../../core/time/clock.dart';
 import '../../domain/app_user.dart';
 import '../../domain/auth_failure.dart';
@@ -39,10 +41,20 @@ class _NoProfile implements Exception {
 /// - **Offline never signs out** (NFR-14, AC-14.41): when the server cannot be
 ///   reached, the user stays signed in with the last display copy of name,
 ///   role and status. The copy is for showing screens only; the server
-///   checks every call. When the SDK refreshes the token later, the copy is
-///   read again from the server.
-/// - **Sign-out** runs the pre-sign-out hooks first, then revokes the session,
-///   and always completes locally, even with no network (AC-14.30, AC-14.42).
+///   checks every call, and the session says so ([AuthSession.isVerified] is
+///   false), so the admin page stays closed. The copy is read again from the
+///   server when the SDK refreshes its token and on a retry timer
+///   (`revalidateInterval`) until the server answers.
+/// - **Before the first frame, only the 3 s server check can block**
+///   (`restoreTimeout`, NFR-03). When restore decides to end the session (no
+///   record, 30 days idle, rejected), the user is signed out locally at once
+///   and the hooks and the revocation run afterwards, in the background and
+///   in order, so a slow network cannot hold the first frame.
+/// - **Sign-out** runs the pre-sign-out hooks first (only while a session
+///   exists), then revokes the session, and always completes locally, even
+///   with no network (AC-14.30, AC-14.42). A hook must not call this
+///   repository: operations run one at a time, so it would wait behind the
+///   sign-out that runs it.
 /// - **Password recovery** ([requestPasswordReset], [openRecoveryLink],
 ///   [completePasswordReset]) is neutral about unknown addresses and mailer
 ///   refusals (AC-14.35). The reset link is a PKCE link, so it works only in
@@ -61,7 +73,8 @@ class SupabaseAuthRepository implements AuthRepository {
   /// The time limits are for tests and for slow networks: [requestTimeout]
   /// bounds sign-in and sign-up, [restoreTimeout] the server check at app
   /// start (it runs before the first screen), [hookTimeout] each hook and
-  /// [signOutTimeout] the revocation request.
+  /// [signOutTimeout] the revocation request. [revalidateInterval] is how
+  /// often an offline start asks the server again until it answers.
   SupabaseAuthRepository({
     required this._port,
     required this._clock,
@@ -71,6 +84,7 @@ class SupabaseAuthRepository implements AuthRepository {
     this._restoreTimeout = const Duration(seconds: 3),
     this._hookTimeout = const Duration(seconds: 3),
     this._signOutTimeout = const Duration(seconds: 5),
+    this._revalidateInterval = const Duration(seconds: 60),
   }) : _hooks = hooks ?? PreSignOutHooks() {
     _portEvents = _port.events.listen(_onPortEvent);
   }
@@ -83,6 +97,7 @@ class SupabaseAuthRepository implements AuthRepository {
   final Duration _restoreTimeout;
   final Duration _hookTimeout;
   final Duration _signOutTimeout;
+  final Duration _revalidateInterval;
 
   late final StreamSubscription<AuthPortEvent> _portEvents;
   final StreamController<AuthSession?> _changes =
@@ -96,6 +111,13 @@ class SupabaseAuthRepository implements AuthRepository {
   /// True between an accepted reset link and the end of the recovery session.
   /// The SDK holds a session for this user, but the app is still signed out.
   bool _recovery = false;
+
+  /// Asks the server again while [_unverified] (QA136-03).
+  Timer? _revalidateTimer;
+
+  /// True while this class itself revokes the session, so the SDK's
+  /// `signedOut` event that it causes is not taken for a server-side end.
+  bool _revoking = false;
   Future<void> _queue = Future<void>.value();
 
   @override
@@ -108,7 +130,8 @@ class SupabaseAuthRepository implements AuthRepository {
     final name = fullName.trim();
     final normalizedEmail = _normalizeEmail(email);
     final invalid = <AuthInputField>{
-      if (name.isEmpty || name.length > AuthRules.fullNameMaxLength)
+      if (name.isEmpty ||
+          AuthRules.fullNameLength(name) > AuthRules.fullNameMaxLength)
         AuthInputField.fullName,
       if (!AuthRules.isPlausibleEmail(normalizedEmail)) AuthInputField.email,
       if (password.length < AuthRules.minPasswordLength)
@@ -229,9 +252,16 @@ class SupabaseAuthRepository implements AuthRepository {
     out.onCancel = subscription.cancel;
   });
 
+  /// Completes when every operation queued so far has finished, including
+  /// the hooks and the revocation that restore leaves running in the
+  /// background (QA136-02).
+  @visibleForTesting
+  Future<void> whenIdle() => _queue;
+
   /// Stops following the SDK and closes [sessionChanges]. Call when the app
   /// shuts down.
   Future<void> dispose() async {
+    _revalidateTimer?.cancel();
     await _portEvents.cancel();
     await _changes.close();
   }
@@ -277,7 +307,7 @@ class SupabaseAuthRepository implements AuthRepository {
     // A session without a readable record cannot be trusted: its age is
     // unknown. Fail closed (AC-14.28); this needs no network.
     if (record == null || record.user.id != authUser.id) {
-      await _endSession(runHooks: false);
+      await _endSessionAtOnce(runHooks: false);
       return null;
     }
     final now = _clock.now();
@@ -285,7 +315,7 @@ class SupabaseAuthRepository implements AuthRepository {
       lastAuthenticatedAt: record.lastAuthenticatedAt,
       now: now,
     )) {
-      await _endSession(runHooks: true);
+      await _endSessionAtOnce(runHooks: true);
       return null;
     }
     try {
@@ -294,7 +324,7 @@ class SupabaseAuthRepository implements AuthRepository {
       return _publish(AuthSession(user: user, lastAuthenticatedAt: now));
     } on Object catch (error) {
       if (_verdict(error) == SessionVerdict.rejected) {
-        await _endSession(runHooks: false);
+        await _endSessionAtOnce(runHooks: false);
         return null;
       }
       // The server could not be asked: stay signed in with the display copy
@@ -303,8 +333,8 @@ class SupabaseAuthRepository implements AuthRepository {
         AuthSession(
           user: record.user,
           lastAuthenticatedAt: record.lastAuthenticatedAt,
+          isVerified: false,
         ),
-        unverified: true,
       );
     }
   }
@@ -344,9 +374,9 @@ class SupabaseAuthRepository implements AuthRepository {
   void _onPortEvent(AuthPortEvent event) {
     switch (event.kind) {
       case AuthPortEventKind.signedOut:
-        if (_current == null) return;
-        // Not our own sign-out (that clears first): the server ended the
-        // session. Fail closed.
+        // Our own revocation also reports `signedOut`; it finishes the
+        // job itself. Anything else means the server ended the session.
+        if (_current == null || _revoking) return;
         _publish(null);
         unawaited(_clearRecordQuietly());
       case AuthPortEventKind.tokenRefreshed:
@@ -373,6 +403,7 @@ class SupabaseAuthRepository implements AuthRepository {
       if (_verdict(error) == SessionVerdict.rejected) {
         await _endSession(runHooks: false);
       }
+      // Otherwise the server still cannot be asked: the timer tries again.
     }
   }
 
@@ -395,16 +426,42 @@ class SupabaseAuthRepository implements AuthRepository {
 
   /// Ends the session on this device and on the server. Never throws.
   Future<void> _endSession({required bool runHooks}) async {
+    await _revoke(runHooks: runHooks);
+    await _clearRecordQuietly();
+    _publish(null);
+  }
+
+  /// Ends the session on this device **now** (record cleared, signed out for
+  /// the app), and runs the hooks and the revocation afterwards in the
+  /// background, still one at a time with every other operation. Used by
+  /// restore, which runs before the first frame: a slow network or a slow
+  /// hook must not delay it (QA136-02, NFR-03).
+  Future<void> _endSessionAtOnce({required bool runHooks}) async {
+    await _clearRecordQuietly();
+    _publish(null);
+    unawaited(_serialized(() => _revoke(runHooks: runHooks)));
+  }
+
+  /// Runs the hooks (only while a session exists, so a second sign-out tap
+  /// runs none, QA136-06) and revokes the session at the server. Never throws.
+  Future<void> _revoke({required bool runHooks}) async {
+    // A reset link was accepted meanwhile (cold start): the SDK's session is
+    // now the recovery session, and the session this call was queued for is
+    // already gone. Revoking would end the recovery session.
+    if (_recovery) return;
     // The hooks run while the session still exists (AC-14.42).
-    if (runHooks) await _hooks.runAll(timeout: _hookTimeout);
+    if (runHooks && _port.currentUser != null) {
+      await _hooks.runAll(timeout: _hookTimeout);
+    }
+    _revoking = true;
     try {
       await _port.signOut().timeout(_signOutTimeout);
     } on Object {
       // The SDK removes its local session first; a failed revocation request
       // must not keep the user signed in (AC-14.30).
+    } finally {
+      _revoking = false;
     }
-    await _clearRecordQuietly();
-    _publish(null);
   }
 
   Future<void> _clearRecordQuietly() async {
@@ -416,11 +473,19 @@ class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  AuthSession? _publish(AuthSession? session, {bool unverified = false}) {
+  AuthSession? _publish(AuthSession? session) {
     // Already signed out: nothing changed, so nobody is told again.
     if (session == null && _current == null) return null;
     _current = session;
-    _unverified = session != null && unverified;
+    _unverified = session != null && !session.isVerified;
+    _revalidateTimer?.cancel();
+    _revalidateTimer = null;
+    if (_unverified) {
+      _revalidateTimer = Timer.periodic(
+        _revalidateInterval,
+        (_) => unawaited(_serialized(_revalidate)),
+      );
+    }
     if (!_changes.isClosed) _changes.add(session);
     return session;
   }
