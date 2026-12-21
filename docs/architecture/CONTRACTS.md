@@ -339,6 +339,12 @@ Every helper takes the decision instant `p_at` from the caller (always `porta_pr
 
 **A counted event must commit.** `rate_limit_hit` and `rate_limit_check` write in the caller's transaction, so a later `raise exception` rolls the count back. Consequence for consumers: P-F04 returns `RATE_LIMITED` and `INVALID_LINK` as data (it already does), and P-F01.3 `join_community` must **not** raise after a wrong join code has been counted: it returns the refusal as data (a result row), and raises only `rate-limited` from `rate_limit_require` at its start (nothing was written before that point). This is a constraint on the P-F01.3 contract, to be written there.
 
+**Proved, not only stated (INF #168).** The transaction guarantees above are tested: `92_rate_limiting_test.sql` asserts that the subject lock is transaction-level (a session-level `pg_advisory_unlock` finds nothing) and that a hit followed by a raise is rolled back; `supabase/tests/concurrency/rate_limit_concurrency.sh` opens real parallel sessions and shows that 12 `require` + `hit` transactions for a limit of 5 let exactly 5 through, that a second session waits for the first transaction's commit and then goes on, that a connection holds no advisory lock after a commit, and that a rolled-back hit is not counted. The script is run by hand on the local stack; wiring it into CI is a reserved workflow change.
+
+**Preconditions of the lock (RQA-B-09).** The advisory lock serialises callers and gives a fresh view only under **READ COMMITTED**, because each statement of a volatile function takes a new snapshot after the lock. `rate_limit_check` and `rate_limit_require` therefore refuse REPEATABLE READ and SERIALIZABLE with `rate-limit-invalid` (PostgREST runs each request in a READ COMMITTED transaction, the PostgreSQL default, so no client is affected); the read-only `rate_limit_used` works under every level.
+
+**Purge grace (RQA-B-08).** `p_at` is `porta_now()`, the start of the caller's transaction, so concurrent callers have different clocks. `rate_limit_purge` therefore removes only buckets that expired **more than one minute before its `p_at`**; a later caller can no longer delete a bucket that an earlier one still counts or upserts into, which also keeps the row-lock order of this section. A transaction that stays open longer than a minute is outside this guarantee (callers keep transactions short).
+
 ### 9.4 Trusted client-IP rule (D-68, PD-F04-13)
 
 | Rule | Value |

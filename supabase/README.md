@@ -88,6 +88,13 @@ docker exec -i supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f
 ```
 
 Run it twice and compare the row counts and `md5` of the seeded rows; the PR for #76 records this check.
+
+What a re-run does to local changes (INF #168, RQA-B-10): the **three demo memberships are reset to the seeded state** (a
+`PENDING` demo account you approved by hand goes back to `PENDING`, `decided_at` is kept for approved rows), the newcomer
+`none@demo.porta.test` loses any membership and active-community pointer a local session gave it (it has none by design),
+and the AI kill switch is turned on again (CONTRACTS.md section 11.3). Rows of other accounts are never touched. A local
+account that uses a demo email with another user id makes the run stop on the email unique index: delete that account
+first, or run `supabase db reset`.
 The pgTAP file `tests/database/30_seed_demo_test.sql` checks the state the seed leaves (`supabase test db` mounts only
 `supabase/tests`, so it cannot re-run the seed itself). Tests of other features must filter by their own fixture
 ids and never count whole tables, because the seed rows are present.
