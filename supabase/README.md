@@ -19,9 +19,9 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 | Path | Purpose |
 |---|---|
 | `config.toml` | Local-stack settings (ports, auth, Postgres version). No project ref |
-| `migrations/` | SQL migrations. Empty for now (see its `README.md`) |
+| `migrations/` | SQL migrations (see its `README.md`) |
 | `tests/database/` | pgTAP tests, run by `supabase test db` |
-| `seed.sql` | Seed data for the local stack. Empty placeholder |
+| `seed.sql` | Idempotent demo seed for the local stack: fixed UUIDs, four demo accounts (see Seed) |
 | `.temp/`, `.branches/`, `functions/**/.env` | CLI state and local secrets, ignored by Git |
 
 ## CLI version
@@ -48,6 +48,47 @@ Supabase project is running, stop it first.
 
 The local keys that `supabase status` prints are for the local stack only. Do not paste them into
 `config/local.json` when you build against the hosted project.
+
+## Seed
+
+`seed.sql` runs after the migrations on `supabase start`, `supabase db start` (fresh volume) and
+`supabase db reset`. It is for the **local stack only**: the accounts share a published, test-only
+password, so never apply it to the hosted project (the hosted seed is a separate setup script, run later
+through the deploy workflow with Lior's approval). The ids below are a contract (`docs/architecture/CONTRACTS.md`
+section 5.8): tests and demos may rely on them. They do not collide with the pgTAP fixtures
+(`00000000-0000-4000-8000-0000000000NN`).
+
+| What | Id |
+|---|---|
+| Demo community "Porta Demo Community" (`Asia/Jerusalem`) | `5eed0001-0000-4000-8000-000000000001` |
+| Gate "Main gate" (active) | `5eed0002-0000-4000-8000-000000000001` |
+| Gate "Parking gate" (active) | `5eed0002-0000-4000-8000-000000000002` |
+| Gate "Service gate (closed)" (inactive, never listed) | `5eed0002-0000-4000-8000-000000000003` |
+
+Demo logins. Password for all four: `Porta-Demo-2026!` (**test-only, local-only**). Each account has a
+confirmed email and goes through the sign-up trigger, so its `profiles` row exists.
+
+| Login (email) | User id | Membership (`get_my_session()`) |
+|---|---|---|
+| `resident@demo.porta.test` | `5eed0003-0000-4000-8000-000000000001` | `RESIDENT` / `APPROVED` |
+| `admin@demo.porta.test` | `5eed0003-0000-4000-8000-000000000002` | `ADMIN` / `APPROVED` |
+| `pending@demo.porta.test` | `5eed0003-0000-4000-8000-000000000003` | `RESIDENT` / `PENDING` |
+| `none@demo.porta.test` | `5eed0003-0000-4000-8000-000000000004` | no membership: `NONE` (null community and role) |
+
+Idempotency: every statement is `on conflict ... do update` or `do nothing`, so running the file again
+changes nothing and creates no duplicate. To check it by hand on a running local database:
+
+```bash
+docker exec -i supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f - < supabase/seed.sql
+```
+
+Run it twice and compare the row counts and `md5` of the seeded rows; the PR for #76 records this check.
+The pgTAP file `tests/database/30_seed_demo_test.sql` checks the state the seed leaves (`supabase test db` mounts only
+`supabase/tests`, so it cannot re-run the seed itself). Tests of other features must filter by their own fixture
+ids and never count whole tables, because the seed rows are present.
+
+Password recovery: `config.toml` allows the redirect `il.ac.kinneret.porta://recovery-callback/` (with and
+without the trailing slash) for the local Auth service. The hosted allow-list is set on the dashboard by Lior.
 
 ## Migration naming
 

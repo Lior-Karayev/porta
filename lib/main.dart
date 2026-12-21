@@ -14,9 +14,11 @@ import 'core/config/build_flavor.dart';
 ///    `PORTA_DEMO`.
 /// 2. The composition root ([AppDependencies.create]) builds every
 ///    long-lived object. A production build always uses the Supabase backend:
-///    `PORTA_BACKEND=local` is rejected there (AC-14.17), and it refuses to
-///    start until the Supabase adapter exists. It never falls back to the
-///    demo-only local backend.
+///    `PORTA_BACKEND=local` is rejected there (AC-14.17), and a missing or
+///    invalid Supabase configuration (no `https` URL, no publishable key)
+///    refuses to start. It never falls back to the demo-only local backend.
+///    The one Supabase client is created here, with no network call
+///    (INF.1).
 /// 3. The saved session is restored **before** the first route is shown, so
 ///    a signed-in user lands on Home without a flash of the sign-in screen.
 Future<void> main() async {

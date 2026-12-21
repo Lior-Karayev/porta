@@ -5,6 +5,7 @@ import '../../../app/dependencies.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../activity/presentation/entry_notifications_tile.dart';
 import '../../auth/presentation/session_controller.dart';
+import 'server_status_tile.dart';
 
 /// S-12 Settings.
 ///
@@ -12,6 +13,7 @@ import '../../auth/presentation/session_controller.dart';
 /// out**. After sign-out the router's redirect shows S-01, and going Back
 /// cannot reach a protected screen (AC-14.7). When the app is built with
 /// P-F05, it also shows the switch for all entry notifications (FR-29).
+/// With the Supabase backend it shows one read-only server line (INF1-7).
 class SettingsScreen extends StatelessWidget {
   /// Creates the settings screen.
   const SettingsScreen({super.key});
@@ -21,9 +23,9 @@ class SettingsScreen extends StatelessWidget {
     final l10n = context.l10n;
     final session = context.watch<SessionController>();
     final user = session.session?.user;
-    final notificationSettings = context
-        .read<AppDependencies>()
-        .notificationSettings;
+    final dependencies = context.read<AppDependencies>();
+    final notificationSettings = dependencies.notificationSettings;
+    final serverStatus = dependencies.serverStatus;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
@@ -33,6 +35,13 @@ class SettingsScreen extends StatelessWidget {
               leading: const Icon(Icons.person_outline),
               title: Text(l10n.settingsSignedInAs(user.fullName)),
               subtitle: Text(user.email, textDirection: TextDirection.ltr),
+            ),
+          // INF1-7: a neutral line for a signed-in user whenever the Supabase
+          // backend is active; the local backend has no server to report.
+          if (user != null && serverStatus != null)
+            ServerStatusTile(
+              key: ValueKey('server-status-${user.id}'),
+              service: serverStatus,
             ),
           if (user != null && notificationSettings != null)
             EntryNotificationsTile(
