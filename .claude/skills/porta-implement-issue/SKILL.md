@@ -24,8 +24,8 @@ description: Implement one Porta GitHub issue on the laptop - PRD and contract c
 
 ## Pull request to develop
 
-Title `<type>(<feature>): <outcome>`; body: `Closes #N`, summary, risk line (`porta-risk-and-eligibility`), contracts touched, tests with counts and SHA, local-only evidence (pgTAP, device) with results, limitations. Squash-merge happens after review; you may merge your own PR only when the eligibility rules are met by someone else's review.
+Title `<type>(<feature>): <outcome>`; body: `Closes #N`, summary, risk line (`porta-risk-and-eligibility`), contracts touched, tests with counts and SHA, local-only evidence (pgTAP, device) with results, limitations. Integration-first (D-79): an ordinary PR is squash-merged into `develop` once every required check is green at its head; you merge it only when your human tells you to, and never with reserved content or a destructive migration (`AGENTS.md` §4.2). Review follows in the PD's post-merge QA.
 
 ## Findings
 
-Answer each PD finding on the PR (fixed in `<sha>` or disagree with evidence). Push new commits; never force-push after review starts. A changed head makes earlier reviews stale: ask the PD for re-review ("Review PR #N").
+Answer each PD finding on the PR (fixed in `<sha>` or disagree with evidence). Push new commits; never force-push after review starts. A changed head makes earlier reviews stale: ask the PD for re-review ("Review PR #N"). Corrective issues from post-merge QA are new tasks with you as `Implementer`.

@@ -1,9 +1,9 @@
 ---
 name: porta-risk-and-eligibility
-description: Score Porta change risk and review findings (severity x likelihood, 1-3 each), apply minimum classes for sensitive changes, set independent-verification requirements and decide merge eligibility for feature->develop, develop->main and hotfix. Use in every PR review, release decision, or when asked "is #N eligible".
+description: Score Porta change risk and review findings (severity x likelihood, 1-3 each), apply minimum classes for sensitive changes, set independent-verification requirements for post-merge QA and release, and decide merge eligibility for feature->develop (integration-first, D-79), develop->main and hotfix. Use in every PR review, post-merge QA, release decision, or when asked "is #N eligible".
 ---
 
-# Risk and eligibility (keeps D-42 matrix and D-58 subject-matter rule)
+# Risk and eligibility (keeps the D-42 matrix; integration-first merge model, D-79)
 
 ## A. Inherent change risk (before looking for bugs)
 
@@ -27,26 +27,28 @@ Each finding: severity × likelihood → Low/Medium/High, never below what the r
 
 ## C. Independent verification (proportional)
 
-| Class | Required before merge to develop |
+| Class | Required after the merge into develop (post-merge QA) and before release |
 |---|---|
 | Low | Green required checks; PD review (or any teammate who is not the author) |
 | Medium | Green checks; PD full review incl. integration check; contract owner's ack if a shared contract changes |
-| High, subject-matter only (matrix ≤ 4) | Medium + **two** independent reviews (isolated fresh Claude workers or qualified teammates who are not the author), one with a security/correctness lens; then the PD may merge into develop |
-| High by matrix (6–9) | Medium + **two** independent reviewers with different lenses; affected owners ack; **Lior merges** |
+| High, subject-matter only (matrix ≤ 4) | Medium + **two** independent reviews (isolated fresh Claude workers or qualified teammates who are not the author), one with a security/correctness lens |
+| High by matrix (6–9) | Medium + **two** independent reviewers with different lenses; affected owners ack; **Lior merges the release** |
 | Reserved | Lior reviews and merges himself |
 | PD changed code | Independent isolated review of PD's change, whatever the class |
 
+Since D-79 this table is not a gate for merging into `develop`. Review merged PRs highest class first; open a corrective issue (owner via the Project field `Implementer`) per finding that needs a fix; open a revert PR for a serious regression on `develop` (`ORCA_OPERATING_MODEL.md` §5.4).
+
 ## D. Eligibility
 
-**Authority stage first.** Until the governance PR adding `docs/team/ORCA_OPERATING_MODEL.md` is merged into `main` (Stage 1A), the previous `AGENTS.md` §4 is in force: nobody but Lior merges, and every PR by Daniel or Avishag (or their bots) is Lior-only; report "eligible under the new model: yes/no" separately. From that merge on (Stage 1), the rules below apply.
+**Authority stage first.** The integration-first rules below apply from Lior's merge of the PR that adds D-79. Before that merge, the D-72 rules apply (pre-merge independent verification of C, matrix-High merged by Lior); report "eligible under D-79: yes/no" separately.
 
 **Author identity.** Laptop bots of all three students push through their humans' accounts, and Lior's bots through `Lior-Karayev`. Take the accountable author from the PR body's declared author or the linked issue's assignee, not from the account alone. An undeclared author on a shared account is a Low finding: "declare the author".
 
 **Mandatory validation evidence** (never waived, whichever machine is online): Dart/Flutter change → `Format, analyze, test` + `Android debug build` green at head; SQL/migration change → `Supabase pgTAP` green at head (until that job exists: a laptop run posted on the PR with commands, SHA and results); behaviour only observable on a device → a device run posted by the author. Missing evidence = validation gap = not eligible.
 
-**Feature/fix/docs/integration → develop** (PD may merge when all true): base is `develop`; head SHA reviewed = current head; required checks green at that SHA; no validation gap; no unresolved High finding; deferred findings tracked (B); verification of C met; no reserved content and no matrix-High change (Lior merges those himself); destructive-operation check recorded for any `supabase/migrations/**` change (DROP, TRUNCATE, DELETE, ALTER … DROP, column type narrowing; a positive result goes to Lior); no open semantic conflict with develop; author is not blocked by a dependency that is not yet on develop; the Feature PRD exists for new feature work.
+**Feature/fix/docs/integration → develop** (ordinary PR; Lior, Daniel, Avishag or the PD, or the contributor's own agent on that contributor's instruction, may squash-merge when all true): base is `develop`; every required check (`Format, analyze, test`, `Android debug build`, `Supabase pgTAP`) green at the current head SHA; no validation gap; no known unresolved High finding; no reserved content (Lior merges that himself); destructive-operation check recorded in the PR body for any `supabase/migrations/**` change (DROP, TRUNCATE, DELETE, ALTER … DROP, column type narrowing; a positive result goes to Lior); risk line declared; the Feature PRD exists for new feature work. No approval and no review of C is needed before this merge; C follows in post-merge QA.
 
-**develop → main** (release PR, see `porta-release`): class = highest class of every PR included **and** of the release diff itself (`git diff main...develop --stat`, scan reserved paths). Any reserved path, matrix-High change or destructive migration in the release diff means Lior merges the release himself, even if each PR was Low; every migration in the diff has a recorded destructive-operation check. All included PRs merged eligibly; release criteria met.
+**develop → main** (release PR, see `porta-release`): comprehensive integration review by the PD; every included PR has the verification of C at its merged head (independent reviewers for high-risk content); no unresolved High finding on `develop`. Class = highest class of every PR included **and** of the release diff itself (`git diff main...develop --stat`, scan reserved paths). Any reserved path, matrix-High change or destructive migration in the release diff means Lior merges the release himself, even if each PR was Low; every migration in the diff has a recorded destructive-operation check. All included PRs merged eligibly; release criteria met (`ORCA_OPERATING_MODEL.md` §7).
 
 **Hotfix → main**: branch `hotfix/<issue>-<desc>` from `main`; minimal diff; green checks; independent review at the hotfix's class (minimum Medium); Lior merges it himself if reserved or matrix-High; back-merge `main` → `develop` immediately after.
 
