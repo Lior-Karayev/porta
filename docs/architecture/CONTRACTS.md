@@ -6,7 +6,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | # | Contract | Authoritative definition | Owner | Consumers | Status | Shared fixtures |
 |---|---|---|---|---|---|---|
-| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; with the Supabase backend `UnavailableAuthRepository` stands in until the adapter (#82); server side in PR #127 | fakes only |
+| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §7); server side in PR #127. Recovery methods, additive, come with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack test `test/integration/supabase_auth_test.dart` |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
@@ -16,7 +16,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `30_` |
 | K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); Firebase and invite base URL missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/secret_scan_test.dart` |
-| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.6 | per-feature |
+| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.6. Supabase Auth answers map to `AuthFailure` in §7.2 (#82) | per-feature |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
 
@@ -173,3 +173,36 @@ Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (app
 | Community name (signed in) | `get_my_session()` (array of at most one row; zero rows or `community_id` null = no community), then `get_community_context()` (§5.5) | `name` shown as stored. `permission-not-allowed` or zero rows = "connected" without a name |
 
 No anonymous RPC exists or is added (D-67 SB-18). S-12 shows "Server: connected · <community>", "Server: connected" or "Server: not reachable" for a signed-in user whenever the Supabase backend is active; it never shows a URL or key.
+
+## 7. Authentication adapter (P-F01.2 slice 1, #82)
+
+Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the contract chat (Orca, 21 Dec 2026): the adapter consumes `get_my_session()` exactly as §5.5, the error registry fixtures of #77 (PR #134) are consumed by a follow-up test PR, and no `supabase/**` file changes. Owner: Lior (P-F01). Consumers: every screen through `AuthRepository`; P-F05.3 through the pre-sign-out hook.
+
+### 7.1 K1: `AuthRepository` with the Supabase adapter
+
+| Item | Contract |
+|---|---|
+| Interface | `lib/features/auth/domain/auth_repository.dart` is **unchanged**: `signUp(fullName, email, password)`, `signIn`, `signOut`, `currentSession`, `sessionChanges`. Recovery methods are additive and come with #83 (slice 2); until then nothing calls them |
+| Implementation | `SupabaseAuthRepository` (`data/supabase/`) over the port `AuthPort`; the one class that touches `supabase_flutter` is `SupabaseClientAuthPort`. Selected by `PORTA_BACKEND=supabase` (D-60, D-69); there is no fallback to the local repository and the publishable key is the only key (AC-14.33) |
+| Sign-up | `full_name` metadata is the **Dart-trimmed** name, validated 1 to 80 characters before any network call (`test/fixtures/full_name_vectors.json`); the email is trimmed and lower-cased; password at least 8. The sign-up trigger reads only `id` and `full_name` (D-67, SB-19) |
+| `AppUser` | built by the adapter from the Auth user (id, email) and `get_my_session()` (§5.5): one row at most; **zero rows = no profile or no session**: after sign-in `AuthUnavailableFailure` and the device is signed out again, at restore signed out (fail closed). `role` null = `UserRole.resident`; `community_id` null = no community; `membership_status` is required |
+| Enum casing (C9) | `SessionWire` in `data/supabase/session_row_mapper.dart`: the Dart name is the SQL value in lower case; an unknown or wrongly cased value is an error, never a default (it is `AuthUnavailableFailure` at sign-in and "keep the display copy" at restore) |
+| Restore | the SDK keeps the credentials; the adapter keeps a **record** in secure storage (`porta.auth.record.v1`): last server-confirmed use and the display copy of name, email, role, status, community. No password, token or key. A restore asks the server (`getUser`, then `get_my_session()`): confirmed = the copy and the 30-day clock are renewed; **rejected** (revoked, deleted user, malformed record or no record, zero rows, token refused) = signed out; **not reachable** (network, timeout, 5xx, anything unidentified) = signed in with the display copy and the clock not renewed (AC-14.41, NFR-14). When the SDK refreshes its token later the copy is replaced by the server's answer. The copy is not authority (NFR-04) |
+| Session time | injected `Clock`; exactly 30 days idle restores, 30 days and one second does not (AC-14.29) |
+| Landing and guard | `membershipStatus == none` shows `/no-community` (AC-14.40) and nothing else; **the admin route needs role `ADMIN` and status `APPROVED`**: a removed or rejected administrator row grants nothing (K12 change: `redirectForSession` takes the status) |
+
+### 7.2 K11: Supabase Auth answer to `AuthFailure` (`mapAuthError`)
+
+| Supabase Auth answer (`AuthException.code`) | `AuthFailure` (`AppFailure.code`) |
+|---|---|
+| `invalid_credentials` | `InvalidCredentialsFailure` (`auth-invalid-credentials`) |
+| `user_already_exists`, `email_exists` | `EmailAlreadyUsedFailure` (`auth-email-already-used`) |
+| `weak_password` (also `AuthWeakPasswordException`) | `InvalidInputFailure` on the password (`auth-invalid-input`) |
+| `email_address_invalid` | `InvalidInputFailure` on the email (`auth-invalid-input`) |
+| rate limits (`over_request_rate_limit`, `over_email_send_rate_limit`), network and timeout errors, 5xx, and **every code not listed** | `AuthUnavailableFailure` (`auth-unavailable`); `detail` holds the exception type, status and code, never the message, email or password |
+
+A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (Auth 4xx, missing session, PostgREST `PGRST30x`, gateway 401/403) from an **unreachable** server; anything else is unreachable. The Dart contract test that checks these codes against `test/fixtures/error_codes.json` and `enums.json` (#77) follows when PR #134 is on `develop`.
+
+### 7.3 K1: pre-sign-out hook (NFR-08)
+
+`PreSignOutHooks` (`lib/features/auth/domain/pre_sign_out_hooks.dart`) is created in the composition root and exposed as `AppDependencies.preSignOutHooks`. A feature calls `register(Future<void> Function())` once at start-up (P-F05.3, Avishag: remove the device push token). On sign-out the adapter runs the hooks one after another **while the session still exists**, each with a time limit (3 s); a hook that throws or does not finish is skipped and never stops sign-out (AC-14.42). Hooks also run when the 30-day rule ends a session; they do not run when the server has already rejected the session. The demo-only local repository does not run them (no server session).
