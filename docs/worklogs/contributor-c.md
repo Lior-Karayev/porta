@@ -26,6 +26,62 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 From 22 Dec 2026, each new entry is its own file in `docs/worklogs/contributor-c/` (one file per task, named `YYYY-MM-DD-<issue>-<slug>.md`); the entries below are earlier.
 
+### 2026-12-21 · QA fixes for the auth adapter (W1, #140)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #140 (post-merge QA of #136) |
+| Work completed | `classifySessionError` rejects only 401/403, session codes and PGRST301..303 (a 429, 408, other 4xx and PGRST300 keep the user signed in); the restore ends a session locally at once and runs hooks and revocation in the background, so only the 3 s check can block the first frame; `AuthSession.isVerified` and an admin guard that needs it; a retry timer revalidates an offline start; a profile row of another user is rejected; hooks run only while a session exists and the CONTRACTS note says a hook must not call `AuthRepository`; own revocation is no longer taken for a server-side sign-out; name length counted in code points (emoji vectors); an offline-restart widget test; CONTRACTS §8, PRD NFR-03 and AC-14.41 wording |
+| Decisions | none |
+| Problems encountered | `SessionController` ignored a change from unverified to verified when user and time were equal; it now compares `isVerified` too |
+| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop (752 passed, 15 skipped); see the PR for CI |
+| Commits / PR | branch `feature/140-qa136-session` (PR "Closes #140") |
+
+### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #108 (parent #42); this PR is "Refs #108" until the E-08 summary shape is agreed |
+| Work completed | CONTRACTS.md section 9 and row K15 (model, scopes, helper signatures, trusted client-IP rule of D-68, codes `rate-limited` and `rate-limit-invalid`, proposed E-08 summary shape); migration `20261221051500_rate_limiting_infrastructure.sql` (`porta_private.rate_limit_buckets` and the helpers `rate_limit_window_start`, `_used`, `_hit`, `_check`, `_require`, `_purge`, `_ip_subject`); pgTAP `92_rate_limiting_test.sql`; the two codes in `error_codes.json` and `91_` |
+| Decisions | none new. Proposed to Lior/Avishag (pending, not decisions): the E-08 summary keys (CONTRACTS.md 9.6); P-F01.3 `join_community` returns a wrong join code as a result row because a count is rolled back by a later raise |
+| Problems encountered | The trusted IP header is not known until the O-1 probe (D-68), so the contract names none; the digest is made in the Edge Function. `generate_series` with a lateral call to a volatile function is materialised by the planner and calls it once, so the pgTAP loops call the helper from PL/pgSQL. A stable helper called from one statement does not see that statement's own writes, so the loop turns are separate statements |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` (link in the PR itself) |
+
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · SQL side: `porta-supabase-engineer` |
+| GitHub Issue | #77 (feature #55) |
+| Work completed | `test/contracts/dart_registry_contract_test.dart`: the Dart enums (`UserRole`, `MembershipStatus`), the client failure classes, `SessionWire` (every fixture value maps and round-trips; unknown or wrongly cased values throw) and `mapAuthError` (every code it can produce is registered; an unknown answer is `auth-unavailable`) are checked against `test/fixtures/error_codes.json` and `enums.json`; CONTRACTS.md §7 and §8.2 wording |
+| Decisions | none |
+| Problems encountered | none: the mapper (#82) and the registry (#134) were both on `develop` before this PR |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
+| Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
+
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
 ### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
 
 | Field | Value |

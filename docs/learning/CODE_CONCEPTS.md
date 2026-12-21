@@ -385,3 +385,14 @@ From 22 Dec 2026, each new concept is its own file in `docs/learning/concepts/` 
 | Why it is used here | The database raises `permission-not-allowed` and the app maps the same string to a failure; a typo on either side would only show up at runtime. |
 | How it works in Porta | The pgTAP test reads the source of every function in `public` and `porta_private` with a regular expression and compares the codes it finds with the registry; the Dart test checks that the SQL test repeats exactly the fixture values (the database container cannot read the file). |
 | Possible exam question | Why does the SQL test repeat the values instead of reading the JSON file, and what stops the copy from going stale? |
+
+### Fixed-window rate limiting with an atomic upsert and an advisory lock
+
+| Field | Value |
+|---|---|
+| File | `supabase/migrations/20261221051500_rate_limiting_infrastructure.sql`, `supabase/tests/database/92_rate_limiting_test.sql` |
+| Class / method | `porta_private.rate_limit_check()`, `rate_limit_hit()`, `rate_limit_require()` |
+| Explanation | A counter row per (scope, subject, time window) is increased with `insert ... on conflict do update set hits = hits + 1`, so two requests at the same moment cannot lose a count. A transaction-level advisory lock on the subject makes "read the count, then decide" one step: the next request waits and then sees the committed count. |
+| Why it is used here | Porta limits guest requests per invitation and per IP, and join-code attempts per account (NFR-06). Without the lock a burst of parallel requests could all read "9 of 10" and all pass. |
+| How it works in Porta | The window start is the instant rounded down to a multiple of the window length, so 60 s is the clock minute. A denied request counts nothing and does not extend the lock-out. Expired counters are deleted by the same functions, a few rows at a time. The IP never reaches SQL: the Edge Function sends a keyed digest. |
+| Possible exam question | Why can a fixed window let through 20 requests in two seconds, and why must a failed attempt that must be counted not be followed by `raise exception` in the same transaction? |

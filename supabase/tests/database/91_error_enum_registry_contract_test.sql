@@ -60,7 +60,11 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('permission-not-allowed', 'porta_private.require_approved_member'),
     ('permission-not-allowed', 'porta_private.require_admin'),
     ('invalid-request-key', 'porta_private.normalise_request_key'),
-    ('invalid-time-zone', 'porta_private.communities_validate_time_zone')
+    ('invalid-time-zone', 'porta_private.communities_validate_time_zone'),
+    ('rate-limited', 'porta_private.rate_limit_require'),
+    ('rate-limit-invalid', 'porta_private.rate_limit_validate'),
+    ('rate-limit-invalid', 'porta_private.rate_limit_window_start'),
+    ('rate-limit-invalid', 'porta_private.rate_limit_ip_subject')
   $$,
   'K11: raised codes and their functions equal test/fixtures/error_codes.json');
 
