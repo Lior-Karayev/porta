@@ -55,7 +55,7 @@ def main():
     p.add_argument("--api", required=True)
     p.add_argument("--key", required=True)
     p.add_argument("--db", default="postgresql://postgres:postgres@127.0.0.1:54322/postgres")
-    p.add_argument("--serve-log")
+    p.add_argument("--serve-log", action="append", default=[], help="a file with the output of `supabase functions serve` (repeatable)")
     a = p.parse_args()
     if not (a.api.startswith("http://127.0.0.1") or a.api.startswith("http://localhost")) or "127.0.0.1" not in a.db and "localhost" not in a.db:
         print("refused: local stack only", file=sys.stderr)
@@ -126,7 +126,7 @@ def main():
         "delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global")
 
     if a.serve_log:
-        log = open(a.serve_log, encoding="utf-8", errors="replace").read()
+        log = chr(10).join(open(path, encoding="utf-8", errors="replace").read() for path in a.serve_log)
         lines = [l for l in log.splitlines() if '"ai_draft"' in l]
         check("the function logged one line per call that reached it", len(lines) >= 20, str(len(lines)))
         check("no log line holds the resident's text, a token or the answer", sentence not in log and resident not in log and "Guest" not in "".join(lines))
