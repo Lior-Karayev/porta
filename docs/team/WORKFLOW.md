@@ -19,6 +19,7 @@ This document describes **how** the team and its AI agents work. The binding rul
    - handing it to the feature owner, or
    - recording a reassignment in `CONTRIBUTORS.md` once it is approved.
 4. The agent works only within that scope until the task is done or the human changes it.
+5. To find, claim and track the task, the agent follows the task workflow on the GitHub Project (`AGENTS.md` §4.6, skill `porta-task-workflow`). Setup per machine: [`CONTRIBUTOR_SETUP.md`](CONTRIBUTOR_SETUP.md). "Continue my work" starts it.
 
 Identity statements are a coordination safeguard, not authentication. Agents never ask for passwords or tokens.
 

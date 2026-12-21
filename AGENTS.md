@@ -110,11 +110,15 @@ Governance and merge-authority changes (this file, `CLAUDE.md`, `docs/team/*`, d
 
 ### 4.5 Finishing a task
 
-1. Push the task branch; open a PR to `develop` (stacked PRs may target their parent branch); link the issue (`Closes #N`); declare the risk line.
+1. Push the task branch; open a PR to `develop` (stacked PRs may target their parent branch); link the issue (`Closes #N`); declare the risk line; set the Project Status (Section 4.6).
 2. Make sure CI is green at the head SHA, and post local-only evidence if the change needs it.
 3. Answer review findings with new commits (no force-push after review starts).
 4. Update documentation (Section 8) and the issue's `## Status` comment.
 5. Merge only if you are allowed to (Section 4.2) and the PR is eligible: for an ordinary PR into `develop`, every required check green at the head.
+
+### 4.6 Task workflow on the GitHub Project (D-80, mandatory)
+
+Every agent finds, claims and tracks its work on the GitHub Project "Porta — Product & Engineering" (user project `Lior-Karayev` #3, the only task board) by following the repository skill [`.claude/skills/porta-task-workflow/SKILL.md`](.claude/skills/porta-task-workflow/SKILL.md); agents without skill support read and follow that file. In short: confirm the contributor (Section 2); take only their tasks (Implementer, D-57); pick Ready tasks with closed blockers by iteration, priority and target date; claim with one marker in one status comment, Implementer, Status In progress and an immediately pushed branch from `develop` (one claimant per task, the earliest unreleased claim wins); move Status In review → Integrated only on verified facts; leave Released, Done and Submission status to the Project Director or Lior. Setup: [`docs/team/CONTRIBUTOR_SETUP.md`](docs/team/CONTRIBUTOR_SETUP.md).
 
 **GitHub notifications:** every agent follows the GitHub notification policy in [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATING_MODEL.md) §13.
 

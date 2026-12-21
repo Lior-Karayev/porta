@@ -198,7 +198,7 @@ Defined milestone/scope · acceptance criteria verified · comprehensive integra
 
 ## 10. Projects
 
-Project **Porta — Product & Engineering** (user-owned). Fields and views: see `porta-github-projects` skill (copied in §10.1 of the approval request). Views are created once in the UI by Lior (the CLI cannot create views).
+Project **Porta — Product & Engineering** (user-owned). Fields and views: see `porta-github-projects` skill (copied in §10.1 of the approval request). Views are created once in the UI by Lior (the CLI cannot create views). Every agent finds, claims and updates tasks with the repository skill `porta-task-workflow` (`AGENTS.md` §4.6, D-80): one claimant per task, Integrated only after a verified merge into `develop`, Released (set by the PD at release) only after the merge commit is in a tagged release on `main`.
 
 ## 11. Changes made in existing documents (by the PR that adds this file)
 
@@ -209,7 +209,7 @@ Project **Porta — Product & Engineering** (user-owned). Fields and views: see 
 | Where | Skills |
 |---|---|
 | Desktop PD only (bot home) | `porta-pr-review`, `porta-integration-check`, `porta-safe-conflict-resolution`, `porta-github-projects`, `porta-release`, `porta-delivery-planning`, `porta-checkpoint` |
-| Repository `.claude/skills/` (shared, authoritative, every student's sessions) | `porta-risk-and-eligibility`, `porta-feature-prd-review`, `porta-dev-session`, `porta-implement-issue`, `porta-local-validation` |
+| Repository `.claude/skills/` (shared, authoritative, every student's sessions) | `porta-task-workflow`, `porta-risk-and-eligibility`, `porta-feature-prd-review`, `porta-dev-session`, `porta-implement-issue`, `porta-local-validation` |
 | Laptops only | Supabase agent skills, `orca-emulator` |
 | Both | Orca `orca-cli`, `orchestration` |
 

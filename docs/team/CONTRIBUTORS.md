@@ -47,7 +47,7 @@ Until 14 Dec 2026, responsibility was assigned by technology layer (D-24): A = F
 
 ## Current GitHub Issues
 
-Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Filter by assignee to see each contributor's open Issues.
+Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Tasks are owned through the Project field `Implementer`, not GitHub assignees; agents find, claim and update them with the skill `porta-task-workflow` (`AGENTS.md` §4.6, D-80). Setup per machine: [`CONTRIBUTOR_SETUP.md`](CONTRIBUTOR_SETUP.md).
 
 ## Approved responsibility changes
 
