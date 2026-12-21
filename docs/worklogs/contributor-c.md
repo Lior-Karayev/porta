@@ -38,6 +38,34 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | Live rulesets and Project field ids verified read-only; the skill's list and blocker queries run in bash and Windows PowerShell 5.1. No code changed |
 | Commits / PR | Branch `docs/integration-first-and-task-workflow` → PR to `develop` |
 
+### 2026-12-21 · INF baseline migration: shared tables, RLS deny-by-default and membership helpers (#75)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director (two independent reviews) |
+| GitHub Issue | #75 (parent #55) |
+| Work completed | Migration `20261221034247_baseline_shared_schema.sql`: default-privilege baseline (#123 direction), `porta_now()`, `normalise_request_key()`, `profiles` (+ sign-up trigger), `communities` (+ time-zone trigger), `gates`, `community_members`, the active-community composite foreign key, `current_member()`, `require_approved_member()`, `require_admin()`, `get_my_session()`, `get_community_context()`, `list_active_gates()`. pgTAP files 20 and 21. Contract rows K2, K8, K9, K11 and K13 proposed in CONTRACTS.md |
+| Decisions | D-67 (SB-16..SB-20) and D-71 applied; no new decision. C7 decided by the PD after the first review: the server copies the app rule, 1 to 80 characters after trim. Open and not decided here: SB-23 (reinstatement) |
+| Problems encountered | The membership transition trigger and the four membership RPCs are left to the join/decide task because SB-23 is open and nothing can write `community_members` yet |
+| Tests performed | `supabase db start` + `supabase test db` locally (all files green); CI `Supabase pgTAP` at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #75 |
+
+### 2026-12-21 · Feature PRDs INF.1 and P-F01.2 (W1, #81, #80)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #81, #80 (features #55, #54) |
+| Work completed | 15-section Feature PRDs `INF.1-backend-integration.md` (PR #125) and `P-F01.2-supabase-authentication.md` (PR #126), each with its new-versus-submitted statement, acceptance criteria and open questions for Lior |
+| Decisions | none (open questions Q-INF1-1..3, Q-F012-1..6 for Lior) |
+| Problems encountered | The independent review of PR #125 and #126 asked for changes in one round (loopback `http` for development, no anonymous health RPC, recovery versus D-71 SB-04, offline restore); both PRDs were revised |
+| Tests performed | Docs only: headings checked against `FEATURE_PRD_TEMPLATE.md` |
+| Commits / PR | PR #125, PR #126 |
+
 ### 2026-12-17 · Record Lior's decisions before Supabase setup (LIO-78 follow-ups)
 
 | Field | Value |
