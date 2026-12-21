@@ -220,3 +220,11 @@ Run for Avishag Yonatan (B) on her Windows computer, Flutter 3.50.3 / Dart 3.14.
 
 **Not run (never counted as passed):** AC-05.4 (needs the guest page, P-F04), the server side of AC-05.5 and AC-05.6 (Q-09), the manual QR scan and share sheet on an Android phone, push and device tokens (AC-06.2, AC-06.2a, AC-06.13), the backend criteria AC-06.6 and AC-06.7, the offline cache (NFR-14), and iOS.
 
+## INF baseline migration (#75), 2026-12-21
+
+| Command | Result |
+|---|---|
+| `supabase db start` (applies both migrations from zero), `supabase test db` on the local Postgres-only stack, CLI 3.6.0 | all five pgTAP files passed: `00_`, `10_`, `20_baseline_privileges_test.sql` (75 assertions), `21_baseline_membership_test.sql` (85 assertions), `90_` |
+| CI `Supabase pgTAP` | see the checks of the PR at its head SHA (the authoritative evidence) |
+
+**Not run:** nothing on the hosted project (no deploy in this task); the membership transition trigger and the join/decide RPCs do not exist yet, so their tests are part of that later task.

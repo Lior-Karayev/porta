@@ -275,3 +275,24 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
 | Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
 
+### Row-level security with no policy, plus privilege revocation (deny by default)
+
+| Field | Value |
+|---|---|
+| File | `supabase/migrations/20261221034247_baseline_shared_schema.sql` (the four `create table` blocks and the default-privilege statements at the top) |
+| Class / method | `alter table … enable row level security`; `revoke all on table … from public, anon, authenticated`; `alter default privileges for role postgres …` |
+| Explanation | Row-level security (RLS) filters which rows a role may see or change. With RLS enabled and no policy, every row is hidden from every non-owner role. Privileges decide whether a role may touch a table at all. |
+| Why it is used here | D-67 SB-18: the app must not read or write the shared tables directly. A resident could otherwise update their own membership row. Privileges stop the statement, RLS stops it again if a grant is added by mistake. |
+| How it works in Porta | Clients call `SECURITY DEFINER` functions (`get_my_session()` and others) that run as the owner. The tests `20_baseline_privileges_test.sql` and `21_baseline_membership_test.sql` check both layers, including a deliberate grant inside a rolled-back transaction. |
+| Possible exam question | Why is "RLS enabled" alone not enough to protect a column such as `join_code`, and why do the functions still work when no policy exists? |
+
+### SECURITY DEFINER functions with a pinned search_path
+
+| Field | Value |
+|---|---|
+| File | `supabase/migrations/20261221034247_baseline_shared_schema.sql` (`porta_private.require_approved_member`, `public.get_community_context`) |
+| Class / method | `create function … security definer set search_path = ''` |
+| Explanation | A definer function runs with its owner's rights, not the caller's. Pinning `search_path` to empty forces every name to be schema-qualified, so a caller cannot plant a look-alike object that the function would pick up. |
+| Why it is used here | The helpers must read tables the client cannot read, and the caller identity must come from `auth.uid()`, never from a parameter. |
+| How it works in Porta | Every feature RPC will start with `porta_private.require_approved_member()`, which raises `permission-not-allowed` unless the caller's active membership is `APPROVED`. A catch-all pgTAP test fails for any function that lacks the pinned `search_path`. |
+| Possible exam question | What attack does `set search_path = ''` prevent in a `SECURITY DEFINER` function, and what must you do inside the function body because of it? |

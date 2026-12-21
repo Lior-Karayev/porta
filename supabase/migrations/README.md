@@ -1,12 +1,14 @@
 # Migrations
 
-This folder holds one migration so far, and it must stay the earliest:
+This folder holds two migrations so far. The first must stay the earliest:
 
 - `20260101000000_porta_private_invitation_token_helpers.sql` (SB-11, LIO-152): the shared invitation
   token/digest helpers in `porta_private` (D-64). P-F03's `create_invitation` and P-F04's lookup
   **call** them and never re-implement them. Every other migration must have a later timestamp, so
   it runs after the helpers exist. A pgTAP test (`10_porta_private_token_helpers_test.sql`) fails if
   an earlier migration appears.
+
+- `20261221034247_baseline_shared_schema.sql` (INF.1 #75; D-67 SB-16..SB-20): the default-privilege baseline (issue #123), `porta_private.porta_now()` and `normalise_request_key()`, the four shared tables `profiles`, `communities`, `community_members` and `gates` (RLS enabled, no policy, no client privilege), the sign-up trigger, the membership helpers `current_member()`, `require_approved_member()` and `require_admin()`, and the read RPCs `get_my_session()`, `get_community_context()` and `list_active_gates()`. Its tests are `20_baseline_privileges_test.sql` and `21_baseline_membership_test.sql`; the names are the contract rows of `docs/architecture/CONTRACTS.md`. Not in it, on purpose: `join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (proposal section 3 and step 6, SB-23 open), the seed (#76) and the error-code registry (#77).
 
 The rest of the schema is not written yet.
 
