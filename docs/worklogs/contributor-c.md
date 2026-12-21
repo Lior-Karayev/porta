@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #108 (parent #42); this PR is "Refs #108" until the E-08 summary shape is agreed |
+| Work completed | CONTRACTS.md section 9 and row K15 (model, scopes, helper signatures, trusted client-IP rule of D-68, codes `rate-limited` and `rate-limit-invalid`, proposed E-08 summary shape); migration `20261221051500_rate_limiting_infrastructure.sql` (`porta_private.rate_limit_buckets` and the helpers `rate_limit_window_start`, `_used`, `_hit`, `_check`, `_require`, `_purge`, `_ip_subject`); pgTAP `92_rate_limiting_test.sql`; the two codes in `error_codes.json` and `91_` |
+| Decisions | none new. Proposed to Lior/Avishag (pending, not decisions): the E-08 summary keys (CONTRACTS.md 9.6); P-F01.3 `join_community` returns a wrong join code as a result row because a count is rolled back by a later raise |
+| Problems encountered | The trusted IP header is not known until the O-1 probe (D-68), so the contract names none; the digest is made in the Edge Function. `generate_series` with a lateral call to a volatile function is materialised by the planner and calls it once, so the pgTAP loops call the helper from PL/pgSQL. A stable helper called from one statement does not see that statement's own writes, so the loop turns are separate statements |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` (link in the PR itself) |
+
 ### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
 
 | Field | Value |
