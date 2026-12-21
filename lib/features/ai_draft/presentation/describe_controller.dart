@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/time/clock.dart';
 import '../domain/ai_draft_service.dart';
+import '../domain/data_use_acknowledgement.dart';
 import '../domain/draft_context.dart';
 import '../domain/draft_result.dart';
 import '../domain/permission_draft.dart';
@@ -49,11 +50,15 @@ class DescribeController extends ChangeNotifier {
     required this._service,
     required this._context,
     required this._clock,
+    this._dataUse,
   });
 
   final AiDraftService _service;
   final DraftContextProvider _context;
   final Clock _clock;
+
+  /// Null while no remote engine is wired: there is then no notice (AC-13.28).
+  final DataUseAcknowledgement? _dataUse;
 
   bool _busy = false;
 
@@ -62,7 +67,11 @@ class DescribeController extends ChangeNotifier {
   DraftBanner _bannerFor(DraftResult result) {
     if (result.source == DraftSource.gemini) return DraftBanner.remote;
     final reason = result.fallbackReason;
-    if (reason == null || reason == AiUnavailableReason.notConfigured) {
+    // N-1: no remote request was made (no engine, nobody signed in, or the
+    // data-use notice not accepted, AC-13.5). Everything else is N-2.
+    if (reason == null ||
+        reason == AiUnavailableReason.notConfigured ||
+        reason == AiUnavailableReason.notAcknowledged) {
       return DraftBanner.parser;
     }
     return DraftBanner.fellBack;
@@ -70,6 +79,34 @@ class DescribeController extends ChangeNotifier {
 
   /// Whether a request is in flight. "Create draft" is disabled meanwhile.
   bool get isBusy => _busy;
+
+  /// Whether the remote engine is wired, so S-13 describes AI drafts and may
+  /// show the data-use notice.
+  bool get hasRemoteEngine => _dataUse != null;
+
+  /// Whether the data-use notice must be shown before this request (F062-4):
+  /// a remote engine is wired and this user has not accepted the current
+  /// notice on this device. A storage failure counts as "no notice": the
+  /// policy of the service then makes no request either and the banner is N-1
+  /// (nothing was asked of AI), never the N-2 text (PR183-04).
+  Future<bool> mustShowNotice() async {
+    final dataUse = _dataUse;
+    if (dataUse == null) return false;
+    try {
+      return !await dataUse.isAccepted(_context().ownerUserId);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Remembers that the signed-in user accepted the notice on this device.
+  Future<void> acceptNotice() async {
+    try {
+      await _dataUse?.accept(_context().ownerUserId);
+    } on Object {
+      // Not remembered: the next request asks again, and nothing is sent.
+    }
+  }
 
   /// Asks the service for a draft of [text].
   ///

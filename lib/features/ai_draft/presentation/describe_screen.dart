@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../domain/ai_draft_service.dart';
 import '../domain/draft_result.dart';
+import 'ai_data_use_notice.dart';
 import 'describe_controller.dart';
 import 'draft_editor_args.dart';
 
@@ -38,6 +39,7 @@ class _DescribeScreenState extends State<DescribeScreen> {
       service: deps.aiDraftService,
       context: deps.draftContext,
       clock: deps.clock,
+      dataUse: deps.dataUseAcknowledgement,
     );
     _text.addListener(() => setState(() => _problem = null));
   }
@@ -50,6 +52,15 @@ class _DescribeScreenState extends State<DescribeScreen> {
   }
 
   Future<void> _createDraft() async {
+    if (await _controller.mustShowNotice()) {
+      if (!mounted) return;
+      final choice = await showAiDataUseNotice(context);
+      // Dismissed: nothing is created and the typed text stays.
+      if (!mounted || choice == null) return;
+      if (choice == AiNoticeChoice.accept) await _controller.acceptNotice();
+      // "Use basic draft" is not remembered: the service makes no request
+      // (not acknowledged) and the notice comes back at the next tap.
+    }
     final outcome = await _controller.createDraft(_text.text);
     if (!mounted || outcome == null) return;
     if (outcome.next == DescribeNext.showInputProblem) {
@@ -95,7 +106,9 @@ class _DescribeScreenState extends State<DescribeScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  l10n.describeOfflineNotice,
+                  _controller.hasRemoteEngine
+                      ? l10n.describeAiNotice
+                      : l10n.describeOfflineNotice,
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 4),
