@@ -117,6 +117,7 @@ class AppDependencies {
     switch (appConfig.backendKind) {
       case BackendKind.supabase:
         return _createSupabase(
+          flavor: flavor,
           config: appConfig,
           clock: clock,
           draftStorage: draftStorage,
@@ -218,15 +219,23 @@ class AppDependencies {
   /// (P-F01.2 and later); until then [UnavailableAuthRepository] and
   /// [UnavailableGateRepository] keep the app from showing demo data.
   static Future<AppDependencies> _createSupabase({
+    required BuildFlavor flavor,
     required AppConfig config,
     required Clock clock,
     required SharedPreferences? draftStorage,
     required SupabaseClientFactory clientFactory,
   }) async {
-    // AppConfig.resolve has validated both values for the Supabase backend,
-    // and they never reach a message or a log from here.
-    final url = config.supabaseUrl!;
-    final key = config.supabasePublishableKey!;
+    // AppConfig.resolve validates both values, but [config] may have been
+    // passed in by the caller, possibly resolved for another flavor, so they
+    // are checked again here against [flavor] (QA133-06). The values never
+    // reach a message or a log.
+    final url = AppConfig.validateSupabaseUrl(
+      config.supabaseUrl ?? '',
+      flavor: flavor,
+    );
+    final key = AppConfig.validatePublishableKey(
+      config.supabasePublishableKey ?? '',
+    );
     final client = await clientFactory(url: url, publishableKey: key);
     final session = SessionController(
       authRepository: const UnavailableAuthRepository(),

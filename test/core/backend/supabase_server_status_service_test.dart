@@ -30,6 +30,10 @@ class _FakeStack {
   final HttpServer _server;
 
   int healthStatus = 200;
+
+  /// When set, the health endpoint answers 302 to this path (on this server).
+  String? healthRedirectTo;
+  String? redirectedApiKey;
   Object? mySession = <Object?>[];
   Object? communityContext = <Object?>[];
   int rpcStatus = 200;
@@ -45,7 +49,19 @@ class _FakeStack {
     requests.add('${request.method} $path');
     if (path == '/auth/v1/health') {
       healthApiKey = request.headers.value('apikey');
-      request.response.statusCode = healthStatus;
+      final redirectTo = healthRedirectTo;
+      if (redirectTo != null) {
+        request.response.statusCode = HttpStatus.found;
+        request.response.headers.set('location', '$url$redirectTo');
+      } else {
+        request.response.statusCode = healthStatus;
+      }
+      await request.response.close();
+      return;
+    }
+    if (path == '/redirected') {
+      redirectedApiKey = request.headers.value('apikey');
+      request.response.statusCode = 200;
       await request.response.close();
       return;
     }
@@ -238,6 +254,27 @@ void main() {
       expect(stack.requests, ['GET /auth/v1/health']);
     },
   );
+
+  test('a redirect is not followed: the key goes nowhere else and the answer '
+      'is "not reachable" (QA133-05)', () async {
+    stack.healthRedirectTo = '/redirected';
+    expect(await service.check(), const ServerNotReachable());
+    expect(stack.requests, ['GET /auth/v1/health']);
+    expect(stack.redirectedApiKey, isNull);
+  });
+
+  test('only a 2xx answer counts', () async {
+    for (final status in [301, 304, 400, 404, 500]) {
+      stack.healthStatus = status;
+      expect(
+        await service.check(),
+        const ServerNotReachable(),
+        reason: '$status',
+      );
+    }
+    stack.healthStatus = 204;
+    expect(await service.check(), const ServerConnected());
+  });
 
   test('an injected probe is used instead of the network', () async {
     Uri? seen;
