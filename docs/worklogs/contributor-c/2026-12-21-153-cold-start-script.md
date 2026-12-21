@@ -1,8 +1,8 @@
-### 2026-12-22 · NFR-03: cold-start measurement script (N-5, #153)
+### 2026-12-21 · NFR-03: cold-start measurement script (N-5, #153)
 
 | Field | Value |
 |---|---|
-| Sprint | W2 (27 Dec 2026 – 2 Jan 2027), started early |
+| Sprint | W1 (20–26 Dec 2026) |
 | Human contributor | Lior (C) |
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · review: `porta-project-director` |
 | GitHub Issue | #153 (NFR verification plan, #148) |
