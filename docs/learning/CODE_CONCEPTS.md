@@ -394,3 +394,25 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | Porta limits guest requests per invitation and per IP, and join-code attempts per account (NFR-06). Without the lock a burst of parallel requests could all read "9 of 10" and all pass. |
 | How it works in Porta | The window start is the instant rounded down to a multiple of the window length, so 60 s is the clock minute. A denied request counts nothing and does not extend the lock-out. Expired counters are deleted by the same functions, a few rows at a time. The IP never reaches SQL: the Edge Function sends a keyed digest. |
 | Possible exam question | Why can a fixed window let through 20 requests in two seconds, and why must a failed attempt that must be counted not be followed by `raise exception` in the same transaction? |
+
+### A recovery session that is not a sign-in (PKCE reset link)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/supabase_auth_repository.dart`, `supabase_client_auth_port.dart`, `lib/features/auth/domain/recovery_link.dart` |
+| Class / method | `SupabaseAuthRepository.requestPasswordReset`, `openRecoveryLink`, `completePasswordReset`; `SupabaseClientAuthPort.exchangeRecoveryLink` |
+| Explanation | PKCE (Proof Key for Code Exchange) ties a one-time code to the install that asked for it: the app keeps a secret (the code verifier) and the server accepts the code only together with it. A reset link that opens on another phone has no verifier and fails. |
+| Why it is used here | A reset email must not let anyone who sees the link set the password from somewhere else, and the temporary session the link creates must never count as being signed in (AC-14.36, AC-14.37). |
+| How it works in Porta | `resetPasswordForEmail` stores the verifier on this install. `openRecoveryLink` exchanges the code from the deep link; the SDK then holds a session that the app does not publish, whose saved record is removed, and that `completePasswordReset` ends after `updateUser(password)`. A link opened on another install fails with `AuthRecoveryLinkFailure`. |
+| Possible exam question | Why does the app not show Home after a valid reset link, although the SDK holds a session for the user? |
+
+### Neutral answers against account enumeration
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/recovery_error_mapper.dart`, `supabase_auth_repository.dart` |
+| Class / method | `mapRecoveryError` (returns `null` for the request step), `requestPasswordReset` |
+| Explanation | A screen that answers differently for a known and an unknown email lets an attacker list who has an account (enumeration). The defence is one answer for both. |
+| Why it is used here | AC-14.35: an unknown address or a mailer refusal on the hosted project must look exactly like success. A network error is still reported, so a real outage is not hidden. |
+| How it works in Porta | `mapRecoveryError` returns `null` for `email_address_not_authorized`, `unexpected_failure`, status 500 without a code and `user_not_found`; the repository swallows exactly those and returns normally, and S-01 shows the same confirmation. |
+| Possible exam question | Why is a rate-limit answer shown to the user while an unknown-address answer is hidden, and what does the rate limit still reveal? |
