@@ -6,6 +6,8 @@ import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
+import 'package:porta/features/ai_draft/domain/draft_result.dart';
+import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
@@ -64,6 +66,58 @@ class _CountingFactory {
     return SupabaseClient(url, publishableKey);
   }
 }
+
+/// A `FunctionsClient` that counts `invoke` calls and answers each with a
+/// Gemini draft. `invoke` has a parameter of a package this project does not
+/// depend on directly, so the call is read through `noSuchMethod`.
+class _SpyFunctions extends Fake implements FunctionsClient {
+  int invocations = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #invoke) {
+      invocations++;
+      return Future<FunctionResponse>.value(
+        const FunctionResponse(
+          data: {
+            'draft': {'guestName': 'Remote Dana'},
+          },
+          status: 200,
+        ),
+      );
+    }
+    // The client constructor sets the default headers on every sub-client.
+    if (invocation.isGetter && invocation.memberName == #headers) {
+      return <String, String>{};
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
+
+/// A real client whose `functions` part is [spy]: no function request leaves
+/// the test, and its auth part is the real one, so a session can be set.
+class _SpyClient extends SupabaseClient {
+  _SpyClient(super.supabaseUrl, super.supabaseKey, this.spy);
+
+  final _SpyFunctions spy;
+
+  @override
+  FunctionsClient get functions => spy;
+}
+
+/// A stored session for [userId], not expired (its token has no `exp`).
+String _sessionJson(String userId) => jsonEncode({
+  'access_token': 'test-access-token',
+  'token_type': 'bearer',
+  'refresh_token': 'test-refresh-token',
+  'expires_in': 3600,
+  'user': {
+    'id': userId,
+    'aud': 'authenticated',
+    'app_metadata': <String, Object?>{},
+    'created_at': '2026-12-01T00:00:00Z',
+  },
+});
 
 /// Matches the [UnsupportedError] thrown by the AC-14.17 production guard (the
 /// local backend asked for in a production build), not any other refusal.
@@ -162,6 +216,109 @@ void main() {
         expect(session.values, isEmpty);
       });
     }
+
+    test('the remote engine exists only with Supabase: its notice store is '
+        'wired, and signed out the first draft is local with no call '
+        '(AC-13.45)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.dataUseAcknowledgement, isNotNull);
+      final result = await deps.aiDraftService.createDraft(
+        text: 'Dana tomorrow 16:00-18:00',
+        referenceInstant: DateTime(2026, 12, 15, 9),
+        timeZone: 'Asia/Jerusalem',
+        activeGateNames: const [],
+      );
+      // Nobody is signed in: the remote engine is skipped before any request,
+      // so this offline test cannot have called the network.
+      expect(result.source, DraftSource.localEngine);
+      expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+    });
+
+    group(
+      'signed in on the Supabase branch (AC-13.45, PR183-01, PR183-02)',
+      () {
+        Future<(AppDependencies, _SpyClient, _SpyFunctions)> signedIn(
+          String userId,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final functions = _SpyFunctions();
+          late _SpyClient client;
+          final deps = await _create(
+            BuildFlavor.development,
+            config: _supabaseConfig(BuildFlavor.development),
+            factory: ({required url, required publishableKey}) async =>
+                client = _SpyClient(url, publishableKey, functions),
+          );
+          addTearDown(deps.dispose);
+          await client.auth.recoverSession(_sessionJson(userId));
+          return (deps, client, functions);
+        }
+
+        Future<DraftResult> ask(AppDependencies deps) =>
+            deps.aiDraftService.createDraft(
+              text: 'Dana tomorrow 16:00-18:00',
+              referenceInstant: DateTime(2026, 12, 15, 9),
+              timeZone: 'Asia/Jerusalem',
+              activeGateNames: const [],
+            );
+
+        test('no function call before the notice is accepted, exactly one '
+            'after', () async {
+          final (deps, _, functions) = await signedIn('user-1');
+
+          final before = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(before.source, DraftSource.localEngine);
+          expect(before.fallbackReason, AiUnavailableReason.notAcknowledged);
+
+          await deps.dataUseAcknowledgement!.accept('user-1');
+          final after = await ask(deps);
+          expect(functions.invocations, 1);
+          expect(after.source, DraftSource.gemini);
+        });
+
+        test("another user's acceptance does not unlock the signed-in "
+            'user: the policy follows the client session', () async {
+          final (deps, _, functions) = await signedIn('user-1');
+          await deps.dataUseAcknowledgement!.accept('user-2');
+
+          final result = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(result.fallbackReason, AiUnavailableReason.notAcknowledged);
+        });
+
+        test('after sign-out no call is made, even for an accepted '
+            'user', () async {
+          final (deps, client, functions) = await signedIn('user-1');
+          await deps.dataUseAcknowledgement!.accept('user-1');
+          // The SDK drops the session first, then tells the server; with no
+          // network (every request here answers 400) that last step throws.
+          try {
+            await client.auth.signOut(scope: SignOutScope.local);
+          } on AuthException {
+            // Expected in this test: the session is already gone.
+          }
+          expect(client.auth.currentSession, isNull);
+
+          final result = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+        });
+      },
+    );
+
+    test(
+      'the local backend has no remote engine and no notice (AC-13.28)',
+      () async {
+        final deps = await _create(BuildFlavor.development);
+        addTearDown(deps.dispose);
+        expect(deps.dataUseAcknowledgement, isNull);
+      },
+    );
 
     test('an injected config is checked again against the flavor, before any '
         'client is created (QA133-06)', () async {

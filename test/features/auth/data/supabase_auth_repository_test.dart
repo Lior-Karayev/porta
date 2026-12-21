@@ -1121,6 +1121,201 @@ void main() {
       expect(ran, 0);
     });
   });
+
+  group('review B of v0.3.0 (#167)', () {
+    Future<void> signedInThenRestart({Duration? revalidate}) async {
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      device.port.calls.clear();
+      await auth.dispose();
+      auth = revalidate == null
+          ? device.repository()
+          : device.repository(revalidateInterval: revalidate);
+    }
+
+    // RQA-B-01: the real SDK removes its session when a refresh fails with
+    // anything but a network or 5xx error, then reports the error. The
+    // adapter must not show a signed-in user over an SDK that has no session.
+    group('a refresh 4xx drops the SDK session (RQA-B-01)', () {
+      for (final error in <Object>[
+        const AuthApiException(
+          'slow down',
+          statusCode: '429',
+          code: 'over_request_rate_limit',
+        ),
+        const AuthApiException('timeout', statusCode: '408'),
+        const AuthApiException('odd', statusCode: '422', code: 'weird'),
+      ]) {
+        test('restore: $error ends signed out, no display copy over no '
+            'session', () async {
+          await signedInThenRestart();
+          device.port
+            ..nextVerifyError = error
+            ..dropSessionOnVerifyError = true;
+
+          final session = await auth.currentSession();
+          await auth.whenIdle();
+
+          expect(device.port.hasSession, isFalse, reason: 'the SDK dropped it');
+          expect(session, isNull, reason: 'so the app is signed out too');
+          expect(device.record, isNull);
+          // And it stays that way: no timer keeps a signed-in copy alive.
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          expect(await auth.currentSession(), isNull);
+        });
+      }
+
+      test('revalidate: an offline start whose refresh later fails with a '
+          '4xx ends signed out (the timer must not keep the copy)', () async {
+        await signedInThenRestart(revalidate: const Duration(milliseconds: 20));
+        device.port.offline = true;
+        final first = await auth.currentSession();
+        expect(first!.isVerified, isFalse);
+
+        device.port
+          ..offline = false
+          ..nextVerifyError = const AuthApiException(
+            'slow down',
+            statusCode: '429',
+            code: 'over_request_rate_limit',
+          )
+          ..dropSessionOnVerifyError = true;
+        final values = <String?>[];
+        final subscription = auth.sessionChanges().listen(
+          (s) => values.add(s?.user.email),
+        );
+        addTearDown(subscription.cancel);
+
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await auth.whenIdle();
+
+        expect(values.last, isNull, reason: 'signed out');
+        expect(device.record, isNull);
+      });
+
+      test(
+        'a plain rate limit on the profile read keeps the SDK session and '
+        'the user (QA136-01 still holds where the SDK keeps its session)',
+        () async {
+          await signedInThenRestart();
+          device.port.nextFetchError = const AuthApiException(
+            'slow down',
+            statusCode: '429',
+            code: 'over_request_rate_limit',
+          );
+          final session = await auth.currentSession();
+          expect(session, isNotNull);
+          expect(session!.isVerified, isFalse);
+          expect(device.port.hasSession, isTrue);
+        },
+      );
+    });
+
+    // RQA-B-03: nothing is published over a session the SDK no longer holds.
+    group('no publish after the SDK dropped its session (RQA-B-03)', () {
+      test('restore: the SDK drops its session between the server read and '
+          'the publish', () async {
+        await signedInThenRestart();
+        device.port.onFetchMySessionRead = () => device.port.dropSession();
+        final session = await auth.currentSession();
+        await auth.whenIdle();
+        expect(session, isNull);
+        expect(device.record, isNull, reason: 'nothing rewritten after');
+      });
+
+      test('sign-in: the SDK drops its session before the profile read '
+          'finishes', () async {
+        device.port.onFetchMySessionRead = () => device.port.dropSession();
+        final failure = await _failureOf(
+          () => auth.signIn(email: _residentEmail, password: _residentPassword),
+        );
+        expect(failure, isA<AuthUnavailableFailure>());
+        expect(device.record, isNull);
+        expect(await auth.currentSession(), isNull);
+      });
+    });
+
+    // RQA-B-04: the mutation gap of QA136-07. With the `_revoking` guard
+    // nothing is published until our own revocation has finished; without it
+    // the SDK's own `signedOut` event is taken for a server-side sign-out and
+    // published at once.
+    test('our own sign-out publishes nothing until the revocation has '
+        'finished (the _revoking guard, RQA-B-04)', () async {
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      final values = <String?>[];
+      final subscription = auth.sessionChanges().listen(
+        (s) => values.add(s?.user.email),
+      );
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(values, [_residentEmail]);
+
+      device.port.signOutGate = Completer<void>();
+      final done = auth.signOut();
+      await pumpEventQueue();
+      // The SDK has already reported signedOut (it removes its session first)
+      // and the revocation request is still running.
+      expect(device.port.hasSession, isFalse);
+      expect(values, [
+        _residentEmail,
+      ], reason: 'the event of our own revocation is not a server-side end');
+
+      device.port.signOutGate!.complete();
+      await done;
+      await pumpEventQueue();
+      expect(values, [_residentEmail, null]);
+    });
+
+    // RQA-B-05: dispose stops everything that is queued.
+    test('after dispose a late restore starts no timer and asks the server '
+        'no more (RQA-B-05)', () async {
+      await signedInThenRestart(revalidate: const Duration(milliseconds: 10));
+      device.port.verifyGate = Completer<void>();
+      device.port.offline = true;
+      final restoring = auth.currentSession();
+      await pumpEventQueue();
+
+      await auth.dispose();
+      device.port.verifyGate!.complete();
+      await restoring;
+      device.port.calls.clear();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(
+        device.port.calls.where((c) => c == 'verifySession'),
+        isEmpty,
+        reason: 'no revalidation timer is left running',
+      );
+    });
+
+    // RQA-B-06: a timed-out sign-in that succeeds late leaves no session.
+    test('a sign-in that succeeds after the timeout is cleaned up, no SDK '
+        'session is left behind (RQA-B-06)', () async {
+      device.port.signInGate = Completer<void>();
+      final failure = await _failureOf(
+        () => auth.signIn(email: _residentEmail, password: _residentPassword),
+      );
+      expect(failure, isA<AuthUnavailableFailure>());
+
+      // The SDK call finishes after the repository gave up.
+      device.port.signInGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await auth.whenIdle();
+
+      expect(device.port.hasSession, isFalse, reason: 'the stray session');
+      expect(await auth.currentSession(), isNull);
+    });
+
+    test('a normal sign-in is not mistaken for a stray one', () async {
+      final session = await auth.signIn(
+        email: _residentEmail,
+        password: _residentPassword,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await auth.whenIdle();
+      expect(device.port.hasSession, isTrue);
+      expect((await auth.currentSession())!.user.id, session.user.id);
+    });
+  });
 }
 
 MySessionRow _row({required String? role, required String? status}) =>

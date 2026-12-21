@@ -92,6 +92,34 @@
   "@describeOfflineNotice": {
     "description": "Honest label under the text field on S-13 (AC-13.28, AC-13.30)."
   },
+  "describeAiNotice": "Drafts are made by AI (Gemini) when it is available, and by a basic offline parser when it is not. Check every field before you save.",
+  "@describeAiNotice": {
+    "description": "Label under the text field on S-13 when the remote engine is active (replaces describeOfflineNotice)."
+  },
+  "aiNoticeTitle": "Before AI drafts your sentence",
+  "@aiNoticeTitle": {
+    "description": "Title of the one-time data-use notice on S-13 (AC-13.29, AC-13.34)."
+  },
+  "aiNoticeSent": "When you tap “Create draft”, your sentence is sent to Google’s Gemini through Porta’s server. The server also adds the names of your community’s active gates. E-mail addresses and phone-like numbers are removed first.",
+  "@aiNoticeSent": {
+    "description": "What is sent, in the data-use notice (AC-13.34)."
+  },
+  "aiNoticeFreeTier": "On Gemini’s free tier, Google may use what is sent to improve its products, and human reviewers may read it.",
+  "@aiNoticeFreeTier": {
+    "description": "The free-tier data-use risk, in the data-use notice (R-19)."
+  },
+  "aiNoticePersonalData": "Please don’t enter phone numbers, addresses or other personal data. Use a role or a first name for the guest.",
+  "@aiNoticePersonalData": {
+    "description": "The personal-data guidance, in the data-use notice."
+  },
+  "aiNoticeAccept": "Accept",
+  "@aiNoticeAccept": {
+    "description": "Accepts the data-use notice and sends the request."
+  },
+  "aiNoticeUseBasic": "Use basic draft",
+  "@aiNoticeUseBasic": {
+    "description": "Declines the data-use notice for now: the offline parser drafts and nothing is sent."
+  },
   "describePrivacyHint": "Please don't type phone numbers, addresses or other personal data.",
   "@describePrivacyHint": {
     "description": "Privacy hint on S-13."

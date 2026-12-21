@@ -8,7 +8,7 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 1. **Nothing is ever pushed to the remote project from an agent or contributor machine.** Do not run
    `supabase link`, `supabase db push`, `supabase config push`, `supabase functions deploy` or
    `supabase secrets set` against the hosted project. Migrations and Edge Functions reach the hosted
-   project only through the `Supabase deploy` workflow (D-77, once #122 is merged) for release tags on
+   project only through the `Supabase deploy` workflow (D-77, `.github/workflows/supabase-deploy.yml`) for release tags on
    `main`, dispatched by Lior or by the Supabase Engineer; the engineer dispatches deploy mode only under
    its separate deploy-dispatch identity, the GitHub App `porta-deploy-agent` (issue #104), which must
    exist before the first production deploy
@@ -33,8 +33,9 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 
 `config.toml` was checked to load with **Supabase CLI 3.6.0** (`npx supabase@3.6.0 status` parses the
 config without pulling images or binding ports). Use that version, or re-check the file when you
-change it. CLI 3.x `supabase init` generates `config.jsonc`; this repo stays on `config.toml`. Pinning
-the version in CI and deciding on `config.jsonc` is a follow-up for Lior.
+change it. CI pins the same version: the `Supabase pgTAP` job in `.github/workflows/flutter-ci.yml`
+and the deploy workflow both install CLI 3.6.0. CLI 3.x `supabase init` generates `config.jsonc`; this
+repo stays on `config.toml`.
 
 ## Run the local stack
 
@@ -53,6 +54,37 @@ Supabase project is running, stop it first.
 
 The local keys that `supabase status` prints are for the local stack only. Do not paste them into
 `config/local.json` when you build against the hosted project.
+
+CI runs `supabase db start` (the database only) and then `supabase test db`; that is enough for the
+pgTAP tests. Use `supabase start` when you also need Auth, for example for the app or the integration
+tests under `test/integration/`.
+
+### On Windows
+
+1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the
+   **WSL 2 backend** (the default on Windows 10 and 11), and start it before any `supabase` command.
+   `docker version` must print a `Server` section; if it reports that it cannot connect to the Docker
+   API, Docker Desktop is not running.
+2. Use the Supabase CLI version that CI pins, **3.6.0**. With Node.js installed, prefix every command
+   with `npx supabase@3.6.0` instead of `supabase` (no global install). If you install the CLI another
+   way (see the CLI guide linked above), check that `supabase --version` prints `3.6.0`.
+3. The commands are the same in PowerShell:
+
+   ```powershell
+   npx supabase@3.6.0 start      # or: npx supabase@3.6.0 db start (database only, as in CI)
+   npx supabase@3.6.0 test db
+   ```
+
+4. PowerShell has no `<` input redirect, so the seed re-run in Seed below does not work there. Copy the
+   file into the database container and run it with `psql -f` instead:
+
+   ```powershell
+   docker cp supabase/seed.sql supabase_db_porta-local:/tmp/seed.sql
+   docker exec supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f /tmp/seed.sql
+   ```
+
+   `supabase_db_porta-local` is the database container of this repo's local stack (`project_id` in
+   `config.toml`).
 
 ## Seed
 
@@ -87,7 +119,16 @@ changes nothing and creates no duplicate. To check it by hand on a running local
 docker exec -i supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f - < supabase/seed.sql
 ```
 
+In PowerShell, use the two commands in "On Windows" above.
+
 Run it twice and compare the row counts and `md5` of the seeded rows; the PR for #76 records this check.
+
+What a re-run does to local changes (INF #168, RQA-B-10): the **three demo memberships are reset to the seeded state** (a
+`PENDING` demo account you approved by hand goes back to `PENDING`, `decided_at` is kept for approved rows), the newcomer
+`none@demo.porta.test` loses any membership and active-community pointer a local session gave it (it has none by design),
+and the AI kill switch is turned on again (CONTRACTS.md section 11.3). Rows of other accounts are never touched. A local
+account that uses a demo email with another user id makes the run stop on the email unique index: delete that account
+first, or run `supabase db reset`.
 The pgTAP file `tests/database/30_seed_demo_test.sql` checks the state the seed leaves (`supabase test db` mounts only
 `supabase/tests`, so it cannot re-run the seed itself). Tests of other features must filter by their own fixture
 ids and never count whole tables, because the seed rows are present.
@@ -108,17 +149,24 @@ test in `tests/database/` (name tests `NN_<topic>_test.sql`).
   Daniel for P-F02 and P-F04, Avishag for P-F03 and P-F05. Lior's team (agents included) writes the
   shared schema (`profiles`, `communities`, `community_members`) and the shared infrastructure,
   coordinated with Lior.
-- **Agents never write P-F02 to P-F05 migrations.**
-- The shared schema follows the CTO's schema proposal (LIO-85) and is not written until that is
-  reviewed. Database permissions, RLS rules and invitation-token storage are critical logic
-  (AGENTS.md §9) and open in GitHub issue #23.
-- Merge rules (D-42) are unchanged. Anything under `supabase/` that touches database rules,
-  permissions or secrets is High tier.
+- **Lior's agents (the desktop engineer bots) never write P-F02 to P-F05 migrations** (D-57). Each
+  feature owner's own development agent (for example Daniel's or Avishag's Claude Code session) may
+  write that owner's feature migrations, under that owner's direction.
+- The shared baseline is in `migrations/20261221034247_baseline_shared_schema.sql` (contract:
+  `docs/architecture/CONTRACTS.md` section 5). A feature migration builds on it and does not change
+  the shared tables; a change to them is coordinated with Lior. Database permissions, RLS rules and
+  invitation-token storage are critical logic (AGENTS.md §9).
+- Merge rules are AGENTS.md §4 (D-79): an ordinary PR merges into `develop` once every required check
+  is green at its head. A PR that changes `supabase/migrations/**` pastes the destructive-operation
+  scan of its changed migrations in the PR body (AGENTS.md §4.3); a destructive operation is reserved
+  to Lior. Anything under `supabase/` that touches database rules, permissions or secrets is at least
+  High class, which sets the depth of the review after the merge and before release.
 
 ## Tests
 
 - Database tests are pgTAP files under `tests/database/`. The first one,
   `00_pgtap_smoke_test.sql`, only proves the harness works.
-- CI does not run them yet. Adding a CI job is a change to `.github/workflows/**`, which is Lior only.
-  The proposal is in the LIO-107 PR description.
-- CI and unit tests must never call the real Supabase project (integration guide §4.1a, step 6).
+- CI runs them in the `Supabase pgTAP` job, a required check on `develop` and `main`
+  (`docs/team/GITHUB_PROTECTION.md`). The job runs only when the PR changes `supabase/`,
+  `test/fixtures/` or `.github/workflows/`, and reports success without starting Docker otherwise.
+- CI and unit tests must never call the real Supabase project (`docs/team/INTEGRATION_GUIDE.md` §4.1a).

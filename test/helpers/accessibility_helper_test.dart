@@ -73,8 +73,10 @@ void main() {
       );
     });
 
-    testWidgets('contrast: passes for dark text on white, fails for light '
-        'grey on white', (tester) async {
+    // One contrast check per test: Flutter's guideline can miss text when it
+    // runs a second time in the same test after the view size changed (seen
+    // with the faint text below, PMQ-01), so each outcome has its own test.
+    testWidgets('contrast: passes for dark text on white', (tester) async {
       await tester.pumpWidget(
         _app(
           const Center(
@@ -83,7 +85,9 @@ void main() {
         ),
       );
       await expectMeetsAccessibilityGuidelines(tester, contrast: true);
+    });
 
+    testWidgets('contrast: fails for light grey on white', (tester) async {
       await tester.pumpWidget(
         _app(
           Center(
