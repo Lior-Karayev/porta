@@ -359,7 +359,7 @@ begin
       v_status := 'unchanged';
     else
       update public.community_members
-         set role = 'ADMIN', status = 'APPROVED', decided_at = coalesce(decided_at, porta_private.porta_now())
+         set role = 'ADMIN', status = 'APPROVED', decided_at = porta_private.porta_now(), decided_by = null
        where community_id = v_community and user_id = v_user;
       v_status := 'updated';
     end if;
@@ -430,6 +430,11 @@ begin
   end if;
   if v_status <> 'REMOVED' then
     raise exception 'setup-member-not-removed' using errcode = 'P0001';
+  end if;
+  -- one active membership per user (AC-10.7a), as in make_administrator: not while PENDING or APPROVED elsewhere
+  if exists (select 1 from public.community_members m
+              where m.user_id = v_user and m.community_id <> v_community and m.status in ('PENDING', 'APPROVED')) then
+    raise exception 'setup-member-elsewhere' using errcode = 'P0001';
   end if;
   update public.community_members
      set status = 'PENDING', role = 'RESIDENT', requested_at = porta_private.porta_now(), decided_at = null, decided_by = null
