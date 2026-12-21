@@ -163,6 +163,45 @@ void main() {
       });
     }
 
+    test('an injected config is checked again against the flavor, before any '
+        'client is created (QA133-06)', () async {
+      final factory = _CountingFactory();
+      final badConfigs = <String, AppConfig>{
+        // Resolved for development, handed to a production start.
+        'a loopback http URL': _supabaseConfig(BuildFlavor.development),
+        'a loopback https URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://127.0.0.1',
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no key': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+        ),
+        'a key that is not publishable': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+          supabasePublishableKey: 'not-a-publishable-key',
+        ),
+      };
+      for (final entry in badConfigs.entries) {
+        await expectLater(
+          _create(
+            BuildFlavor.production,
+            config: entry.value,
+            factory: factory.call,
+          ),
+          throwsA(isA<BackendConfigException>()),
+          reason: entry.key,
+        );
+      }
+      expect(factory.calls, 0);
+    });
+
     test('the local backend creates no Supabase client and no status '
         'service', () async {
       final factory = _CountingFactory();

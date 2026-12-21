@@ -76,7 +76,7 @@ flowchart TB
   SB --> E
   ROOT --> L
   ROOT --> SB
-  RP[["RemoteDraftEngine port (wired to nothing in the demo; later Firebase-backed Gemini, D-50)"]] -. later .-> I
+  RP[["RemoteDraftEngine port (wired to nothing in the demo; later the Edge Function ai-draft, D-50, D-75)"]] -. later .-> I
   ROOT -->|provides interfaces via provider| C
   SB -->|HTTPS| SUPA[(Supabase: Auth · Postgres + RLS · Edge Functions)]
 ```
@@ -172,7 +172,7 @@ authentication and privacy boundaries are High.
 | `AuthRepository` | `LocalAuthRepository` (demo-only, `auth/data/local/`) | backend adapter (Supabase, D-34) | LIO-8 · High |
 | `GateRepository` | `LocalGateRepository` (reads the demo seed) | backend adapter | LIO-8 · High (part of the auth/seed PR) |
 | `AiDraftService` | `FallbackDraftService` (screens depend on it; LIO-19) over `LocalRuleBasedDraftService` (LIO-9) | + a `RemoteDraftEngine` | LIO-19 (composite, sanitiser) · LIO-9 (local engine) · High |
-| `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Firebase-backed Gemini path set up by Lior (D-50, Q-21) | LIO-19 (port, request builder, redaction) · High |
+| `RemoteDraftEngine` | **port only, wired to nothing** in the demo; tested with a fake | Supabase Edge Function `ai-draft` calling Gemini (D-50, D-75, amending D-55; #113, #114) | LIO-19 (port, request builder, redaction) · High |
 | `DraftRepository` | `LocalDraftRepository` (app-private storage, versioned) | stays local | LIO-9 · High |
 | `PermissionRepository` | — (P-F02, Daniel, D-57; local backend in §3.5) | backend adapter | P-F02 owner |
 
@@ -1269,7 +1269,9 @@ clears. Limits come from `PermissionLimits`, never from the model.
 **Remote engine (LIO-19, later Lior).** LIO-19 delivers the port, the request builder, the
 sanitiser and `FallbackDraftService`, and their tests with a fake engine: the 429, 5xx, network, invalid JSON, more than 8 s and late-answer cases
 (AC-13.25, AC-13.26). No Gemini package, endpoint, key or AI `dart-define` exists in `lib/` or
-`pubspec.yaml` (AC-13.15). Lior sets up the real Firebase-backed implementation later (D-50, Q-21).
+`pubspec.yaml` (AC-13.15). The real implementation calls the Supabase Edge Function `ai-draft` later
+(D-50, D-75; #113, #114). *(The DartDoc of `RemoteDraftEngine` above, copied from `lib/`, still names
+the Firebase-backed path of D-55; it is updated in the code by #114.)*
 
 ### 3.5 Permissions (P-F02, Daniel)
 
@@ -1652,7 +1654,8 @@ static Future<AppDependencies> create({required BuildFlavor flavor, AppConfig? c
   when they are set. That way the AC-13.23 composition without P-F02 keeps compiling and running.
   The step-by-step recipe is in the integration guide §4.1.
 - Later, the remote engine is one extra constructor argument here:
-  `FallbackDraftService(remote: FirebaseGeminiEngine(...), remotePolicy: ...)`. No screen changes
+  `FallbackDraftService(remote: ProxyAiDraftService(...), remotePolicy: ...)`, which calls the
+  Edge Function `ai-draft` (D-75). No screen changes
   (AC-13.26).
 
 ---
@@ -1721,7 +1724,7 @@ only for fast feedback.
 | Opening counters, gate-open decision, rate limits (FR-08, Diagram 3, NFR-06/07) | Not in Sprint 01 | One transactional database function (D-34). Never in the app. |
 | Invitation tokens (NFR-05) | Not in Sprint 01 | Generated and digested on the server (≥ 128-bit CSPRNG). The app never creates or sees a token except the owner's link. |
 | Derived status (FR-13, NFR-12) | May be computed for display from the device clock | Computed with the **server** clock for every decision. |
-| AI draft: key, caps, sanitising, schema check (NFR-21) | No remote engine and no key at all (D-50): the local engine and the sanitiser run in the app | Firebase-backed proxy (Lior, Q-21) holds the Gemini key, checks "approved resident", reserves quota (E-13), redacts again, times out after 8 s and checks the schema. The server re-validates when P-F02 converts a draft into a permission. |
+| AI draft: key, caps, sanitising, schema check (NFR-21) | No remote engine and no key at all (D-50): the local engine and the sanitiser run in the app | The Supabase Edge Function `ai-draft` (D-75, amending D-55; #113) holds the Gemini key as the secret `GEMINI_API_KEY` (set only by Lior, never in the repository), calls the one `public` `SECURITY DEFINER` RPC `ai_draft_authorize()` (`EXECUTE` for `authenticated` only) with the caller's JWT, which in one transaction runs `porta_private.require_approved_member()`, checks the kill switch (a `porta_private` configuration row that only Lior flips, by SQL or an admin script) and reserves quota atomically with `porta_private.consume_ai_quota()` (≤ 20 per resident and ≤ 200 in total per Asia/Jerusalem day, E-13; #112; a reserved draft is never refunded); `ai-draft` never calls `porta_private` directly (`SUPABASE_SETUP_DECISIONS.md` §5). It then redacts again, times out the Gemini call after 6 s (below the app's 8 s) and checks the schema; failures return `permission-not-allowed`, `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED` or `AI_UNAVAILABLE` and the app falls back (P-F06 §11.2, `CONTRACTS.md` K14). The server re-validates when P-F02 converts a draft into a permission. |
 
 ---
 
@@ -1744,7 +1747,7 @@ coordinated with Lior on shared infrastructure and schema.
 | `signOut()` | `supabase.auth.signOut()` in a `try`; always completes | Also deletes the push token (NFR-08) once push exists. |
 | `GateRepository.listActiveGates` | `select` from `gates` where `community_id` and `is_active` (RLS) | |
 | `PermissionRepository` (P-F02) | `rpc('create_one_time_permission', …)`, `select` own permissions (RLS) | P-F02 owners decide. |
-| `RemoteDraftEngine` | **Not Supabase:** Lior's Firebase-backed Gemini path (D-50, Q-21) | Must stay at $0 (Q-21). |
+| `RemoteDraftEngine` | `functions.invoke('ai-draft', …)` with the user's session; the function calls the RPC `ai_draft_authorize()` with the caller's JWT (approved-member check, kill switch, atomic quota) and then calls Gemini (D-75). Codes map to `AiUnavailableReason`: `permission-not-allowed` → `error`, `AI_QUOTA_USER` → `dailyLimitReached`, `AI_QUOTA_GLOBAL` → `quotaExhausted`, `AI_DISABLED` → `providerChanged`, `AI_UNAVAILABLE` → `error` | Must stay at $0 (D-38; free-tier checks in #111). |
 | `DraftRepository` | Stays local | Drafts are device-only by design. |
 
 Naming: Dart `camelCase` ↔ Postgres `snake_case`. Enums are stored as the PRD's upper-case values.

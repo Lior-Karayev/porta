@@ -17,8 +17,17 @@ class UnknownWireValueException implements Exception {
   String toString() => 'UnknownWireValueException(unknown $enumName value)';
 }
 
+/// Thrown when `get_my_session()` answered with the row of another user than
+/// the one the session belongs to. A session that cannot be matched to its
+/// profile is not trusted: at restore it is rejected (fail closed, QA136-05).
+class SessionUserMismatchException extends FormatException {
+  /// Creates the exception.
+  const SessionUserMismatchException()
+    : super('get_my_session: row is for another user');
+}
+
 /// The wire casing of the shared enums: SQL stores UPPER_CASE text, the Dart
-/// name is the same word in lower case (CONTRACTS.md §6.2, C9).
+/// name is the same word in lower case (CONTRACTS.md §7.2, C9).
 abstract final class SessionWire {
   /// SQL role value → [UserRole]. The values are `RESIDENT` and `ADMIN`.
   static UserRole role(String value) =>
@@ -64,7 +73,7 @@ abstract final class SessionWire {
 /// - a row for another user id throws [FormatException] (fail closed).
 AppUser userFromSessionRow(MySessionRow row, AuthPortUser authUser) {
   if (row.userId != authUser.id) {
-    throw const FormatException('get_my_session: row is for another user');
+    throw const SessionUserMismatchException();
   }
   final status = row.membershipStatus;
   if (status == null) {

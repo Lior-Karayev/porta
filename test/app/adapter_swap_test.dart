@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
+import 'package:porta/features/auth/data/supabase/auth_port.dart';
 import 'package:porta/features/auth/data/supabase/session_record_store.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 
@@ -107,6 +110,82 @@ void main() {
       afterSignUp: 'Account created',
     ),
   ];
+
+  group('SupabaseAuthRepository: restart with no network (AC-14.41, '
+      'QA136-10)', () {
+    const email = 'offline.admin@example.com';
+    const password = 'supabase-pass-1';
+
+    Future<({FakeAuthPort port, SupabaseAuthRepository repository})>
+    restart() async {
+      final port = FakeAuthPort()
+        ..addAccount(
+          email: email,
+          password: password,
+          fullName: 'Offline Admin',
+          role: 'ADMIN',
+          communityId: 'c-1',
+          status: 'APPROVED',
+        );
+      final storage = InMemoryStringStorage();
+      final first = SupabaseAuthRepository(
+        port: port,
+        clock: FakeClock(),
+        records: SessionRecordStore(storage),
+      );
+      await first.signIn(email: email, password: password);
+      // Not awaited: closing a stream controller needs the real event loop,
+      // which a widget test does not give; cancelling takes effect at once.
+      unawaited(first.dispose());
+      port.offline = true;
+      final second = SupabaseAuthRepository(
+        port: port,
+        clock: FakeClock(),
+        records: SessionRecordStore(storage),
+      );
+      return (port: port, repository: second);
+    }
+
+    testWidgets('the app opens signed in on S-02 with the display copy, '
+        'and the admin page stays closed until the server confirms', (
+      tester,
+    ) async {
+      final device = await restart();
+      final deps = await buildDependencies(
+        authRepository: device.repository,
+        isDemoMode: false,
+      );
+      await pumpAppWith(tester, deps);
+      // The user was not signed out and sees S-02, not the sign-in screen.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('My permissions'), findsOneWidget);
+      expect(deps.session.isVerified, isFalse);
+
+      final context = tester.element(find.byType(Scaffold).first);
+      GoRouter.of(context).go(AppRoutes.adminPath);
+      await tester.pumpAndSettle();
+      expect(find.text('Community admin'), findsNothing);
+
+      // Back online: the SDK refreshes its token, the server confirms the
+      // role, and the admin page opens.
+      device.port
+        ..offline = false
+        ..emit(
+          AuthPortEvent(
+            AuthPortEventKind.tokenRefreshed,
+            user: device.port.currentUser,
+          ),
+        );
+      await tester.pump(); // delivers the event
+      await device.repository.whenIdle();
+      await tester.pump();
+      expect(deps.session.isVerified, isTrue);
+      GoRouter.of(context).go(AppRoutes.adminPath);
+      await tester.pumpAndSettle();
+      expect(find.text('Community admin'), findsWidgets);
+      unawaited(device.repository.dispose());
+    });
+  });
 
   for (final c in compositions) {
     group('adapter swap: ${c.name}', () {

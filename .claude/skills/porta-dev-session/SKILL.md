@@ -5,7 +5,7 @@ description: Start, run and end a time-bounded Porta development session on a co
 
 # Porta development session (contributor's machine)
 
-Development runs on the contributors' machines. The desktop Project Director (PD) reviews and runs post-merge QA; it never builds or runs code, and it does not wake you. GitHub is the only shared queue and memory.
+This skill is for sessions a student directs on their own machine (Lior's laptop included). Lior's autonomous agents run on the desktop as Orca bots (D-76) with their own skills. The desktop Project Director (PD) reviews and runs post-merge QA (D-79); it never wakes you. GitHub is the only shared queue and memory.
 
 ## Start
 
