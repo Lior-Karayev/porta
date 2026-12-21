@@ -12,7 +12,7 @@ Every AI agent reads this file at session start (`AGENTS.md`, Section 2). Update
 | **GitHub username** | `XVortXx` | `avishagyonatan-design` | `Lior-Karayev` (repository owner) |
 | **Feature ownership (D-39)** | **P-F02** Permission management and **P-F04** Guest access and simulated gate (D-57) | **P-F03** Guest invitations and sharing and **P-F05** Activity history and notifications (D-57) | Shared infrastructure (including the shared schema and, since 19 Dec 2026, the rate-limiting infrastructure used by P-F01 and P-F04), Home and navigation, P-F01, P-F06 (D-57) |
 | **AI development tools** | Claude Code; development agents on their own machine | Claude Code; development agents on their own machine | Orca on the desktop (Project Director `porta-project-director`, Feature Engineer `porta-feature-engineer`, Supabase Engineer `porta-supabase-engineer`; D-76) and Omnigent, using Claude Code, Codex and Antigravity through approved first-party accounts |
-| **Repository role** | May merge eligible PRs into `develop`; may not merge into `main` (`AGENTS.md` §4.2) | May merge eligible PRs into `develop`; may not merge into `main` (`AGENTS.md` §4.2) | May merge eligible PRs into `develop` and into `main`; sole approver of reserved categories (`AGENTS.md` §4.2, §4.4). The Project Director, acting through his account, may also merge eligible PRs into `develop` and `main` |
+| **Repository role** | May merge ordinary PRs into `develop` once the required checks are green (D-79); may not merge into `main` (`AGENTS.md` §4.2) | May merge ordinary PRs into `develop` once the required checks are green (D-79); may not merge into `main` (`AGENTS.md` §4.2) | May merge eligible PRs into `develop` and into `main`; sole approver of reserved categories (`AGENTS.md` §4.2, §4.4). The Project Director, acting through his account, may also merge eligible PRs into `develop` and `main` |
 
 A GitHub account is a coordination fact recorded by the project coordinator. It is still not proof of who is directing an AI session: agents follow the session-start procedure in `AGENTS.md`, Section 2, and never infer the human from the account alone.
 
@@ -47,7 +47,7 @@ Until 14 Dec 2026, responsibility was assigned by technology layer (D-24): A = F
 
 ## Current GitHub Issues
 
-Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Filter by assignee to see each contributor's open Issues.
+Work is tracked in [GitHub Issues](https://github.com/Lior-Karayev/porta/issues) and the GitHub Project **"Porta — Product & Engineering"**, which is the team's work queue (`AGENTS.md` §4, D-72). Tasks are owned through the Project field `Implementer`, not GitHub assignees; agents find, claim and update them with the skill `porta-task-workflow` (`AGENTS.md` §4.6, D-80). Setup per machine: [`CONTRIBUTOR_SETUP.md`](CONTRIBUTOR_SETUP.md).
 
 ## Approved responsibility changes
 
