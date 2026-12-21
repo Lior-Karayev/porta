@@ -7,6 +7,50 @@ import '../helpers/pump_app.dart';
 import '../helpers/test_device.dart';
 
 void main() {
+  group('redirectForSession: an unverified session (QA136-04)', () {
+    test('an approved administrator whose copy the server has not confirmed '
+        'cannot open the admin page', () {
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          location: AppRoutes.adminPath,
+          role: UserRole.admin,
+          membershipStatus: MembershipStatus.approved,
+          isVerified: false,
+        ),
+        AppRoutes.homePath,
+      );
+    });
+
+    test('once verified the same administrator may open it', () {
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          location: AppRoutes.adminPath,
+          role: UserRole.admin,
+          membershipStatus: MembershipStatus.approved,
+        ),
+        isNull,
+      );
+    });
+
+    test(
+      'other pages stay open while unverified (offline never signs out)',
+      () {
+        expect(
+          redirectForSession(
+            isSignedIn: true,
+            location: AppRoutes.homePath,
+            role: UserRole.resident,
+            membershipStatus: MembershipStatus.approved,
+            isVerified: false,
+          ),
+          isNull,
+        );
+      },
+    );
+  });
+
   group('redirectForSession', () {
     test('sends a signed-out user to /sign-in from any other page', () {
       for (final path in [

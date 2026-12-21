@@ -4,8 +4,14 @@ abstract final class AuthRules {
   /// Shortest allowed password (FR-01).
   static const int minPasswordLength = 8;
 
-  /// Longest allowed full name, in characters, after trimming.
+  /// Longest allowed full name, in characters, after trimming. A character is
+  /// a Unicode code point, as in the database check `char_length`; use
+  /// [fullNameLength] to count it.
   static const int fullNameMaxLength = 80;
+
+  /// The length of [name] in code points (not UTF-16 units), so that a name
+  /// with an emoji is counted the way the server counts it (QA136-09).
+  static int fullNameLength(String name) => name.runes.length;
 
   /// A session unused for longer than this is expired (NFR-08, AC-14.16).
   static const Duration sessionMaxIdle = Duration(days: 30);

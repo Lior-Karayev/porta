@@ -62,7 +62,8 @@ class LocalAuthRepository implements AuthRepository {
     final name = fullName.trim();
     final normalizedEmail = _normalizeEmail(email);
     final invalid = <AuthInputField>{
-      if (name.isEmpty || name.length > AuthRules.fullNameMaxLength)
+      if (name.isEmpty ||
+          AuthRules.fullNameLength(name) > AuthRules.fullNameMaxLength)
         AuthInputField.fullName,
       if (!AuthRules.isPlausibleEmail(normalizedEmail)) AuthInputField.email,
       if (password.length < AuthRules.minPasswordLength)

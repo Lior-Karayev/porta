@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/features/auth/data/supabase/auth_error_mapper.dart';
+import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -107,6 +108,9 @@ void main() {
         const PostgrestException(message: 'denied', code: 'PGRST302'),
         const PostgrestException(message: 'gateway', code: '401'),
         const PostgrestException(message: 'gateway', code: '403'),
+        const PostgrestException(message: 'claims', code: 'PGRST303'),
+        // A profile row of another user: the session cannot be trusted.
+        const SessionUserMismatchException(),
       ];
       for (final error in rejected) {
         expect(
@@ -129,6 +133,21 @@ void main() {
         const PostgrestException(message: 'oops'),
         const FormatException('odd'),
         StateError('anything'),
+        // Not refusals of the session (QA136-01): a rate limit, a timeout
+        // and any other 4xx must never sign the user out.
+        _api('over_request_rate_limit', status: '429'),
+        _api('over_email_send_rate_limit', status: '429'),
+        _api(null, status: '429'),
+        _api(null, status: '408'),
+        _api('validation_failed', status: '422'),
+        _api('unexpected_failure', status: '400'),
+        _api('not_found', status: '404'),
+        // PGRST300 is a server that has no JWT secret configured, not a
+        // refusal of this user's token; PGRST304 and up are not refusals.
+        const PostgrestException(message: 'no secret', code: 'PGRST300'),
+        const PostgrestException(message: 'other', code: 'PGRST304'),
+        const PostgrestException(message: 'other', code: 'PGRST3000'),
+        const PostgrestException(message: 'rate', code: '429'),
       ];
       for (final error in unreachable) {
         expect(
