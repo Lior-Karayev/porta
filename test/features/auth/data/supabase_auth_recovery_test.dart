@@ -278,8 +278,9 @@ void main() {
       // The SDK finishes the exchange after the repository gave up.
       device.port.recoveryGate!.complete();
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(device.port.hasSession, isTrue, reason: 'the stray session');
-      // The next operation of the repository drops it quietly: a failed link.
+      // The repository notices the session nobody asked for and ends it by
+      // itself (RQA-B-06); a failed link attempt afterwards changes nothing.
+      expect(device.port.hasSession, isFalse, reason: 'no stray session');
       final failure = await _failureOf(
         () => auth.openRecoveryLink(
           Uri.parse('$recoveryRedirectUrl?error=access_denied'),
@@ -416,6 +417,9 @@ void main() {
       ..register(() async {
         hookRuns++;
       });
+    // Only one repository follows the port, as in the app: a second one would
+    // take the first one's sign-in for a stray session (RQA-B-06).
+    await auth.dispose();
     final old = device.repository(hooks: hooks);
     await old.signIn(email: _email, password: _oldPassword);
     // The app is closed for 31 days; the SDK still holds the old session.

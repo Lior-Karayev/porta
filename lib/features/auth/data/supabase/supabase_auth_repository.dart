@@ -15,6 +15,12 @@ import 'recovery_error_mapper.dart';
 import 'session_record_store.dart';
 import 'session_row_mapper.dart';
 
+/// The SDK dropped its session while the adapter was reading from the
+/// server (RQA-B-01, RQA-B-03).
+class _SessionLost implements Exception {
+  const _SessionLost();
+}
+
 /// The server answered, but there is no profile for the signed-in user.
 class _NoProfile implements Exception {
   const _NoProfile();
@@ -118,6 +124,14 @@ class SupabaseAuthRepository implements AuthRepository {
   /// True while this class itself revokes the session, so the SDK's
   /// `signedOut` event that it causes is not taken for a server-side end.
   bool _revoking = false;
+
+  /// Set by [dispose]: queued work that finishes later publishes nothing and
+  /// starts no timer (RQA-B-05).
+  bool _disposed = false;
+
+  /// How many serialized operations are running; a `signedIn` event from the
+  /// SDK while none runs is a session nobody asked for (RQA-B-06).
+  int _running = 0;
   Future<void> _queue = Future<void>.value();
 
   @override
@@ -269,6 +283,7 @@ class SupabaseAuthRepository implements AuthRepository {
   /// Stops following the SDK and closes [sessionChanges]. Call when the app
   /// shuts down.
   Future<void> dispose() async {
+    _disposed = true;
     _revalidateTimer?.cancel();
     await _portEvents.cancel();
     await _changes.close();
@@ -285,13 +300,21 @@ class SupabaseAuthRepository implements AuthRepository {
       if (rows.isEmpty) throw const _NoProfile();
       final user = userFromSessionRow(rows.first, authUser);
       final now = _clock.now();
+      // The SDK may have dropped its session while the profile was read
+      // (RQA-B-03): never publish a user the SDK no longer holds.
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       await _records.write(SessionRecord(user: user, lastAuthenticatedAt: now));
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       return _publish(AuthSession(user: user, lastAuthenticatedAt: now))!;
     } on Object catch (error) {
       await _endSession(runHooks: false);
       throw error is _NoProfile
           ? const AuthUnavailableFailure(
               detail: 'get_my_session returned no row for the new session.',
+            )
+          : error is _SessionLost
+          ? const AuthUnavailableFailure(
+              detail: 'The SDK ended the session while it was being read.',
             )
           : mapAuthError(error);
     }
@@ -328,10 +351,18 @@ class SupabaseAuthRepository implements AuthRepository {
     }
     try {
       final user = await _readFromServer(authUser, fallback: record.user);
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       await _saveConfirmed(user, now);
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       return _publish(AuthSession(user: user, lastAuthenticatedAt: now));
     } on Object catch (error) {
-      if (_verdict(error) == SessionVerdict.rejected) {
+      // The SDK removes its own session when a refresh fails with anything
+      // but a network or 5xx error, and then reports the error (RQA-B-01). A
+      // display copy over no SDK session would show a signed-in user whose
+      // every call runs as anonymous: fail closed.
+      if (error is _SessionLost ||
+          _verdict(error) == SessionVerdict.rejected ||
+          !_sdkHolds(authUser.id)) {
         await _endSessionAtOnce(runHooks: false);
         return null;
       }
@@ -392,28 +423,47 @@ class SupabaseAuthRepository implements AuthRepository {
           unawaited(_serialized(_revalidate));
         }
       case AuthPortEventKind.signedIn:
-        break;
+        // A sign-in that the repository gave up on (its timeout fired) can
+        // still finish inside the SDK. With no operation running, no user and
+        // no recovery session, this one is nobody's: end it (RQA-B-06).
+        if (_current == null && !_recovery && _running == 0 && !_disposed) {
+          unawaited(_serialized(_dropStraySession));
+        }
     }
   }
 
   /// Reads the user again after an offline restore, once the SDK could
   /// refresh its token ("once online, role and status are read again").
   Future<void> _revalidate() async {
+    if (_disposed) return;
     final shown = _current;
+    if (shown == null || !_unverified) return;
     final authUser = _port.currentUser;
-    if (shown == null || !_unverified || authUser == null) return;
+    if (authUser == null) {
+      // The SDK has no session any more: nothing to show (RQA-B-01).
+      await _endSession(runHooks: false);
+      return;
+    }
     final now = _clock.now();
     try {
       final user = await _readFromServer(authUser, fallback: shown.user);
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       await _saveConfirmed(user, now);
+      if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       _publish(AuthSession(user: user, lastAuthenticatedAt: now));
     } on Object catch (error) {
-      if (_verdict(error) == SessionVerdict.rejected) {
+      if (error is _SessionLost ||
+          _verdict(error) == SessionVerdict.rejected ||
+          !_sdkHolds(authUser.id)) {
         await _endSession(runHooks: false);
       }
       // Otherwise the server still cannot be asked: the timer tries again.
     }
   }
+
+  /// Whether the SDK still holds the session of [userId]. Reading the user
+  /// is local, so this is a cheap check before every publish.
+  bool _sdkHolds(String userId) => _port.currentUser?.id == userId;
 
   AuthFailure _recoveryFailure(Object error, RecoveryStep step) =>
       mapRecoveryError(error, step) ??
@@ -499,19 +549,26 @@ class SupabaseAuthRepository implements AuthRepository {
     _unverified = session != null && !session.isVerified;
     _revalidateTimer?.cancel();
     _revalidateTimer = null;
-    if (_unverified) {
+    if (_unverified && !_disposed) {
       _revalidateTimer = Timer.periodic(
         _revalidateInterval,
         (_) => unawaited(_serialized(_revalidate)),
       );
     }
-    if (!_changes.isClosed) _changes.add(session);
+    if (!_disposed && !_changes.isClosed) _changes.add(session);
     return session;
   }
 
   /// Runs [action] after every earlier operation has finished.
   Future<T> _serialized<T>(Future<T> Function() action) {
-    final result = _queue.then((_) => action());
+    final result = _queue.then((_) async {
+      _running++;
+      try {
+        return await action();
+      } finally {
+        _running--;
+      }
+    });
     _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
