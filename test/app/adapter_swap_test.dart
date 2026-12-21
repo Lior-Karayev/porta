@@ -3,8 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/app/router.dart';
+import 'package:porta/features/auth/data/local/local_string_storage.dart';
+import 'package:porta/features/auth/data/supabase/session_record_store.dart';
+import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 
+import '../helpers/fake_auth_port.dart';
 import '../helpers/fake_auth_repository.dart';
+import '../helpers/fake_clock.dart';
 import '../helpers/pump_app.dart';
 
 /// One way to compose the app: which `AuthRepository` is plugged into the
@@ -16,6 +21,7 @@ class _Composition {
     required this.residentEmail,
     required this.adminEmail,
     required this.password,
+    this.afterSignUp = 'My permissions',
   });
 
   final String name;
@@ -23,6 +29,11 @@ class _Composition {
   final String residentEmail;
   final String adminEmail;
   final String password;
+
+  /// The text on the screen a brand-new account lands on: S-02 for the demo
+  /// and the fake backends (approved at once), the `none` landing state for
+  /// the real adapter (AC-14.40).
+  final String afterSignUp;
 }
 
 /// AC-14.20: the same S-01, S-02, S-12 and route-guard tests run against
@@ -54,6 +65,46 @@ void main() {
       residentEmail: FakeBackendAuthRepository.residentEmail,
       adminEmail: FakeBackendAuthRepository.adminEmail,
       password: FakeBackendAuthRepository.password,
+    ),
+    // P-F01.2 (#82, AC-14.32): the real adapter over a fake server. The only
+    // difference a screen test may see is the landing state of a new account.
+    _Composition(
+      name: 'SupabaseAuthRepository over a fake server',
+      build: ({signedIn = false}) async {
+        final port = FakeAuthPort()
+          ..addAccount(
+            email: 'sb.resident@example.com',
+            password: 'supabase-pass-1',
+            fullName: 'Supabase Resident',
+            role: 'RESIDENT',
+            communityId: 'c-1',
+            status: 'APPROVED',
+          )
+          ..addAccount(
+            email: 'sb.admin@example.com',
+            password: 'supabase-pass-1',
+            fullName: 'Supabase Admin',
+            role: 'ADMIN',
+            communityId: 'c-1',
+            status: 'APPROVED',
+          );
+        final repository = SupabaseAuthRepository(
+          port: port,
+          clock: FakeClock(),
+          records: SessionRecordStore(InMemoryStringStorage()),
+        );
+        if (signedIn) {
+          await repository.signIn(
+            email: 'sb.resident@example.com',
+            password: 'supabase-pass-1',
+          );
+        }
+        return buildDependencies(authRepository: repository, isDemoMode: false);
+      },
+      residentEmail: 'sb.resident@example.com',
+      adminEmail: 'sb.admin@example.com',
+      password: 'supabase-pass-1',
+      afterSignUp: 'Account created',
     ),
   ];
 
@@ -97,9 +148,8 @@ void main() {
         expect(find.text('My permissions'), findsNothing);
       });
 
-      testWidgets('S-01: sign-up creates a resident who lands on S-02', (
-        tester,
-      ) async {
+      testWidgets('S-01: sign-up creates a resident who lands on the right '
+          'screen', (tester) async {
         await open(tester);
         await tester.tap(find.text('New here? Create an account'));
         await tester.pumpAndSettle();
@@ -108,7 +158,10 @@ void main() {
         await tester.enterText(find.byType(TextField).at(2), 'long-enough-1');
         await tester.tap(find.byType(FilledButton));
         await tester.pumpAndSettle();
-        expect(find.text('My permissions'), findsOneWidget);
+        expect(find.text(c.afterSignUp), findsWidgets);
+        if (c.afterSignUp != 'My permissions') {
+          expect(find.text('My permissions'), findsNothing);
+        }
       });
 
       testWidgets('S-01: sign-up with an existing email is refused', (

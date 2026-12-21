@@ -8,7 +8,7 @@ import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
-import 'package:porta/features/auth/data/supabase/unavailable_auth_repository.dart';
+import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -155,7 +155,7 @@ void main() {
         expect(deps.debugCredentials, isNull);
         expect(deps.authRepository, isNot(isA<LocalAuthRepository>()));
         expect(deps.gateRepository, isNot(isA<LocalGateRepository>()));
-        expect(deps.authRepository, isA<UnavailableAuthRepository>());
+        expect(deps.authRepository, isA<SupabaseAuthRepository>());
         expect(deps.session.isSignedIn, isFalse);
         // Nothing of the local backend touched its storage.
         expect(users.values, isEmpty);
