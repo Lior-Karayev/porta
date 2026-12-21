@@ -10,11 +10,11 @@
 | Status | `DRAFT` (Lior approves, D-61) |
 | Feature owner | Lior (`Lior-Karayev`) |
 | GitHub Issues | #55 (feature), #81 (this PRD), #107 (app connectivity), #75 (baseline migration, Database & Supabase Engineer), #79 (NFR verification plan), #98 (D-70 binding, D-74) |
-| Last updated | 2026-12-21 (version 2, after the independent review of PR #125) |
+| Last updated | 2026-12-21 (version 3: Lior's answers of 21 Dec 2026 applied) |
 
 ## 1. Project Details and Team Members
 
-INF.1 — the app, built from `develop`, talks to a real Supabase project (the local stack first, the hosted Free project once D-70 is bound by D-74). It covers no Master PRD functional requirement; it covers NFR-03, NFR-13, NFR-22, D-62, D-69 and D-70 (issue #55).
+INF.1 — the app, built from `develop`, talks to a real Supabase project: the hosted Free project is the W2 target (Lior, 21 Dec 2026, Q-INF1-4), once D-70 is bound by D-74; the local stack is the development and test environment and a temporary fallback. It covers no Master PRD functional requirement; it covers NFR-03, NFR-13, NFR-22, D-62, D-69 and D-70 (issue #55).
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
@@ -67,10 +67,10 @@ Not applicable as a market comparison: it is internal plumbing. What exists is t
 | Seeded demo community, gates and accounts with fixed UUIDs; error and enum registry (K11, K9) | Must | Slice, Database & Supabase Engineer (#75, #76, #77) |
 | `Supabase pgTAP` stays green; it is a required check on `develop` and `main` | Must | Done by Lior (rulesets applied 21 Dec 2026); the engineer keeps the job green |
 | D-69 history-scan allowlist | Must | Slice (#107) |
-| Hosted deployment from zero, hosted seed, hosted restore drill (NFR-13) | Must | Later: after D-70 is bound by D-74; dated in #79, at the latest 22 Jan |
+| Hosted deployment from zero, hosted seed, hosted connectivity (the W2 target), hosted restore drill (NFR-13) | Must | **W2 target, completed as early as possible** (Lior, 21 Dec 2026), after D-70 is bound by D-74; the restore drill is dated in #79, at the latest 22 Jan |
 | Cold-start measurement (NFR-03) | Must | W2, device run by Lior or CI evidence (#79) |
 
-Out of scope: any sign-in behaviour (P-F01.2), any feature table beyond the baseline, Edge Functions (D-75, **Proposed**, PR #118), push and Firebase configuration, a second Supabase project (SB-01), paid services (D-38), iOS. **Which build the W2 and W3 submissions demonstrate** (development build on the local stack, or a hosted production build) is Q-INF1-4.
+Out of scope: any sign-in behaviour (P-F01.2), any feature table beyond the baseline, Edge Functions (D-75, **Proposed**, PR #118), push and Firebase configuration, a second Supabase project (SB-01), paid services (D-38), iOS. **Which build the W2 submission demonstrates** is decided (Q-INF1-4): the hosted project. A development build on the local stack is only a temporary fallback for development and testing and does not complete this feature.
 
 ## 8. Functional Requirements
 
@@ -104,8 +104,9 @@ INF.1 serves the team; there is no Master PRD user story. New criteria are numbe
 | AC-INF1.8 | E | Given tracked files and history, when the D-69 secret scan runs, then a real-format `sb_secret_` value and a `service_role` JWT are caught and the bare word is allowed; the history scan has an explicit allowlist of the two known dummy literals in `test/core/build_flavor_test.dart` (exact strings, with a test that any other literal is caught); new fixtures are assembled at run time | unit (CI) |
 | AC-INF1.9 | H | Given a pull request, when CI runs, then `Supabase pgTAP` runs against the baseline migration (required check on `develop` and `main`, set by Lior) | CI (Database & Supabase Engineer) |
 | AC-INF1.10 | H | Given the hosted project (after D-74), when the migrations run from zero and the seed is applied, then the demo environment is usable in ≤ 15 minutes | manual (restore drill, timed by Lior) |
+| AC-INF1.11 | H | Given the hosted project and a seeded user, when a build with `PORTA_BACKEND=supabase`, the hosted `https` URL and the publishable key signs in, then S-12 shows "Server: connected · <community>" (the W2 demonstration; completes the hosted integration) | manual (hosted demo, Lior) + CI evidence of the build |
 
-**Demo script (a student alone, local stack):** start the stack; copy `config/local.example.json` to `config/local.json` and fill in `http://127.0.0.1:54321` and the local publishable key; on the emulator use `http://10.0.2.2:54321`, on a device run `adb reverse tcp:54321 tcp:54321`; run a development build with `--dart-define-from-file=config/local.json` and `PORTA_BACKEND=supabase`; sign in as the seeded resident; open S-12 and see "Server: connected · <community>"; then run a production build with an `http` URL and see that it refuses to start.
+**Demo script (a student alone).** The W2 demonstration runs against the **hosted project** (AC-INF1.11): a build with the hosted `https` URL and the publishable key, a seeded sign-in, S-12 showing "Server: connected · <community>". If the hosted deployment slips, Lior confirms with the TA whether a local demonstration is acceptable for the submission; other features are not delayed by deployment issues. The local-stack steps below are the development and test path and the temporary fallback, not the completed hosted feature. **Local stack:** start the stack; copy `config/local.example.json` to `config/local.json` and fill in `http://127.0.0.1:54321` and the local publishable key; on the emulator use `http://10.0.2.2:54321`, on a device run `adb reverse tcp:54321 tcp:54321`; run a development build with `--dart-define-from-file=config/local.json` and `PORTA_BACKEND=supabase`; sign in as the seeded resident; open S-12 and see "Server: connected · <community>"; then run a production build with an `http` URL and see that it refuses to start.
 
 ## 10. Screens and User Experience
 
@@ -153,7 +154,7 @@ Assumptions: the Auth health endpoint answers with only the publishable key (ver
 
 Constraints: $0 (D-38); Android only (D-36); no remote Supabase credentials for agents; hosted changes only through the deploy workflow (D-70, D-74, D-77; D-74 and D-77 are **Proposed**, PR #120 and #122).
 
-Dependencies: **blocked by** #75 (baseline migration, #76 seed, #77 registry) for the integration test; until then #107 builds against a fake client factory, marked provisional. D-70 bound by D-74 (#98) for everything hosted. Rows in `docs/architecture/CONTRACTS.md` (K9, K10, K11). Database parts and device checks are issues of their owners (§1).
+Dependencies: the hosted part is the W2 target and needs D-70 bound by D-74 (#98). **Blocked by** #75 (baseline migration, #76 seed, #77 registry) for the integration test; until then #107 builds against a fake client factory, marked provisional. D-70 bound by D-74 (#98) for everything hosted. Rows in `docs/architecture/CONTRACTS.md` (K9, K10, K11). Database parts and device checks are issues of their owners (§1).
 
 | Type | ID | Description | Owner · date | Mitigation / handling |
 |---|---|---|---|---|
@@ -168,18 +169,18 @@ Dependencies: **blocked by** #75 (baseline migration, #76 seed, #77 registry) fo
 | Sprint / week | Planned deliverable | Status |
 |---|---|---|
 | W1 (20–26 Dec) | #107 connectivity on the local stack (target 24 Dec); #75 baseline and seed; this PRD approved | Draft |
-| W2 (27 Dec–2 Jan), release v0.4.0 | INF.1 submitted: local integration demonstrated, NFR-03 measured; hosted part when D-74 is in force | Planned |
-| By 22 Jan | Hosted deployment and hosted restore drill (dated in #79) | Planned |
+| W2 (27 Dec–2 Jan), release v0.4.0 | INF.1 submitted: hosted connectivity demonstrated (AC-INF1.11), NFR-03 measured. If the hosted deployment slips, Lior confirms with the TA whether a local demonstration is acceptable for the submission | Planned |
+| By 22 Jan | Hosted restore drill (dated in #79); the hosted deployment itself is the W2 target | Planned |
 
 Milestone: toward M2 (Porta v1.0).
 
 Open questions for Lior (owner · due), with the recommendation written in:
 
-- **Q-INF1-1 — resolved by the Project Director (technical, within D-67 SB-18):** no anonymous health RPC. Connectivity uses the Auth health endpoint; the seeded community is read after sign-in. If Lior still wants an anonymous RPC, it is a `Proposed` decision that amends the SB-18 rule and is added to the privilege tests by signature.
-- **Q-INF1-2 — resolved (Project Director):** a neutral S-12 line for signed-in users whenever the Supabase backend is active, with a unit test.
-- **Q-INF1-3 — resolved (Project Director):** the client is initialised in the composition root before `runApp` with no network call; NFR-03 is measured in W2 (Lior · 2 Jan).
-- **Q-INF1-4** — Which build does the W2 submission demonstrate? Issue #55 asks for "the released build" and the hosted deployment, but the demo flavor is local-only (D-60) and hosting waits for D-74 (#98). Recommendation: a development build on the local stack for W2, amend #55's acceptance criteria accordingly, and date the hosted items in #79. Otherwise the hosted part (D-74) becomes a W2 Must. Lior · with this PRD's approval.
-- **Q-INF1-5** — The development-only loopback `http` exception (INF1-3). Decided by the Project Director as a technical consequence of Master AC-14.17 (https for production only); Lior confirms with this PRD. The `AppConfig` change is #107's.
+- **Q-INF1-1 — decided by the Project Director, confirmed with Lior's approval of this PRD (technical, within D-67 SB-18):** no anonymous health RPC. Connectivity uses the Auth health endpoint; the seeded community is read after sign-in. If Lior still wants an anonymous RPC, it is a `Proposed` decision that amends the SB-18 rule and is added to the privilege tests by signature.
+- **Q-INF1-2 — decided by the Project Director, confirmed with Lior's approval of this PRD:** a neutral S-12 line for signed-in users whenever the Supabase backend is active, with a unit test.
+- **Q-INF1-3 — decided by the Project Director, confirmed with Lior's approval of this PRD:** the client is initialised in the composition root before `runApp` with no network call; NFR-03 is measured in W2 (Lior · 2 Jan).
+- **Q-INF1-4 — decided by Lior, 21 Dec 2026:** hosted Supabase connectivity is the W2 target, to be completed as early as possible. A development build on the local stack is acceptable only as a temporary fallback for development and testing and does not complete the hosted integration feature. If the hosted deployment slips, Lior confirms with the TA whether a local demonstration is acceptable for the submission. Other features are not delayed by deployment issues. Issue #55's acceptance criteria stand (hosted); the hosted items are dated in #79.
+- **Q-INF1-5 — decided by the Project Director, confirmed with Lior's approval of this PRD:** the development-only loopback `http` exception (INF1-3), a technical consequence of Master AC-14.17 (https for production only). The `AppConfig` change is #107's.
 
 Required check: `Supabase pgTAP` is required on `develop` and `main`, applied by Lior on 21 Dec 2026 (rulesets `develop-integrity`, `main-integrity`).
 
