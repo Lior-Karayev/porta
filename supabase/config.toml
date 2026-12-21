@@ -70,8 +70,9 @@ enabled = true
 policy = "oneshot"
 
 # ai-draft (INF #113, CONTRACTS.md section 12): the gateway verifies the caller's JWT. The function reads GEMINI_API_KEY
-# (Lior's secret, hosted only) and, for the local demo and the tests, AI_DRAFT_PROVIDER=fake from supabase/functions/.env
-# (not committed; see supabase/README.md). Never set AI_DRAFT_PROVIDER=fake on the hosted project.
+# (Lior's secret, hosted only) and, for the local demo and the tests, AI_DRAFT_PROVIDER=fake from an env file you pass to
+# `supabase functions serve ai-draft --env-file <file>` (never committed; see supabase/tests/functions/ai_draft_local_e2e.py).
+# Never set AI_DRAFT_PROVIDER=fake on the hosted project.
 [functions.ai-draft]
 verify_jwt = true
 
