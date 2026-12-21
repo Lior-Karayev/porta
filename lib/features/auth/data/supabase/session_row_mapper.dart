@@ -27,7 +27,7 @@ class SessionUserMismatchException extends FormatException {
 }
 
 /// The wire casing of the shared enums: SQL stores UPPER_CASE text, the Dart
-/// name is the same word in lower case (CONTRACTS.md §6.2, C9).
+/// name is the same word in lower case (CONTRACTS.md §7.2, C9).
 abstract final class SessionWire {
   /// SQL role value → [UserRole]. The values are `RESIDENT` and `ADMIN`.
   static UserRole role(String value) =>

@@ -64,13 +64,27 @@ bool _isServiceRoleJwt(String value) {
 /// The result of scanning a repository.
 class SecretScanResult {
   /// Creates a result.
-  const SecretScanResult({required this.inFiles, required this.inHistory});
+  const SecretScanResult({
+    required this.inFiles,
+    required this.inHistory,
+    required this.isShallow,
+  });
 
   /// `path: value` for each secret-format value in a tracked file.
   final List<String> inFiles;
 
   /// `commit: value` for each secret-format value added by a commit.
   final List<String> inHistory;
+
+  /// Whether the repository is a shallow clone. Then [inHistory] covers only
+  /// the commits that exist, so a clean history proves nothing: see
+  /// [historyVisible].
+  final bool isShallow;
+
+  /// Whether the history scan saw the whole history. False for a shallow
+  /// clone (QA133-02): the caller must say so (skip with a reason) and never
+  /// report the history as clean.
+  bool get historyVisible => !isShallow;
 
   /// Whether nothing was found.
   bool get isClean => inFiles.isEmpty && inHistory.isEmpty;
@@ -79,12 +93,19 @@ class SecretScanResult {
 /// Scans the tracked files and the history of the git repository at [root].
 ///
 /// The history scan reads every added line of every commit reachable from
-/// `HEAD` (in a shallow CI checkout, the commits that exist), with no path
-/// exclusion. Returns null when [root] is not a git work tree or `git` is
-/// not available.
+/// `HEAD`, with no path exclusion. In a shallow clone it can see only the
+/// commits that exist, and the result says so ([SecretScanResult.isShallow]).
+/// Returns null when [root] is not a git work tree or `git` is not
+/// available. Throws a [StateError] when `git log` itself fails: a failed
+/// scan is never a clean one.
 Future<SecretScanResult?> scanRepository(String root) async {
   final inside = await _git(root, ['rev-parse', '--is-inside-work-tree']);
   if (inside == null || inside.trim() != 'true') return null;
+
+  final shallow = await _git(root, ['rev-parse', '--is-shallow-repository']);
+  // Anything but a plain "false" (including an old git that does not know the
+  // option) counts as shallow: the history is then not known to be complete.
+  final isShallow = shallow == null || shallow.trim() != 'false';
 
   final inFiles = <String>[];
   final listing = await _git(root, ['ls-files', '-z']);
@@ -117,8 +138,11 @@ Future<SecretScanResult?> scanRepository(String root) async {
     r'sb_secret_[0-9A-Za-z_-]+|eyJ[A-Za-z0-9_-]{4,}\.eyJ',
     'HEAD',
   ]);
+  if (log == null) {
+    throw StateError('git log failed: the history scan did not run');
+  }
   var commit = '';
-  for (final line in (log ?? '').split('\n')) {
+  for (final line in log.split('\n')) {
     if (line.startsWith('commit ')) {
       commit = line.substring(7).trim();
     } else if (line.startsWith('+') && !line.startsWith('+++')) {
@@ -127,7 +151,11 @@ Future<SecretScanResult?> scanRepository(String root) async {
       }
     }
   }
-  return SecretScanResult(inFiles: inFiles, inHistory: inHistory);
+  return SecretScanResult(
+    inFiles: inFiles,
+    inHistory: inHistory,
+    isShallow: isShallow,
+  );
 }
 
 Future<String?> _git(String root, List<String> args) async {

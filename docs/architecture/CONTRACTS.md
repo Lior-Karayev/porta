@@ -155,12 +155,12 @@ Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (app
 
 | Flavor | `https` | `http` | Anything else |
 |---|---|---|---|
-| production | accepted | **refused**, including `http://127.0.0.1…` | refused |
+| production | accepted, except a loopback host (`localhost`, `127.0.0.1` and the rest of `127.0.0.0/8`, `10.0.2.2`, `[::1]`, with or without a trailing dot), which is **refused** | **refused**, including `http://127.0.0.1…` | refused |
 | development | accepted | accepted **only** for the hosts `127.0.0.1`, `localhost`, `10.0.2.2` (any port; the local stack has no TLS) | refused |
 | demo | no Supabase (`PORTA_BACKEND=supabase` is refused, D-60) | refused | refused |
 
-- A URL with user info (any `@`), no host, or a host that only starts or ends like a loopback host (`localhost.example.com`, `127.0.0.1.example.com`) is refused in every flavor. `[::1]` is not on the list.
-- A missing URL, an empty key, a key of secret format (`sb_secret_…`, or a JWT with `role` `service_role`) or an `http` URL in production stops the start with a `BackendConfigException`. The message names the setting only: never a URL or a key.
+- A URL with user info (any `@`) or no host is refused in every flavor. A host that only starts or ends like a loopback host (`localhost.example.com`, `127.0.0.1.nip.io`, `localhost.`) is a different host name: it is refused with `http` (in every flavor, because `http` is allowed only for the exact loopback hosts), and over `https` it is an ordinary DNS name that TLS validates. `[::1]` is not on the development `http` list, and production refuses it. The host is compared after the URL parser has decoded it, so `http://%6Cocalhost` is `localhost`.
+- A missing URL, an empty key, a key that is not positively the publishable key (an allowlist: `sb_publishable_…`, or a legacy JWT with `role` `anon`; so a secret key, a `service_role` JWT, an `sbp_…` token or a password are all refused) or an `http` URL in production stops the start with a `BackendConfigException`. The composition root checks an injected configuration again against the flavor. The message names the setting only: never a URL or a key.
 - Start-up checks configuration only and makes no network call (INF1-6). There is no fallback to the local backend.
 - The names stay `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (D-60, D-69); values come from the git-ignored `config/local.json` (`--dart-define-from-file`); `config/local.example.json` has empty values. On the Android emulator the local stack is `http://10.0.2.2:54321`; on a device, `adb reverse tcp:54321 tcp:54321` and `http://127.0.0.1:54321`.
 - Secret scan (D-69): `test/core/secret_scan_test.dart` scans tracked files and history for `sb_secret_…` values and `service_role` JWTs; the only allowed literals are the two dummy strings in `test/core/build_flavor_test.dart`, matched exactly; new fixtures are assembled at run time.
@@ -169,13 +169,13 @@ Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (app
 
 | Interface | Call | Result |
 |---|---|---|
-| Auth health | `GET <SUPABASE_URL>/auth/v1/health` with the header `apikey: <publishable key>`; no sign-in | HTTP 2xx = reachable; anything else, a timeout or a network error = "not reachable" (5 s per step) |
+| Auth health | `GET <SUPABASE_URL>/auth/v1/health` with the header `apikey: <publishable key>`; no sign-in; redirects are not followed | HTTP 2xx = reachable; anything else (a redirect included), a timeout or a network error = "not reachable" (5 s per step) |
 | Community name (signed in) | `get_my_session()` (array of at most one row; zero rows or `community_id` null = no community), then `get_community_context()` (§5.5) | `name` shown as stored. `permission-not-allowed` or zero rows = "connected" without a name |
 
 No anonymous RPC exists or is added (D-67 SB-18). S-12 shows "Server: connected · <community>", "Server: connected" or "Server: not reachable" for a signed-in user whenever the Supabase backend is active; it never shows a URL or key.
 ## 7. Error-code and enum registry (INF #77)
 
-Status: proposed with PR "Refs #77" (SQL side). The Dart mapper and its contract test follow with #82 ("Closes #77"). Owner: Lior (SE implements). Consumers: every Supabase adapter (#82, #86, #94). Single machine-readable source: `test/fixtures/error_codes.json` and `test/fixtures/enums.json`; this section is the prose of those files, and the fixtures win if they disagree. Rows for Daniel's and Avishag's features are theirs (D-57): their namespaces are reserved below and their codes are added with their schema (#85, #92).
+Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, contract test in the "Closes #77" PR) is on `develop`. Owner: Lior (SE implements). Consumers: every Supabase adapter (#82, #86, #94). Single machine-readable source: `test/fixtures/error_codes.json` and `test/fixtures/enums.json`; this section is the prose of those files, and the fixtures win if they disagree. Rows for Daniel's and Avishag's features are theirs (D-57): their namespaces are reserved below and their codes are added with their schema (#85, #92).
 
 ### 7.1 Failure codes (K11, resolves C18)
 
@@ -212,7 +212,7 @@ Rule: the Dart name is the SQL value in lower case; an unknown wire value is an 
 
 ### 7.3 Tests
 
-`supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). The Dart mapper test against the same fixtures is part of #82.
+`supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). `test/contracts/dart_registry_contract_test.dart` (Dart side: the app's enums, failure classes, `SessionWire` and `mapAuthError` against the same fixtures).
 
 ## 8. Authentication adapter (P-F01.2 slice 1, #82)
 
@@ -241,7 +241,7 @@ Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the 
 | `email_address_invalid` | `InvalidInputFailure` on the email (`auth-invalid-input`) |
 | rate limits (`over_request_rate_limit`, `over_email_send_rate_limit`), network and timeout errors, 5xx, and **every code not listed** | `AuthUnavailableFailure` (`auth-unavailable`); `detail` holds the exception type, status and code, never the message, email or password |
 
-A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (a missing or invalid session or JWT, Auth status 401 or 403 or a session code such as `session_not_found`, `user_not_found`, `bad_jwt`, `refresh_token_not_found`, PostgREST `PGRST301` to `PGRST303`, gateway 401/403, a profile row of another user) from an **unreachable** server; anything else is unreachable, including a rate limit (429), a timeout (408), any other 4xx and `PGRST300` (a server without a JWT secret): such answers never sign the user out (QA136-01). The Dart contract test that checks these codes against `test/fixtures/error_codes.json` and `enums.json` (#77) follows when PR #134 is on `develop`.
+A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (a missing or invalid session or JWT, Auth status 401 or 403 or a session code such as `session_not_found`, `user_not_found`, `bad_jwt`, `refresh_token_not_found`, PostgREST `PGRST301` to `PGRST303`, gateway 401/403, a profile row of another user) from an **unreachable** server; anything else is unreachable, including a rate limit (429), a timeout (408), any other 4xx and `PGRST300` (a server without a JWT secret): such answers never sign the user out (QA136-01). The Dart contract test `test/contracts/dart_registry_contract_test.dart` (#77) checks these codes, the failure classes and the enum mapper (`SessionWire`) against `test/fixtures/error_codes.json` and `enums.json`.
 
 ### 8.3 K1: pre-sign-out hook (NFR-08)
 

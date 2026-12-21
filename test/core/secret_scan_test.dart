@@ -170,6 +170,47 @@ void main() {
       expect((await scanRepository(repo.path))!.isClean, isTrue);
     });
 
+    test('a full repository is not shallow, its history is visible', () async {
+      if (!gitAvailable) return;
+      await commitFile('a.txt', 'a\n');
+      final result = (await scanRepository(repo.path))!;
+      expect(result.isShallow, isFalse);
+      expect(result.historyVisible, isTrue);
+    });
+
+    test('a shallow clone says its history is not visible, and the older '
+        'secret it cannot see is the reason to say so', () async {
+      if (!gitAvailable) return;
+      final key = _secretKey();
+      await commitFile('config.txt', 'key=$key\n');
+      await commitFile('config.txt', 'key=\n');
+      final clone = Directory.systemTemp.createTempSync('porta_shallow_');
+      addTearDown(() => clone.deleteSync(recursive: true));
+      final cloned = await Process.run('git', [
+        'clone',
+        '-q',
+        '--depth',
+        '1',
+        Uri.directory(repo.path).toString(),
+        clone.path,
+      ]);
+      expect(cloned.exitCode, 0, reason: '${cloned.stderr}');
+      final result = (await scanRepository(clone.path))!;
+      expect(result.isShallow, isTrue);
+      expect(result.historyVisible, isFalse);
+      // The grafted commit is clean, so only the flag keeps this honest.
+      expect(result.inHistory, isEmpty);
+    });
+
+    test(
+      'a failing git log throws, it is never read as a clean history',
+      () async {
+        if (!gitAvailable) return;
+        // A repository with no commit: `git log HEAD` exits with an error.
+        expect(() => scanRepository(repo.path), throwsA(isA<StateError>()));
+      },
+    );
+
     test('a directory that is not a git work tree is skipped (null)', () async {
       final plain = Directory.systemTemp.createTempSync('porta_not_git_');
       addTearDown(() => plain.deleteSync(recursive: true));
@@ -177,14 +218,42 @@ void main() {
     });
   });
 
-  test('this repository: no secret format in tracked files or history '
-      '(AC-INF1.8, D-69)', () async {
-    final result = await scanRepository('.');
-    if (result == null) {
-      markTestSkipped('not a git work tree, or git is not available');
-      return;
-    }
-    expect(result.inFiles, isEmpty, reason: 'tracked files');
-    expect(result.inHistory, isEmpty, reason: 'history');
-  });
+  // The two checks below are the real gate. Neither passes silently when it
+  // could not look: a shallow clone (the CI checkout is one until #116 deepens
+  // it) is skipped for the history with the reason printed, and a missing git
+  // work tree is a failure in CI.
+  final inCi = Platform.environment['CI'] == 'true';
+
+  test(
+    'this repository: no secret format in tracked files (AC-INF1.8, D-69)',
+    () async {
+      final result = await scanRepository('.');
+      if (result == null) {
+        if (inCi) fail('CI must run in a git work tree with git available');
+        markTestSkipped('not a git work tree, or git is not available');
+        return;
+      }
+      expect(result.inFiles, isEmpty, reason: 'tracked files');
+    },
+  );
+
+  test(
+    'this repository: no secret format in history (AC-INF1.8, D-69)',
+    () async {
+      final result = await scanRepository('.');
+      if (result == null) {
+        if (inCi) fail('CI must run in a git work tree with git available');
+        markTestSkipped('not a git work tree, or git is not available');
+        return;
+      }
+      if (!result.historyVisible) {
+        markTestSkipped(
+          'SKIPPED: shallow clone, the history scan cannot see all commits '
+          '(needs fetch-depth: 0; tracked in #116)',
+        );
+        return;
+      }
+      expect(result.inHistory, isEmpty, reason: 'history');
+    },
+  );
 }

@@ -38,6 +38,44 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop (752 passed, 15 skipped); see the PR for CI |
 | Commits / PR | branch `feature/140-qa136-session` (PR "Closes #140") |
 
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
+
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · SQL side: `porta-supabase-engineer` |
+| GitHub Issue | #77 (feature #55) |
+| Work completed | `test/contracts/dart_registry_contract_test.dart`: the Dart enums (`UserRole`, `MembershipStatus`), the client failure classes, `SessionWire` (every fixture value maps and round-trips; unknown or wrongly cased values throw) and `mapAuthError` (every code it can produce is registered; an unknown answer is `auth-unavailable`) are checked against `test/fixtures/error_codes.json` and `enums.json`; CONTRACTS.md §7 and §8.2 wording |
+| Decisions | none |
+| Problems encountered | none: the mapper (#82) and the registry (#134) were both on `develop` before this PR |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
+| Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
+
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #135 (post-merge QA of #133) |
+| Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
+| Decisions | none |
+| Problems encountered | The CI checkout is shallow (`fetch-depth: 1`), so the history scan cannot see history in CI until the workflow change in #116 (Lior's, reserved) |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test` on the desktop; full suite in CI |
+| Commits / PR | branch `feature/135-qa133-guards` (PR "Closes #135") |
+
 ### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
 
 | Field | Value |

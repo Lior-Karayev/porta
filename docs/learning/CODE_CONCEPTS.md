@@ -305,7 +305,7 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Class / method | `findSecretFormats`, `scanRepository`, `allowedDummyLiterals` |
 | Explanation | A `RegExp` finds text of a given shape; a JWT is decoded (base64url, then JSON) to read its `role`. An allowlist is a `Set` of exact strings, checked with `contains`, so a longer or different string is not allowed. |
 | Why it is used here | The scan must catch real-format secrets in files and in history but allow the bare words in guard code (D-69). Only two dummy test strings are allowed, exactly. |
-| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. |
+| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. A scan fails closed: a failing `git log` throws, and a shallow clone is reported (`isShallow`) so the history test is skipped with a reason, never passed as clean (QA133-02). The key guard `AppConfig.validatePublishableKey` is the same idea turned around: an allowlist of the publishable format instead of a denylist of secret formats (QA133-01). |
 | Possible exam question | Why is a value one character longer than an allowed dummy literal still caught? |
 
 ### Row-level security with no policy, plus privilege revocation (deny by default)
