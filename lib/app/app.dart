@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/connectivity/offline_banner.dart';
 import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
 import '../features/ai_draft/presentation/drafts_controller.dart';
@@ -65,6 +66,13 @@ class _PortaAppState extends State<PortaApp> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // Checks start with the first frame; the monitor reports, never blocks.
+    widget.dependencies.connectivity?.start();
+  }
+
+  @override
   void dispose() {
     _router.dispose();
     _recovery.dispose();
@@ -115,6 +123,11 @@ class _PortaAppState extends State<PortaApp> {
           GlobalCupertinoLocalizations.delegate,
         ],
         routerConfig: _router,
+        // The offline banner is above every route (NFR-14, #155).
+        builder: (context, child) => OfflineBannerHost(
+          monitor: widget.dependencies.connectivity,
+          child: child,
+        ),
       ),
     );
   }
