@@ -148,6 +148,31 @@ packages:
     }
   });
 
+  test('F062-7, AC-13.28 the remote engine and its function port are built '
+      'only by the Supabase branch of the composition root', () {
+    final builders = RegExp(
+      r'(ProxyAiDraftService|SupabaseAiDraftFunctionPort)\s*\(',
+    );
+    for (final file in dartFiles('lib')) {
+      final path = file.path.replaceAll('\\', '/');
+      if (path.startsWith('lib/features/ai_draft/data/remote/')) continue;
+      final text = file.readAsStringSync();
+      if (path == 'lib/app/dependencies.dart') {
+        // Exactly one build of each, inside `_createSupabase`.
+        final supabase = text.indexOf(
+          'static Future<AppDependencies> _createSupabase',
+        );
+        expect(supabase, greaterThan(0));
+        for (final match in builders.allMatches(text)) {
+          expect(match.start, greaterThan(supabase), reason: match[0]);
+        }
+        expect(builders.allMatches(text), hasLength(2));
+        continue;
+      }
+      expect(builders.hasMatch(text), isFalse, reason: path);
+    }
+  });
+
   test('AC-13.23 ai_draft never imports permissions (P-F02)', () {
     for (final file in dartFiles('lib/features/ai_draft')) {
       expect(

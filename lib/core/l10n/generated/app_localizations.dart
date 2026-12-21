@@ -233,6 +233,48 @@ abstract class AppLocalizations {
   /// **'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.'**
   String get describeOfflineNotice;
 
+  /// Label under the text field on S-13 when the remote engine is active (replaces describeOfflineNotice).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts are made by AI (Gemini) when it is available, and by a basic offline parser when it is not. Check every field before you save.'**
+  String get describeAiNotice;
+
+  /// Title of the one-time data-use notice on S-13 (AC-13.29, AC-13.34).
+  ///
+  /// In en, this message translates to:
+  /// **'Before AI drafts your sentence'**
+  String get aiNoticeTitle;
+
+  /// What is sent, in the data-use notice (AC-13.34).
+  ///
+  /// In en, this message translates to:
+  /// **'When you tap “Create draft”, your sentence is sent to Google’s Gemini through Porta’s server. The server also adds the names of your community’s active gates. E-mail addresses and phone-like numbers are removed first.'**
+  String get aiNoticeSent;
+
+  /// The free-tier data-use risk, in the data-use notice (R-19).
+  ///
+  /// In en, this message translates to:
+  /// **'On Gemini’s free tier, Google may use what is sent to improve its products, and human reviewers may read it.'**
+  String get aiNoticeFreeTier;
+
+  /// The personal-data guidance, in the data-use notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please don’t enter phone numbers, addresses or other personal data. Use a role or a first name for the guest.'**
+  String get aiNoticePersonalData;
+
+  /// Accepts the data-use notice and sends the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get aiNoticeAccept;
+
+  /// Declines the data-use notice for now: the offline parser drafts and nothing is sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use basic draft'**
+  String get aiNoticeUseBasic;
+
   /// Privacy hint on S-13.
   ///
   /// In en, this message translates to:

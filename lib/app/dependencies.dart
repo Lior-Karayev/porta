@@ -14,9 +14,14 @@ import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
+import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
 import '../features/ai_draft/data/local/local_draft_repository.dart';
 import '../features/ai_draft/data/local/local_rule_based_draft_service.dart';
+import '../features/ai_draft/data/remote/ai_draft_policy.dart';
+import '../features/ai_draft/data/remote/proxy_ai_draft_service.dart';
+import '../features/ai_draft/data/remote/supabase_ai_draft_function_port.dart';
 import '../features/ai_draft/domain/ai_draft_service.dart';
+import '../features/ai_draft/domain/data_use_acknowledgement.dart';
 import '../features/ai_draft/domain/draft_context.dart';
 import '../features/ai_draft/domain/draft_repository.dart';
 import '../features/ai_draft/domain/draft_sanitizer.dart';
@@ -73,6 +78,7 @@ class AppDependencies {
     required this.aiDraftService,
     required this.draftRepository,
     required this.draftContext,
+    this.dataUseAcknowledgement,
     this.permissionRepository,
     this.communityContext,
     this.draftConversionLauncher,
@@ -267,6 +273,7 @@ class AppDependencies {
     );
     final session = SessionController(authRepository: auth);
     final preferences = draftStorage ?? await SharedPreferences.getInstance();
+    final dataUse = LocalDataUseAcknowledgement(storage: preferences);
     return AppDependencies(
       config: config,
       authRepository: auth,
@@ -274,10 +281,20 @@ class AppDependencies {
       gateRepository: const UnavailableGateRepository(),
       session: session,
       clock: clock,
+      // The remote engine exists only with the Supabase backend (F062-7,
+      // AC-13.45): `ai-draft` is called with the signed-in user's session, only
+      // after the data-use notice was accepted, and any failure ends in the
+      // local engine (FR-42).
       aiDraftService: FallbackDraftService(
         local: const LocalRuleBasedDraftService(),
         sanitize: sanitizeDraft,
+        remote: ProxyAiDraftService(port: SupabaseAiDraftFunctionPort(client)),
+        remotePolicy: AiDraftPolicy(
+          currentUserId: () => session.session?.user.id,
+          acknowledgement: dataUse,
+        ),
       ),
+      dataUseAcknowledgement: dataUse,
       draftRepository: LocalDraftRepository(storage: preferences, clock: clock),
       draftContext: () {
         final user = session.session?.user;
@@ -317,6 +334,11 @@ class AppDependencies {
   /// Turns the resident's words into a draft (P-F06). Wired to
   /// `FallbackDraftService`; screens only know this interface.
   final AiDraftService aiDraftService;
+
+  /// The data-use notice choice of S-13 (AC-13.29), or null in a build with no
+  /// remote engine (the local backend, the demo): S-13 then shows no notice
+  /// and no AI claim (AC-13.28).
+  final DataUseAcknowledgement? dataUseAcknowledgement;
 
   /// Saves drafts on this device (P-F06).
   final DraftRepository draftRepository;

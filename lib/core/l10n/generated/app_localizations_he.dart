@@ -83,6 +83,31 @@ class AppLocalizationsHe extends AppLocalizations {
       'הטיוטה נוצרת על ידי מנתח פשוט הפועל במכשיר בלבד, שקורא משפטים פשוטים בעברית ובאנגלית. זו אינה בינה מלאכותית, והטקסט שלכם אינו עוזב את המכשיר.';
 
   @override
+  String get describeAiNotice =>
+      'הטיוטה נוצרת על ידי בינה מלאכותית (Gemini) כשהיא זמינה, ועל ידי מנתח פשוט הפועל במכשיר כשאינה זמינה. יש לבדוק כל שדה לפני השמירה.';
+
+  @override
+  String get aiNoticeTitle => 'לפני שבינה מלאכותית מנסחת את המשפט';
+
+  @override
+  String get aiNoticeSent =>
+      'כשתלחצו על ״יצירת טיוטה״, המשפט שלכם נשלח ל-Gemini של Google דרך השרת של Porta. השרת מוסיף גם את שמות השערים הפעילים בקהילה שלכם. כתובות דוא״ל ומספרים הדומים למספרי טלפון מוסרים קודם.';
+
+  @override
+  String get aiNoticeFreeTier =>
+      'בתוכנית החינמית של Gemini, Google רשאית להשתמש במה שנשלח כדי לשפר את מוצריה, ובודקים אנושיים עשויים לקרוא אותו.';
+
+  @override
+  String get aiNoticePersonalData =>
+      'נא לא להקליד מספרי טלפון, כתובות או פרטים אישיים אחרים. עדיף לכתוב תפקיד או שם פרטי בלבד עבור האורח.';
+
+  @override
+  String get aiNoticeAccept => 'אישור';
+
+  @override
+  String get aiNoticeUseBasic => 'שימוש בטיוטה בסיסית';
+
+  @override
   String get describePrivacyHint =>
       'נא לא להקליד מספרי טלפון, כתובות או פרטים אישיים אחרים.';
 
