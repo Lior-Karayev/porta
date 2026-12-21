@@ -8,6 +8,13 @@
 #                                 .github/workflows/ change
 #   4. "Release guard"          - PRs into main only: head must be develop or hotfix/* of this repository;
 #                                 reserved paths in the release are reported (advisory: Lior decides)
+#   5. "Deno tests (Edge Functions)" - deno fmt, lint and test of supabase/functions/** (#116; not a required check
+#                                 until Lior adds it to the rulesets)
+# #116 follow-ups in this file: PR39-D1 (push runs have a unique group, so a queued run is never replaced),
+# PR39-D2 (a title or body edit does not re-run the jobs: ci-reuse-result.sh reports the earlier success again; a
+# retarget or any other earlier result still runs everything), PR39-D3 (ci-check-merge-ref.sh fails fast on a stale
+# refs/pull/N/merge), QA133-02 (full history for the D-69 secret scan), and the concurrency and seed re-run scripts
+# in the pgTAP job.
 # Free GitHub-hosted runners only (D-38). No deployment, no secrets. GitHub's own actions (actions/*) are
 # pinned by major version; third-party actions are pinned by commit SHA, with the tag in a trailing comment.
 name: Flutter CI
@@ -22,11 +29,15 @@ on:
 
 permissions:
   contents: read
+  checks: read    # ci-reuse-result.sh reads the earlier check runs of the head commit
+  actions: read   # ... and the workflow run each one belongs to (event, pull request, base)
 
 concurrency:
-  group: flutter-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # PR39-D1: a push run has its own group (the commit), so GitHub never replaces the queued run of a middle commit.
+  # PR39-D2: an `edited` run without a base change has its own group too and never cancels a running one.
+  group: flutter-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-edit-{0}', github.run_id) || '' }}
   # Only superseded PR runs are cancelled. Push runs on main and develop always finish (release evidence).
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && !github.event.changes.base) }}
 
 env:
   # Pinned to the Flutter version used in development (Lior, 14 Dec 2026): 3.50.3 stable, framework revision 493b58a7f9.
@@ -39,14 +50,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Full history (QA133-02, RQA-A-03): the D-69 secret scan (test/core/secret_scan_test.dart) reads git history and
+      # failed open on a one-commit clone.
       - name: Check out code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
+      - name: Verify the merge ref is current
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash .github/scripts/ci-check-merge-ref.sh
+
+      # PR39-D2: a title or body edit (no base change) reports the earlier success again instead of re-running.
+      - name: Reuse the earlier result after an edit
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          JOB_NAME: Format, analyze, test
+        run: bash .github/scripts/ci-reuse-result.sh
 
       # Passes with a notice only while neither main nor this branch has a pubspec.yaml.
       # Once an app exists, a missing pubspec.yaml or a missing/empty test/ folder fails the job.
       - name: Detect Flutter app (strict once the app exists)
         id: detect
+        if: steps.reuse.outputs.reuse != 'true'
         run: .github/scripts/detect-app.sh
+
+      - name: Self-test of the CI helper scripts
+        if: steps.reuse.outputs.reuse != 'true'
+        run: bash .github/scripts/ci-selftest.sh
 
       - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         if: steps.detect.outputs.app == 'true'
@@ -72,6 +120,19 @@ jobs:
         if: steps.detect.outputs.app == 'true'
         run: flutter analyze
 
+      # QA133-02 / PR182-02: the D-69 history scan (test/core/secret_scan_test.dart) needs the whole history. This step
+      # shows what git says right before the tests and stops the job when the clone is shallow; in CI the test itself
+      # fails instead of skipping.
+      - name: Assert the clone has the full history
+        if: steps.detect.outputs.app == 'true'
+        run: |
+          git --version
+          echo "is-shallow-repository: $(git rev-parse --is-shallow-repository)"
+          ls -l "$(git rev-parse --git-dir)/shallow" 2>&1 || echo "no shallow file in the git directory"
+          echo "commits reachable from HEAD: $(git rev-list --count HEAD)"
+          env | grep '^GIT_' || echo "no GIT_* variables"
+          [ "$(git rev-parse --is-shallow-repository)" = false ] || { echo "::error title=Shallow clone::the D-69 history scan cannot see the whole history"; exit 1; }
+
       - name: Run tests
         if: steps.detect.outputs.app == 'true'
         run: flutter test
@@ -81,11 +142,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Two commits are enough for the merge-ref check (it reads the parents of the merge commit).
       - name: Check out code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
+      - name: Verify the merge ref is current
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash .github/scripts/ci-check-merge-ref.sh
+
+      # PR39-D2: a title or body edit (no base change) reports the earlier success again instead of re-running.
+      - name: Reuse the earlier result after an edit
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          JOB_NAME: Android debug build
+        run: bash .github/scripts/ci-reuse-result.sh
 
       - name: Detect Flutter app (strict once the app exists)
         id: detect
+        if: steps.reuse.outputs.reuse != 'true'
         run: .github/scripts/detect-app.sh
 
       - name: Set up Java (Temurin 17, Gradle cache)
@@ -131,10 +224,39 @@ jobs:
         with:
           fetch-depth: 0
 
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
+      - name: Verify the merge ref is current
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash .github/scripts/ci-check-merge-ref.sh
+
+      # PR39-D2: a title or body edit (no base change) reports the earlier success again instead of re-running.
+      - name: Reuse the earlier result after an edit
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          JOB_NAME: Supabase pgTAP
+        run: bash .github/scripts/ci-reuse-result.sh
+
       # Reports success without starting Docker when nothing database-related changed,
       # so the job can be a required check without slowing every PR.
       - name: Decide whether database tests are needed
         id: scope
+        if: steps.reuse.outputs.reuse != 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -167,6 +289,81 @@ jobs:
       - name: Run pgTAP tests
         if: steps.scope.outputs.run == 'true'
         run: supabase test db
+
+      # Real parallel sessions on the same local database (pgTAP is one session): the AI quota caps, the rate-limit
+      # transaction guarantees and the seed re-run (#158, #168, RQA-B-10). Each script refuses any host but 127.0.0.1.
+      - name: Concurrency and seed re-run checks
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          psql --version
+          bash supabase/tests/concurrency/ai_quota_concurrency.sh
+          bash supabase/tests/concurrency/rate_limit_concurrency.sh
+          bash supabase/tests/seed/seed_rerun_check.sh
+
+  deno-tests:
+    name: Deno tests (Edge Functions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
+      - name: Verify the merge ref is current
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash .github/scripts/ci-check-merge-ref.sh
+
+      # PR39-D2: a title or body edit (no base change) reports the earlier success again instead of re-running.
+      - name: Reuse the earlier result after an edit
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          JOB_NAME: Deno tests (Edge Functions)
+        run: bash .github/scripts/ci-reuse-result.sh
+
+      # Third-party action pinned by commit SHA (v2.0.5); Deno pinned to the version the tests were written with.
+      - name: Set up Deno 2.9.9
+        if: steps.reuse.outputs.reuse != 'true'
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.9
+
+      # Every Edge Function folder with a deno.json: format, lint and unit tests (no network, no Supabase, no secrets).
+      - name: Format, lint and test the Edge Functions
+        if: steps.reuse.outputs.reuse != 'true'
+        run: |
+          found=0
+          missing=0
+          for d in supabase/functions/*/; do
+            if [ ! -f "${d}deno.json" ]; then
+              # PR182-05: a function without deno.json would be silently untested.
+              if [ -f "${d}index.ts" ]; then echo "::error title=Untested Edge Function::${d} has an index.ts but no deno.json"; missing=1; fi
+              continue
+            fi
+            found=1
+            echo "::group::${d}"
+            (cd "$d" && deno --version | head -1 && deno fmt --check && deno lint && deno test --allow-read)
+            echo "::endgroup::"
+          done
+          [ "$missing" = 0 ] || exit 1
+          [ "$found" = 1 ] || { echo "::error title=No Edge Function::no supabase/functions/*/deno.json found"; exit 1; }
 
   release-guard:
     name: Release guard

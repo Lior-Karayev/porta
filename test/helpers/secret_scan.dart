@@ -68,6 +68,7 @@ class SecretScanResult {
     required this.inFiles,
     required this.inHistory,
     required this.isShallow,
+    this.shallowProbe = '',
   });
 
   /// `path: value` for each secret-format value in a tracked file.
@@ -80,6 +81,11 @@ class SecretScanResult {
   /// the commits that exist, so a clean history proves nothing: see
   /// [historyVisible].
   final bool isShallow;
+
+  /// What `git rev-parse --is-shallow-repository` printed (`<git failed>` when
+  /// the command failed): the reason behind [isShallow], shown by a failing
+  /// history check so a CI skip is never a mystery (PR182-02).
+  final String shallowProbe;
 
   /// Whether the history scan saw the whole history. False for a shallow
   /// clone (QA133-02): the caller must say so (skip with a reason) and never
@@ -161,6 +167,7 @@ Future<SecretScanResult?> scanRepository(String root) async {
     inFiles: inFiles,
     inHistory: inHistory,
     isShallow: isShallow,
+    shallowProbe: shallow == null ? '<git failed>' : shallow.trim(),
   );
 }
 

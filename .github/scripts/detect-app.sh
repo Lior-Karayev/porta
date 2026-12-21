@@ -12,7 +12,11 @@ set -euo pipefail
 main_has_pubspec=false
 # Fail closed: if main cannot be read, we cannot tell whether the app exists, and guessing could let a PR that
 # deletes pubspec.yaml pass as "documentation-only". A re-run fixes a transient network failure.
-if ! git fetch --quiet --depth=1 origin main; then
+# PR182-02: `--depth=1` writes .git/shallow, so on a complete clone (the full-history jobs) it turned the clone shallow
+# and the D-69 history scan skipped itself. A complete clone fetches main without a depth; a shallow one keeps depth 1.
+fetch_depth=(--depth=1)
+[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] && fetch_depth=()
+if ! git fetch --quiet "${fetch_depth[@]}" origin main; then
   echo "::error title=Cannot read main::Could not fetch origin/main, so CI cannot tell whether the Flutter app already exists on main. Re-run the job."
   exit 1
 fi
