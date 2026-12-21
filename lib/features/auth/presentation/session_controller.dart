@@ -40,8 +40,15 @@ class SessionController extends ChangeNotifier {
   /// Whether a user is signed in right now.
   bool get isSignedIn => _session != null;
 
+  /// Whether the server confirmed the session since the app started. False
+  /// after an offline start (display copy only); false when signed out.
+  bool get isVerified => _session?.isVerified ?? false;
+
   /// The signed-in user's role, or null when signed out.
   UserRole? get role => _session?.role;
+
+  /// The signed-in user's membership status, or null when signed out.
+  MembershipStatus? get membershipStatus => _session?.membershipStatus;
 
   /// Whether a sign-in or sign-up request is running. Screens disable their
   /// button while this is true, so one tap makes one request (AC-14.11).
@@ -109,7 +116,8 @@ class SessionController extends ChangeNotifier {
         ? next == null
         : next != null &&
               next.user == current.user &&
-              next.lastAuthenticatedAt == current.lastAuthenticatedAt;
+              next.lastAuthenticatedAt == current.lastAuthenticatedAt &&
+              next.isVerified == current.isVerified;
     if (same) return;
     _session = next;
     if (notify) _notify();

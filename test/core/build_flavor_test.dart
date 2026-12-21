@@ -335,6 +335,57 @@ void main() {
       }
     });
 
+    test('only the publishable key passes: anything else is refused '
+        '(allowlist, QA133-01)', () {
+      String jwt(Object payload) =>
+          '${base64Url.encode(utf8.encode('{"alg":"HS256"}'))}.'
+          '${base64Url.encode(utf8.encode(jsonEncode(payload)))}.sig';
+      for (final bad in [
+        // Assembled from fragments: no token-shaped literal is committed.
+        'sbp_'
+            '0123456789abcdef0123456789abcdef01234567', // access token
+        'correct horse battery staple', // a password
+        'postgres',
+        'super-secret-jwt-secret-with-at-least-32-characters', // JWT secret
+        'sb_publishable_', // no key after the prefix
+        'sb_publishable_has space',
+        'SB_PUBLISHABLE_abc', // the prefix is case-sensitive
+        'xsb_publishable_abc',
+        jwt({'role': 'authenticated'}),
+        jwt({'role': 'supabase_admin'}),
+        jwt({'iss': 'supabase'}), // no role at all
+        jwt('anon'), // not an object
+        'eyJhbGciOiJIUzI1NiJ9.e30', // two parts
+        'a.b.c',
+      ]) {
+        for (final flavor in [
+          BuildFlavor.development,
+          BuildFlavor.production,
+        ]) {
+          expect(
+            () => AppConfig.resolve(
+              flavor: flavor,
+              backendDefine: 'supabase',
+              supabaseUrlDefine: _url,
+              supabasePublishableKeyDefine: bad,
+            ),
+            throwsA(isA<BackendConfigException>()),
+            reason: '${flavor.name} / ${bad.length} chars',
+          );
+        }
+      }
+    });
+
+    test('a refused key is never repeated in the message', () {
+      const token = 'plainpasswordvalue';
+      try {
+        AppConfig.validatePublishableKey(token);
+        fail('expected BackendConfigException');
+      } on BackendConfigException catch (e) {
+        expect(e.message, isNot(contains(token)));
+      }
+    });
+
     test('a legacy anon-role JWT and an sb_publishable_ key are accepted', () {
       final anon =
           '${base64Url.encode(utf8.encode('{"alg":"HS256"}'))}.'
