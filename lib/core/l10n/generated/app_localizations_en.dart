@@ -389,6 +389,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsServerChecking => 'Server: checking…';
+
+  @override
+  String get settingsServerConnected => 'Server: connected';
+
+  @override
+  String settingsServerConnectedCommunity(String community) {
+    return 'Server: connected · $community';
+  }
+
+  @override
+  String get settingsServerNotReachable => 'Server: not reachable';
+
+  @override
   String get permissionsFilterActive => 'Active';
 
   @override

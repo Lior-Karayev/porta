@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · Supabase connectivity in the app (W1, #107)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #107 (feature #55) |
+| Work completed | `supabase_flutter` created once in the composition root from the D-69 names; production start-up guard (https only) with the development-only loopback `http` exception; Auth health connectivity check and the S-12 line "Server: connected · <community>"; D-69 secret scan with the history allowlist; CONTRACTS.md §6 (K10, K9) |
+| Decisions | none |
+| Problems encountered | Sign-in is P-F01.2 (#82): with the Supabase backend a stand-in `UnavailableAuthRepository` keeps the app honest until then |
+| Tests performed | `dart format`, `flutter analyze`, targeted and full `flutter test` on the desktop; see the PR for the exact results and CI |
+| Commits / PR | branch `feature/107-supabase-connectivity` (PR linked from #107) |
+
 ### 2026-12-21 · Seed script with fixed UUIDs (W1, #76)
 
 | Field | Value |
