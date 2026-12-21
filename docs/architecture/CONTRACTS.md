@@ -6,7 +6,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | # | Contract | Authoritative definition | Owner | Consumers | Status | Shared fixtures |
 |---|---|---|---|---|---|---|
-| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods, additive, come with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack test `test/integration/supabase_auth_test.dart` |
+| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods (additive, §8.4) with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack tests `test/integration/supabase_auth_test.dart`, `supabase_recovery_test.dart` (full stack with the mail inbox) |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
@@ -145,7 +145,7 @@ Status: proposed with the #76 PR; porta-feature-engineer replied `AGREE` to the 
 
 All four accounts have the same **test-only, published** password `Porta-Demo-2026!` and a confirmed email. They exist in `auth.users` with an email identity, so password sign-in works against the local Auth; `profiles` rows come from the sign-up trigger. Seed ids are not secrets and the password must never be used on the hosted project.
 
-**Recovery redirect (K10/K12, owned by P-F01.2).** `config.toml` `additional_redirect_urls` lists `il.ac.kinneret.porta://recovery-callback/` and the same string without the trailing slash (the Android `applicationId` as the scheme; FE replied AGREE, 21 Dec 2026). The Android intent filter and the app side come with #83; the hosted allow-list is Lior's, on the dashboard.
+**Recovery redirect (K10/K12, owned by P-F01.2).** `config.toml` `additional_redirect_urls` lists `il.ac.kinneret.porta://recovery-callback/` and the same string without the trailing slash (the Android `applicationId` as the scheme; FE replied AGREE, 21 Dec 2026). The Android intent filter and the app side are in #83 (§8.4); `test/features/auth/domain/recovery_link_test.dart` checks that the Dart constant, `config.toml` and the manifest agree. The hosted allow-list is Lior's, on the dashboard.
 
 **Tests.** `supabase/tests/database/30_seed_demo_test.sql` checks the fixed ids, one row per id, the four accounts through `get_my_session()`, `list_active_gates()`, `get_community_context()` and `require_admin()`. Idempotency (a second run changes nothing) is checked by the manual re-run in `supabase/README.md`, because `supabase test db` mounts only `supabase/tests`. Tests of other features must not count global rows (`select count(*) from public.profiles`): filter by their own fixture ids.
 
@@ -196,6 +196,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
+| `auth-recovery-link-expired`, `auth-rate-limited` | client | created in the P-F01.2 recovery path from Supabase Auth answers (`mapRecoveryError`, §8.4) | password recovery: the reset link cannot be used (expired, used, another install, ended session); the Auth server limits requests | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
 | `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
 | `rate-limit-invalid` | raised | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
@@ -227,7 +228,7 @@ Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the 
 
 | Item | Contract |
 |---|---|
-| Interface | `lib/features/auth/domain/auth_repository.dart` is **unchanged**: `signUp(fullName, email, password)`, `signIn`, `signOut`, `currentSession`, `sessionChanges`. Recovery methods are additive and come with #83 (slice 2); until then nothing calls them |
+| Interface | `lib/features/auth/domain/auth_repository.dart` keeps `signUp(fullName, email, password)`, `signIn`, `signOut`, `currentSession`, `sessionChanges` **unchanged**; four recovery methods are added (additive, §8.4, #83) |
 | Implementation | `SupabaseAuthRepository` (`data/supabase/`) over the port `AuthPort`; the one class that touches `supabase_flutter` is `SupabaseClientAuthPort`. Selected by `PORTA_BACKEND=supabase` (D-60, D-69); there is no fallback to the local repository and the publishable key is the only key (AC-14.33) |
 | Sign-up | `full_name` metadata is the **Dart-trimmed** name, validated 1 to 80 characters, counted in Unicode code points like `char_length` in the database (an emoji is one character, QA136-09), before any network call (`test/fixtures/full_name_vectors.json`); the email is trimmed and lower-cased; password at least 8. The sign-up trigger reads only `id` and `full_name` (D-67, SB-19) |
 | `AppUser` | built by the adapter from the Auth user (id, email) and `get_my_session()` (§5.5): one row at most; **zero rows = no profile or no session**: after sign-in `AuthUnavailableFailure` and the device is signed out again, at restore signed out (fail closed). `role` null = `UserRole.resident`; `community_id` null = no community; `membership_status` is required |
@@ -244,13 +245,58 @@ Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the 
 | `user_already_exists`, `email_exists` | `EmailAlreadyUsedFailure` (`auth-email-already-used`) |
 | `weak_password` (also `AuthWeakPasswordException`) | `InvalidInputFailure` on the password (`auth-invalid-input`) |
 | `email_address_invalid` | `InvalidInputFailure` on the email (`auth-invalid-input`) |
-| rate limits (`over_request_rate_limit`, `over_email_send_rate_limit`), network and timeout errors, 5xx, and **every code not listed** | `AuthUnavailableFailure` (`auth-unavailable`); `detail` holds the exception type, status and code, never the message, email or password |
+| sign-in and sign-up: rate limits (`over_request_rate_limit`, `over_email_send_rate_limit`), network and timeout errors, 5xx, and **every code not listed** | `AuthUnavailableFailure` (`auth-unavailable`); `detail` holds the exception type, status and code, never the message, email or password |
 
-A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (a missing or invalid session or JWT, Auth status 401 or 403 or a session code such as `session_not_found`, `user_not_found`, `bad_jwt`, `refresh_token_not_found`, PostgREST `PGRST301` to `PGRST303`, gateway 401/403, a profile row of another user) from an **unreachable** server; anything else is unreachable, including a rate limit (429), a timeout (408), any other 4xx and `PGRST300` (a server without a JWT secret): such answers never sign the user out (QA136-01). The Dart contract test `test/contracts/dart_registry_contract_test.dart` (#77) checks these codes, the failure classes and the enum mapper (`SessionWire`) against `test/fixtures/error_codes.json` and `enums.json`.
+The three **recovery** steps read Supabase answers differently (`mapRecoveryError`, §8.4). A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (a missing or invalid session or JWT, Auth status 401 or 403 or a session code such as `session_not_found`, `user_not_found`, `bad_jwt`, `refresh_token_not_found`, PostgREST `PGRST301` to `PGRST303`, gateway 401/403, a profile row of another user) from an **unreachable** server; anything else is unreachable, including a rate limit (429), a timeout (408), any other 4xx and `PGRST300` (a server without a JWT secret): such answers never sign the user out (QA136-01). The Dart contract test `test/contracts/dart_registry_contract_test.dart` (#77) checks these codes, the failure classes and the enum mapper (`SessionWire`) against `test/fixtures/error_codes.json` and `enums.json`.
 
 ### 8.3 K1: pre-sign-out hook (NFR-08)
 
 `PreSignOutHooks` (`lib/features/auth/domain/pre_sign_out_hooks.dart`) is created in the composition root and exposed as `AppDependencies.preSignOutHooks`. A feature calls `register(Future<void> Function())` once at start-up (P-F05.3, Avishag: remove the device push token). On sign-out the adapter runs the hooks one after another **while the session still exists**, each with a time limit (3 s); a hook that throws or does not finish is skipped and never stops sign-out (AC-14.42). Hooks also run when the 30-day rule ends a session (after the first frame, in the background); they do not run when the server has already rejected the session or when nobody is signed in (a second tap on sign-out runs none). A hook runs inside the adapter's one-at-a-time queue, so it **must not call `AuthRepository`** (for example `currentSession()`): it would wait behind the sign-out that runs it, hit its time limit and be skipped. A hook uses its own client (for example the Supabase client) directly (QA136-06). The demo-only local repository does not run them (no server session).
+
+### 8.4 K1/K11/K12: password recovery (P-F01.2 slice 2, #83)
+
+Status: implemented in the #83 PR. Additive change to K1 (Medium minimum): nothing that already calls `AuthRepository` changes. Owner: Lior (P-F01). No `supabase/**` file changes; the only server-side setting is the redirect allow-list (`config.toml`, §6; the hosted dashboard is Lior's).
+
+**Methods added to `AuthRepository`**
+
+| Method | Contract |
+|---|---|
+| `requestPasswordReset({email})` | checks the email shape first (`InvalidInputFailure` on the email, no request); then `resetPasswordForEmail` with `redirectTo = il.ac.kinneret.porta://recovery-callback/`. **Neutral:** returns normally for an unknown address and for a mailer refusal (hosted, address outside the organisation: `email_address_not_authorized`, `unexpected_failure`, status 500 without a code, `user_not_found`), so the answer never tells whether an account exists (AC-14.35). Throws `AuthRateLimitedFailure` (AC-14.38) or `AuthUnavailableFailure` (network, timeout, 502-504, any unrecognised code: a real outage is not hidden behind "check your email") |
+| `openRecoveryLink(Uri)` | for the link the operating system hands the app. Not a `recovery-callback` link, a user is signed in, or a recovery session is already open (a second tap on the email link): `RecoveryLinkOutcome.ignored`, nothing is called (a link never replaces a running session, and a used code cannot break the open form). Otherwise the PKCE code is exchanged and the app holds a **recovery session**; returns `passwordFormReady`. The recovery session is **not a sign-in**: `currentSession()` and `sessionChanges()` stay signed out, its saved record is removed, a restart ends it (fail closed), and an unrelated `restore` does not end it while the new-password form is open. Throws `AuthRecoveryLinkFailure` (expired or used link, link opened on another install: no PKCE code verifier there), `AuthRateLimitedFailure` or `AuthUnavailableFailure` |
+| `completePasswordReset({newPassword})` | password shorter than 8 characters: `InvalidInputFailure` on the password, **no request** (AC-14.38); no recovery session: `AuthRecoveryLinkFailure`, no request. Then `updateUser(password)`; on success the recovery session is ended on the device and on the server and the user signs in again with the new password (AC-14.36). A rate limit or a network error keeps the session so the user can retry; a weak-password answer is `InvalidInputFailure`; an ended session is `AuthRecoveryLinkFailure` and drops the session |
+| `cancelPasswordReset()` | drops the recovery session without changing the password; a no-op when none is held; never throws. **Every exit of the link flow calls it** (back to sign-in from the form or the link error, "Request a new link"); signing in or up drops a held recovery session first (PR149-02, PR149-05) |
+
+`LocalAuthRepository` (Demo Mode has no mail server): `requestPasswordReset` throws `AuthUnavailableFailure`, `openRecoveryLink` returns `ignored`, `completePasswordReset` throws `AuthRecoveryLinkFailure`; S-01 does not offer "Forgot password" in Demo Mode.
+
+**`mapRecoveryError(error, step)` (`data/supabase/recovery_error_mapper.dart`, K11)**
+
+| Step | Supabase answer | Result |
+|---|---|---|
+| request | `over_email_send_rate_limit` (GoTrue answers it **only for an existing account** mailed within `max_frequency`, or past the email quota) | `null`: neutral success, the same as an unknown address (PR149-01) |
+| all | any other rate limit: `over_request_rate_limit` (the IP limiter), other `over_*_rate_limit`, status 429 | `AuthRateLimitedFailure` (`auth-rate-limited`) |
+| all | `AuthRetryableFetchException`, timeout, any non-Auth error | `AuthUnavailableFailure` (`auth-unavailable`) |
+| request | `email_address_invalid` | `InvalidInputFailure` on the email |
+| request | `email_address_not_authorized`, `unexpected_failure`, status 500 without a code, `user_not_found` | `null`: neutral success |
+| request, new password | any other code | `AuthUnavailableFailure` |
+| link | every other Auth answer (error in the URL such as `otp_expired`, no code verifier, refused or used code) | `AuthRecoveryLinkFailure` (`auth-recovery-link-expired`) |
+| new password | `weak_password`, `AuthWeakPasswordException` | `InvalidInputFailure` on the password |
+| new password | `AuthSessionMissingException`, `session_not_found`, `bad_jwt`, status 401 or 403 | `AuthRecoveryLinkFailure` |
+
+New client codes (rows of §7.1 and `test/fixtures/error_codes.json`, status `client`): `auth-recovery-link-expired` and `auth-rate-limited`. They are **not** the server code `rate-limited` of §9.5: that one is raised by an RPC of the rate-limiting infrastructure and is mapped by the P-F01.3 adapter; password recovery goes through Supabase Auth, which has its own limits, so #83 does not use `rate-limited`. Sign-in and sign-up keep mapping rate limits to `auth-unavailable` (§8.2). The request step never shows a rate limit that depends on the account: AC-14.38's "try again later" applies to the new-password step and to the IP limit, not to the request of an existing address (PR149-01); AC-14.38 is scoped accordingly: confirmed by Lior, 22 Dec 2026.
+
+**Deep link and PKCE (K10/K12)**
+
+| Item | Contract |
+|---|---|
+| Link | `il.ac.kinneret.porta://recovery-callback/` (`recoveryRedirectUrl`); custom scheme = the Android `applicationId`, not an App Link; P-F03.3 adds its own intent filter next to it |
+| Android | an `intent-filter` (`VIEW`, `DEFAULT`, `BROWSABLE`, scheme and host above) on `MainActivity`; `flutter_deeplinking_enabled=false`, so only the `app_links` plugin receives the link and go_router does not also open it as a route |
+| Delivery | `AppLinksRecoveryLinkSource` (plugin `app_links`, direct dependency since #83) is created before the Supabase client in `AppDependencies.create`; the first listener receives the link that started the app (cold start). `PasswordRecoveryController` listens and calls `openRecoveryLink` |
+| SDK | `initializeSupabaseClient` sets `detectSessionInUri: false` and `authFlowType: pkce`: the SDK no longer opens links itself, so a link cannot sign anybody in behind the repository's back |
+| PKCE | `resetPasswordForEmail` stores the code verifier on the requesting install; a link opened on another device or install has no verifier and fails with `AuthRecoveryLinkFailure`, without spending the code (verified on the local stack). A newer request replaces the verifier, so only the newest link works |
+| Allow-lists | local: `config.toml` (§6, already merged). **Hosted: Lior adds `il.ac.kinneret.porta://recovery-callback/` and the same without the trailing slash to Authentication > URL Configuration > Redirect URLs** |
+| Screens | S-01 sub-states, no new S-number (Q-F012-4): request, neutral confirmation, new-password form, link error; `PasswordRecoveryController` runs them, `redirectForSession(recoveryActive)` keeps a signed-out user on S-01 while a link has taken over |
+
+**Tests:** `test/features/auth/data/supabase_auth_recovery_test.dart` (adapter over the fake port, 26 cases), `recovery_error_mapper_test.dart`, `test/features/auth/presentation/password_recovery_controller_test.dart`, `password_recovery_flow_test.dart` (widgets, also through the real adapter), `test/features/auth/domain/recovery_link_test.dart` (constant, `config.toml` and manifest agree), `test/contracts/dart_registry_contract_test.dart` (the two new codes), local full-stack `test/integration/supabase_recovery_test.dart` (reads the mail from the local inbox; env `PORTA_IT_MAIL_URL`; skipped without the stack).
 
 ## 9. Rate-limiting infrastructure (INF #108, K15)
 

@@ -237,5 +237,20 @@
   "notificationsAllSubtitle": "כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.",
   "notificationsSaveFailed": "ההגדרה לא נשמרה. נסו שוב.",
   "noCommunityTitle": "החשבון נוצר",
-  "noCommunityBody": "ברוכים הבאים, {name}. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע."
+  "noCommunityBody": "ברוכים הבאים, {name}. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.",
+  "forgotPasswordLink": "שכחתם סיסמה?",
+  "recoveryRequestTitle": "איפוס סיסמה",
+  "recoveryRequestIntro": "הזינו את כתובת האימייל. אם קיים חשבון, נשלח קישור לבחירת סיסמה חדשה.",
+  "recoverySendLink": "שליחת קישור לאיפוס",
+  "recoverySentMessage": "אם קיים חשבון עבור {email}, קישור לאיפוס בדרך אליכם. פתחו אותו במכשיר הזה.",
+  "recoveryUseAnotherAddress": "שימוש בכתובת אחרת",
+  "recoveryBackToSignIn": "חזרה להתחברות",
+  "recoveryNewPasswordTitle": "בחירת סיסמה חדשה",
+  "recoveryNewPasswordLabel": "סיסמה חדשה",
+  "recoverySavePassword": "שמירת הסיסמה",
+  "recoveryPasswordChanged": "הסיסמה שונתה. התחברו עם הסיסמה החדשה.",
+  "recoveryLinkErrorTitle": "אי אפשר להשתמש בקישור הזה",
+  "recoveryLinkErrorMessage": "ייתכן שהקישור פג תוקף, כבר נעשה בו שימוש, או שנפתח במכשיר אחר. לא שונתה אף סיסמה.",
+  "recoveryRequestNewLink": "בקשת קישור חדש",
+  "errorRateLimited": "יותר מדי ניסיונות. נסו שוב מאוחר יותר."
 }
