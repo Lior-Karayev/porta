@@ -40,10 +40,6 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
 
-### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
-
-### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
-
 | Field | Value |
 |---|---|
 | Sprint | W1 (weekly package, 20–26 Dec 2026) |
@@ -56,14 +52,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
 | Commits / PR | PR into `develop` (link in the PR itself) |
 
-| GitHub Issue | #123 (closed by this PR) |
-| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
-| Decisions | none |
-| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
-| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
-| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
-
-### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
 
 | Field | Value |
 |---|---|
@@ -77,6 +66,26 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
 | Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
 
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
 | GitHub Issue | #135 (post-merge QA of #133) |
 | Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
