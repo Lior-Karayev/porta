@@ -44,6 +44,8 @@ Placeholders, not entries. Fill them in only when real code uses them.
 
 ## Entries
 
+From 22 Dec 2026, each new concept is its own file in `docs/learning/concepts/` (one file per concept, named `<concept-slug>.md`, same template); the entries below are earlier.
+
 ### Regular-expression parsing
 
 | Field | Value |
@@ -394,25 +396,3 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | Porta limits guest requests per invitation and per IP, and join-code attempts per account (NFR-06). Without the lock a burst of parallel requests could all read "9 of 10" and all pass. |
 | How it works in Porta | The window start is the instant rounded down to a multiple of the window length, so 60 s is the clock minute. A denied request counts nothing and does not extend the lock-out. Expired counters are deleted by the same functions, a few rows at a time. The IP never reaches SQL: the Edge Function sends a keyed digest. |
 | Possible exam question | Why can a fixed window let through 20 requests in two seconds, and why must a failed attempt that must be counted not be followed by `raise exception` in the same transaction? |
-
-### One schema file, two validators, pinned by cases (contract by fixture)
-
-| Field | Value |
-|---|---|
-| File | `test/fixtures/ai_draft_schema.json`, `ai_draft_schema_cases.json`, `test/helpers/json_schema_subset.dart`, `test/features/ai_draft/domain/ai_draft_schema_contract_test.dart` |
-| Class / method | `validateAgainstSchema`, `parseRemoteDraftJson` |
-| Explanation | A JSON Schema describes which JSON objects are allowed. When two programs in two languages must agree, they read the same schema file and the same list of valid and invalid examples. |
-| Why it is used here | The Edge Function (TypeScript) validates the model answer, and the app (Dart) parses it. If each side had its own idea of the shape, a change on one side would only fail at run time, on the server. |
-| How it works in Porta | Both test suites run every case in `ai_draft_schema_cases.json` through their own small validator and must give the same answer; the Dart test also checks that every key of the schema is a key `parseRemoteDraftJson` reads. Ranges such as the number of openings are left out on purpose, because the app sanitiser clears them. |
-| Possible exam question | Why does the schema accept `maxOpenings: 1000`, and where is it refused? |
-
-### Replaying a fixed evaluation set against a scorer (G8)
-
-| Field | Value |
-|---|---|
-| File | `test/fixtures/ai_draft_eval.json`, `test/helpers/draft_eval.dart`, `test/features/ai_draft/domain/ai_draft_eval_test.dart` |
-| Class / method | `scoreAnswer`, `scoreRun`, `EvalReport.g8a`, `EvalReport.g8b` |
-| Explanation | An evaluation set is a fixed list of inputs with the answers a good system should give. A scorer compares real answers with them and reports a percentage, so "is the AI good enough" has a number. |
-| Why it is used here | G8 asks for at least 80 percent correct fields and zero permissions outside the limits on 20 sentences, including injection attempts. |
-| How it works in Porta | CI scores a perfect answer (100 percent) and hostile answers (0 violations after the sanitiser) without calling Gemini. Lior's real run feeds the model answers to the same scorer. |
-| Possible exam question | Why is the answer scored after `sanitizeDraft`, not before? |
