@@ -89,20 +89,28 @@ st="$(psql "$ROUTINE_URL" -Atq -v ON_ERROR_STOP=1 -c "begin; select porta_setup.
 
 # 2. Concurrent deactivations of the last two active gates -------------------------------------------------------------
 psql "$ROUTINE_URL" -Atq -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+begin;
+select porta_setup.run_begin('conc/setup-last.sql', repeat('b', 64), repeat('1', 40), '10');
 select porta_setup.create_community('Conc Last Gate', 'Asia/Jerusalem');
 select porta_setup.add_gate('Conc Last Gate', 'G1');
 select porta_setup.add_gate('Conc Last Gate', 'G2');
+select porta_setup.run_finish();
+commit;
 SQL
 psql "$ROUTINE_URL" -Atq -v ON_ERROR_STOP=1 > "$T/d-a.out" 2>&1 <<'SQL' &
 begin;
+select porta_setup.run_begin('conc/a.sql', repeat('c', 64), repeat('1', 40), '11');
 select 'A:' || porta_setup.set_gate_active('Conc Last Gate', 'G1', false);
 select pg_sleep(1.5);
+select porta_setup.run_finish();
 commit;
 SQL
 sleep 0.4
 psql "$ROUTINE_URL" -Atq -v ON_ERROR_STOP=1 > "$T/d-b.out" 2>&1 <<'SQL' &
 begin;
+select porta_setup.run_begin('conc/b.sql', repeat('d', 64), repeat('1', 40), '12');
 select 'B:' || porta_setup.set_gate_active('Conc Last Gate', 'G2', false);
+select porta_setup.run_finish();
 commit;
 SQL
 wait
@@ -114,7 +122,14 @@ refused="$(cat "$T"/d-a.out "$T"/d-b.out | grep -c 'setup-privileged-required')"
 [ "$active" = 1 ] && ok "one gate stays active" || bad "$active gates active, expected 1"
 # the privileged role may switch the last one off
 gname="$(adm "select g.name from public.gates g join public.communities c on c.id = g.community_id where c.name = 'Conc Last Gate' and g.is_active")"
-r="$(psql "$ADMINROLE_URL" -Atq -v ON_ERROR_STOP=1 -c "select porta_setup.set_gate_active('Conc Last Gate', '$gname', false)" 2>&1 | tr -d '\r' | head -1)"
+r="$(psql "$ADMINROLE_URL" -Atq -v ON_ERROR_STOP=1 2>&1 <<SQL | tr -d '\r' | grep -x 'updated\|.*ERROR.*\|.*setup-.*' | head -1
+begin;
+select porta_setup.run_begin('conc/c.sql', repeat('e', 64), repeat('1', 40), '13');
+select porta_setup.set_gate_active('Conc Last Gate', '$gname', false);
+select porta_setup.run_finish();
+commit;
+SQL
+)"
 [ "$r" = updated ] && ok "the privileged role switches the last active gate off" || bad "admin deactivation gave '$r'"
 
 # 3. Rollback ---------------------------------------------------------------------------------------------------------
