@@ -40,7 +40,8 @@ select ('00000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        jsonb_build_object('full_name', 'Test User ' || n)
   from generate_series(1, 8) n;
 
-select is((select count(*)::int from public.profiles), 8, 'the sign-up trigger created one profile per auth user');
+select is((select count(*)::int from public.profiles where id::text like '00000000-0000-4000-8000-0000000000%'), 8,
+  'the sign-up trigger created one profile per fixture auth user (the demo seed may also be present)');
 
 insert into public.communities (id, name, time_zone, join_code) values
   ('00000000-0000-4000-8000-00000000c0a1', 'Community A', 'Asia/Jerusalem', 'AAAAAAAAAA'),

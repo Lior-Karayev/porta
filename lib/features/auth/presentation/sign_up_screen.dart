@@ -52,7 +52,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Set<AuthInputField> _validate() {
     final name = _name.text.trim();
     return {
-      if (name.isEmpty || name.length > AuthRules.fullNameMaxLength)
+      if (name.isEmpty ||
+          AuthRules.fullNameLength(name) > AuthRules.fullNameMaxLength)
         AuthInputField.fullName,
       if (!AuthRules.isPlausibleEmail(_email.text)) AuthInputField.email,
       if (_password.text.length < AuthRules.minPasswordLength)

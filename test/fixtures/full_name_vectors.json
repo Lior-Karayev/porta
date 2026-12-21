@@ -1,0 +1,19 @@
+{
+  "description": "P-F01.2 AC-14.24 shared vectors for the full-name rule: 1 to 80 characters after trim (same rule on the client, which trims in Dart, and in the database trigger; CONTRACTS.md C7 resolved). The text of a case is prefix + value repeated `times` times + suffix (prefix, suffix and times are optional; times defaults to 1), so the 80 and 81 character cases stay readable. Length is counted in Unicode code points: `char_length` in the database and `runes.length` in Dart (QA136-09). A character outside the Basic Multilingual Plane, such as an emoji, is one character although it takes two UTF-16 units.",
+  "rule": { "minLength": 1, "maxLength": 80, "trim": true },
+  "cases": [
+    { "label": "one letter", "value": "N", "valid": true },
+    { "label": "ordinary name", "value": "Noa Levi", "valid": true },
+    { "label": "padding is trimmed", "prefix": "  ", "value": "Noa Levi", "suffix": "  ", "valid": true },
+    { "label": "80 characters", "value": "a", "times": 80, "valid": true },
+    { "label": "80 characters inside padding", "prefix": "   ", "value": "a", "times": 80, "suffix": "   ", "valid": true },
+    { "label": "81 characters", "value": "a", "times": 81, "valid": false },
+    { "label": "81 characters inside padding", "prefix": " ", "value": "a", "times": 81, "suffix": " ", "valid": false },
+    { "label": "empty", "value": "", "valid": false },
+    { "label": "only spaces", "value": "     ", "valid": false },
+    { "label": "hebrew name", "value": "נועה לוי", "valid": true },
+    { "label": "80 emoji (160 UTF-16 units)", "value": "😀", "times": 80, "valid": true },
+    { "label": "81 emoji", "value": "😀", "times": 81, "valid": false },
+    { "label": "79 letters and one emoji", "value": "a", "times": 79, "suffix": "😀", "valid": true }
+  ]
+}
