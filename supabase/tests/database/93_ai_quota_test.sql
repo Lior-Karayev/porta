@@ -16,7 +16,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(64);
 
 -- Clock under test control -------------------------------------------------------------------------------------
 create or replace function porta_private.porta_now() returns timestamptz language sql stable set search_path = '' as
@@ -128,8 +128,8 @@ select pg_temp.as_user('00000000-0000-4000-8000-000000000011');
 select throws_ok($$select public.ai_draft_authorize()$$, 'P0001', 'AI_QUOTA_USER', 'the 21st call: AI_QUOTA_USER');
 select is(pg_temp.used_user('00000000-0000-4000-8000-000000000011', '2026-12-21') || '/' || pg_temp.used_global('2026-12-21'), '20/20',
   'a refused call changed neither counter (both or neither)');
-select is((select public.ai_draft_authorize() is null from (select pg_temp.as_user('00000000-0000-4000-8000-000000000012')) s), true,
-  'another user is not affected and the RPC returns null on success');
+select pg_temp.as_user('00000000-0000-4000-8000-000000000012');
+select is((select public.ai_draft_authorize())::text, '', 'another user is not affected and the RPC returns void on success');
 select is(pg_temp.used_global('2026-12-21'), 21, 'the global counter counts every user');
 
 -- Global cap: lower it to 23 (already 21): user 12 gets two more, user 13 is refused with AI_QUOTA_GLOBAL.
@@ -150,7 +150,7 @@ update porta_private.ai_settings set ai_enabled = true;
 -- Day rollover: Jerusalem midnight starts fresh counters; the old day keeps its rows.
 select set_config('zz.now', '2026-12-22 00:00:01+02', true);
 select pg_temp.as_user('00000000-0000-4000-8000-000000000011');
-select is((select public.ai_draft_authorize() is null), true, 'after Jerusalem midnight the user can call again');
+select lives_ok($$select public.ai_draft_authorize()$$, 'after Jerusalem midnight the user can call again');
 select is(pg_temp.used_user('00000000-0000-4000-8000-000000000011', '2026-12-22') || '/' || pg_temp.used_global('2026-12-22'), '1/1', 'the new day has its own counters');
 select is(pg_temp.used_user('00000000-0000-4000-8000-000000000011', '2026-12-21'), 20, 'the previous day keeps its count');
 select set_config('zz.now', '2026-12-21 23:59:59+02', true);
@@ -160,14 +160,14 @@ select is(pg_temp.used_global('2026-12-21'), 23, 'one second before midnight sti
 select set_config('zz.now', '2026-12-23 09:00:00+02', true);
 update porta_private.ai_settings set user_daily_limit = 1, global_daily_limit = 200;
 select pg_temp.as_user('00000000-0000-4000-8000-000000000012');
-select is((select public.ai_draft_authorize() is null), true, 'user limit 1: the first call passes');
+select lives_ok($$select public.ai_draft_authorize()$$, 'user limit 1: the first call passes');
 select throws_ok($$select public.ai_draft_authorize()$$, 'P0001', 'AI_QUOTA_USER', 'user limit 1: the second call is refused');
 update porta_private.ai_settings set user_daily_limit = 20;
 
 -- Old usage is purged by a call (older than a week); recent usage stays.
 select set_config('zz.now', '2026-12-31 09:00:00+02', true);
 select pg_temp.as_user('00000000-0000-4000-8000-000000000013');
-select is((select public.ai_draft_authorize() is null), true, 'a call on 31 Dec passes');
+select lives_ok($$select public.ai_draft_authorize()$$, 'a call on 31 Dec passes');
 select is((select count(*)::int from porta_private.ai_usage_daily where usage_day < '2026-12-24'), 0, 'usage rows older than a week were removed');
 select is((select count(*)::int from porta_private.ai_usage_global where usage_day < '2026-12-24'), 0, 'global rows older than a week were removed');
 select is((select count(*)::int from porta_private.ai_usage_global where usage_day = '2026-12-31'), 1, 'the current day row exists');
@@ -178,8 +178,8 @@ select throws_ok($$select public.ai_draft_authorize()$$, 'P0001', 'AI_DISABLED',
 insert into porta_private.ai_settings (singleton, ai_enabled) values (true, true);
 
 -- Real role: authenticated can call, anon cannot, and neither reads the tables.
-set local role authenticated;
 select pg_temp.as_user('00000000-0000-4000-8000-000000000012');
+set local role authenticated;
 select lives_ok($$select public.ai_draft_authorize()$$, 'as role authenticated an approved member can call the RPC');
 select throws_ok($$select * from porta_private.ai_usage_daily$$, '42501', null, 'authenticated cannot read the usage table');
 select throws_ok($$select porta_private.consume_ai_quota()$$, '42501', null, 'authenticated cannot call consume_ai_quota()');

@@ -52,7 +52,6 @@ count() { grep -l -- "$2" "$T"/$1-*.out 2>/dev/null | wc -l | tr -d ' '; }
 # Scenario 1: SESSIONS parallel calls of one user, user cap 20, global cap 200.
 q "update porta_private.ai_settings set ai_enabled = true, user_daily_limit = 20, global_daily_limit = 200; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global" > /dev/null
 run_parallel "$RESIDENT" "$SESSIONS" a
-passed="$(count a 'ai_draft_authorize' )"   # a void result prints an empty line; count errors instead
 refused="$(count a 'AI_QUOTA_USER')"
 used="$(q "select coalesce(sum(used), 0) from porta_private.ai_usage_daily where user_id = '$RESIDENT'" | tr -d '\r')"
 [ "$used" = 20 ] && ok "one user, $SESSIONS parallel calls: the counter is exactly 20 (the cap)" || bad "one user, $SESSIONS parallel calls: the counter is $used, expected 20"
