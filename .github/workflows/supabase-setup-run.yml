@@ -1,0 +1,208 @@
+# Controlled, auditable setup runs on the hosted project (INF #185, P-F01.4 F014-8, Q-F014-3). Reserved: changing this file
+# changes who can change hosted data, so only Lior merges it (AGENTS.md section 4). It answers "how do the team's gate,
+# role and membership procedures reach the hosted project": not by the SQL editor, but by a REVIEWED run file that holds
+# nothing but calls of the porta_setup procedures and a verify block (supabase/setup/README.md), executed here in ONE
+# transaction under a least-privilege database role.
+#
+# Two credentials, two environments (neither is a machine or repository secret, no agent holds either):
+#   supabase-setup       the ROUTINE role porta_setup (secret SUPABASE_SETUP_DB_URL): new communities, adding, renaming,
+#                        switching on and ordinary switching off of gates, reinstating members. Branch main only, no
+#                        reviewers, no admin bypass: routine runs need no approval (Lior's decision).
+#   supabase-production  the PRIVILEGED role porta_setup_admin (secret SUPABASE_SETUP_ADMIN_DB_URL): make_administrator,
+#                        remove_member and switching off a community's LAST active gate. Lior approves (the environment
+#                        of the deploy workflow: reviewer Lior, prevent_self_review, no bypass).
+# Which environment a run uses is decided by the file (setup-run.py lint: privileged calls, or the line
+# "-- privileged: yes"). The DATABASE refuses a sensitive call made by the routine role whatever this workflow decides, so a
+# wrong classification fails closed.
+#
+# Safeguards (SETUP_OPS_PROPOSAL section 8): runs only from main (dispatched with --ref main by the deploy GitHub App through
+# porta-deploy-dispatch.mjs setup --file ...); the file must be unchanged on main since the dispatch; the allowlist lint
+# refuses everything but porta_setup calls before any connection; the psql script is rebuilt from the parsed calls; one
+# transaction (calls, verify block, ledger row; a failed verify rolls everything back); a unique ledger key on the file's
+# sha256 plus an advisory lock refuse a repeated or concurrent run; the log is checked for secrets before it is uploaded and
+# shows no argument value. Secrets are set only in the env of the step that connects. The repository is public: never enable
+# shell tracing or print a connection string.
+name: Supabase setup run
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Run file on main (supabase/setup/runs/YYYYMMDD-slug.sql)
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/supabase-setup-run.yml
+      - .github/scripts/setup-run.py
+      - .github/scripts/setup-run-exec.sh
+      - .github/scripts/test_setup_run.py
+      - supabase/setup/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-setup-run
+  cancel-in-progress: false
+
+jobs:
+  # No secrets. Decides the class of the run and pins the file's checksum.
+  validate:
+    if: github.event_name == 'workflow_dispatch'
+    name: Validate run file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      class: ${{ steps.check.outputs.class }}
+      sha256: ${{ steps.check.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Check the file
+        id: check
+        env:
+          RUN_FILE: ${{ inputs.file }}
+          REF: ${{ github.ref }}
+        run: |
+          # The input is data. Its shape is checked before it is used in any message.
+          [[ "$RUN_FILE" =~ ^supabase/setup/runs/[0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*\.sql$ ]] || { echo "::error title=Run file::the input is not supabase/setup/runs/YYYYMMDD-slug.sql"; exit 1; }
+          [ "$REF" = refs/heads/main ] || { echo "::error title=Not main::setup runs run only from main"; exit 1; }
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error title=Not on main::the dispatched commit is not on main"; exit 1; }
+          if ! git diff --quiet "$GITHUB_SHA" origin/main -- "$RUN_FILE"; then
+            echo "::error title=File changed::${RUN_FILE} on main differs from the dispatched commit; dispatch again"; exit 1
+          fi
+          python3 -I .github/scripts/setup-run.py lint "$RUN_FILE" > lint.json
+          echo "class=$(python3 -I -c 'import json; print(json.load(open("lint.json"))["class"])')" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(python3 -I -c 'import json; print(json.load(open("lint.json"))["sha256"])')" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Run file"
+            echo "- file: \`${RUN_FILE}\`"
+            echo "- class: $(python3 -I -c 'import json; d=json.load(open("lint.json")); print(d["class"], "(" + ", ".join(d["privileged_because"]) + ")" if d["privileged_because"] else "")')"
+            echo "- calls: $(python3 -I -c 'import json; print(", ".join(json.load(open("lint.json"))["calls"]))')"
+            echo "- sha256: \`$(python3 -I -c 'import json; print(json.load(open("lint.json"))["sha256"])')\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  routine:
+    needs: validate
+    if: needs.validate.outputs.class == 'routine'
+    name: Run (routine role)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: supabase-setup
+    permissions:
+      contents: read
+      issues: write   # one comment per execution on the tracking issue (vars.SETUP_TRACKING_ISSUE)
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Execute the run file
+        id: run
+        env:
+          DB_URL: ${{ secrets.SUPABASE_SETUP_DB_URL }}
+          RUN_FILE: ${{ inputs.file }}
+          GIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          EXPECT_SHA256: ${{ needs.validate.outputs.sha256 }}
+          LOG_FILE: setup-run.log
+        run: bash .github/scripts/setup-run-exec.sh
+
+      - name: Log lint, no secrets in the log
+        if: always()
+        run: bash .github/scripts/setup-run-loglint.sh setup-run.log
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: setup-run-log-${{ github.run_id }}
+          path: setup-run.log
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Record on the tracking issue
+        if: always() && vars.SETUP_TRACKING_ISSUE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ vars.SETUP_TRACKING_ISSUE }}
+          STATE: ${{ steps.run.outputs.state }}
+          RUN_FILE: ${{ inputs.file }}
+          SHA256: ${{ steps.run.outputs.sha256 }}
+          OUTCOME: ${{ steps.run.outcome }}
+        run: bash .github/scripts/setup-run-record.sh routine
+
+  privileged:
+    needs: validate
+    if: needs.validate.outputs.class == 'privileged'
+    name: Run (privileged role, Lior approves)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: supabase-production
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Execute the run file
+        id: run
+        env:
+          DB_URL: ${{ secrets.SUPABASE_SETUP_ADMIN_DB_URL }}
+          RUN_FILE: ${{ inputs.file }}
+          GIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          EXPECT_SHA256: ${{ needs.validate.outputs.sha256 }}
+          LOG_FILE: setup-run.log
+        run: bash .github/scripts/setup-run-exec.sh
+
+      - name: Log lint, no secrets in the log
+        if: always()
+        run: bash .github/scripts/setup-run-loglint.sh setup-run.log
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: setup-run-log-${{ github.run_id }}
+          path: setup-run.log
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Record on the tracking issue
+        if: always() && vars.SETUP_TRACKING_ISSUE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ vars.SETUP_TRACKING_ISSUE }}
+          STATE: ${{ steps.run.outputs.state }}
+          RUN_FILE: ${{ inputs.file }}
+          SHA256: ${{ steps.run.outputs.sha256 }}
+          OUTCOME: ${{ steps.run.outcome }}
+        run: bash .github/scripts/setup-run-record.sh privileged
+
+  # No secrets, no hosted project: the lint, the generator and the executor logic are tested whenever they change.
+  selftest:
+    if: github.event_name == 'pull_request'
+    name: Setup run self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Unit tests of the lint and the generator
+        run: python3 -I -m unittest discover -s .github/scripts -p 'test_setup_run.py'
+      - name: Every run file on this branch passes the allowlist
+        run: |
+          shopt -s nullglob
+          for f in supabase/setup/runs/*.sql; do python3 -I .github/scripts/setup-run.py lint "$f" > /dev/null || exit 1; done
+          echo "run files checked: $(ls supabase/setup/runs/*.sql 2>/dev/null | wc -l)"
+      - name: Shell syntax
+        run: |
+          bash -n .github/scripts/setup-run-exec.sh
+          bash -n .github/scripts/setup-run-loglint.sh
+          bash -n .github/scripts/setup-run-record.sh

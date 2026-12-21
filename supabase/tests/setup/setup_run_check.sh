@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end check of the setup-run executor on the LOCAL stack (INF #185, F014-8 items 6 and 7): the fixtures in
-# supabase/tests/setup/fixtures and every real run file in supabase/setup/runs are run the way the workflow runs them.
+# .github/scripts/setup-run-fixtures (outside supabase/tests: `supabase test db` runs every .sql file there) and every real run file in supabase/setup/runs are run the way the workflow runs them.
 #
 # It proves, with the two real login roles:
 #   1. a routine file runs with porta_setup and a privileged one with porta_setup_admin; the ledger records both;
@@ -36,7 +36,8 @@ REPO="$(pwd)"
 EXEC="$REPO/.github/scripts/setup-run-exec.sh"
 PYSCRIPT="$REPO/.github/scripts/setup-run.py"
 PY="${PYTHON:-python3}"
-command -v "$PY" >/dev/null 2>&1 || PY=python
+"$PY" -c 1 >/dev/null 2>&1 || PY=python
+export PYTHON="$PY"
 W="$(mktemp -d)"
 mkdir -p "$W/supabase/setup/runs"
 GIT="$(printf '2%.0s' $(seq 1 40))"
@@ -90,7 +91,7 @@ second_pass() { # <url> <file>: same calls under another ledger key; every call 
 }
 ledger_rows() { adm "select count(*) from porta_private.setup_runs where sha256 = '$1'"; }
 
-put() { cp "$REPO/supabase/tests/setup/fixtures/$1" "$W/supabase/setup/runs/$2"; }
+put() { cp "$REPO/.github/scripts/setup-run-fixtures/$1" "$W/supabase/setup/runs/$2"; }
 put routine.sql 20261230-routine.sql
 put privileged.sql 20261230-privileged.sql
 put bad-verify.sql 20261230-bad-verify.sql
