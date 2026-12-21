@@ -1,0 +1,28 @@
+{
+  "description": "Q-25 / D-64 shared invitation token vectors. One source of truth for the Dart contract test (test/contracts/invitation_token_contract_test.dart) and the pgTAP contract test (supabase/tests/database/90_invitation_token_contract_test.sql). Token = base64url WITHOUT padding of the raw bytes. Digest = SHA-256 over the ASCII text of the token, 64 lowercase hex characters (never over the raw bytes). Edge-case values were computed with the Dart functions and cross-checked with Python (base64.urlsafe_b64encode + hashlib.sha256).",
+  "decision": "D-64",
+  "linkBase": "https://porta.example/i/",
+  "vectors": [
+    {
+      "name": "d64_32_bytes",
+      "note": "The D-64 vector: bytes 0x00..0x1f. Hashing the raw bytes instead of the token text gives 630dcd29... and is wrong.",
+      "bytes_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "token": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "digest": "ea866a757e4c38babfa8127cbe9a409d3e1f93a00ff1488ff735fcf917afffd0"
+    },
+    {
+      "name": "padding_31_bytes",
+      "note": "31 bytes: standard base64 ends in one '=' (42 characters without it). Bytes 0xe1..0xff also put '-' and '_' (the URL-safe alphabet) into the token.",
+      "bytes_hex": "e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "token": "4eLj5OXm5-jp6uvs7e7v8PHy8_T19vf4-fr7_P3-_w",
+      "digest": "2f013a2fc2fe9dc1dab60f0477acdf45ccb3fe380b060cdb85a58642f3d0ed83"
+    },
+    {
+      "name": "long_57_bytes",
+      "note": "57 bytes: 76 characters, exactly one MIME line. PostgreSQL encode(..., 'base64') inserts a newline after every 76 characters (and after the last full line), so a SQL helper that does not strip newlines fails here. Bytes 0xc7..0xff.",
+      "bytes_hex": "c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "token": "x8jJysvMzc7P0NHS09TV1tfY2drb3N3e3-Dh4uPk5ebn6Onq6-zt7u_w8fLz9PX29_j5-vv8_f7_",
+      "digest": "4389ae6e1109cfe23a9965a772b5f3e0a5c98c55ffe3811627473f509bf570cb"
+    }
+  ]
+}
