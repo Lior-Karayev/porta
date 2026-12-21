@@ -11,7 +11,9 @@
 #   3. rollback: a run whose verify fails, and a run that makes a privileged call as the routine role, leave no row of the
 #      calls before them and no ledger row;
 #   4. the isolation precondition: REPEATABLE READ and SERIALIZABLE are refused (setup-isolation-invalid);
-#   5. a repeated run of an applied file is a no-op (the ledger's unique key).
+#   5. a repeated run of an applied file is a no-op (the ledger's unique key);
+#   6. two DIFFERENT run files that make the same user active in two communities at the same moment: exactly one succeeds, the
+#      other is refused with setup-member-elsewhere (the per-user lock; the one-active-membership rule, AC-10.7a).
 #
 # LOCAL STACK ONLY: it sets throw-away passwords on the two roles, uses them, and puts the roles back to NOLOGIN without a
 # password when it ends. It refuses any database host but 127.0.0.1 or localhost.
@@ -34,6 +36,7 @@ T="$(mktemp -d)"
 adm() { psql "$ADMIN_URL" -Atq -v ON_ERROR_STOP=1 -c "$1" | tr -d '\r'; }
 cleanup() {
   adm "delete from porta_private.setup_runs where file like 'conc/%'" >/dev/null 2>&1
+  adm "delete from public.community_members where community_id in (select id from public.communities where name like 'Conc %')" >/dev/null 2>&1
   adm "delete from public.gates where community_id in (select id from public.communities where name like 'Conc %')" >/dev/null 2>&1
   adm "delete from public.communities where name like 'Conc %'" >/dev/null 2>&1
   adm "alter role porta_setup nologin password null connection limit 3" >/dev/null 2>&1
@@ -171,6 +174,35 @@ SQL
 )"
   case "$out" in *setup-isolation-invalid*) ok "$level is refused with setup-isolation-invalid" ;; *) bad "$level was not refused ($out)" ;; esac
 done
+
+# 6. One user, two communities, two files at the same moment ---------------------------------------------------------------------
+psql "$ROUTINE_URL" -Atq -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+begin;
+select porta_setup.run_begin('conc/setup-members.sql', repeat('f', 64), repeat('1', 40), '20');
+select porta_setup.create_community('Conc Member X', 'Asia/Jerusalem');
+select porta_setup.create_community('Conc Member Y', 'Asia/Jerusalem');
+select porta_setup.run_finish();
+commit;
+SQL
+for pair in "X:7" "Y:8"; do
+  c="${pair%%:*}"; ch="${pair##*:}"
+  psql "$ADMINROLE_URL" -Atq -v ON_ERROR_STOP=1 > "$T/m-$c.out" 2>&1 <<SQL &
+begin;
+select porta_setup.run_begin('conc/member-$c.sql', repeat('$ch', 64), repeat('1', 40), '3$([ "$c" = X ] && echo 1 || echo 2)');
+select 'M$c:' || porta_setup.make_administrator('Conc Member $c', 'none@demo.porta.test');
+select pg_sleep(1.5);
+select porta_setup.run_finish();
+commit;
+SQL
+  sleep 0.4
+done
+wait
+won="$(cat "$T"/m-X.out "$T"/m-Y.out | grep -c '^M[XY]:created')"
+lost="$(cat "$T"/m-X.out "$T"/m-Y.out | grep -c 'setup-member-elsewhere')"
+active="$(adm "select count(*) from public.community_members m join public.communities c on c.id = m.community_id where c.name like 'Conc Member %' and m.status in ('PENDING', 'APPROVED')")"
+[ "$won" = 1 ] && ok "two files, one user, two communities: exactly one make_administrator succeeded" || bad "succeeded $won, expected 1"
+[ "$lost" = 1 ] && ok "the other was refused with setup-member-elsewhere" || bad "refused $lost, expected 1"
+[ "$active" = 1 ] && ok "the user is active in exactly one community" || bad "the user is active in $active communities"
 
 echo
 if [ "$failures" = 0 ]; then echo "All setup concurrency checks passed."; else echo "$failures setup concurrency check(s) failed."; exit 1; fi
