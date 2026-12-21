@@ -801,4 +801,53 @@ class AppLocalizationsHe extends AppLocalizations {
   String noCommunityBody(String name) {
     return 'ברוכים הבאים, $name. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.';
   }
+
+  @override
+  String get forgotPasswordLink => 'שכחתם סיסמה?';
+
+  @override
+  String get recoveryRequestTitle => 'איפוס סיסמה';
+
+  @override
+  String get recoveryRequestIntro =>
+      'הזינו את כתובת האימייל. אם קיים חשבון, נשלח קישור לבחירת סיסמה חדשה.';
+
+  @override
+  String get recoverySendLink => 'שליחת קישור לאיפוס';
+
+  @override
+  String recoverySentMessage(String email) {
+    return 'אם קיים חשבון עבור $email, קישור לאיפוס בדרך אליכם. פתחו אותו במכשיר הזה.';
+  }
+
+  @override
+  String get recoveryUseAnotherAddress => 'שימוש בכתובת אחרת';
+
+  @override
+  String get recoveryBackToSignIn => 'חזרה להתחברות';
+
+  @override
+  String get recoveryNewPasswordTitle => 'בחירת סיסמה חדשה';
+
+  @override
+  String get recoveryNewPasswordLabel => 'סיסמה חדשה';
+
+  @override
+  String get recoverySavePassword => 'שמירת הסיסמה';
+
+  @override
+  String get recoveryPasswordChanged => 'הסיסמה שונתה. התחברו עם הסיסמה החדשה.';
+
+  @override
+  String get recoveryLinkErrorTitle => 'אי אפשר להשתמש בקישור הזה';
+
+  @override
+  String get recoveryLinkErrorMessage =>
+      'ייתכן שהקישור פג תוקף, כבר נעשה בו שימוש, או שנפתח במכשיר אחר. לא שונתה אף סיסמה.';
+
+  @override
+  String get recoveryRequestNewLink => 'בקשת קישור חדש';
+
+  @override
+  String get errorRateLimited => 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.';
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
+import 'package:porta/features/auth/domain/recovery_link.dart';
 
 /// A stand-in for a future **backend** `AuthRepository` (AC-14.20).
 ///
@@ -127,6 +128,67 @@ class FakeBackendAuthRepository implements AuthRepository {
     final sub = _changes.stream.listen(out.add);
     out.onCancel = sub.cancel;
   });
+
+  /// The emails that asked for a reset, in order.
+  final List<String> resetRequests = [];
+
+  /// When set, [requestPasswordReset] throws it once.
+  Object? nextResetError;
+
+  /// What [openRecoveryLink] answers or throws, once. Null = form ready.
+  Object? nextLinkResult;
+
+  /// The passwords sent to [completePasswordReset], in order.
+  final List<String> savedPasswords = [];
+
+  /// When set, [completePasswordReset] throws it once.
+  Object? nextSaveError;
+
+  /// How many times [cancelPasswordReset] was called.
+  int cancelCalls = 0;
+
+  bool _recovery = false;
+
+  @override
+  Future<void> requestPasswordReset({required String email}) async {
+    resetRequests.add(email);
+    await _networkDelay();
+    final error = nextResetError;
+    if (error != null) {
+      nextResetError = null;
+      throw error;
+    }
+  }
+
+  @override
+  Future<RecoveryLinkOutcome> openRecoveryLink(Uri link) async {
+    await _networkDelay();
+    final result = nextLinkResult;
+    nextLinkResult = null;
+    if (result is RecoveryLinkOutcome) return result;
+    if (result != null) throw result;
+    _recovery = true;
+    return RecoveryLinkOutcome.passwordFormReady;
+  }
+
+  @override
+  Future<void> completePasswordReset({required String newPassword}) async {
+    savedPasswords.add(newPassword);
+    await _networkDelay();
+    final error = nextSaveError;
+    if (error != null) {
+      nextSaveError = null;
+      throw error;
+    }
+    if (!_recovery) throw const AuthRecoveryLinkFailure();
+    _recovery = false;
+  }
+
+  @override
+  Future<void> cancelPasswordReset() async {
+    cancelCalls++;
+    _recovery = false;
+  }
 }
 
 /// Wraps another [AuthRepository] and counts the calls, so a test can prove
@@ -176,4 +238,19 @@ class SpyAuthRepository implements AuthRepository {
 
   @override
   Stream<AuthSession?> sessionChanges() => inner.sessionChanges();
+
+  @override
+  Future<void> requestPasswordReset({required String email}) =>
+      inner.requestPasswordReset(email: email);
+
+  @override
+  Future<RecoveryLinkOutcome> openRecoveryLink(Uri link) =>
+      inner.openRecoveryLink(link);
+
+  @override
+  Future<void> completePasswordReset({required String newPassword}) =>
+      inner.completePasswordReset(newPassword: newPassword);
+
+  @override
+  Future<void> cancelPasswordReset() => inner.cancelPasswordReset();
 }

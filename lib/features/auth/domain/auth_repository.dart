@@ -1,5 +1,6 @@
 import 'app_user.dart';
 import 'auth_failure.dart';
+import 'recovery_link.dart';
 
 /// Registers users, signs them in and out, and restores their session.
 ///
@@ -47,4 +48,40 @@ abstract interface class AuthRepository {
   /// A new listener first receives the current value (after
   /// [currentSession] has run), then one event per change.
   Stream<AuthSession?> sessionChanges();
+
+  /// Asks for a password-reset email (FR-01 reset, AC-14.34).
+  ///
+  /// **Neutral:** it returns normally for an address that has no account and
+  /// when the mail server refuses the address, so the answer never tells
+  /// whether an account exists (AC-14.35). The email is checked for shape
+  /// first and no request is made for a malformed one.
+  ///
+  /// Throws [InvalidInputFailure] (email), [AuthRateLimitedFailure] or
+  /// [AuthUnavailableFailure].
+  Future<void> requestPasswordReset({required String email});
+
+  /// Handles a reset link that opened the app (AC-14.36, AC-14.37).
+  ///
+  /// With a valid link the app holds a short **recovery session** that can do
+  /// one thing: [completePasswordReset]. It is not a sign-in: [currentSession]
+  /// and [sessionChanges] stay signed out. Returns
+  /// [RecoveryLinkOutcome.ignored] for a link that is not a reset link or
+  /// while a user is signed in.
+  ///
+  /// Throws [AuthRecoveryLinkFailure] for an expired or used link and for a
+  /// link opened on another device or install, [AuthRateLimitedFailure] or
+  /// [AuthUnavailableFailure].
+  Future<RecoveryLinkOutcome> openRecoveryLink(Uri link);
+
+  /// Saves the new password of the recovery session and ends that session,
+  /// so the user signs in again with the new password (AC-14.36).
+  ///
+  /// The length is checked first and no request is made for a short
+  /// password (AC-14.38). Throws [InvalidInputFailure] (password),
+  /// [AuthRecoveryLinkFailure] when there is no recovery session,
+  /// [AuthRateLimitedFailure] or [AuthUnavailableFailure].
+  Future<void> completePasswordReset({required String newPassword});
+
+  /// Drops the recovery session without changing the password. Never throws.
+  Future<void> cancelPasswordReset();
 }

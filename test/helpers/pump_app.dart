@@ -18,6 +18,7 @@ import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
+import 'package:porta/features/auth/domain/recovery_link.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
@@ -119,6 +120,7 @@ Future<AppDependencies> buildDependencies({
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
   ServerStatusService? serverStatus,
+  RecoveryLinkSource? recoveryLinks,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -193,6 +195,7 @@ Future<AppDependencies> buildDependencies({
         : null,
     shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
     serverStatus: serverStatus,
+    recoveryLinks: recoveryLinks,
     accessEventRepository: accessEventRepository ?? activity,
     demoAccessEventRecorder: activity,
     notificationSettings: activity == null
@@ -245,6 +248,7 @@ Future<AppDependencies> pumpPortaApp(
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
   ServerStatusService? serverStatus,
+  RecoveryLinkSource? recoveryLinks,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -266,6 +270,7 @@ Future<AppDependencies> pumpPortaApp(
     withActivity: withActivity,
     accessEventRepository: accessEventRepository,
     serverStatus: serverStatus,
+    recoveryLinks: recoveryLinks,
   );
   await pumpAppWith(
     tester,
