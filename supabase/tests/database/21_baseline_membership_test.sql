@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(85);
+select plan(94);
 
 -- Helpers (pg_temp, gone at rollback) ----------------------------------------------------------------
 -- Set the caller the way PostgREST does (request.jwt.claims; auth.uid() reads it).
@@ -188,8 +188,19 @@ select throws_ok(
   '23502', null, 'sign-up trigger: a missing full_name makes sign-up fail (backstop)');
 select throws_ok(
   $$insert into auth.users (id, aud, role, email, raw_user_meta_data)
-    values ('00000000-0000-4000-8000-0000000000f3', 'authenticated', 'authenticated', 'short@example.test', '{"full_name":"A"}'::jsonb)$$,
-  '23514', null, 'sign-up trigger: a one-character name makes sign-up fail (backstop)');
+    values ('00000000-0000-4000-8000-0000000000f3', 'authenticated', 'authenticated', 'blank@example.test', '{"full_name":"   "}'::jsonb)$$,
+  '23514', null, 'sign-up trigger: a whitespace-only name makes sign-up fail (backstop)');
+select throws_ok(
+  $$insert into auth.users (id, aud, role, email, raw_user_meta_data)
+    values ('00000000-0000-4000-8000-0000000000f5', 'authenticated', 'authenticated', 'long@example.test',
+            jsonb_build_object('full_name', repeat('x', 81)))$$,
+  '23514', null, 'sign-up trigger: an 81-character name makes sign-up fail (backstop)');
+select lives_ok(
+  $$insert into auth.users (id, aud, role, email, raw_user_meta_data)
+    values ('00000000-0000-4000-8000-0000000000f6', 'authenticated', 'authenticated', 'one@example.test', '{"full_name":"A"}'::jsonb),
+           ('00000000-0000-4000-8000-0000000000f7', 'authenticated', 'authenticated', 'eighty@example.test',
+            jsonb_build_object('full_name', repeat('x', 80)))$$,
+  'sign-up trigger: 1 and 80 characters are accepted, the same bounds as the app form (C7)');
 select throws_ok(
   $$insert into public.profiles (id, full_name) values ('00000000-0000-4000-8000-0000000000f4', 'Orphan')$$,
   '23503', null, 'profiles: a row without an auth user is refused (foreign key)');
@@ -201,6 +212,9 @@ select throws_ok(
 select throws_ok(
   $$update public.communities set time_zone = 'Not/AZone' where id = '00000000-0000-4000-8000-00000000c0a1'$$,
   'P0001', 'invalid-time-zone', 'communities: updating to an unknown time zone raises invalid-time-zone');
+select throws_ok(
+  $$insert into public.communities (name, time_zone, join_code) values (' Padded ', 'UTC', 'DDDDDDDDDD')$$,
+  '23514', null, 'communities: a name with surrounding spaces is refused');
 select throws_ok(
   $$insert into public.communities (name, time_zone, join_code) values ('Short Code', 'UTC', 'ABC123')$$,
   '23514', null, 'communities: a 6-character join code is refused (10 to 12 characters)');
@@ -263,6 +277,31 @@ select is(pg_temp.err_as(null, $$select porta_private.normalise_request_key('012
 select is(pg_temp.err_as(null, $$select porta_private.normalise_request_key('0123-456789abcdef0123456789abcdef')$$), 'invalid-request-key', 'normalise_request_key: hyphens in any other position are rejected');
 select is(pg_temp.err_as(null, $$select porta_private.normalise_request_key(null)$$), 'invalid-request-key', 'normalise_request_key: NULL raises invalid-request-key, never a NOT NULL violation');
 select throws_ok($$select porta_private.normalise_request_key('x')$$, 'P0001', 'invalid-request-key', 'normalise_request_key: the error code is P0001');
+
+-- The real client path: the RPCs called as the `authenticated` role (EXECUTE grant, then the definer chain
+-- into porta_private). Claims are set directly because pg_temp helpers are not callable by this role.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000005","role":"authenticated"}', true);
+select results_eq(
+  $$select membership_status, role, community_id from public.get_my_session()$$,
+  $$values ('APPROVED', 'RESIDENT', '00000000-0000-4000-8000-00000000c0a1'::uuid)$$,
+  'as authenticated: get_my_session() works for an approved resident');
+select results_eq(
+  $$select id, name, time_zone from public.get_community_context()$$,
+  $$values ('00000000-0000-4000-8000-00000000c0a1'::uuid, 'Community A', 'Asia/Jerusalem')$$,
+  'as authenticated: get_community_context() works for an approved resident');
+select results_eq(
+  $$select name from public.list_active_gates()$$,
+  $$values ('back gate'), ('Main gate')$$,
+  'as authenticated: list_active_gates() works for an approved resident');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select throws_ok($$select * from public.get_community_context()$$, 'P0001', 'permission-not-allowed',
+  'as authenticated: get_community_context() refuses a PENDING caller');
+select throws_ok($$select * from public.list_active_gates()$$, 'P0001', 'permission-not-allowed',
+  'as authenticated: list_active_gates() refuses a PENDING caller');
+select is((select membership_status from public.get_my_session()), 'PENDING',
+  'as authenticated: get_my_session() returns a PENDING caller''s status without raising');
+reset role;
 
 -- RLS is deny-by-default even if a table privilege is granted by mistake -----------------------------
 -- A grant inside this rolled-back transaction stands in for a future mistake. With RLS enabled and no

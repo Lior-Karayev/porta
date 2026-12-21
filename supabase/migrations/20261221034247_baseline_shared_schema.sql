@@ -82,7 +82,7 @@ $$;
 create table public.profiles (
   id                  uuid        primary key references auth.users (id) on delete cascade,
   full_name           text        not null
-                      check (char_length(btrim(full_name)) between 2 and 80),
+                      check (char_length(btrim(full_name)) between 1 and 80),
   active_community_id uuid        null,
   created_at          timestamptz not null default porta_private.porta_now(),
   constraint profiles_full_name_trimmed check (full_name = btrim(full_name))
@@ -93,7 +93,7 @@ revoke all on table public.profiles from public, anon, authenticated;
 comment on table public.profiles is
   'D-67 SB-16: one row per auth user (id = auth.uid()). Person data only; membership is community_members. No client privilege, no policy: read through get_my_session().';
 comment on column public.profiles.full_name is
-  'Trimmed, 2 to 80 characters. Written only by the sign-up trigger (SB-19).';
+  'Trimmed, 1 to 80 characters (the app rule of P-F01.1; C7). Written only by the sign-up trigger (SB-19).';
 comment on column public.profiles.active_community_id is
   'D-67 SB-17: the user''s active membership. Composite FK to community_members (MATCH SIMPLE: null allowed). The server derives the community from it, never from a client parameter.';
 
@@ -123,7 +123,7 @@ create trigger on_auth_user_created
 -- 2. communities and gates ----------------------------------------------------------------------------
 create table public.communities (
   id         uuid        primary key default gen_random_uuid(),
-  name       text        not null check (char_length(btrim(name)) between 2 and 80),
+  name       text        not null check (char_length(btrim(name)) between 2 and 80 and name = btrim(name)),
   time_zone  text        not null,
   join_code  text        not null unique check (join_code ~ '^[A-Z0-9]{10,12}$'),
   created_at timestamptz not null default porta_private.porta_now()
@@ -189,6 +189,7 @@ create table public.community_members (
   )
 );
 create index community_members_user_idx on public.community_members (user_id);
+create index community_members_decided_by_idx on public.community_members (decided_by);
 alter table public.community_members enable row level security;
 revoke all on table public.community_members from public, anon, authenticated;
 
@@ -321,6 +322,8 @@ as $$
 $$;
 
 -- get_community_context(): id, name and time zone of the caller's community. Approved members only.
+-- The helper is called in the declare block, before any query, so the refusal does not depend on the plan
+-- (a SQL function with the helper in a FROM clause could skip it when the other side is empty).
 -- Never returns join_code.
 create function public.get_community_context()
 returns table (
@@ -328,14 +331,19 @@ returns table (
   name      text,
   time_zone text
 )
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select c.id, c.name, c.time_zone
-  from porta_private.require_approved_member() m
-  join public.communities c on c.id = m.community_id;
+declare
+  v_member porta_private.membership := porta_private.require_approved_member();
+begin
+  return query
+    select c.id, c.name, c.time_zone
+    from public.communities c
+    where c.id = v_member.community_id;
+end;
 $$;
 
 -- list_active_gates(): the active gates of the caller's community, sorted by name. Approved members only.
@@ -345,15 +353,20 @@ returns table (
   community_id uuid,
   name         text
 )
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select g.id, g.community_id, g.name
-  from porta_private.require_approved_member() m
-  join public.gates g on g.community_id = m.community_id and g.is_active
-  order by lower(g.name), g.name, g.id;
+declare
+  v_member porta_private.membership := porta_private.require_approved_member();
+begin
+  return query
+    select g.id, g.community_id, g.name
+    from public.gates g
+    where g.community_id = v_member.community_id and g.is_active
+    order by lower(g.name), g.name, g.id;
+end;
 $$;
 
 revoke all on function public.get_my_session() from public, anon, authenticated;

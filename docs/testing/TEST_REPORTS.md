@@ -224,7 +224,7 @@ Run for Avishag Yonatan (B) on her Windows computer, Flutter 3.50.3 / Dart 3.14.
 
 | Command | Result |
 |---|---|
-| `supabase db start` (applies both migrations from zero), `supabase test db` on the local Postgres-only stack, CLI 3.6.0 | all five pgTAP files passed: `00_`, `10_`, `20_baseline_privileges_test.sql` (75 assertions), `21_baseline_membership_test.sql` (85 assertions), `90_` |
+| `supabase db start` (applies both migrations from zero), `supabase test db` on the local Postgres-only stack, CLI 3.6.0 | all five pgTAP files passed (234 assertions): `00_`, `10_`, `20_baseline_privileges_test.sql` (75 assertions), `21_baseline_membership_test.sql` (94 assertions), `90_` |
 | CI `Supabase pgTAP` | see the checks of the PR at its head SHA (the authoritative evidence) |
 
 **Not run:** nothing on the hosted project (no deploy in this task); the membership transition trigger and the join/decide RPCs do not exist yet, so their tests are part of that later task.

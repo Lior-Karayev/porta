@@ -33,7 +33,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director (two independent reviews) |
 | GitHub Issue | #75 (parent #55) |
 | Work completed | Migration `20261221034247_baseline_shared_schema.sql`: default-privilege baseline (#123 direction), `porta_now()`, `normalise_request_key()`, `profiles` (+ sign-up trigger), `communities` (+ time-zone trigger), `gates`, `community_members`, the active-community composite foreign key, `current_member()`, `require_approved_member()`, `require_admin()`, `get_my_session()`, `get_community_context()`, `list_active_gates()`. pgTAP files 20 and 21. Contract rows K2, K8, K9, K11 and K13 proposed in CONTRACTS.md |
-| Decisions | D-67 (SB-16..SB-20) and D-71 applied; no new decision. Open and not decided here: SB-23 (reinstatement), C7 (name bounds; the migration uses 2 to 80 characters as in the proposal) |
+| Decisions | D-67 (SB-16..SB-20) and D-71 applied; no new decision. C7 decided by the PD after the first review: the server copies the app rule, 1 to 80 characters after trim. Open and not decided here: SB-23 (reinstatement) |
 | Problems encountered | The membership transition trigger and the four membership RPCs are left to the join/decide task because SB-23 is open and nothing can write `community_members` yet |
 | Tests performed | `supabase db start` + `supabase test db` locally (all files green); CI `Supabase pgTAP` at the PR head (see the PR) |
 | Commits / PR | PR into `develop` linking #75 |

@@ -101,6 +101,9 @@ select is(
     where f.schema_name = 'porta_private'
       and (has_function_privilege('anon', f.oid, 'EXECUTE') or has_function_privilege('authenticated', f.oid, 'EXECUTE'))),
   0, 'catch-all: no function in porta_private is executable by anon or authenticated');
+-- Registering a new client RPC: every migration that grants EXECUTE on a function in public to
+-- authenticated must add that signature to the list below in the same PR (this is the tripwire that makes
+-- a new RPC visible), together with its own is_definer, function_privs_are and caller-state rows.
 select is(
   (select array_agg(f.signature order by f.signature) from app_functions f
     where f.schema_name = 'public' and has_function_privilege('authenticated', f.oid, 'EXECUTE')),
