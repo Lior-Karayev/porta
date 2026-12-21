@@ -813,4 +813,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String noCommunityBody(String name) {
     return 'Welcome, $name. Your account exists. Joining a community comes later, so there is nothing more to do here yet.';
   }
+
+  @override
+  String get offlineBanner => 'Offline';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'Offline: last updated $time';
+  }
 }
