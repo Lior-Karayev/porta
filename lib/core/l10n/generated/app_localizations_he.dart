@@ -801,4 +801,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String noCommunityBody(String name) {
     return 'ברוכים הבאים, $name. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.';
   }
+
+  @override
+  String get offlineBanner => 'לא מקוון';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'לא מקוון: עודכן לאחרונה ב-$time';
+  }
 }

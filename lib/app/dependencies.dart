@@ -7,6 +7,7 @@ import '../core/backend/supabase_client_factory.dart';
 import '../core/backend/supabase_server_status_service.dart';
 import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
+import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
@@ -79,6 +80,7 @@ class AppDependencies {
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
+    this.connectivity,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -243,6 +245,10 @@ class AppDependencies {
       config.supabasePublishableKey ?? '',
     );
     final client = await clientFactory(url: url, publishableKey: key);
+    final connectivity = ConnectivityMonitor(
+      probe: supabaseConnectivityProbe(url: url, publishableKey: key),
+      clock: clock,
+    );
     final hooks = PreSignOutHooks();
     final auth = SupabaseAuthRepository(
       port: SupabaseClientAuthPort(client),
@@ -273,6 +279,7 @@ class AppDependencies {
           activeGateNames: const [],
         );
       },
+      connectivity: connectivity,
       serverStatus: SupabaseServerStatusService(
         client: client,
         url: url,
@@ -345,6 +352,10 @@ class AppDependencies {
   /// (INF1-7), or null when the Supabase backend is not in use.
   final ServerStatusService? serverStatus;
 
+  /// Whether the server can be reached, for the app-wide offline banner
+  /// (NFR-14, #155), or null when there is no server (Demo Mode, tests).
+  final ConnectivityMonitor? connectivity;
+
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).
   final bool isDemoMode;
@@ -364,6 +375,7 @@ class AppDependencies {
 
   /// Releases resources held by the dependencies.
   void dispose() {
+    connectivity?.dispose();
     session.dispose();
     onDispose?.call();
   }
