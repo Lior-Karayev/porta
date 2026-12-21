@@ -300,6 +300,15 @@ python3_big > "$T/big.sql"
 rc=0; timeout 20 "$PY" "$SCAN" "$T/big.sql" >/dev/null 2>&1 || rc=$?
 [ "$rc" != 124 ] && pass "scan: 3000 quoted identifiers in create trigger finish at once (PR144-05)" || fail "scan: 3000 quoted identifiers in create trigger do not finish (PR144-05)"
 
+# PR144-V-01: masking runs before normalising, and a dollar-quote tag is any PostgreSQL accepts (case counts, non-ASCII, digits, underscore).
+scan_case flag  'PR144-V-01 v01 upper-case dollar tag around a quote comment' "do \$\$ declare \"x\" text := ''; begin execute \$A\$/*\"*/ drop table public.t \$A\$ || \"x\"; end \$\$;\n" 'drop'
+scan_case flag  'PR144-V-01 v02 non-ASCII dollar tag with a lone quote' "select \$é\$ \"\$é\$;\ndrop table public.t;\nselect \$é\$ \" \$é\$;\n" 'drop'
+for tag in '$A$' '$é$' '$_a1$' '$a_1B$' '$Ünï$' '$x9$' '$ABC$' '$ж$' '$a$'; do
+  scan_case flag  "PR144-V-01 EXECUTE of a drop inside a dollar-quoted string, tag $tag" "do \$\$ begin execute ${tag}/*\"*/ drop table public.t /*\"*/${tag}; end \$\$;\n" 'drop'
+  scan_case flag  "PR144-V-01 line-comment quote around a truncate, tag $tag"           "do \$\$ begin execute ${tag} -- \"\n truncate public.t;\n -- \"\n${tag}; end \$\$;\n" 'truncate'
+done
+scan_case clean 'PR144-V-01 a body with a quoted identifier and an upper-case tag is still a body' "create function public.f() returns void language plpgsql as \$B\$ begin delete from \"t\"; end \$B\$;\n"
+
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"
 rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?

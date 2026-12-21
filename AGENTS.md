@@ -171,14 +171,14 @@ Keep these up to date as part of every task (adapt existing files; do not create
 | Decisions | `docs/decisions/DECISION_LOG.md` |
 | Feature PRDs | `docs/features/` (from `FEATURE_PRD_TEMPLATE.md`) |
 | Sprint plan, sprint reports, carryover | `docs/sprints/` |
-| Work logs, one per contributor | `docs/worklogs/contributor-{a,b,c}.md` |
+| Work logs, one file per entry (D-82) | `docs/worklogs/contributor-{a,b,c}/YYYY-MM-DD-<issue>-<slug>.md`; entries before 22 Dec 2026 stay in `docs/worklogs/contributor-{a,b,c}.md` |
 | Reviews | GitHub PR reviews (`docs/reviews/REVIEW_LOG.md` is frozen history since D-72) |
 | Test reports | `docs/testing/TEST_REPORTS.md` |
-| Code Concepts Index | `docs/learning/CODE_CONCEPTS.md` |
+| Code Concepts Index | `docs/learning/CODE_CONCEPTS.md` (index and earlier entries); new concepts, one file each, in `docs/learning/concepts/<concept-slug>.md` (D-82) |
 
-- **Work log** entry for each significant task: date, sprint, human contributor, AI agent used, GitHub Issue, work done, decisions, problems, tests performed, commit or PR links. For delegated Omnigent work, name the implementing agent and the reviewing agent. Keep entries short; do not paste whole conversations.
+- **Work log** entry for each significant task: date, sprint, human contributor, AI agent used, GitHub Issue, work done, decisions, problems, tests performed, commit or PR links. For delegated Omnigent work, name the implementing agent and the reviewing agent. Keep entries short; do not paste whole conversations. Since D-82 each entry is its own new file, so that parallel PRs do not conflict; do not edit the earlier `contributor-{a,b,c}.md` files or add an index that every PR must update (layout: `docs/worklogs/README.md`).
 - **Decisions:** every significant decision has an ID, the decision, rationale, status, human decision maker, date, and affected requirements or tasks. **An AI recommendation is never recorded as a confirmed team decision without human approval**; record it as `Proposed`.
-- **Code Concepts Index:** for programming concepts actually used, record the concept, file path, class or method, explanation, why it is used, how it works in Porta, and a possible exam question. Never invent code examples or locations.
+- **Code Concepts Index:** for programming concepts actually used, record the concept, file path, class or method, explanation, why it is used, how it works in Porta, and a possible exam question. Never invent code examples or locations. Since D-82 a new concept is its own file in `docs/learning/concepts/`; the earlier entries stay in `CODE_CONCEPTS.md`.
 - **Sprint walkthrough** at the end of each sprint (template in `docs/sprints/SPRINT_TEMPLATE.md`).
 - **Sprints end on their planned date.** Never silently extend a sprint or mark unfinished work as complete. Document every incomplete commitment in `docs/sprints/SPRINT_CARRYOVER.md`, and never erase earlier sprint outcomes.
 

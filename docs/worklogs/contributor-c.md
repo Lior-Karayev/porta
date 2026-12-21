@@ -24,19 +24,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
-### 2026-12-21 · Deploy workflow follow-ups (W1, #124)
-
-| Field | Value |
-|---|---|
-| Sprint | W1 (weekly package, 20–26 Dec 2026) |
-| Human contributor | Lior Karayev (C) |
-| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director and an independent reviewer (reserved content) |
-| GitHub Issue | #124 (follow-ups of #120 and #122) |
-| Work completed | PR122-F24 `--skip-vault` on `db push` (dry run and apply); F25 a line break in the function list is refused (exit 10); F26 the setup script keeps wait timer, `prevent_self_review` and reviewers on a rerun (`-PreventSelfReview`, `-WaitTimer`); F27 `lint_bad` requires exit 1, new scan cases, stale wording; R6-01..R6-07 in `destructive-scan.py` (type spellings, EXECUTE literals, `U&` names, `"begin atomic"`, quoted columns in triggers, `$` in identifiers, `disable trigger/rule`, quoted names no longer match the patterns, owner change to postgres); L1 CR stripped from psql output; PR120-R2-02 and R2-03 documented (operating model 6.4, AGENTS.md 4.3) |
-| Decisions | none new. PR120-R2-03 is a wording of Lior's own rule, for his review |
-| Problems encountered | The working tree has CRLF (autocrlf), so the bash self-test runs on an LF copy. A lateral join over a volatile helper is not what it looks like to the planner (Postgres) and a regex over text with quoted identifiers must tokenise strings first (a stray `"` inside a string literal must not pair with a later one) |
-| Tests performed | `deploy-selftest-unit.sh` on an LF copy (Python 3.13, Git Bash): all 276 cases pass, the new cases fail against the old scripts; the F26 PowerShell cases run locally and in `Deploy simulation`; database cases are the `Deploy simulation` job in CI (not run locally) |
-| Commits / PR | PR into `ci/supabase-deploy` (stacked on #122); reserved content, merged by Lior |
+From 22 Dec 2026, each new entry is its own file in `docs/worklogs/contributor-c/` (one file per task, named `YYYY-MM-DD-<issue>-<slug>.md`); the entries below are earlier.
 
 ### 2026-12-21 · QA fixes for the auth adapter (W1, #140)
 
@@ -54,10 +42,6 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
 
-### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
-
-### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
-
 | Field | Value |
 |---|---|
 | Sprint | W1 (weekly package, 20–26 Dec 2026) |
@@ -70,14 +54,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
 | Commits / PR | PR into `develop` (link in the PR itself) |
 
-| GitHub Issue | #123 (closed by this PR) |
-| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
-| Decisions | none |
-| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
-| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
-| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
-
-### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
 
 | Field | Value |
 |---|---|
@@ -91,6 +68,26 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
 | Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
 
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
 | GitHub Issue | #135 (post-merge QA of #133) |
 | Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |

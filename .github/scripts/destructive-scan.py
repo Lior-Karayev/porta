@@ -70,7 +70,8 @@ class ScanError(Exception):
     pass
 
 
-DOLLAR = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)?\$')
+# A dollar-quote tag is any letter (also non-ASCII, as in PostgreSQL's lexer), then letters, digits and underscores; case counts.
+DOLLAR = re.compile(r'\$([A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$')
 WORD = re.compile(r'[\w$]')  # identifier characters: a $ after one is part of the name
 
 
@@ -190,7 +191,7 @@ def norm(s):
 
 # String literals (E'..' with backslash escapes, plain '..', dollar-quoted $tag$..$tag$) are skipped as whole
 # tokens, so a stray " inside a string never pairs with another one (PR144-02).
-TOKEN = re.compile(r"""(?<![\w$])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$])(?P<d>\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
+TOKEN = re.compile(r"""(?<![\w$])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$])(?P<d>\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
 
 
 def mask_quoted(s):
@@ -540,14 +541,16 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
         if k:
             created[k] = idx
     for idx, s in enumerate(stmts):
-        text = norm(s['raw'] if use_raw else s['blank'])
+        src = s['raw'] if use_raw else s['blank']
+        text = norm(src)
         if re.match(r'do\b', lnorm(s['blank'])):
             if s['bodies']:
                 for body_line, body in s['bodies']:
                     # What runs in a DO body depends on its control flow: nothing is exempted there.
                     check(split_statements(body, body_line), True, path, findings, 'inside a DO block')
                 continue
-            text = norm(s['raw'])  # DO 'string body': the literal is the code
+            src = s['raw']  # DO 'string body': the literal is the code
+            text = norm(src)
         k = drop_key(text)
         if k and created.get(k, -1) > idx and not no_exempt:
             gaps = missing_privileges(stmts, k, created[k]) if k[0] == 'function' else []
@@ -555,7 +558,7 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
                 findings.append('%s:%d: drop function re-created without its privileges restored (D-78): %s: %s'
                                 % (path, s['line'], '; '.join(gaps), text[:100]))
             continue
-        low = mask_quoted(text).lower()  # keywords are matched on fully lower-cased text with "quoted identifiers" masked
+        low = norm(mask_quoted(src)).lower()  # keywords are matched on fully lower-cased text with "quoted identifiers" masked
         for reason, pattern in PATTERNS:
             if pattern.search(low):
                 if reason == 'drop' and no_exempt:
@@ -565,6 +568,10 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
 
 
 def main(paths):
+    # A finding quotes the statement, which may hold any character; a console with a narrow code page must not crash the report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
     findings = []
     for path in paths:
         try:

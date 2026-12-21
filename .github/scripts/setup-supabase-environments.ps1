@@ -31,8 +31,9 @@
 .PARAMETER PreventSelfReview
   Set prevent_self_review on supabase-production to $true or $false. Default: keep the current
   value of the environment (false when it does not exist yet), so a rerun never undoes a setting
-  Lior changed later (PR122-F26). Turning it on is a reserved change (PR120-R2-02): with Lior as the
-  only reviewer he could then not approve a deploy he dispatched himself.
+  Lior changed later (PR122-F26). It is on today (Lior, 22 Dec 2026); turning it off is a reserved
+  change (PR120-R2-02): with Lior as the only reviewer, a deploy run dispatched from his account
+  can never be approved while it is on.
 
 .PARAMETER WaitTimer
   Minutes a deployment to supabase-production waits before it may run (0 to 43200). Default: keep
