@@ -33,7 +33,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
 | GitHub Issue | #109 (feature #57) |
 | Work completed | 15-section Feature PRD `P-F06.2-ai-drafts-with-gemini-through.md`: what is new versus P-F06.1, acceptance criteria AC-13.32..44, contract names for K14 with owners, open questions Q-F062-1..5 for Lior |
-| Decisions | none (D-75 cited as Proposed; open questions for Lior) |
+| Decisions | none (D-75 cited as Proposed). Version 2 (21 Dec 2026, after the independent review of PR #130, PRD130-01..13): no gate names in the K14 request (server-side `list_active_gates()`, #118 rev 2.4); error mapping as in #118; release build supersedes the epic's "no AI call" bullet and the switch-on is the composition root; one owner per behaviour with P-F06.3 (#70); K14 wire details; Q-F062-2, -4, -5 closed by the PD, Q-F062-1 and Q-F062-3 stay open for Lior |
 | Problems encountered | The plan gives caps and the kill switch to P-F06.3 while D-75 builds them in #112..#114 (Q-F062-1); K14 omits the gate names the shipped request sends (Q-F062-2) |
 | Tests performed | Docs only: headings checked against `FEATURE_PRD_TEMPLATE.md` |
 | Commits / PR | see the PR for #109 |
