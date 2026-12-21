@@ -72,7 +72,7 @@ class ScanError(Exception):
 
 # A dollar-quote tag is any letter (also non-ASCII, as in PostgreSQL's lexer), then letters, digits and underscores; case counts.
 DOLLAR = re.compile(r'\$([A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$')
-WORD = re.compile(r'[\w$]')  # identifier characters: a $ after one is part of the name
+WORD = re.compile(r'[\w$\x80-\U0010ffff]')  # identifier characters: a $ after one is part of the name (any non-ASCII character continues an identifier in PostgreSQL)
 
 
 def split_statements(text, line0=1):
@@ -191,7 +191,7 @@ def norm(s):
 
 # String literals (E'..' with backslash escapes, plain '..', dollar-quoted $tag$..$tag$) are skipped as whole
 # tokens, so a stray " inside a string never pairs with another one (PR144-02).
-TOKEN = re.compile(r"""(?<![\w$])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$])(?P<d>\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
+TOKEN = re.compile(r"""(?<![\w$\x80-\U0010ffff])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$\x80-\U0010ffff])(?P<d>\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
 
 
 def mask_quoted(s):

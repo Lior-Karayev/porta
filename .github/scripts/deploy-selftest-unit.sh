@@ -309,6 +309,12 @@ for tag in '$A$' '$é$' '$_a1$' '$a_1B$' '$Ünï$' '$x9$' '$ABC$' '$ж$' '$a$'; 
 done
 scan_case clean 'PR144-V-01 a body with a quoted identifier and an upper-case tag is still a body' "create function public.f() returns void language plpgsql as \$B\$ begin delete from \"t\"; end \$B\$;\n"
 
+# PR144-V2-01: any non-ASCII character continues an identifier (PostgreSQL ident_cont), so a $ after one never opens a dollar quote.
+scan_case flag  'PR144-V2-01 w17 non-ASCII tag after a euro-sign alias' "select 1 as €\$é\$;\ndrop table public.t;\nselect 1 as €\$é\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w18 ASCII tag after a euro-sign alias' "select 1 as €\$a\$;\ndrop table public.t;\nselect 1 as €\$a\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w20 non-ASCII tag after a decomposed e-acute alias' "select 1 as cafe\xcc\x81\$é\$;\ndrop table public.t;\nselect 1 as cafe\xcc\x81\$é\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w21 non-ASCII tag after a middle dot' "select 1 as a·\$é\$;\ndrop table public.t;\nselect 1 as a·\$é\$;\n" 'drop'
+
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"
 rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?
