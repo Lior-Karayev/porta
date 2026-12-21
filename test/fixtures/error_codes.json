@@ -76,6 +76,39 @@
       "meaning": "A rate-limit scope, subject, limit, window or IP digest outside CONTRACTS.md section 9: a programming or Edge Function error, never user input and never shown; an adapter maps it to its '<feature>-unavailable'."
     },
     {
+      "code": "AI_DISABLED",
+      "status": "raised",
+      "owner": "Lior (P-F06, #112)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.ai_draft_authorize"
+      ],
+      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+    },
+    {
+      "code": "AI_QUOTA_USER",
+      "status": "raised",
+      "owner": "Lior (P-F06, #112)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.ai_draft_authorize"
+      ],
+      "meaning": "The caller used the daily per-user draft quota (20 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+    },
+    {
+      "code": "AI_QUOTA_GLOBAL",
+      "status": "raised",
+      "owner": "Lior (P-F06, #112)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.ai_draft_authorize"
+      ],
+      "meaning": "The project used the global daily draft quota (200 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+    },
+    {
       "code": "auth-invalid-credentials",
       "status": "client",
       "owner": "Lior (P-F01)",
@@ -157,7 +190,7 @@
     {
       "prefix": "ai-",
       "owner": "Lior (P-F06)",
-      "note": "reserved for the AI quota, kill switch and Edge Function (D-75); rows are added with that task."
+      "note": "AI_DISABLED, AI_QUOTA_USER and AI_QUOTA_GLOBAL are registered above in UPPER_SNAKE as D-75 fixed them (#112); AI_UNAVAILABLE is the Edge Function's own client-side code and is added with #113 and #114."
     }
   ]
 }

@@ -803,6 +803,14 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get offlineBanner => 'לא מקוון';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'לא מקוון: עודכן לאחרונה ב-$time';
+  }
+
+  @override
   String get forgotPasswordLink => 'שכחתם סיסמה?';
 
   @override

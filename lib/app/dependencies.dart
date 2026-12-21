@@ -7,6 +7,7 @@ import '../core/backend/supabase_client_factory.dart';
 import '../core/backend/supabase_server_status_service.dart';
 import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
+import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
@@ -81,6 +82,7 @@ class AppDependencies {
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
+    this.connectivity,
     this.recoveryLinks,
     this.isDemoMode = false,
     this.debugCredentials,
@@ -252,6 +254,10 @@ class AppDependencies {
     // background revocation the restore queued.
     final recoveryLinks = AppLinksRecoveryLinkSource();
     final client = await clientFactory(url: url, publishableKey: key);
+    final connectivity = ConnectivityMonitor(
+      probe: supabaseConnectivityProbe(url: url, publishableKey: key),
+      clock: clock,
+    );
     final hooks = PreSignOutHooks();
     final auth = SupabaseAuthRepository(
       port: SupabaseClientAuthPort(client),
@@ -282,6 +288,7 @@ class AppDependencies {
           activeGateNames: const [],
         );
       },
+      connectivity: connectivity,
       recoveryLinks: recoveryLinks,
       serverStatus: SupabaseServerStatusService(
         client: client,
@@ -355,6 +362,10 @@ class AppDependencies {
   /// (INF1-7), or null when the Supabase backend is not in use.
   final ServerStatusService? serverStatus;
 
+  /// Whether the server can be reached, for the app-wide offline banner
+  /// (NFR-14, #155), or null when there is no server (Demo Mode, tests).
+  final ConnectivityMonitor? connectivity;
+
   /// Where password-reset links arrive (P-F01.2, AC-14.36), or null when the
   /// app has none (Demo Mode, tests).
   final RecoveryLinkSource? recoveryLinks;
@@ -378,6 +389,7 @@ class AppDependencies {
 
   /// Releases resources held by the dependencies.
   void dispose() {
+    connectivity?.dispose();
     session.dispose();
     onDispose?.call();
   }

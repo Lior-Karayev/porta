@@ -128,10 +128,14 @@ Future<SecretScanResult?> scanRepository(String root) async {
 
   final inHistory = <String>[];
   // `-G` keeps only the commits whose diff adds or removes a line that looks
-  // like either format; `-p` prints the patches to inspect.
+  // like either format; `-p` prints the patches to inspect. `-m` makes a merge
+  // commit show its diff against each parent: without it `git log -p` prints
+  // nothing for a merge, so a secret added in a conflict resolution, or in an
+  // "evil merge", would never be scanned (RQA-A-03).
   final log = await _git(root, [
     'log',
     '-p',
+    '-m',
     '--no-color',
     '--format=commit %H',
     '-G',
@@ -147,7 +151,9 @@ Future<SecretScanResult?> scanRepository(String root) async {
       commit = line.substring(7).trim();
     } else if (line.startsWith('+') && !line.startsWith('+++')) {
       for (final value in findSecretFormats(line.substring(1))) {
-        inHistory.add('$commit: $value');
+        final entry = '$commit: $value';
+        // A merge is shown once per parent: report each value once.
+        if (!inHistory.contains(entry)) inHistory.add(entry);
       }
     }
   }

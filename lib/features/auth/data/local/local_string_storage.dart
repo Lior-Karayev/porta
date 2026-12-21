@@ -86,5 +86,12 @@ Future<LocalStringStorage> openSharedPreferencesStorage() async =>
     SharedPreferencesStringStorage(await SharedPreferences.getInstance());
 
 /// Creates the platform secure storage as a [LocalStringStorage].
-LocalStringStorage createSecureStorage() =>
-    const SecureStringStorage(FlutterSecureStorage());
+LocalStringStorage createSecureStorage() => const SecureStringStorage(
+  FlutterSecureStorage(
+    // Not part of a backup and not moved to another device (PR169-04). Android
+    // is the only verified platform (D-36), so no iOS item exists to migrate.
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  ),
+);

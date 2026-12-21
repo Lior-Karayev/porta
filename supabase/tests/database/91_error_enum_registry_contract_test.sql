@@ -64,13 +64,17 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('rate-limited', 'porta_private.rate_limit_require'),
     ('rate-limit-invalid', 'porta_private.rate_limit_validate'),
     ('rate-limit-invalid', 'porta_private.rate_limit_window_start'),
-    ('rate-limit-invalid', 'porta_private.rate_limit_ip_subject')
+    ('rate-limit-invalid', 'porta_private.rate_limit_ip_subject'),
+    ('AI_DISABLED', 'public.ai_draft_authorize'),
+    ('AI_QUOTA_USER', 'public.ai_draft_authorize'),
+    ('AI_QUOTA_GLOBAL', 'public.ai_draft_authorize')
   $$,
   'K11: raised codes and their functions equal test/fixtures/error_codes.json');
 
 -- 4. codes are the registry style (hyphenated lower case)
-select is_empty($$select code from pg_temp.raise_sites() where code !~ '^[a-z]+(-[a-z]+)+$'$$,
-  'K11: every raised code is hyphenated lower case');
+select is_empty($$select code from pg_temp.raise_sites()
+                   where code !~ '^[a-z]+(-[a-z]+)+$' and code !~ '^AI_[A-Z]+(_[A-Z]+)*$'$$,
+  'K11: every raised code is hyphenated lower case, except the AI_ family D-75 fixed in UPPER_SNAKE');
 
 -- 5. the codes reach the client as P0001 with the code as the message
 select throws_ok($$select porta_private.normalise_request_key('not-a-key')$$,

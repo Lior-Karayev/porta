@@ -238,6 +238,8 @@
   "notificationsSaveFailed": "ההגדרה לא נשמרה. נסו שוב.",
   "noCommunityTitle": "החשבון נוצר",
   "noCommunityBody": "ברוכים הבאים, {name}. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.",
+  "offlineBanner": "לא מקוון",
+  "offlineBannerSince": "לא מקוון: עודכן לאחרונה ב-{time}",
   "forgotPasswordLink": "שכחתם סיסמה?",
   "recoveryRequestTitle": "איפוס סיסמה",
   "recoveryRequestIntro": "הזינו את כתובת האימייל. אם קיים חשבון, נשלח קישור לבחירת סיסמה חדשה.",

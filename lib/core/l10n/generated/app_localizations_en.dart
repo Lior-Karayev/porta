@@ -815,6 +815,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get offlineBanner => 'Offline';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'Offline: last updated $time';
+  }
+
+  @override
   String get forgotPasswordLink => 'Forgot password?';
 
   @override
