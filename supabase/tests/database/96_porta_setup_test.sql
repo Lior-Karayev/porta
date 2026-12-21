@@ -1,6 +1,6 @@
 -- INF #185 (P-F01.4 F014-8, AC-10.26, AC-10.32): the setup procedures, the two execution roles and the run ledger.
 -- Migration 20261221130000_porta_setup_procedures.sql. The real two-session proofs (concurrent runs, concurrent
--- last-gate deactivations, rollback of a whole run) are in supabase/tests/setup/setup_concurrency.sh (and the executor end to end in setup_run_check.sh).
+-- last-gate deactivations, rollback of a whole run) are in supabase/tests/setup/setup_concurrency.sh (the executor end to end is part 2 of #185).
 --
 -- What this file proves:
 --   1. structure: the roles carry no dangerous attribute; the schema, its functions and the ledger have the owner, the
@@ -36,7 +36,7 @@ $$;
 
 grant porta_setup, porta_setup_admin to current_user with set true, inherit false;
 
-select plan(127);
+select plan(129);
 
 -- 1. Structure ------------------------------------------------------------------------------------------------
 select has_role('porta_setup_owner', 'role porta_setup_owner exists');
@@ -291,7 +291,14 @@ insert into public.community_members (community_id, user_id, role, status, decid
 select c.id, '5eed0003-0000-4000-8000-000000000001', 'RESIDENT', 'REMOVED', now()
   from public.communities c where c.name = 'Setup Test Community';
 select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'resident@demo.porta.test')$$),
-  'updated', 'reinstate_member: a removed RESIDENT is reinstated by the routine role');
+  'ERR P0001 setup-member-elsewhere', 'PR201-V2-01: a removed member who is APPROVED in another community is not reinstated (AC-10.7a)');
+select is((select m.status from public.community_members m join public.communities c on c.id = m.community_id
+            where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000001'), 'REMOVED',
+  'the refused reinstatement left the row REMOVED');
+update public.community_members set status = 'REMOVED', decided_at = now()
+ where user_id = '5eed0003-0000-4000-8000-000000000001' and community_id = '5eed0001-0000-4000-8000-000000000001';
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('Setup Test Community', 'resident@demo.porta.test')$$),
+  'updated', 'reinstate_member: once the member has no other active membership, a removed RESIDENT is reinstated by the routine role');
 select is((select m.status || '/' || (m.decided_at is null)::text from public.community_members m join public.communities c on c.id = m.community_id
             where c.name = 'Setup Test Community' and m.user_id = '5eed0003-0000-4000-8000-000000000001'), 'PENDING/true',
   'the reinstated resident is PENDING with no decision: gate access is not restored without an administrator''s approval');
