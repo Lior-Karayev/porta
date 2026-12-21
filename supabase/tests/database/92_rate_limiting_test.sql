@@ -18,7 +18,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(97);
+select plan(103);
 
 -- 1. Structure and privileges ---------------------------------------------------------------------------
 select has_table('porta_private', 'rate_limit_buckets', 'the counter table exists');
@@ -304,7 +304,7 @@ select is((select attempt_count from summary_model where window_start = '2026-12
 select is((select count(*)::int from summary_model), 1,
   'summaries: allowed requests in the next minute add no summary row');
 select is((select array_agg(hits order by window_start) from porta_private.rate_limit_buckets where scope = 'invitation' and subject = 'cc33'),
-  array[5], 'summaries: denials added no hit; the first minute ended and was purged, the second holds the 5 allowed');
+  array[10, 5], 'summaries: denials added no hit; the minutes hold the 10 and the 5 allowed (the first minute is kept for the purge grace period)');
 do $$
 begin
   perform pg_temp.record_denial('2026-12-21 20:00:59+00');
@@ -336,6 +336,37 @@ begin
   perform * from porta_private.rate_limit_check('join_code', 'user-10', 5, '2026-12-21 21:00:00+00', 3600);
 end $$;
 select is(pg_temp.holds_lock('join_code:user-10'), true, 'rate_limit_check holds the advisory lock of its subject');
+
+-- 8. Transaction guarantees (INF #168, RQA-B-02, B-08) ------------------------------------------------------------
+-- (a) The subject lock taken above is transaction-level: a session-level unlock finds nothing to release
+-- (it would return true, and the lock would never end on a pooled connection, for pg_advisory_lock).
+select is(pg_advisory_unlock(pg_catalog.hashtextextended('join_code:user-9', 0)), false,
+  'the subject lock is transaction-level: a session-level unlock finds no lock to release');
+-- (c) A counted event is part of the caller's transaction: a hit followed by a raise is rolled back (CONTRACTS.md 9.3).
+do $$
+begin
+  begin
+    perform porta_private.rate_limit_hit('join_code', 'user-rb', '2026-12-21 22:00:00+00', 3600);
+    raise exception 'boom';
+  exception when others then
+    null;
+  end;
+end $$;
+select is(porta_private.rate_limit_used('join_code', 'user-rb', '2026-12-21 22:00:00+00', 3600), 0,
+  'a counted hit followed by a raise is rolled back: the failure must be returned as data, not raised');
+-- B-08: a purge removes only buckets that expired more than one minute before its p_at (concurrent transactions
+-- have different p_at values: the start of each).
+select porta_private.rate_limit_hit('purge_grace', 's1', '2026-12-22 08:00:00+00', 60) is not null as hit_made \gset
+select is((select count(*)::int from porta_private.rate_limit_buckets where scope = 'purge_grace'), 1, 'purge grace: the bucket exists');
+select porta_private.rate_limit_purge('2026-12-22 08:01:30+00', 1000) >= 0 as purged \gset
+select is((select count(*)::int from porta_private.rate_limit_buckets where scope = 'purge_grace'), 1,
+  'purge grace: 30 s after the bucket expired it is still there (a concurrent transaction with an earlier p_at may count it)');
+select porta_private.rate_limit_purge('2026-12-22 08:02:01+00', 1000) >= 0 as purged2 \gset
+select is((select count(*)::int from porta_private.rate_limit_buckets where scope = 'purge_grace'), 0,
+  'purge grace: more than a minute after it expired the bucket is removed');
+-- B-09: check and require validate the isolation level (the two-session script proves the refusal).
+select is((select provolatile::text from pg_proc where oid = 'porta_private.rate_limit_validate(text, text, integer, integer, integer, boolean)'::regprocedure),
+  's', 'the argument check is STABLE (it reads transaction_isolation)');
 
 -- Client roles cannot call the helpers (privilege refused, 42501) ---------------------------------------------
 set local role authenticated;
