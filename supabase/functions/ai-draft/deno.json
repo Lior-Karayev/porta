@@ -1,0 +1,6 @@
+{
+  "tasks": {
+    "test": "deno test --allow-read=../../../test/fixtures,./ai_draft_schema.json"
+  },
+  "lint": { "rules": { "tags": ["recommended"] } }
+}
