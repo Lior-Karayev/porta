@@ -175,7 +175,7 @@ Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (app
 No anonymous RPC exists or is added (D-67 SB-18). S-12 shows "Server: connected · <community>", "Server: connected" or "Server: not reachable" for a signed-in user whenever the Supabase backend is active; it never shows a URL or key.
 ## 7. Error-code and enum registry (INF #77)
 
-Status: proposed with PR "Refs #77" (SQL side). The Dart mapper and its contract test follow with #82 ("Closes #77"). Owner: Lior (SE implements). Consumers: every Supabase adapter (#82, #86, #94). Single machine-readable source: `test/fixtures/error_codes.json` and `test/fixtures/enums.json`; this section is the prose of those files, and the fixtures win if they disagree. Rows for Daniel's and Avishag's features are theirs (D-57): their namespaces are reserved below and their codes are added with their schema (#85, #92).
+Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, contract test in the "Closes #77" PR) is on `develop`. Owner: Lior (SE implements). Consumers: every Supabase adapter (#82, #86, #94). Single machine-readable source: `test/fixtures/error_codes.json` and `test/fixtures/enums.json`; this section is the prose of those files, and the fixtures win if they disagree. Rows for Daniel's and Avishag's features are theirs (D-57): their namespaces are reserved below and their codes are added with their schema (#85, #92).
 
 ### 7.1 Failure codes (K11, resolves C18)
 
@@ -212,7 +212,7 @@ Rule: the Dart name is the SQL value in lower case; an unknown wire value is an 
 
 ### 7.3 Tests
 
-`supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). The Dart mapper test against the same fixtures is part of #82.
+`supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). `test/contracts/dart_registry_contract_test.dart` (Dart side: the app's enums, failure classes, `SessionWire` and `mapAuthError` against the same fixtures).
 
 ## 8. Authentication adapter (P-F01.2 slice 1, #82)
 
@@ -241,7 +241,7 @@ Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the 
 | `email_address_invalid` | `InvalidInputFailure` on the email (`auth-invalid-input`) |
 | rate limits (`over_request_rate_limit`, `over_email_send_rate_limit`), network and timeout errors, 5xx, and **every code not listed** | `AuthUnavailableFailure` (`auth-unavailable`); `detail` holds the exception type, status and code, never the message, email or password |
 
-A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (Auth 4xx, missing session, PostgREST `PGRST30x`, gateway 401/403) from an **unreachable** server; anything else is unreachable. The Dart contract test that checks these codes against `test/fixtures/error_codes.json` and `enums.json` (#77) follows when PR #134 is on `develop`.
+A generic server error is never reported as an input failure (AC-14.24). `classifySessionError` separates a **rejected** session (Auth 4xx, missing session, PostgREST `PGRST30x`, gateway 401/403) from an **unreachable** server; anything else is unreachable. The Dart contract test `test/contracts/dart_registry_contract_test.dart` (#77) checks these codes, the failure classes and the enum mapper (`SessionWire`) against `test/fixtures/error_codes.json` and `enums.json`.
 
 ### 8.3 K1: pre-sign-out hook (NFR-08)
 
