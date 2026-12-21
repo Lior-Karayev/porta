@@ -22,8 +22,9 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 
-PATH_RULE = re.compile(r"^supabase/setup/runs/[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*\.sql$")
+PATH_RULE = re.compile(r"supabase/setup/runs/[0-9]{8}-[a-z0-9]+(?:-[a-z0-9]+)*\.sql")
 MAX_BYTES = 64 * 1024
 MAX_CALLS = 200
 MAX_STRING = 200
@@ -115,6 +116,9 @@ def parse_args(text, signature, where):
             value = literal[1:-1].replace("''", "'")
             if len(value) > MAX_STRING or re.search(r"[\x00-\x1f\x7f\\]", value):
                 raise RunFileError("%s: %s is too long or holds a control character or a backslash" % (where, name))
+            # PR202-04: what a reviewer sees is what the database gets: no invisible, bidirectional or separator character
+            if any(unicodedata.category(ch) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp") or (ch != " " and unicodedata.category(ch) == "Zs") for ch in value):
+                raise RunFileError("%s: %s holds an invisible, formatting or separator character" % (where, name))
         elif kind == "b":
             if literal not in ("true", "false"):
                 raise RunFileError("%s: %s must be true or false" % (where, name))
@@ -125,6 +129,8 @@ def parse_args(text, signature, where):
             value = int(literal)
         args[name] = value
         position = match.end()
+        if comma and position >= len(rest):
+            raise RunFileError("%s: a trailing comma after the last argument" % where)
         if not comma and position < len(rest):
             raise RunFileError("%s: arguments must be separated by commas" % where)
     missing = [n for n, k in signature.items() if not k.endswith("?") and n not in args]
@@ -135,7 +141,7 @@ def parse_args(text, signature, where):
 
 def lint(path, data):
     """-> dict {class, calls, verifies, sha256, privileged_reason}; raises RunFileError (one message)."""
-    if not PATH_RULE.match(path):
+    if not PATH_RULE.fullmatch(path):
         raise RunFileError("the path must be supabase/setup/runs/YYYYMMDD-<slug>.sql (lower case, digits, hyphens)")
     if len(data) > MAX_BYTES:
         raise RunFileError("the file is larger than %d bytes" % MAX_BYTES)

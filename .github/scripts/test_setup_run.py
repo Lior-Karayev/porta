@@ -115,6 +115,17 @@ class SetupRunTest(unittest.TestCase):
         refused(self, base % "a\\b", "backslash")
         refused(self, base % "a\tb", "control")
 
+    def test_invisible_and_formatting_characters_in_a_string_are_refused(self):
+        base = "select porta_setup.add_gate(p_community => 'C', p_gate => '%s');\n-- verify:\nselect porta_setup.verify_community(p_name => 'C');\n"
+        for ch in ("\u202e", "\u200b", "\u2028", "\u0085", "\u00a0", "\ufeff", "\u2029"):
+            refused(self, base % ("Main" + ch + "gate"), "invisible")
+        self.assertEqual(lint(base % "Main gate")["calls"], ["add_gate"])
+        self.assertEqual(lint(base % "Hebrew \u05e9\u05e2\u05e8")["calls"], ["add_gate"])
+
+    def test_a_trailing_comma_and_a_trailing_newline_in_the_path_are_refused(self):
+        refused(self, "select porta_setup.add_gate(p_community => 'C', p_gate => 'G',);\n-- verify:\nselect porta_setup.verify_community(p_name => 'C');\n", "trailing comma")
+        refused(self, GOOD, "path", path=PATH + "\n")
+
     def test_text_after_a_statement_and_trailing_comments_are_refused(self):
         refused(self, "select porta_setup.add_gate(p_community => 'C', p_gate => 'G'); select 1;\n" + GOOD, "after the end")
         refused(self, "select porta_setup.add_gate(p_community => 'C', p_gate => 'G'); -- why\n" + GOOD, "after the end")

@@ -15,7 +15,8 @@ in one transaction, with a least-privilege database role. Not the SQL editor. (I
 4. The database refuses a privileged call made with the routine credential, whatever the workflow decided.
 
 ## Writing a run file
-`supabase/setup/runs/YYYYMMDD-<slug>.sql` (lower case, digits, hyphens). Only these lines are allowed; anything else makes the
+`supabase/setup/runs/YYYYMMDD-<slug>.sql` (lower case, digits, hyphens). The name is public (the run page, the artifact and
+the tracking comment show it): the slug names the community or the operation, **never a person**. Only these lines are allowed; anything else makes the
 check fail:
 
 ```sql
@@ -69,6 +70,10 @@ node porta-deploy-dispatch.mjs setup --file supabase/setup/runs/20261230-demo-co
 this folder, which Lior applies: `patch -p1 porta-deploy-dispatch.mjs < dispatch-tool-setup-mode.patch`. The mode is refused
 until Lior creates the file `setup-enabled` next to `deploy-enabled`.)
 
+Concurrency: a pull request run has a group per pull request, a dispatch has a group per file; nothing is cancelled. A privileged
+run that waits for Lior's approval therefore never blocks a routine dispatch of another file; the database (an advisory lock per
+checksum and the ledger's unique key) serialises what must not overlap.
+
 The workflow:
 1. **Validate** (no secret): runs only from `main`; the file name rule; the file on `main` equals the dispatched commit; the
    allowlist lint; the class (routine or privileged) and the sha256.
@@ -91,8 +96,10 @@ cannot execute `make_administrator` or `remove_member` and cannot switch off a l
 
 ## Lior, one time
 1. Merge the reserved PR of #185 (the workflow, the executor, the lint, the CI job).
-2. Create the GitHub environment `supabase-setup` (branch `main` only, no reviewers, no admin bypass) with the secret
-   `SUPABASE_SETUP_DB_URL` (the connection string of the role `porta_setup`).
+2. Create the GitHub environment `supabase-setup` (deployment branches: `main` only, no reviewers, no admin bypass) **before the
+   first dispatch** (GitHub creates an unprotected environment the first time a job names it), then add the secret
+   `SUPABASE_SETUP_DB_URL` (the connection string of the role `porta_setup`). Check the policy:
+   `gh api repos/Lior-Karayev/porta/environments/supabase-setup/deployment-branch-policies` must list `main` only.
 3. In the environment `supabase-production` add the secret `SUPABASE_SETUP_ADMIN_DB_URL` (the role `porta_setup_admin`). The
    environment keeps Lior as the only reviewer, `prevent_self_review` and no bypass (deploy workflow, D-77).
 4. Set the two passwords and allow login after the migration is deployed:

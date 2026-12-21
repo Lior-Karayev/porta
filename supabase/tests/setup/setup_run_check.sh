@@ -68,16 +68,29 @@ adm "delete from porta_private.setup_runs where file like 'supabase/setup/runs/%
 exec_run() {
   rid=$((rid + 1))
   : > "$W/last.out"
+  local want_sha want_class
+  want_sha="$(sha256sum "$W/$2" | cut -d' ' -f1)"
+  want_class="$( (cd "$W" && "$PY" -I "$PYSCRIPT" lint "$2" 2>/dev/null) | "$PY" -I -c 'import json,sys
+try: print(json.load(sys.stdin)["class"])
+except Exception: print("routine")' )"
   ( cd "$W" && DB_URL="$1" RUN_FILE="$2" GIT_SHA="$GIT" RUN_ID="$rid" LOG_FILE="$W/last.log" GITHUB_OUTPUT="$W/last.out" \
-    GITHUB_STEP_SUMMARY="$W/last.summary" bash "$EXEC" > "$W/last.stdout" 2>&1 )
+    GITHUB_STEP_SUMMARY="$W/last.summary" EXPECT_SHA256="${EXPECT_OVERRIDE_SHA:-$want_sha}" EXPECT_CLASS="${EXPECT_OVERRIDE_CLASS:-$want_class}" \
+    bash "$EXEC" > "$W/last.stdout" 2>&1 )
+  local rc=$?
+  # PR202-03: every execution, whatever its result, is kept for the log checks at the end (the log, the stdout, the summary)
+  { cat "$W/last.log" "$W/last.stdout" "$W/last.summary"; } >> "$W/alllogs.txt" 2>/dev/null
+  return $rc
 }
 output() { sed -n "s/^$1=//p" "$W/last.out" | tail -n 1; }
 seed_users() { # <file>: the e-mail addresses of the file exist as local test users
   while read -r email; do
     [ -n "$email" ] || continue
-    adm "insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
-         select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', '$email', '', now(), '{}'::jsonb, '{\"full_name\": \"CI User\"}'::jsonb, now(), now(), '', '', '', ''
-          where not exists (select 1 from auth.users where lower(email) = lower('$email'))" >/dev/null
+    # PR202-10: the value goes in as a psql variable, never into the SQL text
+    psql "$ADMIN_URL" -Atq -v ON_ERROR_STOP=1 -v email="$email" >/dev/null <<'SQL'
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
+select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', :'email', '', now(), '{}'::jsonb, '{"full_name": "CI User"}'::jsonb, now(), now(), '', '', '', ''
+ where not exists (select 1 from auth.users where lower(email) = lower(:'email'));
+SQL
   done < <(cd "$W" && "$PY" -I "$PYSCRIPT" emails "$1" | tr -d '\r')
 }
 second_pass() { # <url> <file>: same calls under another ledger key; every call must report unchanged
@@ -163,11 +176,12 @@ lintcase 'positional arguments' "select porta_setup.add_gate('C', 'G');
 select porta_setup.verify_community(p_name => 'C');
 "
 
-# 7. the log never holds a connection string, a password or an argument -----------------------------------------------------------
-exec_run "$ROUTINE_URL" supabase/setup/runs/20261230-routine.sql >/dev/null 2>&1 || true
-cat "$W"/last.log "$W"/last.stdout > "$W/alllogs.txt" 2>/dev/null
-if grep -qiE 'postgres(ql)?://|local-setup-routine|local-setup-admin|password' "$W/alllogs.txt"; then bad "log: a connection string or a password appears"; else ok "log: no connection string and no password"; fi
-if grep -qE 'CI Setup Community|ci-admin@setup.test|CI Gate' "$W/alllogs.txt" "$W/last.summary" 2>/dev/null; then bad "log: an argument value appears in the log or the summary"; else ok "log: no argument value appears"; fi
+# 7. the logs of EVERY execution above (the applying runs, the repeat, the bypass refusal, the failed verify, the lint refusals)
+#    hold no connection string, no password and no argument value (PR202-03)
+[ -s "$W/alllogs.txt" ] || bad "log: nothing was collected to check"
+if grep -qiE 'postgres(ql)?://|local-setup-routine|local-setup-admin|password' "$W/alllogs.txt"; then bad "log: a connection string or a password appears"; else ok "log: no connection string and no password in any execution"; fi
+if grep -qE 'CI Setup Community|CI Gate|CI Bypass|CI Rolled Back|Never kept|Only gate|ci-admin@setup.test' "$W/alllogs.txt"; then bad "log: an argument value appears in a log or a summary"; else ok "log: no argument value appears in any execution ($(grep -c '' "$W/alllogs.txt") lines checked)"; fi
+grep -qE '^1 create_community: created' "$W/alllogs.txt" && ok "log: the checked logs include a run that applied calls (result lines present)" || bad "log: no applying run in the checked logs"
 BADURL="postgresql://porta_setup:wrong-password@${HOSTPART}"
 exec_run "$BADURL" supabase/setup/runs/20261230-routine.sql >/dev/null 2>&1 && bad "a wrong password was accepted" || { grep -q 'wrong-password' "$W/last.log" "$W/last.stdout" && bad "log: the wrong password is printed" || ok "log: a failed login prints no password"; }
 

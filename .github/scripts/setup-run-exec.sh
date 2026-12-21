@@ -10,12 +10,13 @@
 #   4. the output (the call results, never an argument) goes to the log; secrets are redacted from it.
 #
 # env: DB_URL (the credential of the role for this class of run: never printed), RUN_FILE (path relative to the current
-#      directory, supabase/setup/runs/YYYYMMDD-<slug>.sql), GIT_SHA (40 hex), RUN_ID (digits), EXPECT_SHA256 (optional),
+#      directory, supabase/setup/runs/YYYYMMDD-<slug>.sql), GIT_SHA (40 hex), RUN_ID (digits), EXPECT_SHA256 (the checksum the
+#      validate job pinned) and EXPECT_CLASS (routine or privileged: the credential this job holds), both required,
 #      LOG_FILE (optional, default setup-run.log), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (optional).
 # outputs (GITHUB_OUTPUT): state=run|applied, sha256=..., class=routine|privileged.  Exit 0 = done (run or no-op).
 set -uo pipefail
 
-: "${DB_URL:?}" "${RUN_FILE:?}" "${GIT_SHA:?}" "${RUN_ID:?}"
+: "${DB_URL:?}" "${RUN_FILE:?}" "${GIT_SHA:?}" "${RUN_ID:?}" "${EXPECT_SHA256:?}" "${EXPECT_CLASS:?}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY="${PYTHON:-python3}"
 LOG="${LOG_FILE:-setup-run.log}"
@@ -37,8 +38,11 @@ class="$(printf '%s' "$lint_json" | "$PY" -I -c 'import json,sys; print(json.loa
 sha="$(printf '%s' "$lint_json" | "$PY" -I -c 'import json,sys; print(json.load(sys.stdin)["sha256"])')"
 calls="$(printf '%s' "$lint_json" | "$PY" -I -c 'import json,sys; d=json.load(sys.stdin); print(len(d["calls"]), len(d["verifies"]))')"
 [ "$sha" = "$(sha256sum "$RUN_FILE" | cut -d' ' -f1)" ] || fail "checksum mismatch inside the executor"
-if [ -n "${EXPECT_SHA256:-}" ] && [ "$EXPECT_SHA256" != "$sha" ]; then
+if [ "$EXPECT_SHA256" != "$sha" ]; then
   fail "the file changed after it was classified (expected ${EXPECT_SHA256:0:12}, found ${sha:0:12})"
+fi
+if [ "$EXPECT_CLASS" != "$class" ]; then
+  fail "the file is $class but this job holds the $EXPECT_CLASS credential"
 fi
 { echo "class=$class"; echo "sha256=$sha"; } >> "$OUT"
 echo "Run file ${RUN_FILE}: class ${class}, sha256 ${sha}, calls and verifies: ${calls}" | tee -a "$LOG"

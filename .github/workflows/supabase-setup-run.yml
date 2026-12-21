@@ -34,15 +34,21 @@ on:
     paths:
       - .github/workflows/supabase-setup-run.yml
       - .github/scripts/setup-run.py
-      - .github/scripts/setup-run-exec.sh
+      - .github/scripts/setup-run*
+      - .github/scripts/setup-run-fixtures/**
       - .github/scripts/test_setup_run.py
       - supabase/setup/**
+      - supabase/tests/setup/**
 
 permissions:
   contents: read
 
+# PR202-01: no workflow-wide group. A privileged run that waits days for Lior's approval must not block or replace routine
+# dispatches or pull request self-tests. Pull request runs have a group per pull request; a dispatch has a group per file (a
+# second dispatch of the same file waits). Nothing is cancelled in progress. Runs of different files are serialised by the
+# database, not here: the advisory lock per checksum and the ledger's unique key.
 concurrency:
-  group: supabase-setup-run
+  group: supabase-setup-run-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('file-{0}', inputs.file) }}
   cancel-in-progress: false
 
 jobs:
@@ -60,6 +66,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check the file
         id: check
@@ -100,6 +107,16 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # PR202-05: the file may have been corrected or reverted on main while this run waited; run only what main still holds.
+      - name: The file is still the one on main
+        env:
+          RUN_FILE: ${{ inputs.file }}
+        run: |
+          git fetch --quiet https://github.com/${{ github.repository }}.git main
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$RUN_FILE" || { echo "::error title=File changed::the run file on main differs from the dispatched commit; dispatch again"; exit 1; }
 
       - name: Execute the run file
         id: run
@@ -109,6 +126,7 @@ jobs:
           GIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
           EXPECT_SHA256: ${{ needs.validate.outputs.sha256 }}
+          EXPECT_CLASS: routine
           LOG_FILE: setup-run.log
         run: bash .github/scripts/setup-run-exec.sh
 
@@ -150,6 +168,15 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The file is still the one on main
+        env:
+          RUN_FILE: ${{ inputs.file }}
+        run: |
+          git fetch --quiet https://github.com/${{ github.repository }}.git main
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- "$RUN_FILE" || { echo "::error title=File changed::the run file on main differs from the dispatched commit; dispatch again"; exit 1; }
 
       - name: Execute the run file
         id: run
@@ -159,6 +186,7 @@ jobs:
           GIT_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
           EXPECT_SHA256: ${{ needs.validate.outputs.sha256 }}
+          EXPECT_CLASS: privileged
           LOG_FILE: setup-run.log
         run: bash .github/scripts/setup-run-exec.sh
 

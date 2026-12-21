@@ -8,8 +8,7 @@
 #                                 .github/workflows/ change
 #   4. "Release guard"          - PRs into main only: head must be develop or hotfix/* of this repository;
 #                                 reserved paths in the release are reported (advisory: Lior decides)
-#   5. "Deno tests (Edge Functions)" - deno fmt, lint and test of supabase/functions/** (#116; not a required check
-#                                 until Lior adds it to the rulesets)
+#   5. "Deno tests (Edge Functions)" - deno fmt, lint and test of supabase/functions/** (#116; required by the develop ruleset)
 # #116 follow-ups in this file: PR39-D1 (push runs have a unique group, so a queued run is never replaced),
 # PR39-D2 (a title or body edit does not re-run the jobs: ci-reuse-result.sh reports the earlier success again; a
 # retarget or any other earlier result still runs everything), PR39-D3 (ci-check-merge-ref.sh fails fast on a stale
@@ -263,8 +262,9 @@ jobs:
           if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          # .github/workflows/ is in scope so that a change to this job is itself exercised.
-          if git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(supabase/|test/fixtures/|\.github/workflows/)' ; then
+          # .github/workflows/ is in scope so that a change to this job is itself exercised, and so is .github/scripts/setup-run*
+          # (the executor, the lint and the fixtures of the setup-run check, PR202-02).
+          if git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(supabase/|test/fixtures/|\.github/workflows/|\.github/scripts/setup-run)' ; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
