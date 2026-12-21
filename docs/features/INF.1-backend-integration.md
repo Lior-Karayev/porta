@@ -7,7 +7,7 @@
 | Feature ID | INF.1 |
 | Parent | INF epic #42 "Shared infrastructure and integration" (not a Master PRD epic: INF.1 is the standalone backend-integration feature of the TA rule, `DELIVERY_PLAN_2027.md` §0, §1); feature issue #55 |
 | Master PRD version | v2.2 |
-| Status | `DRAFT` (Lior approves, D-61) |
+| Status | `APPROVED` by Lior on 21 Dec 2026 (D-61), with the Project Director's technical decisions marked in the text |
 | Feature owner | Lior (`Lior-Karayev`) |
 | GitHub Issues | #55 (feature), #81 (this PRD), #107 (app connectivity), #75 (baseline migration, Database & Supabase Engineer), #79 (NFR verification plan), #98 (D-70 binding, D-74) |
 | Last updated | 2026-12-21 (version 3: Lior's answers of 21 Dec 2026 applied) |
