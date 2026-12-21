@@ -370,7 +370,7 @@ It does **not** send the user id, the resident's name or e-mail, the community i
 
 - **No Gemini key in the app, and no key through `dart-define`.** The app never ships, reads or stores a Gemini key (AC-13.15).
 - **Never a key in the repository**, a tracked file, a test, a log or the draft store.
-- A **release build, and the 15 Dec demo build, use only the local engine** and make no AI call (AC-13.28).
+- The **15 Dec demo build, and any build with no remote engine** (the local backend), use only the local engine and make no AI call (AC-13.28). A build with the Supabase backend wires the remote engine in the composition root (P-F06.2, F062-7, #114).
 - First stage: a functional demo on the local engine. Then the **Supabase Edge Function `ai-draft`** (D-75, amending D-55's Firebase AI Logic path) calls the Gemini Developer API on its free tier, **no billing account**, no paid dependency. The Gemini key is the Edge Function secret **`GEMINI_API_KEY`**, created and set **only by Lior** (credentials are reserved; #111), never in the repository, the app or a log. Not claimed verified free: AC-13.31 checks it at setup.
 - Architecture: the local implementation is replaced by an **adapter** (`RemoteDraftEngine` behind `FallbackDraftService`) without rewriting screens or business logic (AC-13.26).
 - Development of the demo does not wait for the Edge Function.

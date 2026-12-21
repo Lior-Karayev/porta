@@ -6,6 +6,8 @@ import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
+import 'package:porta/features/ai_draft/domain/draft_result.dart';
+import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
@@ -162,6 +164,36 @@ void main() {
         expect(session.values, isEmpty);
       });
     }
+
+    test('the remote engine exists only with Supabase: its notice store is '
+        'wired, and signed out the first draft is local with no call '
+        '(AC-13.45)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.dataUseAcknowledgement, isNotNull);
+      final result = await deps.aiDraftService.createDraft(
+        text: 'Dana tomorrow 16:00-18:00',
+        referenceInstant: DateTime(2026, 12, 15, 9),
+        timeZone: 'Asia/Jerusalem',
+        activeGateNames: const [],
+      );
+      // Nobody is signed in: the remote engine is skipped before any request,
+      // so this offline test cannot have called the network.
+      expect(result.source, DraftSource.localEngine);
+      expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+    });
+
+    test(
+      'the local backend has no remote engine and no notice (AC-13.28)',
+      () async {
+        final deps = await _create(BuildFlavor.development);
+        addTearDown(deps.dispose);
+        expect(deps.dataUseAcknowledgement, isNull);
+      },
+    );
 
     test('an injected config is checked again against the flavor, before any '
         'client is created (QA133-06)', () async {
