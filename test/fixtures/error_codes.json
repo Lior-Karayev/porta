@@ -1,0 +1,127 @@
+{
+  "description": "K11 / C18 (#77): the Porta error-code registry. One source of truth for the SQL side (supabase/tests/database/91_error_enum_registry_contract_test.sql, which repeats the codes of status \"raised\" as literals because the database container cannot read this file) and the Dart side (test/contracts/error_registry_contract_test.dart now; the C9 mapper test with #82). Prose version: docs/architecture/CONTRACTS.md section 7.",
+  "version": 1,
+  "convention": {
+    "failureCode": "Lower-case words joined by hyphens, '<feature>-<reason>' (for example 'permission-not-allowed'). The same string is the server failure message and AppFailure.code.",
+    "serverRaise": "raise exception '<code>' using errcode = 'P0001'; the message is exactly the code (SETUP_DECISIONS section 4, item 5).",
+    "sqlstate": "P0001",
+    "postgrest": {
+      "httpStatus": 400,
+      "body": "{\"code\":\"P0001\",\"message\":\"<code>\",\"details\":null,\"hint\":null}",
+      "clientRead": "PostgrestException.code == 'P0001' and PostgrestException.message == <code>"
+    },
+    "unknownCode": "A P0001 message that is not in this file, or any other SQLSTATE, is not a registry failure: the adapter maps it to its '<feature>-unavailable' failure and keeps the text in AppFailure.detail only.",
+    "statusValues": {
+      "raised": "a SQL function raises it today; the pgTAP test fails if the database raises a code that is not listed here or a listed code is no longer raised",
+      "client": "created on the device (Supabase Auth answers, validation, storage); never raised by SQL"
+    }
+  },
+  "codes": [
+    {
+      "code": "permission-not-allowed",
+      "status": "raised",
+      "owner": "Lior (shared helpers); P-F02 reuses the same string for its own refusals",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.require_approved_member",
+        "porta_private.require_admin"
+      ],
+      "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
+    },
+    {
+      "code": "invalid-request-key",
+      "status": "raised",
+      "owner": "Lior",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.normalise_request_key"
+      ],
+      "meaning": "The request id / idempotency key is NULL or not 32 hex characters (hyphenated 8-4-4-4-12 accepted)."
+    },
+    {
+      "code": "invalid-time-zone",
+      "status": "raised",
+      "owner": "Lior",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.communities_validate_time_zone"
+      ],
+      "meaning": "A community time zone is not a valid IANA name. Raised only on the setup-script path; it never reaches a client."
+    },
+    {
+      "code": "auth-invalid-credentials",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Supabase Auth refused the email and password."
+    },
+    {
+      "code": "auth-email-already-used",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Sign-up with an email that already has an account."
+    },
+    {
+      "code": "auth-invalid-input",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Form validation failed before any network call (name 1-80 characters after trimming, email, password rules)."
+    },
+    {
+      "code": "auth-unavailable",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Network, timeout, Auth rate limit or any other Auth failure the user cannot fix. AppFailure.detail may carry the cause."
+    },
+    {
+      "code": "draft-storage",
+      "status": "client",
+      "owner": "Lior (P-F06)",
+      "meaning": "The device could not store or read an AI draft."
+    }
+  ],
+  "reservedNamespaces": [
+    {
+      "prefix": "permission-",
+      "owner": "Daniel (P-F02)",
+      "note": "owner: Daniel, to be added with their schema (#85). Client codes already in the app: permission-invalid, permission-not-found, permission-invalid-transition, permission-request-reused, permission-unavailable. permission-not-allowed is registered above because the shared helpers raise it."
+    },
+    {
+      "prefix": "gate-",
+      "owner": "Daniel (P-F04)",
+      "note": "owner: Daniel, to be added with their schema (#85). The guest reason codes of P-F04 section 8.2 (GATE_INACTIVE, RATE_LIMITED, INVALID_LINK, ...) are upper-case decision results returned as data, not failures; they are registered by P-F04, not here."
+    },
+    {
+      "prefix": "invitation-",
+      "owner": "Avishag (P-F03)",
+      "note": "owner: Avishag, to be added with their schema (#92). Client codes already in the app: invitation-not-owner, invitation-unavailable."
+    },
+    {
+      "prefix": "activity-",
+      "owner": "Avishag (P-F05)",
+      "note": "owner: Avishag, to be added with their schema (#92). Client codes already in the app: activity-not-allowed, activity-unavailable."
+    },
+    {
+      "prefix": "notification-",
+      "owner": "Avishag (P-F05)",
+      "note": "owner: Avishag, to be added with their schema (#92)."
+    },
+    {
+      "prefix": "community-",
+      "owner": "Lior (P-F01.3)",
+      "note": "reserved for join, cancel and decide (SB-23); rows are added with that task."
+    },
+    {
+      "prefix": "rate-",
+      "owner": "Lior (INF rate limiting)",
+      "note": "reserved for the rate-limit infrastructure; rows are added with that task."
+    },
+    {
+      "prefix": "ai-",
+      "owner": "Lior (P-F06)",
+      "note": "reserved for the AI quota, kill switch and Edge Function (D-75); rows are added with that task."
+    }
+  ]
+}

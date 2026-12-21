@@ -32,12 +32,25 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Human contributor | Lior (C) |
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` (post-merge QA, D-79) |
 | GitHub Issue | #82 (feature #54, PRD P-F01.2 slice 1) |
-| Work completed | `SupabaseAuthRepository` behind `AuthRepository` over a thin `AuthPort`; sign-up with the Dart-trimmed `full_name`, sign-in, sign-out, restore with the server re-read, the 30-day rule on the injected clock, the display copy for offline starts (a network error never signs out); K11 Auth error mapping and the C9 enum mapper; the `none` landing state; the router guard now needs role ADMIN **and** status APPROVED for `/admin`; `PreSignOutHooks` in the composition root (P-F05.3 registers the token removal); `UnavailableAuthRepository` removed; CONTRACTS.md §7, K1 and K11 |
+| Work completed | `SupabaseAuthRepository` behind `AuthRepository` over a thin `AuthPort`; sign-up with the Dart-trimmed `full_name`, sign-in, sign-out, restore with the server re-read, the 30-day rule on the injected clock, the display copy for offline starts (a network error never signs out); K11 Auth error mapping and the C9 enum mapper; the `none` landing state; the router guard now needs role ADMIN **and** status APPROVED for `/admin`; `PreSignOutHooks` in the composition root (P-F05.3 registers the token removal); `UnavailableAuthRepository` removed; CONTRACTS.md §8, K1 and K11 |
 | Decisions | none (PRD decisions Q-F012-3, -5, -6, -8 implemented) |
 | Problems encountered | `supabase_flutter` uses PKCE by default, which needs an async storage even in a plain `SupabaseClient` (the integration test supplies one). `get_my_session()` is an array of at most one row, so zero rows is handled as signed out. A first start with an expired access token and no network needs the display copy, because the SDK cannot refresh |
 | Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop; integration test against the local stack with the seed (`test/integration/supabase_auth_test.dart`); see the PR for exact numbers and CI |
 | Commits / PR | branch `feature/82-supabase-auth-adapter` (PR linked from #82) |
 
+### 2026-12-21 · INF error-code and enum registry, SQL side (#77)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #77 (parent #55); this PR is "Refs #77", the Dart mapper follows with #82 ("Closes #77") |
+| Work completed | CONTRACTS.md section 7 (K11 failure-code style, HTTP surface, code table, reserved namespaces for P-F02..P-F05; K9 enum casing; C9 and C18 resolved); `test/fixtures/error_codes.json` and `enums.json`; pgTAP `91_error_enum_registry_contract_test.sql`; Dart `error_registry_contract_test.dart` (fixture shape, SQL/fixture sync, codes already in the app) |
+| Decisions | none new. The style already in the baseline (hyphenated lower case, `P0001`) is the registry style; no rename |
+| Problems encountered | The pgTAP container cannot read the repository fixtures, so the values are repeated in the SQL test and a Dart test guards the copy (same pattern as the D-64 vectors) |
+| Tests performed | `supabase db reset` + `supabase test db` locally (7 files, 262 tests, PASS, after merging develop); `flutter test test/contracts/error_registry_contract_test.dart` (11 tests); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #77 |
 
 ### 2026-12-21 · Supabase connectivity in the app (W1, #107)
 
