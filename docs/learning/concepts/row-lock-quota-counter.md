@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| File | `supabase/migrations/20261221063000_ai_draft_quota.sql`, `supabase/tests/concurrency/ai_quota_concurrency.sh` |
+| File | `supabase/migrations/20261221100000_ai_draft_quota.sql`, `supabase/tests/concurrency/ai_quota_concurrency.sh` |
 | Class / method | `porta_private.consume_ai_quota()` |
 | Explanation | `select ... for update` locks a row until the transaction ends, so a second caller waits and then reads the committed value. Checking a counter and increasing it in the same locked step makes "at most 20" true even when many calls arrive together. |
 | Why it is used here | NFR-21 limits AI drafts to 20 per user and 200 per day. Without the lock, 40 simultaneous calls could all read "19" and all pass. |
