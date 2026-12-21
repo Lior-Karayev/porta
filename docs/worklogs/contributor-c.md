@@ -38,6 +38,7 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop; integration test against the local stack with the seed (`test/integration/supabase_auth_test.dart`); see the PR for exact numbers and CI |
 | Commits / PR | branch `feature/82-supabase-auth-adapter` (PR linked from #82) |
 
+
 ### 2026-12-21 · Supabase connectivity in the app (W1, #107)
 
 | Field | Value |
