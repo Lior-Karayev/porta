@@ -20,6 +20,10 @@
 # CLI dry run, for the read-only role), EXPECT_PENDING (plan: the pending set that was shown for
 # approval, comma separated, "none" for an empty set; a different or empty value stops the deploy),
 # TAG and EXPECT_SHA (release-check, release-recheck).
+# Runs on Linux (the CI runner of the Supabase deploy workflow). psql output is stripped of CR, so a
+# local run with a Windows psql does not read "1<CR>" as another version (PR122-L1); only CI is supported.
+# `supabase db push` always gets --skip-vault: CLI 3.6.0 would otherwise update Vault secrets from
+# config.toml before the migrations, a change that is not in the plan Lior approves (PR122-F24).
 # Exit codes: 0 ok, 2 usage, 3 destructive migration found, 4 history drift, out-of-order or changed
 # plan, 5 verification failed, 6 the target's migration history cannot be read, 7 the destructive scan
 # could not run, 8 backup passphrase missing or too short, 9 release check failed, 10 invalid
@@ -75,9 +79,9 @@ applied_versions() {
     "select count(*) from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'supabase_migrations' and c.relname = 'schema_migrations'")" \
     || { echo "::error title=Cannot read migration history::The target database did not answer (connection or credentials)" >&2; exit 6; }
-  [ "$exists" = 1 ] || return 0
+  [ "${exists//$'\r'/}" = 1 ] || return 0
   psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 -c \
-    "select version from supabase_migrations.schema_migrations order by version" \
+    "select version from supabase_migrations.schema_migrations order by version" | tr -d '\r' \
     || { echo "::error title=Cannot read migration history::supabase_migrations.schema_migrations exists but cannot be read (missing grant?). Recovery, once, by Lior in the SQL editor of the Porta project: grant usage on schema supabase_migrations to porta_plan; grant select on supabase_migrations.schema_migrations to porta_plan; then run the plan again. A deploy renews this grant itself after its apply step." >&2; exit 6; }
 }
 
@@ -121,6 +125,10 @@ release_check() {
 parse_functions() {
   local raw="${FUNCTIONS:-}" item fn seen=","
   [ -n "${raw//[[:space:]]/}" ] || return 0
+  # A line break would end the list for `read` and silently drop every name after it (PR122-F25).
+  if [[ "$raw" == *$'\n'* || "$raw" == *$'\r'* ]]; then
+    echo "::error title=Invalid function list::the list contains a line break (use commas on one line)" >&2; return 10
+  fi
   if [[ "$raw" =~ ^[[:space:]]*, || "$raw" =~ ,[[:space:]]*, || "$raw" =~ ,[[:space:]]*$ ]]; then
     echo "::error title=Invalid function list::empty item in '$raw'" >&2; return 10
   fi
@@ -209,7 +217,7 @@ plan() {
     exit 3
   fi
   if [ "${PLAN_DRY_RUN:-1}" != 0 ]; then
-    supabase db push --remote="$DB_URL" --dry-run
+    supabase db push --remote="$DB_URL" --dry-run --skip-vault
   fi
 }
 
@@ -240,7 +248,7 @@ backup() {
 
 apply() {
   if [ -s "$OUT/pending.txt" ]; then
-    supabase db push --remote="$DB_URL" --yes
+    supabase db push --remote="$DB_URL" --yes --skip-vault
   else
     echo "No pending migrations."
   fi

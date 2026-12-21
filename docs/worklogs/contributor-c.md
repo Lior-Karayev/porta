@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · Deploy workflow follow-ups (W1, #124)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director and an independent reviewer (reserved content) |
+| GitHub Issue | #124 (follow-ups of #120 and #122) |
+| Work completed | PR122-F24 `--skip-vault` on `db push` (dry run and apply); F25 a line break in the function list is refused (exit 10); F26 the setup script keeps wait timer, `prevent_self_review` and reviewers on a rerun (`-PreventSelfReview`, `-WaitTimer`); F27 `lint_bad` requires exit 1, new scan cases, stale wording; R6-01..R6-07 in `destructive-scan.py` (type spellings, EXECUTE literals, `U&` names, `"begin atomic"`, quoted columns in triggers, `$` in identifiers, `disable trigger/rule`, quoted names no longer match the patterns, owner change to postgres); L1 CR stripped from psql output; PR120-R2-02 and R2-03 documented (operating model 6.4, AGENTS.md 4.3) |
+| Decisions | none new. PR120-R2-03 is a wording of Lior's own rule, for his review |
+| Problems encountered | The working tree has CRLF (autocrlf), so the bash self-test runs on an LF copy. A lateral join over a volatile helper is not what it looks like to the planner (Postgres) and a regex over text with quoted identifiers must tokenise strings first (a stray `"` inside a string literal must not pair with a later one) |
+| Tests performed | `deploy-selftest-unit.sh` on an LF copy (Python 3.13, Git Bash): all 276 cases pass, the new cases fail against the old scripts; the F26 PowerShell cases run locally and in `Deploy simulation`; database cases are the `Deploy simulation` job in CI (not run locally) |
+| Commits / PR | PR into `ci/supabase-deploy` (stacked on #122); reserved content, merged by Lior |
+
 ### 2026-12-21 · Integration-first merge policy (D-79) and the shared task workflow (D-80)
 
 | Field | Value |
