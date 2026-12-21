@@ -76,13 +76,19 @@ class PasswordRecoveryController extends ChangeNotifier {
   bool get isLinkFlow =>
       _stage == RecoveryStage.newPassword || _stage == RecoveryStage.linkError;
 
-  /// Opens the email form ("Forgot password").
-  void showRequestForm() => _go(RecoveryStage.requestForm);
+  /// Opens the email form ("Forgot password", "Request a new link"). Leaving
+  /// the link flow this way drops the recovery session (PR149-02).
+  void showRequestForm() {
+    final wasLinkFlow = isLinkFlow;
+    _go(RecoveryStage.requestForm);
+    if (wasLinkFlow) unawaited(_auth.cancelPasswordReset());
+  }
 
-  /// Returns to the sign-in form. From the new-password form it also drops
-  /// the recovery session without changing the password.
+  /// Returns to the sign-in form. From the new-password form or the link
+  /// error it also drops the recovery session without changing the password
+  /// (PR149-02); the repository does nothing when none is held.
   Future<void> backToSignIn() async {
-    final wasLinkFlow = _stage == RecoveryStage.newPassword;
+    final wasLinkFlow = isLinkFlow;
     _go(RecoveryStage.signIn);
     if (wasLinkFlow) await _auth.cancelPasswordReset();
   }

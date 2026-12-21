@@ -109,7 +109,7 @@
       "code": "auth-rate-limited",
       "status": "client",
       "owner": "Lior (P-F01)",
-      "meaning": "Password recovery: the Auth server limits how often a reset is requested or used (over_email_send_rate_limit, over_request_rate_limit, status 429). The user is told to try again later."
+      "meaning": "Password recovery: the Auth server limits requests by IP or limits the use of a link or the new password (over_request_rate_limit, status 429). The user is told to try again later. The per-address over_email_send_rate_limit of the request step is NOT this code: it exists only for real accounts and is answered like an unknown address."
     },
     {
       "code": "draft-storage",

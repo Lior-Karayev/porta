@@ -293,18 +293,19 @@ void main() {
     expect((found['messages'] as List?) ?? const [], isEmpty);
   }, skip: skip);
 
-  test('asking again at once is auth-rate-limited, never the server text '
-      '(AC-14.38)', () async {
+  test('asking again at once gives the same confirmation as the first time '
+      'and as an unknown address, no failure (PR149-01)', () async {
     final email = uniqueEmail();
     final install = await registered(email, 'old-password-1');
 
-    Object? failure;
-    for (var attempt = 0; attempt < 5 && failure == null; attempt++) {
-      failure = await _failureOf(
-        () => install.repository.requestPasswordReset(email: email),
-      );
+    // GoTrue answers the second request within max_frequency with 429
+    // over_email_send_rate_limit for an existing account only; the adapter
+    // must not show that difference.
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await install.repository.requestPasswordReset(email: email);
     }
-    expect(failure, isA<AuthRateLimitedFailure>());
+    // And only the mails GoTrue accepted arrive, at least the first one.
+    await _verifyUrlFromMail(http, mailUrl!, email);
   }, skip: skip);
 
   test(

@@ -245,8 +245,11 @@ class AppDependencies {
     final key = AppConfig.validatePublishableKey(
       config.supabasePublishableKey ?? '',
     );
-    // Listen for the reset link first: the link that started the app is
-    // delivered to the first listener.
+    // Nothing listens here yet: `app_links` keeps the link that started the
+    // app until the first listener (`PasswordRecoveryController`, created with
+    // the first frame) subscribes. `main` awaits the session restore before
+    // that, so a link is always handled after the restore and after the
+    // background revocation the restore queued.
     final recoveryLinks = AppLinksRecoveryLinkSource();
     final client = await clientFactory(url: url, publishableKey: key);
     final hooks = PreSignOutHooks();

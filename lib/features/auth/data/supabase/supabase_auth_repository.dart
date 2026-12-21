@@ -126,7 +126,7 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) => _serialized(() async {
-    _recovery = false;
+    await _endRecovery();
     final name = fullName.trim();
     final normalizedEmail = _normalizeEmail(email);
     final invalid = <AuthInputField>{
@@ -160,7 +160,9 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) => _serialized(() async {
-    _recovery = false;
+    // A recovery session still held is dropped first, so a failed sign-in
+    // cannot leave it behind untracked (PR149-05).
+    await _endRecovery();
     final AuthPortUser authUser;
     try {
       authUser = await _port
@@ -196,12 +198,18 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<RecoveryLinkOutcome> openRecoveryLink(Uri link) =>
       _serialized(() async {
-        if (!isRecoveryCallback(link) || _current != null) {
+        // Not ours, a user is signed in, or a recovery session is already
+        // open: a second tap on the email link (a used code) must not break
+        // the form that is open (PR149-02).
+        if (!isRecoveryCallback(link) || _current != null || _recovery) {
           return RecoveryLinkOutcome.ignored;
         }
         try {
           await _port.exchangeRecoveryLink(link).timeout(_requestTimeout);
         } on Object catch (error) {
+          // A timed-out exchange may still finish inside the SDK: drop any
+          // session it left, so nothing untracked stays on the device.
+          await _dropStraySession();
           throw _recoveryFailure(error, RecoveryStep.link);
         }
         // The SDK now holds a session for the user. It is not a sign-in:
@@ -410,6 +418,17 @@ class SupabaseAuthRepository implements AuthRepository {
   AuthFailure _recoveryFailure(Object error, RecoveryStep step) =>
       mapRecoveryError(error, step) ??
       AuthUnavailableFailure(detail: error.runtimeType.toString());
+
+  /// Signs the SDK out when it holds a session the app does not track: no
+  /// signed-in user, no recovery session. Never throws.
+  Future<void> _dropStraySession() async {
+    if (_current != null || _recovery || _port.currentUser == null) return;
+    try {
+      await _port.signOut().timeout(_signOutTimeout);
+    } on Object {
+      // The SDK removes its local session first.
+    }
+  }
 
   /// Removes the recovery session from the SDK and the server. Never throws.
   Future<void> _endRecovery() async {

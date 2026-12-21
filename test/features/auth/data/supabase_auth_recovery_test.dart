@@ -7,6 +7,7 @@ import 'package:porta/features/auth/data/local/local_string_storage.dart';
 import 'package:porta/features/auth/data/supabase/session_record_store.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
+import 'package:porta/features/auth/domain/pre_sign_out_hooks.dart';
 import 'package:porta/features/auth/domain/recovery_link.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -34,11 +35,12 @@ class _Device {
   final FakeClock clock = FakeClock(DateTime.utc(2026, 12, 22, 9));
   final List<SupabaseAuthRepository> _made = [];
 
-  SupabaseAuthRepository repository() {
+  SupabaseAuthRepository repository({PreSignOutHooks? hooks}) {
     final repository = SupabaseAuthRepository(
       port: port,
       clock: clock,
       records: SessionRecordStore(storage),
+      hooks: hooks,
       requestTimeout: const Duration(milliseconds: 100),
       restoreTimeout: const Duration(milliseconds: 100),
       signOutTimeout: const Duration(milliseconds: 50),
@@ -122,10 +124,26 @@ void main() {
       expect(device.port.calls, isEmpty);
     });
 
-    test('a rate-limit answer is auth-rate-limited, never the server text '
-        '(AC-14.38)', () async {
+    test(
+      'the per-address email limit gives the same neutral answer as an '
+      'unknown address: it exists only for real accounts (PR149-01)',
+      () async {
+        device.port.nextResetError = _api(
+          'over_email_send_rate_limit',
+          status: '429',
+        );
+        await auth.requestPasswordReset(email: _email);
+        device.port.nextResetError = _api(
+          'over_email_send_rate_limit',
+          status: '429',
+        );
+        await auth.requestPasswordReset(email: 'nobody@example.com');
+      },
+    );
+
+    test('an account-independent rate limit (the IP limiter, a bare 429) is '
+        'auth-rate-limited, never the server text (AC-14.38)', () async {
       for (final answer in <Object>[
-        _api('over_email_send_rate_limit', status: '429'),
         _api('over_request_rate_limit', status: '429'),
         _api(null, status: '429'),
       ]) {
@@ -224,6 +242,48 @@ void main() {
       await auth.cancelPasswordReset();
       final failure = await _failureOf(
         () => auth.openRecoveryLink(device.port.linkFor(_email)),
+      );
+      expect(failure, isA<AuthRecoveryLinkFailure>());
+      expect(device.port.hasSession, isFalse);
+    });
+
+    test('a second tap on the link while the new-password form is open is '
+        'ignored: the open recovery session survives (PR149-02)', () async {
+      await openLinkOnSameInstall();
+      final used = Uri.parse(
+        '$recoveryRedirectUrl?error=access_denied'
+        '&error_code=otp_expired&error_description=used',
+      );
+      expect(await auth.openRecoveryLink(used), RecoveryLinkOutcome.ignored);
+      expect(
+        await auth.openRecoveryLink(device.port.linkFor(_email)),
+        RecoveryLinkOutcome.ignored,
+      );
+      expect(device.port.exchangedLinks.length, 1);
+      expect(device.port.hasRecoverySession, isTrue);
+      await auth.completePasswordReset(newPassword: _newPassword);
+      expect(device.port.accounts[_email]!.password, _newPassword);
+    });
+
+    test('a link exchange that failed leaves no session behind, also when it '
+        'finishes after the timeout (PR149-05)', () async {
+      await auth.requestPasswordReset(email: _email);
+      device.port.recoveryGate = Completer<void>();
+      expect(
+        await _failureOf(
+          () => auth.openRecoveryLink(device.port.linkFor(_email)),
+        ),
+        isA<AuthUnavailableFailure>(),
+      );
+      // The SDK finishes the exchange after the repository gave up.
+      device.port.recoveryGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(device.port.hasSession, isTrue, reason: 'the stray session');
+      // The next operation of the repository drops it quietly: a failed link.
+      final failure = await _failureOf(
+        () => auth.openRecoveryLink(
+          Uri.parse('$recoveryRedirectUrl?error=access_denied'),
+        ),
       );
       expect(failure, isA<AuthRecoveryLinkFailure>());
       expect(device.port.hasSession, isFalse);
@@ -347,6 +407,30 @@ void main() {
     expect(device.port.hasRecoverySession, isTrue);
     await auth.completePasswordReset(newPassword: _newPassword);
     expect(device.port.accounts[_email]!.password, _newPassword);
+  });
+
+  test('production order: a 30-day restore runs its hook and its '
+      'revocation before a later link is exchanged (PR149-07)', () async {
+    var hookRuns = 0;
+    final hooks = PreSignOutHooks()
+      ..register(() async {
+        hookRuns++;
+      });
+    final old = device.repository(hooks: hooks);
+    await old.signIn(email: _email, password: _oldPassword);
+    // The app is closed for 31 days; the SDK still holds the old session.
+    device.clock.advance(const Duration(days: 31));
+    final restarted = device.repository(hooks: hooks);
+    expect(await restarted.currentSession(), isNull);
+    // The link opens after the restore, as `main` awaits the restore first.
+    device.port.calls.clear();
+    await _failureOf(
+      () => restarted.openRecoveryLink(device.port.linkFor(_email)),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(hookRuns, 1, reason: 'the pre-sign-out hook ran for the old user');
+    expect(device.port.calls.first, 'signOut', reason: 'revocation first');
+    expect(device.port.calls, contains('exchangeRecoveryLink'));
   });
 
   group('saving the new password (AC-14.36, AC-14.38)', () {
@@ -489,6 +573,24 @@ void main() {
         expect(device.port.hasSession, isTrue, reason: 'a real session stays');
       },
     );
+
+    test('a failed sign-in after the link still drops the recovery session '
+        '(PR149-05)', () async {
+      await openLinkOnSameInstall();
+      expect(
+        await _failureOf(
+          () => auth.signIn(email: _email, password: 'wrong-password'),
+        ),
+        isA<InvalidCredentialsFailure>(),
+      );
+      expect(device.port.hasSession, isFalse);
+      expect(
+        await _failureOf(
+          () => auth.completePasswordReset(newPassword: _newPassword),
+        ),
+        isA<AuthRecoveryLinkFailure>(),
+      );
+    });
 
     test('signing in after the link replaces the recovery session', () async {
       await openLinkOnSameInstall();

@@ -10,9 +10,27 @@ AuthApiException _api(String? code, {String status = '400'}) =>
 
 void main() {
   group('request step', () {
-    test('rate limits are auth-rate-limited', () {
+    test('the per-address email limit is neutral: GoTrue answers it only for '
+        'an existing account (PR149-01)', () {
+      expect(
+        mapRecoveryError(
+          _api('over_email_send_rate_limit', status: '429'),
+          RecoveryStep.request,
+        ),
+        isNull,
+      );
+      // At the other steps the same code is an ordinary rate limit.
+      expect(
+        mapRecoveryError(
+          _api('over_email_send_rate_limit', status: '429'),
+          RecoveryStep.link,
+        ),
+        isA<AuthRateLimitedFailure>(),
+      );
+    });
+
+    test('account-independent rate limits are auth-rate-limited', () {
       for (final error in [
-        _api('over_email_send_rate_limit', status: '429'),
         _api('over_request_rate_limit', status: '429'),
         _api(null, status: '429'),
         _api('over_sms_send_rate_limit'),

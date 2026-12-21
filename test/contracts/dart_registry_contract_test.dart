@@ -205,7 +205,7 @@ void main() {
         ..add(mapRecoveryError(api(null), RecoveryStep.link)!.code)
         ..add(
           mapRecoveryError(
-            api('over_email_send_rate_limit', status: '429'),
+            api('over_request_rate_limit', status: '429'),
             RecoveryStep.request,
           )!.code,
         );

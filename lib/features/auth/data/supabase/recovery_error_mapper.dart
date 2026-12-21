@@ -22,7 +22,8 @@ enum RecoveryStep {
 ///
 /// | Step | Supabase answer | Result |
 /// |---|---|---|
-/// | all | rate limit (`over_*_rate_limit`, status 429) | [AuthRateLimitedFailure] |
+/// | request | `over_email_send_rate_limit` (GoTrue's per-user frequency and email quota, answered **only for an existing account**) | `null` (neutral: an answer that depends on the account would reveal it, PR149-01) |
+/// | all | any other rate limit (`over_request_rate_limit`, status 429) | [AuthRateLimitedFailure] |
 /// | all | network, timeout, 502-504, a non-Auth error | [AuthUnavailableFailure] |
 /// | request | `email_address_invalid` | [InvalidInputFailure] (email) |
 /// | request | mailer refusal: `email_address_not_authorized`, `unexpected_failure`, status 500 without a code; unknown user | `null` (neutral, AC-14.35) |
@@ -43,6 +44,15 @@ AuthFailure? mapRecoveryError(Object error, RecoveryStep step) {
   }
   if (error is! AuthException) {
     return AuthUnavailableFailure(detail: _describe(error));
+  }
+  // GoTrue answers `over_email_send_rate_limit` for an address that has an
+  // account and was mailed a moment ago, and never for an unknown address.
+  // Showing it would tell who has an account, so the request step treats it
+  // like an unknown address (PR149-01). The IP limiter
+  // (`over_request_rate_limit`) does not depend on the account.
+  if (step == RecoveryStep.request &&
+      error.code == 'over_email_send_rate_limit') {
+    return null;
   }
   if (_isRateLimit(error)) {
     return AuthRateLimitedFailure(detail: _describe(error));

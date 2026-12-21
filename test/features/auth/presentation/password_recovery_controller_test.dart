@@ -171,6 +171,46 @@ void main() {
       expect(controller.failure, isA<AuthRecoveryLinkFailure>());
     });
 
+    test(
+      'every exit of the link flow drops the recovery session (PR149-02)',
+      () async {
+        // From the link error, "Back to sign in".
+        auth.nextLinkResult = const AuthRecoveryLinkFailure();
+        await controller.handleLink(_link);
+        await controller.backToSignIn();
+        expect(auth.cancelCalls, 1);
+
+        // From the link error, "Request a new link".
+        auth.nextLinkResult = const AuthRecoveryLinkFailure();
+        await controller.handleLink(_link);
+        controller.showRequestForm();
+        await Future<void>.delayed(Duration.zero);
+        expect(auth.cancelCalls, 2);
+
+        // From the new-password form, "Request a new link" is not offered, but
+        // the email form route also drops the session.
+        await controller.handleLink(_link);
+        controller.showRequestForm();
+        await Future<void>.delayed(Duration.zero);
+        expect(auth.cancelCalls, 3);
+
+        // Outside the link flow nothing is cancelled.
+        controller.showRequestForm();
+        await controller.backToSignIn();
+        expect(auth.cancelCalls, 3);
+      },
+    );
+
+    test('a failing second link while the form is open keeps the exit '
+        'working: leaving still drops the session', () async {
+      await controller.handleLink(_link);
+      auth.nextLinkResult = const AuthRecoveryLinkFailure();
+      await controller.handleLink(_link);
+      expect(controller.stage, RecoveryStage.linkError);
+      await controller.backToSignIn();
+      expect(auth.cancelCalls, 1);
+    });
+
     test('leaving the form drops the recovery session', () async {
       await controller.handleLink(_link);
       await controller.backToSignIn();
