@@ -28,6 +28,18 @@
   Secret names to overwrite, for example -Replace SUPABASE_DB_URL. Applies to both
   environments. Default: keep every existing secret.
 
+.PARAMETER PreventSelfReview
+  Set prevent_self_review on supabase-production to $true or $false. Default: keep the current
+  value of the environment (false when it does not exist yet), so a rerun never undoes a setting
+  Lior changed later (PR122-F26). It is on today (Lior, 22 Dec 2026); turning it off is a reserved
+  change (PR120-R2-02): with Lior as the only reviewer, a deploy run dispatched from his account
+  can never be approved while it is on.
+
+.PARAMETER WaitTimer
+  Minutes a deployment to supabase-production waits before it may run (0 to 43200). Default: keep
+  the current value. Like -PreventSelfReview it applies to supabase-production only; supabase-plan
+  keeps whatever it has.
+
 .PARAMETER DryRun
   Read the current state from GitHub and walk through every prompt, but write nothing.
 
@@ -47,6 +59,8 @@
 param(
     [string]$Repo = 'Lior-Karayev/porta',
     [string[]]$Replace = @(),
+    [Nullable[bool]]$PreventSelfReview = $null,
+    [ValidateRange(0, 43200)][Nullable[int]]$WaitTimer = $null,
     [switch]$DryRun,
     [string]$TestAnswersFile,
     [string]$GhPath = 'gh'
@@ -264,14 +278,42 @@ if ($stray.Count) {
 
 # ---------------------------------------------------------------- 2. environments
 
+# The body of the environment PUT. A rerun keeps what is configured already (wait timer, prevent_self_review,
+# the reviewers of supabase-production) unless a parameter changes it, so it never silently undoes later
+# hardening (PR122-F26). The plan environment never has a reviewer (ENV-1). Admin bypass is always off.
+function Get-EnvironmentBody($Cur, [bool]$Reviewer, [int64]$UserId, $PreventSelfReview, $WaitTimer) {
+    $wait = 0; $prevent = $false; $kept = @()
+    if ($Cur -and $Cur.PSObject.Properties['protection_rules']) {
+        foreach ($rule in @($Cur.protection_rules)) {
+            if ($rule.type -eq 'wait_timer' -and $rule.PSObject.Properties['wait_timer']) { $wait = [int]$rule.wait_timer }
+            if ($rule.type -eq 'required_reviewers') {
+                if ($rule.PSObject.Properties['prevent_self_review']) { $prevent = [bool]$rule.prevent_self_review }
+                if ($rule.PSObject.Properties['reviewers']) {
+                    foreach ($r in @($rule.reviewers)) { if ($r.reviewer) { $kept += @{ type = [string]$r.type; id = [int64]$r.reviewer.id } } }
+                }
+            }
+        }
+    }
+    if ($null -ne $WaitTimer) { $wait = [int]$WaitTimer }
+    if ($null -ne $PreventSelfReview) { $prevent = [bool]$PreventSelfReview }
+    $body = @{ wait_timer = $wait; prevent_self_review = $prevent; can_admins_bypass = $false
+        deployment_branch_policy = @{ protected_branches = $false; custom_branch_policies = $true } }
+    if (-not $Reviewer) { $body.reviewers = @() }
+    elseif ($kept.Count) { $body.reviewers = $kept }
+    else { $body.reviewers = @(@{ type = 'User'; id = $UserId }) }
+    return $body
+}
+
 function Set-EnvironmentConfig([string]$Name, [bool]$Reviewer) {
     $cur = $state[$Name].Env
-    $want = if ($Reviewer) { "required reviewer $Owner, no admin bypass, branch main only" } else { 'no reviewer, no admin bypass, branch main only' }
+    $want = if ($Reviewer) { "required reviewer $Owner (or the reviewers already set), no admin bypass, branch main only" } else { 'no reviewer, no admin bypass, branch main only' }
     Write-Host "  ${Name}: want $want"
     # Every Porta bot acts through the owner's admin login, so admin bypass is off for both environments.
-    $body = @{ wait_timer = 0; prevent_self_review = $false; can_admins_bypass = $false
-        deployment_branch_policy = @{ protected_branches = $false; custom_branch_policies = $true } }
-    if ($Reviewer) { $body.reviewers = @(@{ type = 'User'; id = $userId }) } else { $body.reviewers = @() }
+    # -PreventSelfReview and -WaitTimer are about the deploy gate: supabase-production (the one with a reviewer) only.
+    $psr = if ($Reviewer) { $PreventSelfReview } else { $null }
+    $wait = if ($Reviewer) { $WaitTimer } else { $null }
+    $body = Get-EnvironmentBody $cur $Reviewer $userId $psr $wait
+    Write-Host ("  {0}: wait_timer {1}, prevent_self_review {2}, reviewer ids {3}" -f $Name, $body.wait_timer, $body.prevent_self_review, ((@($body.reviewers) | ForEach-Object { $_.id }) -join ', '))
     $json = $body | ConvertTo-Json -Depth 5 -Compress
     if ($DryRun) { Write-Host "  [dry run] would PUT environments/$Name $json" }
     else { Invoke-Gh @('api', '-X', 'PUT', "repos/$Repo/environments/$Name", '--input', '-') -InputBytes ([Text.Encoding]::UTF8.GetBytes($json)) | Out-Null }

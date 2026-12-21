@@ -227,6 +227,94 @@ scan_case flag  'R5-07 prepare transaction'                                "${DR
 scan_case flag  'R5-07 DO body with commit between drop and create'        "${DROP_F}do \$d\$ begin commit; end \$d\$;\n$CREATE_F$RP$GA$GU" "$NO_TXN"
 scan_case flag  'R5-07 DO body with rollback'                              "${FULL}do \$d\$ begin rollback; end \$d\$;\n" "$NO_TXN"
 
+# Round 6 and issue #124 (PR122-R6-01 to R6-07, F27): spellings, EXECUTE literals, quoted identifiers, new patterns.
+NO_U='U&'
+# R6-01: another spelling of one type is the same type; a grant to public on a name the scan cannot match fails closed.
+scan_case flag  'R6-01 grant to public on timestamp without time zone for f(timestamp)'  "drop function if exists public.f(timestamp);\ncreate function public.f(a timestamp) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'timestamp')grant execute on function public.f(timestamp without time zone) to public;\n" "$MISS_PUBLIC_RE"
+scan_case flag  'R6-01 grant to public on f(double precision) for f(float)'               "drop function if exists public.f(float);\ncreate function public.f(a float) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'float')grant execute on function public.f(double precision) to public;\n" "$MISS_PUBLIC_RE"
+scan_case flag  'R6-01 grant to public on f(public.mytype) for f(mytype)'                 "drop function if exists public.f(mytype);\ncreate function public.f(a mytype) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'mytype')grant execute on function public.f(public.mytype) to public;\n" "$MISS_PUBLIC_RE"
+scan_case flag  'R6-01 grant to public on f(time without time zone) for f(time)'          "drop function if exists public.f(time);\ncreate function public.f(a time) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'time')grant execute on function public.f(time without time zone) to public;\n" "$MISS_PUBLIC_RE"
+scan_case flag  'R6-01 grant to public on another spelling the scan does not know fails closed' "${FULL}grant execute on function public.f(some_other_type) to public;\n" "$NO_KEY"
+scan_case flag  'R6-01 grant to public on f(float(24)) is not f(float)'                    "drop function if exists public.f(float);\ncreate function public.f(a float) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'float')grant execute on function public.f(float(24)) to public;\n" "$NO_KEY"
+scan_case clean 'R6-01 timestamp and timestamp without time zone are one type'            "drop function if exists public.f(timestamp);\ncreate function public.f(a timestamp without time zone) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'timestamp')"
+scan_case clean 'R6-01 float(24) is real, float(53) and float are double precision'       "drop function if exists public.f(real, float);\ncreate function public.f(a float(24), b float(53)) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'real, double precision')"
+scan_case clean 'R6-01 public.mytype is mytype'                                            "drop function if exists public.f(public.mytype);\ncreate function public.f(a mytype) returns int language sql as \$\$ select 1 \$\$;\n$(priv public.f 'mytype')"
+scan_case clean 'R6-01 grant to anon on another overload does not turn the exemption off' "${FULL}grant execute on function public.f(text) to anon;\n"
+# R6-02: comments and quotes inside an EXECUTE literal; U&"..." names.
+scan_case flag  'R6-02 EXECUTE of set/**/role'                             "do \$d\$ begin execute 'set/**/role anon'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-02 EXECUTE of set"search_path"'                        "do \$d\$ begin execute 'set\"search_path\" = porta_private'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-02 EXECUTE of set -- comment then search_path'         "do \$d\$ begin execute 'set -- x\nsearch_path = porta_private'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-02 EXECUTE of set local /* c */ search_path'           "do \$d\$ begin execute 'set local /* c */ search_path = porta_private'; end \$d\$;\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-02 DO string body with set/**/role inside a literal'   "do 'begin execute ''set/**/role anon''; end';\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-02 U&"..." name hides which function is dropped'       "drop function if exists public.U&\"\\\\0066\"(int);\ncreate function public.f(a int) returns int language sql as \$\$ select 1 \$\$;\n$RP$GA$GU" "$NO_U"
+scan_case flag  'R6-02 U&"..." name on a policy'                           "drop policy if exists U&\"\\\\0070\" on public.t;\ncreate policy p on public.t for select using (true);\n" "$NO_U"
+# R6-03: a quoted identifier "begin atomic" is not a function body.
+scan_case flag  'R6-03 "begin atomic" identifier does not hide a commit'   "${DROP_F}create function public.\"begin atomic\"(a int) returns int language sql as \$\$ select 1 \$\$;\ncommit;\n$CREATE_F$RP$GA$GU" "$NO_TXN"
+scan_case flag  'R6-03 "begin atomic" as a table name does not hide a rollback' "create table \"begin atomic\" (a int);\n${FULL}rollback;\n" "$NO_TXN"
+# R6-04: a quoted column in create trigger is not the table.
+scan_case flag  'R6-04 update of "x on public.t" on public.u is a trigger on u' 'drop trigger if exists trg on public.t;\ncreate trigger trg before update of "x on public.t" on public.u for each row execute function f();\n'
+scan_case clean 'R6-04 update of "x on y" on the same table keeps the exemption' 'drop trigger if exists trg on public.t;\ncreate trigger trg before update of "x on y" on public.t for each row execute function f();\n'
+# R6-05: $ is an identifier character; non-ASCII letters too; standard_conforming_strings.
+scan_case flag  'R6-05 a$$b$$ is an identifier, not a dollar quote'        'create table a$$b$$ (x int);\ndrop table t;\n' 'drop'
+scan_case flag  'R6-05 a non-ASCII letter before $$ is part of the name'   'create table é$$x$$ (x int);\ndrop table t;\n' 'drop'
+scan_case clean 'R6-05 a function body after a $-named table is still a body' 'create table a$b (x int);\ncreate function f() returns void language plpgsql as $$ begin truncate t; end $$;\n'
+scan_case flag  'R6-05 alter database set standard_conforming_strings'    "alter database postgres set standard_conforming_strings = off;\n$FULL" "$NO_SESSION"
+scan_case flag  'R6-05 set_config of standard_conforming_strings'          "select set_config('standard_conforming_strings', 'off', false);\n$FULL" "$NO_SESSION"
+# R6-06: disabling a trigger or rule is flagged.
+scan_case flag  'R6-06 disable trigger all'                                'alter table public.t disable trigger all;\n' 'disable trigger or rule'
+scan_case flag  'R6-06 disable trigger by name'                            'alter table public.t disable trigger trg;\n' 'disable trigger or rule'
+scan_case flag  'R6-06 disable rule'                                       'alter table public.t disable rule r;\n' 'disable trigger or rule'
+scan_case flag  'R6-06 disable trigger, split over lines'                  'alter table public.t\n  disable\n  trigger trg;\n' 'disable trigger or rule'
+scan_case flag  'R6-06 disable trigger in a DO block'                      'do $$ begin alter table public.t disable trigger all; end $$;\n' 'disable trigger or rule'
+scan_case clean 'R6-06 enable trigger'                                     'alter table public.t enable trigger trg;\n'
+scan_case clean 'R6-06 enable always trigger'                              'alter table public.t enable always trigger trg;\n'
+scan_case clean 'R6-06 disable trigger in a string literal'                "comment on table public.t is 'do not alter table t disable trigger all';\n"
+# R6-07: quoted identifiers are names, not keywords; an owner change to postgres is not a privilege change.
+scan_case clean 'R6-07 create table "Drop Log"'                            'create table public."Drop Log" (a int);\n'
+scan_case clean 'R6-07 table named "delete from"'                          'create table public."delete from" (a int);\n'
+scan_case clean 'R6-07 column named "truncate"'                            'alter table public.t add column "truncate" int;\n'
+scan_case clean 'R6-07 quoted "disable row level security" index name'     'create index "disable row level security" on public.t (a);\n'
+scan_case flag  'R6-07 drop table with a quoted name is still a drop'      'drop table public."Drop Log";\n' 'drop'
+scan_case flag  'R6-07 alter table drop column with quoted names'          'alter table "t" drop column "c";\n' 'drop'
+scan_case flag  'R6-07 alter column "c" type with a quoted name'           'alter table "t" alter column "c" type text;\n' 'alter column type'
+scan_case flag  'R6-07 a quoted name does not hide the keyword after it'   'create table "x" (a int); truncate "x";\n' 'truncate'
+scan_case flag  'R6-07 stray quotes inside a DO string do not mask a drop' "do \$d\$ begin execute 'select ''\"''; drop table t; select ''\"'''; end \$d\$;\n" 'drop'
+scan_case clean 'R6-07 alter function owner to postgres after the re-create' "${FULL}alter function public.f(int) owner to postgres;\n"
+scan_case clean 'R6-07 alter function owner to "postgres" after the re-create' "${FULL}alter function public.f(int) owner to \"postgres\";\n"
+scan_case flag  'R6-07 alter function owner to another role still turns it off' "${FULL}alter function public.f(int) owner to authenticated;\n" "$NO_KEY"
+# F27: CASCADE on a policy or trigger drop is never exempted; RESTRICT is the default and is.
+scan_case flag  'F27 drop policy ... cascade is flagged'                   'drop policy if exists "p" on public.t cascade;\ncreate policy "p" on public.t for select using (true);\n' 'drop'
+scan_case flag  'F27 drop trigger ... cascade is flagged'                  'drop trigger if exists trg on public.t cascade;\ncreate trigger trg before insert on public.t for each row execute function f();\n' 'drop'
+scan_case clean 'F27 drop policy ... restrict is the default'              'drop policy if exists "p" on public.t restrict;\ncreate policy "p" on public.t for select using (true);\n'
+scan_case flag  'F27 quoted names: "P" dropped, p created'                 'drop policy if exists "P" on public.t;\ncreate policy p on public.t for select using (true);\n' 'drop'
+scan_case flag  'F27 quoted schema: "Public".t is not public.t'            'drop policy if exists "p" on "Public".t;\ncreate policy "p" on public.t for select using (true);\n' 'drop'
+
+# PR144-02: a " inside a dollar-quoted string must not pair with a later one and blank a destructive statement.
+scan_case flag  'PR144-02 EXECUTE of a dollar-quoted drop between quote comments' "do \$\$ begin execute \$a\$/*\"*/ drop table public.t /*\"*/\$a\$; end \$\$;\n" 'drop'
+scan_case flag  'PR144-02 EXECUTE of a dollar-quoted truncate between quote line comments' "do \$\$ begin execute \$sql\$ -- \"\n truncate public.t;\n -- \"\n\$sql\$; end \$\$;\n" 'truncate'
+scan_case flag  'PR144-02 a quoted identifier before a dollar-quoted drop' "do \$\$ begin execute 'select 1'; execute \$a\$ select \"x\"; drop table public.t; select \"y\" \$a\$; end \$\$;\n" 'drop'
+scan_case clean 'PR144-02 a dollar-quoted body with a quoted identifier is still a body' "create function public.f() returns void language plpgsql as \$b\$ begin delete from \"t\"; end \$b\$;\n"
+# PR144-05: the trigger regex must not backtrack exponentially on many quoted identifiers.
+python3_big() { "$PY" -c "print('create trigger trg ' + '\"\"\"\" ' * 3000 + 'zzz')"; }
+python3_big > "$T/big.sql"
+rc=0; timeout 20 "$PY" "$SCAN" "$T/big.sql" >/dev/null 2>&1 || rc=$?
+[ "$rc" != 124 ] && pass "scan: 3000 quoted identifiers in create trigger finish at once (PR144-05)" || fail "scan: 3000 quoted identifiers in create trigger do not finish (PR144-05)"
+
+# PR144-V-01: masking runs before normalising, and a dollar-quote tag is any PostgreSQL accepts (case counts, non-ASCII, digits, underscore).
+scan_case flag  'PR144-V-01 v01 upper-case dollar tag around a quote comment' "do \$\$ declare \"x\" text := ''; begin execute \$A\$/*\"*/ drop table public.t \$A\$ || \"x\"; end \$\$;\n" 'drop'
+scan_case flag  'PR144-V-01 v02 non-ASCII dollar tag with a lone quote' "select \$é\$ \"\$é\$;\ndrop table public.t;\nselect \$é\$ \" \$é\$;\n" 'drop'
+for tag in '$A$' '$é$' '$_a1$' '$a_1B$' '$Ünï$' '$x9$' '$ABC$' '$ж$' '$a$'; do
+  scan_case flag  "PR144-V-01 EXECUTE of a drop inside a dollar-quoted string, tag $tag" "do \$\$ begin execute ${tag}/*\"*/ drop table public.t /*\"*/${tag}; end \$\$;\n" 'drop'
+  scan_case flag  "PR144-V-01 line-comment quote around a truncate, tag $tag"           "do \$\$ begin execute ${tag} -- \"\n truncate public.t;\n -- \"\n${tag}; end \$\$;\n" 'truncate'
+done
+scan_case clean 'PR144-V-01 a body with a quoted identifier and an upper-case tag is still a body' "create function public.f() returns void language plpgsql as \$B\$ begin delete from \"t\"; end \$B\$;\n"
+
+# PR144-V2-01: any non-ASCII character continues an identifier (PostgreSQL ident_cont), so a $ after one never opens a dollar quote.
+scan_case flag  'PR144-V2-01 w17 non-ASCII tag after a euro-sign alias' "select 1 as €\$é\$;\ndrop table public.t;\nselect 1 as €\$é\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w18 ASCII tag after a euro-sign alias' "select 1 as €\$a\$;\ndrop table public.t;\nselect 1 as €\$a\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w20 non-ASCII tag after a decomposed e-acute alias' "select 1 as cafe\xcc\x81\$é\$;\ndrop table public.t;\nselect 1 as cafe\xcc\x81\$é\$;\n" 'drop'
+scan_case flag  'PR144-V2-01 w21 non-ASCII tag after a middle dot' "select 1 as a·\$é\$;\ndrop table public.t;\nselect 1 as a·\$é\$;\n" 'drop'
+
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"
 rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?
@@ -336,10 +424,49 @@ done
 if openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "pass:wrong-passphrase-wrong-passphrase-0000" -in "$T/ob/schema.sql.enc" 2>/dev/null | grep -q 'create table'; then
   fail "backup: a wrong passphrase must not decrypt"; else pass "backup: a wrong passphrase does not decrypt"; fi
 
+# ---------------------------------------------------------------- plan and apply arguments, CR from psql (F24, L1)
+
+# A psql that answers like the Windows build: every line ends in CR. The target has one applied migration.
+cat > "$T/bin/psql" <<'STUB'
+#!/usr/bin/env bash
+q="${*: -1}"
+case "$q" in
+  *"count(*)"*) printf '1\r\n' ;;
+  *) printf '20260101000000\r\n' ;;
+esac
+STUB
+chmod +x "$T/bin/psql"
+mkdir -p "$REL/supabase/migrations"
+printf 'select 1;\n' > "$REL/supabase/migrations/20260101000000_a.sql"
+printf 'select 2;\n' > "$REL/supabase/migrations/20260102000000_b.sql"
+run_plan() { ( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL='postgresql://u:pw@127.0.0.1:1/db' OUT_DIR="$T/op" PYTHON="$PY" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" plan ) > "$T/plan.out" 2>&1; }
+: > "$T/stub.log"
+run_plan
+rc=$?
+if [ "$rc" = 0 ] && [ "$(cat "$T/op/applied.txt")" = 20260101000000 ] && [ "$(cat "$T/op/pending.txt")" = 20260102000000 ]; then
+  pass "plan: psql output with CR is read as plain versions (L1)"; else fail "plan: psql output with CR is read as plain versions (L1) (exit $rc)"; cat "$T/plan.out"; fi
+if grep -q -- 'db push --remote=postgresql://u:pw@127.0.0.1:1/db --dry-run --skip-vault' "$T/stub.log"; then pass "plan: the dry run skips Vault (F24)"; else fail "plan: the dry run skips Vault (F24)"; cat "$T/stub.log"; fi
+mkdir -p "$T/oa2" && printf '20260102000000\n' > "$T/oa2/pending.txt"
+: > "$T/stub.log"
+( cd "$REL" && PATH="$T/bin:$PATH" STUB_LOG="$T/stub.log" DB_URL='postgresql://u:pw@127.0.0.1:1/db' OUT_DIR="$T/oa2" GITHUB_STEP_SUMMARY="$T/sum" bash "$DEPLOY" apply ) > "$T/apply.out" 2>&1
+rc=$?
+if [ "$rc" = 0 ] && grep -q -- 'db push --remote=postgresql://u:pw@127.0.0.1:1/db --yes --skip-vault' "$T/stub.log"; then pass "apply: db push skips Vault (F24)"; else fail "apply: db push skips Vault (F24) (exit $rc)"; cat "$T/stub.log" "$T/apply.out"; fi
+rm -f "$T/bin/psql"
+
+# F25: a line break in the function list is refused, never read as the end of the list.
+fcheck $'ai-draft\npush_send';    [ $? = 10 ] && pass "functions: refuses a newline between names (F25)" || fail "functions: refuses a newline between names (F25)"
+fcheck $'ai-draft\r\npush_send';  [ $? = 10 ] && pass "functions: refuses CR LF between names (F25)" || fail "functions: refuses CR LF between names (F25)"
+fcheck $'ai-draft\n';             [ $? = 10 ] && pass "functions: refuses a trailing newline (F25)" || fail "functions: refuses a trailing newline (F25)"
+fcheck $'ai-draft,\npush_send';   [ $? = 10 ] && pass "functions: refuses a comma then newline (F25)" || fail "functions: refuses a comma then newline (F25)"
+fcheck $'\nai-draft';             [ $? = 10 ] && pass "functions: refuses a leading newline (F25)" || fail "functions: refuses a leading newline (F25)"
+: > "$T/stub.log"
+run_apply $'ai-draft\npush_send'; [ $? = 10 ] && [ ! -s "$T/stub.log" ] && pass "functions: a list with a newline deploys nothing (F25)" || fail "functions: a list with a newline deploys nothing (F25)"
+
 # ---------------------------------------------------------------- log lint (F11)
 
 if bash "$LINT" "$DEPLOY" "$HERE/../workflows/supabase-deploy.yml" "$HERE/setup-supabase-environments.ps1" 2>"$T/lint.err"; then pass "lint: deployment files are clean"; else fail "lint: deployment files are clean"; cat "$T/lint.err"; fi
-lint_bad() { printf '%s\n' "$2" > "$T/lint.txt"; bash "$LINT" "$T/lint.txt" >/dev/null 2>&1 && fail "lint catches: $1" || pass "lint catches: $1"; }
+# A pattern must be reported with exit 1; exit 2 means the lint itself broke and would hide every case (PR122-F27).
+lint_bad() { local rc=0; printf '%s\n' "$2" > "$T/lint.txt"; bash "$LINT" "$T/lint.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] && pass "lint catches: $1" || fail "lint catches: $1 (exit $rc)"; }
 lint_bad 'set -x'                'set -x'
 lint_bad 'set -euxo pipefail'    'set -euxo pipefail'
 lint_bad 'set -o xtrace'         'set -o xtrace'
