@@ -305,7 +305,7 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Class / method | `findSecretFormats`, `scanRepository`, `allowedDummyLiterals` |
 | Explanation | A `RegExp` finds text of a given shape; a JWT is decoded (base64url, then JSON) to read its `role`. An allowlist is a `Set` of exact strings, checked with `contains`, so a longer or different string is not allowed. |
 | Why it is used here | The scan must catch real-format secrets in files and in history but allow the bare words in guard code (D-69). Only two dummy test strings are allowed, exactly. |
-| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. |
+| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. A scan fails closed: a failing `git log` throws, and a shallow clone is reported (`isShallow`) so the history test is skipped with a reason, never passed as clean (QA133-02). The key guard `AppConfig.validatePublishableKey` is the same idea turned around: an allowlist of the publishable format instead of a denylist of secret formats (QA133-01). |
 | Possible exam question | Why is a value one character longer than an allowed dummy literal still caught? |
 
 ### Row-level security with no policy, plus privilege revocation (deny by default)
@@ -340,6 +340,39 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | Tests and demos need the same fixed ids every time, and a developer may run the seed again without resetting the database. |
 | How it works in Porta | The seed uses fixed UUIDs as keys. Community, gates and memberships are re-asserted with `do update`; the accounts (and their password hash) are left alone with `do nothing`. The sign-up trigger writes the `profiles` rows when an `auth.users` row is inserted. |
 | Possible exam question | What is the difference between `on conflict do nothing` and `on conflict do update`, and why can a seed that generates random ids with `gen_random_uuid()` not be made idempotent this way? |
+### Port and adapter around a third-party client (`AuthPort`)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/auth_port.dart`, `supabase_client_auth_port.dart`, `supabase_auth_repository.dart` |
+| Class / method | `AuthPort` (interface), `SupabaseClientAuthPort`, `SupabaseAuthRepository` |
+| Explanation | A port is a small interface that your own code owns and that describes only what it needs from an outside library. An adapter implements the port with the library; everything else depends on the port. |
+| Why it is used here | `SupabaseAuthRepository` holds all the rules (validation, the 30-day expiry, offline behaviour, mapping). With a port, a test can replace the Supabase client by a fake and check those rules with no network and no plugin. |
+| How it works in Porta | `AuthRepository` is the interface the screens use. `SupabaseAuthRepository` implements it and calls only `AuthPort`. The composition root passes `SupabaseClientAuthPort(client)`; `test/helpers/fake_auth_port.dart` is the fake server used by the unit tests. |
+| Possible exam question | Why is `AuthPort` a second interface when `AuthRepository` already exists, and which tests would become slow or impossible without it? |
+
+### Classifying errors: rejected versus unreachable (fail closed, never fail on offline)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/auth_error_mapper.dart` |
+| Class / method | `classifySessionError`, `SessionVerdict`, and `mapAuthError` |
+| Explanation | An error can mean "the server said no" or "we could not ask". Treating both the same is a bug in one direction: either an offline user is signed out, or a revoked session stays signed in. |
+| Why it is used here | NFR-08 requires that a revoked or deleted session signs the user out, and NFR-14 requires that a network error never does. |
+| How it works in Porta | On app start `SupabaseAuthRepository._restore` asks the server. A definite refusal (an Auth 4xx, a missing session, a refused token, no profile row) is `rejected`: sign out. Everything else, including any error the function does not know, is `unreachable`: keep the saved display copy. |
+| Possible exam question | Why does `classifySessionError` default to `unreachable` for an unknown error, and what would the opposite default do to a user in a lift with no signal? |
+
+### A registry of callbacks with a time limit (`PreSignOutHooks`)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/domain/pre_sign_out_hooks.dart` |
+| Class / method | `PreSignOutHooks.register`, `PreSignOutHooks.runAll` |
+| Explanation | A callback registry lets code you do not know yet (a later feature) run at a moment you own. `Future.timeout` and a `try`/`catch` make sure one slow or broken callback cannot stop the rest. |
+| Why it is used here | When a user signs out, the device's push token must be removed while the session still exists, but the feature that knows about push tokens (P-F05.3) belongs to someone else and comes later. |
+| How it works in Porta | The composition root creates one `PreSignOutHooks` and gives it to `SupabaseAuthRepository`. On sign-out the repository calls `runAll` before it revokes the session; each hook gets 3 seconds and its errors are ignored (AC-14.42). |
+| Possible exam question | What would happen to a user who taps "Sign out" with no network if the hooks were awaited without a time limit? |
+
 ### One registry as the single source for two languages (contract fixture and drift guard)
 
 | Field | Value |

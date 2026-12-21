@@ -56,6 +56,16 @@ void main() {
       'http://10.0.2.20',
       'http://192.168.1.5:54321',
       'http://[::1]:54321', // loopback, but not on the allow-list
+      'http://localhost.:54321', // trailing dot: a different host name
+      'http://127.0.0.1.:54321',
+      'http://127.0.0.1.nip.io', // wildcard DNS that resolves to loopback
+      'http://localhost.nip.io',
+      'http://localhost%2Eevil.com', // %2E decodes to a dot: look-alike host
+      'http://127.0.0.1%2Eevil.com',
+      'HTTP://example.com', // the scheme is case-insensitive, the host rule not
+      'HTTP://localhost.evil.com',
+      'http://localhost:54321@evil.com', // user info hides the real host
+      'http://127.0.0.1:54321@evil.com',
       'http://user:pw@127.0.0.1:54321', // user info
       'http://@127.0.0.1',
       'ftp://127.0.0.1',
@@ -99,12 +109,70 @@ void main() {
       );
     });
 
-    test('accepts https for any host: the rule restricts the scheme', () {
-      expect(
-        _resolve(BuildFlavor.production, 'https://localhost').supabaseUrl,
-        'https://localhost',
-      );
-    });
+    // QA133-04, CONTRACTS section 6.1: production never targets the machine
+    // itself, whatever the scheme.
+    for (final url in [
+      'https://localhost',
+      'https://localhost:54321',
+      'https://LOCALHOST',
+      'https://localhost.',
+      'https://127.0.0.1',
+      'https://127.0.0.1:54321',
+      'https://127.0.0.2',
+      'https://10.0.2.2',
+      'https://[::1]',
+      'https://[::1]:54321',
+    ]) {
+      test('refuses the loopback host in $url', () {
+        expect(
+          () => _resolve(BuildFlavor.production, url),
+          throwsA(isA<BackendConfigException>()),
+        );
+      });
+    }
+
+    for (final url in [
+      'https://user@abc.supabase.test', // user info
+      'https://@abc.supabase.test',
+      'https://user:pw@abc.supabase.test',
+      'HTTP://abc.supabase.test', // an upper-case scheme is still http
+    ]) {
+      test('refuses $url', () {
+        expect(
+          () => _resolve(BuildFlavor.production, url),
+          throwsA(isA<BackendConfigException>()),
+        );
+      });
+    }
+
+    test(
+      'accepts an https host that only looks like loopback: it is a real '
+      'DNS name, TLS validates it, and the rule is about the machine itself',
+      () {
+        expect(
+          _resolve(
+            BuildFlavor.production,
+            'https://localhost.example.com',
+          ).supabaseUrl,
+          'https://localhost.example.com',
+        );
+      },
+    );
+  });
+
+  test('a percent-encoded loopback host is the real loopback host (the host '
+      'is compared after decoding, so it is not a way around the rule)', () {
+    expect(Uri.parse('http://%6Cocalhost:54321').host, 'localhost');
+    // Accepted in development, because it IS localhost ...
+    expect(
+      _resolve(BuildFlavor.development, 'http://%6Cocalhost:54321').supabaseUrl,
+      'http://%6Cocalhost:54321',
+    );
+    // ... and refused in production, like `localhost` itself.
+    expect(
+      () => _resolve(BuildFlavor.production, 'https://%6Cocalhost'),
+      throwsA(isA<BackendConfigException>()),
+    );
   });
 
   test('validateSupabaseUrl defaults to the strictest flavor', () {

@@ -1510,6 +1510,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The setting was not saved. Try again.'**
   String get notificationsSaveFailed;
+
+  /// Title of the landing state for a signed-in user with no community yet (P-F01.2 AC-14.40).
+  ///
+  /// In en, this message translates to:
+  /// **'Account created'**
+  String get noCommunityTitle;
+
+  /// Landing state for a signed-in user whose membership status is NONE: the account exists and joining a community comes later.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name}. Your account exists. Joining a community comes later, so there is nothing more to do here yet.'**
+  String noCommunityBody(String name);
 }
 
 class _AppLocalizationsDelegate

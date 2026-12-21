@@ -8,7 +8,7 @@ import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
-import 'package:porta/features/auth/data/supabase/unavailable_auth_repository.dart';
+import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -155,13 +155,52 @@ void main() {
         expect(deps.debugCredentials, isNull);
         expect(deps.authRepository, isNot(isA<LocalAuthRepository>()));
         expect(deps.gateRepository, isNot(isA<LocalGateRepository>()));
-        expect(deps.authRepository, isA<UnavailableAuthRepository>());
+        expect(deps.authRepository, isA<SupabaseAuthRepository>());
         expect(deps.session.isSignedIn, isFalse);
         // Nothing of the local backend touched its storage.
         expect(users.values, isEmpty);
         expect(session.values, isEmpty);
       });
     }
+
+    test('an injected config is checked again against the flavor, before any '
+        'client is created (QA133-06)', () async {
+      final factory = _CountingFactory();
+      final badConfigs = <String, AppConfig>{
+        // Resolved for development, handed to a production start.
+        'a loopback http URL': _supabaseConfig(BuildFlavor.development),
+        'a loopback https URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://127.0.0.1',
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no key': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+        ),
+        'a key that is not publishable': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+          supabasePublishableKey: 'not-a-publishable-key',
+        ),
+      };
+      for (final entry in badConfigs.entries) {
+        await expectLater(
+          _create(
+            BuildFlavor.production,
+            config: entry.value,
+            factory: factory.call,
+          ),
+          throwsA(isA<BackendConfigException>()),
+          reason: entry.key,
+        );
+      }
+      expect(factory.calls, 0);
+    });
 
     test('the local backend creates no Supabase client and no status '
         'service', () async {

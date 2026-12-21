@@ -805,4 +805,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsSaveFailed => 'The setting was not saved. Try again.';
+
+  @override
+  String get noCommunityTitle => 'Account created';
+
+  @override
+  String noCommunityBody(String name) {
+    return 'Welcome, $name. Your account exists. Joining a community comes later, so there is nothing more to do here yet.';
+  }
 }
