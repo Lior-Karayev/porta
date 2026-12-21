@@ -6,7 +6,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | # | Contract | Authoritative definition | Owner | Consumers | Status | Shared fixtures |
 |---|---|---|---|---|---|---|
-| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35) | Lior | all features | Local only; Supabase adapter throws (`lib/app/dependencies.dart:103-110`) | fakes only |
+| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; Supabase adapter throws (`lib/app/dependencies.dart:103-110`); server side in PR #127 | fakes only |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
@@ -16,7 +16,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5) | pgTAP `00_`, `10_`, `20_`, `21_` |
 | K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69 | Lior | composition root | Implemented; Firebase and invite base URL missing | `test/core/build_flavor_test.dart` |
-| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.5 | per-feature |
+| K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.6 | per-feature |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
 
@@ -29,7 +29,7 @@ This file is an **index**, not a second specification: each row points to the on
 | C3 | K8 | Idempotency key: architecture doc and P-F02 E-04 (payload hash) vs D-66/D-67 (normalised 32-hex, no hash) | Lior | Daniel |
 | C5 | K2/K5 | `GateRepository.listActiveGates({communityId})` client-supplied vs D-67 server-derived community | Lior | Daniel |
 | C6 | K1/K2 | `users` table with role vs `profiles` + `community_members`; P-F04 lock order depends on it | Lior | Daniel |
-| C7 | K1 | Full name 1–80 UTF-16 units (app) vs 2–80 code points (proposal) | Lior | — |
+| C7 | K1 | Full name 1–80 UTF-16 units (app) vs 2–80 code points (proposal). **Resolved 21 Dec 2026 (PD, after the first review of PR #127):** the database copies the app rule, 1–80 characters after trim | Lior | — |
 | C8 | K3/K7 | Text length: `runes` (P-F02) vs UTF-16 (P-F06); trim set undefined (D-71) | Lior | Daniel, Lior |
 | C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper | Lior | all |
 | C10 | K13 | `SystemClock.now()` device-local; one-time windows inclusive vs recurring exclusive; ISO weekday vs Postgres `dow` | Daniel | — |
@@ -59,15 +59,15 @@ This file is an **index**, not a second specification: each row points to the on
 5. Parallel: P-F02 RPCs (Daniel) · `create_invitation`/`link_for` (Avishag, after O-8) · P-F01 Supabase adapter (Lior) · P-F06 Gemini (Lior, no Supabase dependency).
 6. P-F04 `request_gate_open` (Daniel) → P-F05 server reads and push (Avishag) → guest page (Daniel).
 
-## 5. Shared-schema names (INF #75, PR #127) — PROPOSED, agreement pending
+## 5. Shared-schema names (INF #75, PR #127)
 
-Owner: Lior (SE implements). Consumers: P-F01 adapter (#82), INF.1 connectivity (#107), every feature RPC. Source of truth for behaviour: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2–§3, D-67, D-71; this section only fixes names, shapes and casing. Additive changes follow §3 above.
+Status: proposed with PR #127. porta-feature-engineer replied `AGREE a5773ef2eb720289f06db65faa1184fee9cbeea5` for what it consumes (Orca, 21 Dec 2026); the first independent review then settled the points below (bounds 1–80, `NONE` mapping, no anonymous `health_check()`), and the FE re-confirms at the head of this PR. Owner: Lior (SE implements). Consumers: P-F01 adapter (#82), INF.1 connectivity (#107), every feature RPC. Source of truth for behaviour: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2–§3, D-67, D-71; this section only fixes names, shapes and casing. Additive changes follow §3 above.
 
 ### 5.1 Tables (schema `public`; RLS enabled, no policy, no privilege for `anon` and `authenticated`)
 
 | Table | Columns (name type null) | Notes |
 |---|---|---|
-| `profiles` | `id uuid` = `auth.users.id` = `auth.uid()`; `full_name text` (trimmed, 2–80 characters); `active_community_id uuid null`; `created_at timestamptz` | Row created by the sign-up trigger from `raw_user_meta_data->>'full_name'` only (SB-19). `(active_community_id, id)` references `community_members (community_id, user_id)` |
+| `profiles` | `id uuid` = `auth.users.id` = `auth.uid()`; `full_name text` (trimmed, 1–80 characters, the app rule); `active_community_id uuid null`; `created_at timestamptz` | Row created by the sign-up trigger from `raw_user_meta_data->>'full_name'` only (SB-19). `(active_community_id, id)` references `community_members (community_id, user_id)` |
 | `communities` | `id uuid`; `name text`; `time_zone text` (IANA, validated); `join_code text` (`^[A-Z0-9]{10,12}$`, unique, never returned to a client); `created_at` | Written by the setup script only |
 | `community_members` | `community_id uuid`; `user_id uuid`; `role text`; `status text`; `requested_at timestamptz`; `decided_by uuid null`; `decided_at timestamptz null`; PK `(community_id, user_id)` | Feature tables must not write it |
 | `gates` | `id uuid`; `community_id uuid`; `name text` (2–40, unique per community, case-insensitive); `is_active boolean`; `created_at` | Written by the setup script only |
@@ -102,7 +102,7 @@ Accepts exactly `^[0-9a-f]{32}$` or the hyphenated 8-4-4-4-12 hex form, any lett
 
 | RPC | Returns | Errors |
 |---|---|---|
-| `get_my_session()` | one row `(user_id uuid, full_name text, community_id uuid, role text, membership_status text)`; with no active membership `community_id` and `role` are null and `membership_status = 'NONE'`; zero rows only when the caller has no profile or no session | never raises for membership state |
+| `get_my_session()` | one row `(user_id uuid, full_name text, community_id uuid, role text, membership_status text)`; with no active membership `community_id` and `role` are null and `membership_status = 'NONE'`; zero rows only when the caller has no profile or no session. **Adapter mapping (PD decision, 21 Dec 2026): `role` null ⇒ `RESIDENT` (least privilege); `community_id` null ⇒ no community.** | never raises for membership state |
 | `get_community_context()` | one row `(id uuid, name text, time_zone text)` of the caller's community; never `join_code` | `permission-not-allowed` |
 | `list_active_gates()` | rows `(id uuid, community_id uuid, name text)`, active gates of the caller's community, sorted by `lower(name)`, `name`, `id` | `permission-not-allowed` |
 
@@ -118,8 +118,10 @@ All raised as `raise exception '<code>' using errcode = 'P0001'`; the message is
 | `invalid-request-key` | `normalise_request_key()` |
 | `invalid-time-zone` | the `communities` time-zone trigger (setup script path only, never reaches a client) |
 
-Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth with a generic database error; it is not distinguishable from other Auth failures, so the adapter validates the name (2–80 characters after trimming) before the call. The bounds conflict C7 (app 1–80 UTF-16 units vs 2–80 characters) stays with Lior.
+Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth with a generic database error; it is not distinguishable from other Auth failures, so the adapter validates the name (1–80 characters after trimming, the same rule as the form) before the call; the database never refuses a value the form accepts (C7 resolved).
 
 ### 5.7 Not in this baseline
 
-`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); seed with fixed UUIDs (#76); error-code registry and Dart mapping (#77); rate limiting; `health_check()` for #107 (not decided, see the exchange with the Feature Engineer).
+`join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); seed with fixed UUIDs (#76); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
+
+**Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its signature to the allow-list in `supabase/tests/database/20_baseline_privileges_test.sql` and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible).
