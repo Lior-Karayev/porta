@@ -389,6 +389,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsServerChecking => 'Server: checking…';
+
+  @override
+  String get settingsServerConnected => 'Server: connected';
+
+  @override
+  String settingsServerConnectedCommunity(String community) {
+    return 'Server: connected · $community';
+  }
+
+  @override
+  String get settingsServerNotReachable => 'Server: not reachable';
+
+  @override
   String get permissionsFilterActive => 'Active';
 
   @override
@@ -791,4 +805,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsSaveFailed => 'The setting was not saved. Try again.';
+
+  @override
+  String get noCommunityTitle => 'Account created';
+
+  @override
+  String noCommunityBody(String name) {
+    return 'Welcome, $name. Your account exists. Joining a community comes later, so there is nothing more to do here yet.';
+  }
 }

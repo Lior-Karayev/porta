@@ -115,6 +115,10 @@
   "demoCredentialsHint": "חשבונות הדגמה: resident@porta.local או admin@porta.local, סיסמה porta-demo",
   "adminTitle": "ניהול הקהילה",
   "settingsSignedInAs": "מחוברים בתור {name}",
+  "settingsServerChecking": "שרת: בודק…",
+  "settingsServerConnected": "שרת: מחובר",
+  "settingsServerConnectedCommunity": "שרת: מחובר · {community}",
+  "settingsServerNotReachable": "שרת: לא זמין",
   "permissionsFilterActive": "פעילות",
   "permissionsFilterSuspended": "מושהות",
   "permissionsFilterEnded": "הסתיימו",
@@ -231,5 +235,7 @@
   "activityDemoNotification": "התראת הדגמה: {text}",
   "notificationsAllTitle": "התראות כניסה",
   "notificationsAllSubtitle": "כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.",
-  "notificationsSaveFailed": "ההגדרה לא נשמרה. נסו שוב."
+  "notificationsSaveFailed": "ההגדרה לא נשמרה. נסו שוב.",
+  "noCommunityTitle": "החשבון נוצר",
+  "noCommunityBody": "ברוכים הבאים, {name}. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע."
 }

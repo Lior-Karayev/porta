@@ -4,6 +4,7 @@ import 'package:porta/app/app.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/app/draft_conversion.dart';
 import 'package:porta/app/router.dart';
+import 'package:porta/core/backend/server_status.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/core/time/clock.dart';
@@ -117,6 +118,7 @@ Future<AppDependencies> buildDependencies({
   ShareService? shareService,
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
+  ServerStatusService? serverStatus,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -190,6 +192,7 @@ Future<AppDependencies> buildDependencies({
               )
         : null,
     shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
+    serverStatus: serverStatus,
     accessEventRepository: accessEventRepository ?? activity,
     demoAccessEventRecorder: activity,
     notificationSettings: activity == null
@@ -241,6 +244,7 @@ Future<AppDependencies> pumpPortaApp(
   ShareService? shareService,
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
+  ServerStatusService? serverStatus,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -261,6 +265,7 @@ Future<AppDependencies> pumpPortaApp(
     shareService: shareService,
     withActivity: withActivity,
     accessEventRepository: accessEventRepository,
+    serverStatus: serverStatus,
   );
   await pumpAppWith(
     tester,

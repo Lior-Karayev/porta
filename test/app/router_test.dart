@@ -7,6 +7,50 @@ import '../helpers/pump_app.dart';
 import '../helpers/test_device.dart';
 
 void main() {
+  group('redirectForSession: an unverified session (QA136-04)', () {
+    test('an approved administrator whose copy the server has not confirmed '
+        'cannot open the admin page', () {
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          location: AppRoutes.adminPath,
+          role: UserRole.admin,
+          membershipStatus: MembershipStatus.approved,
+          isVerified: false,
+        ),
+        AppRoutes.homePath,
+      );
+    });
+
+    test('once verified the same administrator may open it', () {
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          location: AppRoutes.adminPath,
+          role: UserRole.admin,
+          membershipStatus: MembershipStatus.approved,
+        ),
+        isNull,
+      );
+    });
+
+    test(
+      'other pages stay open while unverified (offline never signs out)',
+      () {
+        expect(
+          redirectForSession(
+            isSignedIn: true,
+            location: AppRoutes.homePath,
+            role: UserRole.resident,
+            membershipStatus: MembershipStatus.approved,
+            isVerified: false,
+          ),
+          isNull,
+        );
+      },
+    );
+  });
+
   group('redirectForSession', () {
     test('sends a signed-out user to /sign-in from any other page', () {
       for (final path in [
@@ -77,14 +121,101 @@ void main() {
       );
     });
 
-    test('lets an administrator open the admin page', () {
+    test('lets an approved administrator open the admin page', () {
       expect(
         redirectForSession(
           isSignedIn: true,
           role: UserRole.admin,
+          membershipStatus: MembershipStatus.approved,
           location: AppRoutes.adminPath,
         ),
         isNull,
+      );
+    });
+
+    test('the role grants nothing unless the status is approved: an '
+        'administrator who is not approved is refused the admin page', () {
+      for (final status in [
+        MembershipStatus.none,
+        MembershipStatus.pending,
+        MembershipStatus.rejected,
+        MembershipStatus.removed,
+        null,
+      ]) {
+        final target = status == MembershipStatus.none
+            ? AppRoutes.noCommunityPath
+            : AppRoutes.homePath;
+        expect(
+          redirectForSession(
+            isSignedIn: true,
+            role: UserRole.admin,
+            membershipStatus: status,
+            location: AppRoutes.adminPath,
+          ),
+          target,
+          reason: '$status',
+        );
+      }
+    });
+
+    test('a signed-in user with status none is sent to the landing state '
+        'from every page (AC-14.40)', () {
+      for (final path in [
+        AppRoutes.homePath,
+        AppRoutes.activityPath,
+        AppRoutes.settingsPath,
+        AppRoutes.newPermissionPath,
+        AppRoutes.adminPath,
+        AppRoutes.signInPath,
+        AppRoutes.signUpPath,
+      ]) {
+        expect(
+          redirectForSession(
+            isSignedIn: true,
+            role: UserRole.resident,
+            membershipStatus: MembershipStatus.none,
+            location: path,
+          ),
+          AppRoutes.noCommunityPath,
+          reason: path,
+        );
+      }
+      expect(
+        redirectForSession(
+          isSignedIn: true,
+          role: UserRole.resident,
+          membershipStatus: MembershipStatus.none,
+          location: AppRoutes.noCommunityPath,
+        ),
+        isNull,
+      );
+    });
+
+    test('nobody else may stay on the landing state, and a signed-out user '
+        'is sent to /sign-in from it', () {
+      for (final status in [
+        MembershipStatus.pending,
+        MembershipStatus.approved,
+        MembershipStatus.rejected,
+        MembershipStatus.removed,
+        null,
+      ]) {
+        expect(
+          redirectForSession(
+            isSignedIn: true,
+            membershipStatus: status,
+            location: AppRoutes.noCommunityPath,
+          ),
+          AppRoutes.homePath,
+          reason: '$status',
+        );
+      }
+      expect(
+        redirectForSession(
+          isSignedIn: false,
+          location: AppRoutes.noCommunityPath,
+        ),
+        AppRoutes.signInPath,
       );
     });
 

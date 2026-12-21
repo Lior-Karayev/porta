@@ -38,6 +38,123 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | `deploy-selftest-unit.sh` on an LF copy (Python 3.13, Git Bash): all 276 cases pass, the new cases fail against the old scripts; the F26 PowerShell cases run locally and in `Deploy simulation`; database cases are the `Deploy simulation` job in CI (not run locally) |
 | Commits / PR | PR into `ci/supabase-deploy` (stacked on #122); reserved content, merged by Lior |
 
+### 2026-12-21 · QA fixes for the auth adapter (W1, #140)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #140 (post-merge QA of #136) |
+| Work completed | `classifySessionError` rejects only 401/403, session codes and PGRST301..303 (a 429, 408, other 4xx and PGRST300 keep the user signed in); the restore ends a session locally at once and runs hooks and revocation in the background, so only the 3 s check can block the first frame; `AuthSession.isVerified` and an admin guard that needs it; a retry timer revalidates an offline start; a profile row of another user is rejected; hooks run only while a session exists and the CONTRACTS note says a hook must not call `AuthRepository`; own revocation is no longer taken for a server-side sign-out; name length counted in code points (emoji vectors); an offline-restart widget test; CONTRACTS §8, PRD NFR-03 and AC-14.41 wording |
+| Decisions | none |
+| Problems encountered | `SessionController` ignored a change from unverified to verified when user and time were equal; it now compares `isVerified` too |
+| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop (752 passed, 15 skipped); see the PR for CI |
+| Commits / PR | branch `feature/140-qa136-session` (PR "Closes #140") |
+
+### 2026-12-21 · INF: rate-limiting infrastructure (W1, #108)
+
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
+
+### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #108 (parent #42); this PR is "Refs #108" until the E-08 summary shape is agreed |
+| Work completed | CONTRACTS.md section 9 and row K15 (model, scopes, helper signatures, trusted client-IP rule of D-68, codes `rate-limited` and `rate-limit-invalid`, proposed E-08 summary shape); migration `20261221051500_rate_limiting_infrastructure.sql` (`porta_private.rate_limit_buckets` and the helpers `rate_limit_window_start`, `_used`, `_hit`, `_check`, `_require`, `_purge`, `_ip_subject`); pgTAP `92_rate_limiting_test.sql`; the two codes in `error_codes.json` and `91_` |
+| Decisions | none new. Proposed to Lior/Avishag (pending, not decisions): the E-08 summary keys (CONTRACTS.md 9.6); P-F01.3 `join_community` returns a wrong join code as a result row because a count is rolled back by a later raise |
+| Problems encountered | The trusted IP header is not known until the O-1 probe (D-68), so the contract names none; the digest is made in the Edge Function. `generate_series` with a lateral call to a volatile function is materialised by the planner and calls it once, so the pgTAP loops call the helper from PL/pgSQL. A stable helper called from one statement does not see that statement's own writes, so the loop turns are separate statements |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 338 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 passed); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` (link in the PR itself) |
+
+| GitHub Issue | #123 (closed by this PR) |
+| Work completed | Checked the expected resolution against `develop`: the baseline (#75, section 0b) already sets a global default privilege for role postgres that revokes EXECUTE on functions from PUBLIC (every schema, present and future), and every existing function revokes EXECUTE explicitly, so no migration is needed. Added pgTAP `22_default_execute_baseline_test.sql` (13 assertions): the default ACL row, a fresh login role with no grants (the `porta_plan` case) can execute no function, a function in a new schema is private, a catch-all over every postgres-owned function outside extensions, and `authenticated` keeps exactly the three read RPCs |
+| Decisions | none |
+| Problems encountered | The issue text names `alter default privileges ... in schema public revoke execute ... from public`; a schema-scoped entry is added on top of the global one and cannot remove the PUBLIC default, so the global statement already in the baseline is the effective form and was kept |
+| Tests performed | `supabase db reset` + `supabase test db` locally (8 files, 275 tests, PASS); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop`, "Closes #123"; no migration, no destructive operation |
+
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · SQL side: `porta-supabase-engineer` |
+| GitHub Issue | #77 (feature #55) |
+| Work completed | `test/contracts/dart_registry_contract_test.dart`: the Dart enums (`UserRole`, `MembershipStatus`), the client failure classes, `SessionWire` (every fixture value maps and round-trips; unknown or wrongly cased values throw) and `mapAuthError` (every code it can produce is registered; an unknown answer is `auth-unavailable`) are checked against `test/fixtures/error_codes.json` and `enums.json`; CONTRACTS.md §7 and §8.2 wording |
+| Decisions | none |
+| Problems encountered | none: the mapper (#82) and the registry (#134) were both on `develop` before this PR |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
+| Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
+
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #135 (post-merge QA of #133) |
+| Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
+| Decisions | none |
+| Problems encountered | The CI checkout is shallow (`fetch-depth: 1`), so the history scan cannot see history in CI until the workflow change in #116 (Lior's, reserved) |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test` on the desktop; full suite in CI |
+| Commits / PR | branch `feature/135-qa133-guards` (PR "Closes #135") |
+
+### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` (post-merge QA, D-79) |
+| GitHub Issue | #82 (feature #54, PRD P-F01.2 slice 1) |
+| Work completed | `SupabaseAuthRepository` behind `AuthRepository` over a thin `AuthPort`; sign-up with the Dart-trimmed `full_name`, sign-in, sign-out, restore with the server re-read, the 30-day rule on the injected clock, the display copy for offline starts (a network error never signs out); K11 Auth error mapping and the C9 enum mapper; the `none` landing state; the router guard now needs role ADMIN **and** status APPROVED for `/admin`; `PreSignOutHooks` in the composition root (P-F05.3 registers the token removal); `UnavailableAuthRepository` removed; CONTRACTS.md §8, K1 and K11 |
+| Decisions | none (PRD decisions Q-F012-3, -5, -6, -8 implemented) |
+| Problems encountered | `supabase_flutter` uses PKCE by default, which needs an async storage even in a plain `SupabaseClient` (the integration test supplies one). `get_my_session()` is an array of at most one row, so zero rows is handled as signed out. A first start with an expired access token and no network needs the display copy, because the SDK cannot refresh |
+| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop; integration test against the local stack with the seed (`test/integration/supabase_auth_test.dart`); see the PR for exact numbers and CI |
+| Commits / PR | branch `feature/82-supabase-auth-adapter` (PR linked from #82) |
+
+### 2026-12-21 · INF error-code and enum registry, SQL side (#77)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #77 (parent #55); this PR is "Refs #77", the Dart mapper follows with #82 ("Closes #77") |
+| Work completed | CONTRACTS.md section 7 (K11 failure-code style, HTTP surface, code table, reserved namespaces for P-F02..P-F05; K9 enum casing; C9 and C18 resolved); `test/fixtures/error_codes.json` and `enums.json`; pgTAP `91_error_enum_registry_contract_test.sql`; Dart `error_registry_contract_test.dart` (fixture shape, SQL/fixture sync, codes already in the app) |
+| Decisions | none new. The style already in the baseline (hyphenated lower case, `P0001`) is the registry style; no rename |
+| Problems encountered | The pgTAP container cannot read the repository fixtures, so the values are repeated in the SQL test and a Dart test guards the copy (same pattern as the D-64 vectors) |
+| Tests performed | `supabase db reset` + `supabase test db` locally (7 files, 262 tests, PASS, after merging develop); `flutter test test/contracts/error_registry_contract_test.dart` (11 tests); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #77 |
+
+### 2026-12-21 · Supabase connectivity in the app (W1, #107)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #107 (feature #55) |
+| Work completed | `supabase_flutter` created once in the composition root from the D-69 names; production start-up guard (https only) with the development-only loopback `http` exception; Auth health connectivity check and the S-12 line "Server: connected · <community>"; D-69 secret scan with the history allowlist; CONTRACTS.md §6 (K10, K9) |
+| Decisions | none |
+| Problems encountered | Sign-in is P-F01.2 (#82): with the Supabase backend a stand-in `UnavailableAuthRepository` keeps the app honest until then |
+| Tests performed | `dart format`, `flutter analyze`, targeted and full `flutter test` on the desktop; see the PR for the exact results and CI |
+| Commits / PR | branch `feature/107-supabase-connectivity` (PR linked from #107) |
+
+### 2026-12-21 · Seed script with fixed UUIDs (W1, #76)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20-26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #76 (parent #55) |
+| Work completed | Idempotent `supabase/seed.sql`: demo community, three gates (one closed), four demo accounts (approved resident, administrator, pending member, no membership) in `auth.users` with email identities so the sign-up trigger writes `profiles`; fixed ids and demo logins documented in `supabase/README.md` and `CONTRACTS.md` section 5.8; recovery redirect added to `config.toml` `additional_redirect_urls`; pgTAP `30_seed_demo_test.sql` |
+| Decisions | none; ids, accounts, password and redirect agreed with porta-feature-engineer through Orca |
+| Problems encountered | `supabase test db` mounts only `supabase/tests`, so a pgTAP file cannot re-run the seed; idempotency is checked by a manual double run instead. Test 21 counted every profile and had to filter by its fixture ids |
+| Tests performed | Local `supabase db reset` + `supabase test db` (all green, 19 new assertions); seed run twice more by hand with unchanged counts and row hashes; password sign-in and `get_my_session()` for all four accounts on the local Auth stack; CI `Supabase pgTAP` at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #76 |
+
 ### 2026-12-21 · Integration-first merge policy (D-79) and the shared task workflow (D-80)
 
 | Field | Value |
