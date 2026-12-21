@@ -290,7 +290,9 @@ class AppDependencies {
         sanitize: sanitizeDraft,
         remote: ProxyAiDraftService(port: SupabaseAiDraftFunctionPort(client)),
         remotePolicy: AiDraftPolicy(
-          currentUserId: () => session.session?.user.id,
+          // The same client session the function port sends (PR183-02): the
+          // notice choice is looked up for the user whose token is used.
+          currentUserId: () => client.auth.currentSession?.user.id,
           acknowledgement: dataUse,
         ),
       ),
