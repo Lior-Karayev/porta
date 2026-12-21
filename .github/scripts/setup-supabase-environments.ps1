@@ -35,7 +35,9 @@
   only reviewer he could then not approve a deploy he dispatched himself.
 
 .PARAMETER WaitTimer
-  Minutes the deployment waits before it may run (0 to 43200). Default: keep the current value.
+  Minutes a deployment to supabase-production waits before it may run (0 to 43200). Default: keep
+  the current value. Like -PreventSelfReview it applies to supabase-production only; supabase-plan
+  keeps whatever it has.
 
 .PARAMETER DryRun
   Read the current state from GitHub and walk through every prompt, but write nothing.
@@ -57,7 +59,7 @@ param(
     [string]$Repo = 'Lior-Karayev/porta',
     [string[]]$Replace = @(),
     [Nullable[bool]]$PreventSelfReview = $null,
-    [Nullable[int]]$WaitTimer = $null,
+    [ValidateRange(0, 43200)][Nullable[int]]$WaitTimer = $null,
     [switch]$DryRun,
     [string]$TestAnswersFile,
     [string]$GhPath = 'gh'
@@ -303,11 +305,14 @@ function Get-EnvironmentBody($Cur, [bool]$Reviewer, [int64]$UserId, $PreventSelf
 
 function Set-EnvironmentConfig([string]$Name, [bool]$Reviewer) {
     $cur = $state[$Name].Env
-    $want = if ($Reviewer) { "required reviewer $Owner, no admin bypass, branch main only" } else { 'no reviewer, no admin bypass, branch main only' }
+    $want = if ($Reviewer) { "required reviewer $Owner (or the reviewers already set), no admin bypass, branch main only" } else { 'no reviewer, no admin bypass, branch main only' }
     Write-Host "  ${Name}: want $want"
     # Every Porta bot acts through the owner's admin login, so admin bypass is off for both environments.
-    $body = Get-EnvironmentBody $cur $Reviewer $userId $PreventSelfReview $WaitTimer
-    Write-Host ("  {0}: wait_timer {1}, prevent_self_review {2}, reviewers {3}" -f $Name, $body.wait_timer, $body.prevent_self_review, @($body.reviewers).Count)
+    # -PreventSelfReview and -WaitTimer are about the deploy gate: supabase-production (the one with a reviewer) only.
+    $psr = if ($Reviewer) { $PreventSelfReview } else { $null }
+    $wait = if ($Reviewer) { $WaitTimer } else { $null }
+    $body = Get-EnvironmentBody $cur $Reviewer $userId $psr $wait
+    Write-Host ("  {0}: wait_timer {1}, prevent_self_review {2}, reviewer ids {3}" -f $Name, $body.wait_timer, $body.prevent_self_review, ((@($body.reviewers) | ForEach-Object { $_.id }) -join ', '))
     $json = $body | ConvertTo-Json -Depth 5 -Compress
     if ($DryRun) { Write-Host "  [dry run] would PUT environments/$Name $json" }
     else { Invoke-Gh @('api', '-X', 'PUT', "repos/$Repo/environments/$Name", '--input', '-') -InputBytes ([Text.Encoding]::UTF8.GetBytes($json)) | Out-Null }

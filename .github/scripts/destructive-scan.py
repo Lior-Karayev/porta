@@ -53,7 +53,14 @@ scan does not recognise gives no key, so no exemption.
 Accepted residuals, for the reviewer of the migration: function bodies are not scanned, so a function
 created and then called in the same migration (select f(); call p();) runs unscanned code, also one
 whose body changes the session; a DO block that builds a session change by other means than the
-forms above.
+forms above; dynamic SQL whose text is computed (EXECUTE of a concatenation, format() or a U&'...'
+string) is visible only to the human destructive-operation check. Known gaps found in the PR #144
+review, not closed here (PR144-03, PR144-04):
+- r20: grant execute on function public.g(int), public.f to public (a list of functions): only the
+  first name is read, so a grant to public on a later name keeps the exemption;
+- r21: grant ... on all functions in schema porta_private, public to public: only the first schema is read;
+- r25: set standard_conforming_strings = off (or backslash_quote) changes where a string literal ends;
+  the file then gets no exemption, but a plain drop table hidden by the different lexing is not found.
 """
 import re
 import sys
@@ -181,14 +188,14 @@ def norm(s):
     return ''.join(out).strip()
 
 
-# String literals (E'..' with backslash escapes, plain '..') are skipped as whole tokens, so a stray " inside
-# a string never pairs with another one.
-TOKEN = re.compile(r"""(?<![\w$])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|("(?:[^"]|"")*")""", re.S)
+# String literals (E'..' with backslash escapes, plain '..', dollar-quoted $tag$..$tag$) are skipped as whole
+# tokens, so a stray " inside a string never pairs with another one (PR144-02).
+TOKEN = re.compile(r"""(?<![\w$])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$])(?P<d>\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
 
 
 def mask_quoted(s):
     """"Quoted identifiers" replaced by "q": what is inside them is a name, never a keyword. Strings are kept."""
-    return TOKEN.sub(lambda m: '"q"' if m.group(1) else m.group(0), s)
+    return TOKEN.sub(lambda m: '"q"' if m.group('q') else m.group(0), s)
 
 
 NAME = r'("[^"]+"|[a-z_][a-z0-9_$]*)'
@@ -208,7 +215,7 @@ PATTERNS = [
 DROP_PT = re.compile(r'^drop (policy|trigger) if exists ' + NAME + r' on ' + QUAL + r'(?: restrict)?$')
 DROP_FN = re.compile(r'^drop function if exists ' + QUAL + r' ?\(')
 CREATE_POLICY = re.compile(r'^create (policy) ' + NAME + r' on ' + QUAL)
-CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' (?:"(?:[^"]|"")*"|[^"])*? on ' + QUAL)
+CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' (?:"(?:[^"]|"")*"(?!")|[^"])*? on ' + QUAL)
 CREATE_FN = re.compile(r'^create (?:or replace )?function ' + QUAL + r' ?\(')
 
 ALIASES = {

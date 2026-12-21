@@ -289,6 +289,17 @@ scan_case clean 'F27 drop policy ... restrict is the default'              'drop
 scan_case flag  'F27 quoted names: "P" dropped, p created'                 'drop policy if exists "P" on public.t;\ncreate policy p on public.t for select using (true);\n' 'drop'
 scan_case flag  'F27 quoted schema: "Public".t is not public.t'            'drop policy if exists "p" on "Public".t;\ncreate policy "p" on public.t for select using (true);\n' 'drop'
 
+# PR144-02: a " inside a dollar-quoted string must not pair with a later one and blank a destructive statement.
+scan_case flag  'PR144-02 EXECUTE of a dollar-quoted drop between quote comments' "do \$\$ begin execute \$a\$/*\"*/ drop table public.t /*\"*/\$a\$; end \$\$;\n" 'drop'
+scan_case flag  'PR144-02 EXECUTE of a dollar-quoted truncate between quote line comments' "do \$\$ begin execute \$sql\$ -- \"\n truncate public.t;\n -- \"\n\$sql\$; end \$\$;\n" 'truncate'
+scan_case flag  'PR144-02 a quoted identifier before a dollar-quoted drop' "do \$\$ begin execute 'select 1'; execute \$a\$ select \"x\"; drop table public.t; select \"y\" \$a\$; end \$\$;\n" 'drop'
+scan_case clean 'PR144-02 a dollar-quoted body with a quoted identifier is still a body' "create function public.f() returns void language plpgsql as \$b\$ begin delete from \"t\"; end \$b\$;\n"
+# PR144-05: the trigger regex must not backtrack exponentially on many quoted identifiers.
+python3_big() { "$PY" -c "print('create trigger trg ' + '\"\"\"\" ' * 3000 + 'zzz')"; }
+python3_big > "$T/big.sql"
+rc=0; timeout 20 "$PY" "$SCAN" "$T/big.sql" >/dev/null 2>&1 || rc=$?
+[ "$rc" != 124 ] && pass "scan: 3000 quoted identifiers in create trigger finish at once (PR144-05)" || fail "scan: 3000 quoted identifiers in create trigger do not finish (PR144-05)"
+
 # An unreadable or unterminated file must fail the scan (exit 2), never pass it.
 printf "select 'open;\n" > "$T/bad.sql"
 rc=0; "$PY" "$SCAN" "$T/bad.sql" >/dev/null 2>&1 || rc=$?

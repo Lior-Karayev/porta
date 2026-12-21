@@ -17,10 +17,12 @@
 # (a reviewed merge result, not a side commit of a merged branch). plan and deploy check out that
 # SHA and re-assert that the tag still points at it, so a tag moved while a run waits for approval
 # fails the run (F1). A tag ruleset for v* (no update or deletion) is Lior's to add.
-# prevent_self_review is off on supabase-production and Lior is its only reviewer, so Lior cannot approve a
-# deploy run he dispatched himself: he dispatches mode=plan only, and a deploy is dispatched by the SE under
-# its own identity (ORCA_OPERATING_MODEL section 6.4) and approved by Lior. Turning prevent_self_review on, or
-# adding a second reviewer, is a reserved setup change (PR120-R2-02).
+# Once prevent_self_review is on (D-77, ORCA_OPERATING_MODEL section 6.4) and Lior is the only reviewer, a run
+# dispatched from Lior's account (by Lior or by any bot acting through it) can never be approved. Lior therefore
+# dispatches mode=plan only, and a deploy is dispatched by the SE under its own identity and approved by Lior.
+# Until the setting is on, that is a rule, not a technical block: GitHub lets a reviewer approve their own run
+# while prevent_self_review is off. Turning it on, or adding a second reviewer, is a reserved setup change
+# (PR120-R2-02).
 # The repository is public: never enable shell tracing or print a connection string (ENV-6);
 # secrets are set only in the env of the steps that use them (F7).
 #
