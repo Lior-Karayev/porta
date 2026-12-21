@@ -89,7 +89,11 @@ class AppUser {
 /// backend), never from the saved session record (AC-14.14).
 class AuthSession {
   /// Creates a session.
-  const AuthSession({required this.user, required this.lastAuthenticatedAt});
+  const AuthSession({
+    required this.user,
+    required this.lastAuthenticatedAt,
+    this.isVerified = true,
+  });
 
   /// The signed-in user.
   final AppUser user;
@@ -97,6 +101,12 @@ class AuthSession {
   /// The last authenticated use; sessions idle for longer than
   /// `AuthRules.sessionMaxIdle` are expired (NFR-08).
   final DateTime lastAuthenticatedAt;
+
+  /// Whether the server confirmed this session since the app started. False
+  /// after an offline start: the shown role and status are then the last
+  /// display copy, good for showing screens but not for opening privileged
+  /// ones (QA136-04).
+  final bool isVerified;
 
   /// Shortcut for `user.id`.
   String get userId => user.id;

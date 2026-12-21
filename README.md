@@ -75,11 +75,11 @@ Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition roo
 | `docs/decisions/DECISION_LOG.md` | Confirmed / proposed / open decisions |
 | `docs/features/` | Feature PRDs (15-section template, D-41; one per feature before it is built) |
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
-| `docs/worklogs/` | One work log per contributor |
+| `docs/worklogs/` | Work logs: one folder per contributor, one file per entry (D-82), plus the earlier `contributor-{a,b,c}.md` |
 | `docs/reviews/` | Review log and detailed review findings |
 | `docs/testing/` | Test reports |
-| `docs/learning/` | Code Concepts Index |
+| `docs/learning/` | Code Concepts Index (`CODE_CONCEPTS.md` and `concepts/`, one file per new concept) |
 
 ## How work is merged
 
-Work branches start from `develop`, the default integration branch, and every change goes through a Pull Request to `develop` that declares its risk class (severity × likelihood, with minimum classes for sensitive changes). Feature PRs are squash-merged into `develop`; `main` is the release branch and changes only through release PRs from `develop` and hotfix PRs. Lior, Daniel, Avishag and the Project Director (`porta-project-director`, a desktop Orca bot invoked on demand) may merge eligible PRs into `develop`; only Lior and the Project Director merge into `main`. A PR is eligible when its required checks are green at the reviewed head SHA, it has the independent review its class needs, and no High finding is unresolved; reserved categories need Lior's approval. Full rules: `AGENTS.md` §4 and [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATING_MODEL.md) (D-72, D-73).
+Work branches start from `develop`, the default integration branch, and every change goes through a Pull Request to `develop` that declares its risk class (severity × likelihood, with minimum classes for sensitive changes). Feature PRs are squash-merged into `develop`; `main` is the release branch and changes only through release PRs from `develop` and hotfix PRs. Lior, Daniel, Avishag and the Project Director (`porta-project-director`, a desktop Orca bot invoked on demand) may merge an ordinary PR into `develop` once its required checks are green at the head (integration-first, D-79); the Project Director then runs quality assurance on `develop`, and a comprehensive integration review before each release. Only Lior and the Project Director merge into `main`. Reserved categories (governance, CI, rulesets, credentials, billing, destructive database operations) are merged by Lior himself. Full rules: `AGENTS.md` §4 and [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATING_MODEL.md) (D-72, D-73, D-79).
