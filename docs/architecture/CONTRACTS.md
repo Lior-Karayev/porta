@@ -20,7 +20,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
 | K14 | AI draft API (Edge Function `ai-draft`: request `{ text ≤ 300, referenceInstant, timeZone }` with the user's session → `{ draft }` or `{ error: { code } }`, codes `permission-not-allowed`, `AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, `AI_UNAVAILABLE`; authorization through the `public` `SECURITY DEFINER` RPC `ai_draft_authorize()` (`EXECUTE` for `authenticated` only, called with the caller's JWT), which runs `porta_private.require_approved_member()`, the kill switch (a `porta_private` configuration row, flipped only by Lior) and `porta_private.consume_ai_quota()` atomically, 20 per user / 200 global per Asia/Jerusalem day, no refund; `ai-draft` never calls `porta_private` directly; server Gemini timeout 6 s inside the app's 8 s; secret `GEMINI_API_KEY`, Lior only) | P-F06 §11.2–11.3; D-75 (amends D-55); #112, #113, #114 | Lior | P-F06 app adapter (`ProxyAiDraftService`) | Docs only | none |
-| K15 | Rate-limiting infrastructure (counters, limit checks, window, trusted client-IP rule, `rate-limited` code, E-08 summary shape) | §9 here; D-68, NFR-06, FD-04.10, FD-04.11; `porta_private.rate_limit_*` (#108) | Lior (INF) | P-F04 (Daniel), P-F01.3 (Lior), P-F05 (E-08 summaries, Avishag) | Proposed with #108; the E-08 summary shape (§9.6) is **pending Avishag's agreement**; the trusted header name waits for the O-1 probe (D-68) | pgTAP `92_` (#108) |
+| K15 | Rate-limiting infrastructure (counters, limit checks, window, trusted client-IP rule, `rate-limited` code, E-08 summary shape) | §9 here; D-68, NFR-06, FD-04.10, FD-04.11; `porta_private.rate_limit_*` (#108) | Lior (INF) | P-F04 (Daniel), P-F01.3 (Lior), P-F05 (E-08 summaries, Avishag) | Helpers on `develop` (#108); the E-08 summary shape (§9.6) is **agreed by Avishag** (relayed by Lior, 22 Dec 2026); the per-IP limit stays off until the hosted probe (#146, D-68) | pgTAP `92_` (#108) |
 
 ## 2. Known incompatibilities to resolve (from the 19 Dec audit)
 
@@ -254,7 +254,7 @@ A generic server error is never reported as an input failure (AC-14.24). `classi
 
 ## 9. Rate-limiting infrastructure (INF #108, K15)
 
-Status: proposed with the #108 PR (contract commit first, helpers after). Owner: Lior (SE implements). Consumers: Daniel's P-F04 RPCs (#69; per-IP limit for invalid links, optional per-invitation counter), P-F01.3 `join_community` (join-code limit), later P-F06 (quota is separate and not covered here). Agreement needed from: porta-feature-engineer (error code `rate-limited`, §9.5); Avishag, owner of E-08 (summary shape, §9.6, **pending Avishag's agreement**). The helpers never write an E-08 row and create no table of P-F02..P-F05 (D-57).
+Status: helpers and tests on `develop` (#108); the summary shape of §9.6 is agreed. Owner: Lior (SE implements). Consumers: Daniel's P-F04 RPCs (#69; per-IP limit for invalid links, optional per-invitation counter), P-F01.3 `join_community` (join-code limit), later P-F06 (quota is separate and not covered here). Agreed: porta-feature-engineer (error code `rate-limited`, §9.5, `AGREE 5fe876b`); Avishag, owner of E-08 (summary shape, §9.6, **agreed by Avishag, relayed by Lior, 22 Dec 2026**). **The per-IP limit (`ip_invalid_link`) stays off until the hosted probe of the trusted header is done (#146, owner Lior; Lior's decision, 22 Dec 2026): P-F04 must not enable it before then. The helpers and the per-token and per-account limits are not affected.** The helpers never write an E-08 row and create no table of P-F02..P-F05 (D-57).
 
 ### 9.1 Model
 
@@ -292,7 +292,7 @@ Every helper takes the decision instant `p_at` from the caller (always `porta_pr
 
 | Rule | Value |
 |---|---|
-| Source | only the header the platform documents as trusted, read in the Edge Function (`invitation-status`, `gate-open`); `X-Forwarded-For` and every other client-supplied forwarding header is ignored. **The header name is recorded after the O-1 probe on the existing project and before the per-IP limit is built (D-68); it is not known yet, so this contract does not name one.** If the probe finds no trustworthy header, SB-14 returns to Lior |
+| Source | only the header the platform documents as trusted, read in the Edge Function (`invitation-status`, `gate-open`); `X-Forwarded-For` and every other client-supplied forwarding header is ignored. **The header name is recorded after the O-1 probe on the existing project and before the per-IP limit is built (D-68); it is not known yet, so this contract does not name one.** If the probe finds no trustworthy header, SB-14 returns to Lior. The probe and the per-IP limit are tracked in #146 |
 | Normalisation | IPv4 per address; IPv6 per `/64` prefix (AC-08.27); shared addresses share one bucket (accepted) |
 | Reduction | the Edge Function reduces the normalised address at once to `HMAC-SHA256(key, address)` in lower-case hex (64 characters); the key is an Edge Function secret, never in the repository, never in SQL |
 | In SQL | only the digest arrives (through `rate_limit_ip_subject`); no raw IP is stored in any table or log, nothing in SQL can compute the digest |
@@ -306,9 +306,9 @@ Every helper takes the decision instant `p_at` from the caller (always `porta_pr
 
 Both are rows of §7.1 and `test/fixtures/error_codes.json` (status `raised`) in the implementation commits of this PR.
 
-### 9.6 RATE_LIMITED summary rows in E-08 (FR-26) — **pending Avishag's agreement**
+### 9.6 RATE_LIMITED summary rows in E-08 (FR-26) — **agreed by Avishag (relayed by Lior, 22 Dec 2026)**
 
-E-08 is Avishag's (P-F05, #92) and P-F04's SQL writes its rows (PD-F04-9, FD-04.11). #108 creates no E-08 table and writes no E-08 row. It proposes the shape so both sides build against one rule:
+E-08 is Avishag's (P-F05, #92) and P-F04's SQL writes its rows (PD-F04-9, FD-04.11). #108 creates no E-08 table and writes no E-08 row. It fixes the shape so both sides build against one rule:
 
 | Item | Proposal |
 |---|---|
@@ -318,5 +318,5 @@ E-08 is Avishag's (P-F05, #92) and P-F04's SQL writes its rows (PD-F04-9, FD-04.
 | What the helper gives | the window key (`window_start`) and `used`; the upsert itself belongs to the recording API of P-F05.2 / P-F04 |
 | Tests in #108 | a pgTAP case models the upsert on a temporary table (one row per window, two across a boundary, `attemptCount` counts denials only); it touches no E-08 object |
 
-Questions for Avishag (relayed through Lior or the PD; no agent messages her): 1. the two unique keys and the atomic upsert as above; 2. `occurredAt` = window start for summary rows; 3. the system-only exception on `attemptCount` stays the only update path; 4. her read side needs no IP-related column.
+Points Avishag agreed to as written, all four (relayed by Lior; no agent messages her): 1. the two unique keys and the atomic upsert as above; 2. `occurredAt` = window start for summary rows; 3. the system-only exception on `attemptCount` stays the only update path; 4. her read side needs no IP-related column.
 
