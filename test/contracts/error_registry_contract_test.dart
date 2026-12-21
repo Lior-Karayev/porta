@@ -15,7 +15,8 @@ const _enumsPath = 'test/fixtures/enums.json';
 const _sqlTestPath =
     'supabase/tests/database/91_error_enum_registry_contract_test.sql';
 
-final _codeStyle = RegExp(r'^[a-z]+(-[a-z]+)+$');
+// Hyphenated lower case, plus the AI_ family D-75 fixed in UPPER_SNAKE (CONTRACTS.md 7.1, section 10).
+final _codeStyle = RegExp(r'^[a-z]+(-[a-z]+)+$|^AI_[A-Z]+(_[A-Z]+)*$');
 
 Map<String, dynamic> _load(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -95,7 +96,7 @@ void main() {
           for (final fn in (c['raisedBy'] as List).cast<String>())
             "('${c['code']}', '$fn')",
       };
-      final fromSql = RegExp(r"\('[a-z-]+', '[a-z_]+\.[a-z_]+'\)")
+      final fromSql = RegExp(r"\('[A-Za-z_-]+', '[a-z_]+\.[a-z_]+'\)")
           .allMatches(sql)
           .map((m) => m.group(0)!)
           .toSet();
