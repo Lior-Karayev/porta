@@ -24,6 +24,8 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+From 22 Dec 2026, each new entry is its own file in `docs/worklogs/contributor-c/` (one file per task, named `YYYY-MM-DD-<issue>-<slug>.md`); the entries below are earlier.
+
 ### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
 
 | Field | Value |

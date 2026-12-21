@@ -174,9 +174,9 @@ The Definition of Done is in `AGENTS.md`, Section 10. Meeting it allows `READY_F
 
 | Who | When | What |
 |---|---|---|
-| Every contributor (with their agent) | Each significant task | Entry in `docs/worklogs/contributor-{a,b,c}.md` |
+| Every contributor (with their agent) | Each significant task | New file `docs/worklogs/contributor-{a,b,c}/YYYY-MM-DD-<issue>-<slug>.md`, one per entry (D-82; `docs/worklogs/README.md`) |
 | Feature owner | Before a feature's first implementation task | Feature PRD from `docs/features/FEATURE_PRD_TEMPLATE.md` |
-| Author of the code | When a concept is first used | Entry in `docs/learning/CODE_CONCEPTS.md` |
+| Author of the code | When a concept is first used | New file `docs/learning/concepts/<concept-slug>.md`, one per concept (D-82; the earlier entries stay in `docs/learning/CODE_CONCEPTS.md`) |
 | Contributor C (Omnigent or Orca) | End of sprint | Sprint report, walkthrough, carryover, test report |
 | Whoever records a decision | When it is made | `docs/decisions/DECISION_LOG.md`, with a human decision maker |
 

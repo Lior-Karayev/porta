@@ -44,6 +44,8 @@ Placeholders, not entries. Fill them in only when real code uses them.
 
 ## Entries
 
+From 22 Dec 2026, each new concept is its own file in `docs/learning/concepts/` (one file per concept, named `<concept-slug>.md`, same template); the entries below are earlier.
+
 ### Regular-expression parsing
 
 | Field | Value |

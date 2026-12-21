@@ -75,10 +75,10 @@ Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition roo
 | `docs/decisions/DECISION_LOG.md` | Confirmed / proposed / open decisions |
 | `docs/features/` | Feature PRDs (15-section template, D-41; one per feature before it is built) |
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
-| `docs/worklogs/` | One work log per contributor |
+| `docs/worklogs/` | Work logs: one folder per contributor, one file per entry (D-82), plus the earlier `contributor-{a,b,c}.md` |
 | `docs/reviews/` | Review log and detailed review findings |
 | `docs/testing/` | Test reports |
-| `docs/learning/` | Code Concepts Index |
+| `docs/learning/` | Code Concepts Index (`CODE_CONCEPTS.md` and `concepts/`, one file per new concept) |
 
 ## How work is merged
 
