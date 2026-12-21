@@ -296,3 +296,14 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | The helpers must read tables the client cannot read, and the caller identity must come from `auth.uid()`, never from a parameter. |
 | How it works in Porta | Every feature RPC will start with `porta_private.require_approved_member()`, which raises `permission-not-allowed` unless the caller's active membership is `APPROVED`. A catch-all pgTAP test fails for any function that lacks the pinned `search_path`. |
 | Possible exam question | What attack does `set search_path = ''` prevent in a `SECURITY DEFINER` function, and what must you do inside the function body because of it? |
+
+### One registry as the single source for two languages (contract fixture and drift guard)
+
+| Field | Value |
+|---|---|
+| File | `test/fixtures/error_codes.json`, `test/fixtures/enums.json`, `supabase/tests/database/91_error_enum_registry_contract_test.sql`, `test/contracts/error_registry_contract_test.dart` |
+| Class / method | `pg_temp.raise_sites()` and `pg_temp.raise_offenders()` (SQL); the `SQL contract test repeats the fixture` group (Dart) |
+| Explanation | One JSON file lists every error code and enum value. Each language tests itself against that file, so the server and the app cannot disagree without a test failing. |
+| Why it is used here | The database raises `permission-not-allowed` and the app maps the same string to a failure; a typo on either side would only show up at runtime. |
+| How it works in Porta | The pgTAP test reads the source of every function in `public` and `porta_private` with a regular expression and compares the codes it finds with the registry; the Dart test checks that the SQL test repeats exactly the fixture values (the database container cannot read the file). |
+| Possible exam question | Why does the SQL test repeat the values instead of reading the JSON file, and what stops the copy from going stale? |

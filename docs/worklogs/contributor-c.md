@@ -24,6 +24,19 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · INF error-code and enum registry, SQL side (#77)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #77 (parent #55); this PR is "Refs #77", the Dart mapper follows with #82 ("Closes #77") |
+| Work completed | CONTRACTS.md section 6 (K11 failure-code style, HTTP surface, code table, reserved namespaces for P-F02..P-F05; K9 enum casing; C9 and C18 resolved); `test/fixtures/error_codes.json` and `enums.json`; pgTAP `91_error_enum_registry_contract_test.sql`; Dart `error_registry_contract_test.dart` (fixture shape, SQL/fixture sync, codes already in the app) |
+| Decisions | none new. The style already in the baseline (hyphenated lower case, `P0001`) is the registry style; no rename |
+| Problems encountered | The pgTAP container cannot read the repository fixtures, so the values are repeated in the SQL test and a Dart test guards the copy (same pattern as the D-64 vectors) |
+| Tests performed | `supabase db reset` + `supabase test db` locally (6 files, 243 tests, PASS); `flutter test test/contracts/error_registry_contract_test.dart` (11 tests); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #77 |
 ### 2026-12-21 · INF baseline migration: shared tables, RLS deny-by-default and membership helpers (#75)
 
 | Field | Value |
