@@ -47,18 +47,35 @@ const double largeTextScale = 2.0;
 /// Checks the open screen against the tap-target and label guidelines.
 ///
 /// Turns semantics on for the check and off again. [contrast] adds
-/// `textContrastGuideline` (WCAG 2.1 AA, 4.5:1); it renders the screen, so it
-/// is off by default and meant for screens whose colours an owner changed.
+/// `textContrastGuideline` (WCAG 2.1 AA, 4.5:1) and is **on** by default; pass
+/// `contrast: false` only for a screen with a known failure, and name its
+/// issue next to the call.
+///
+/// The contrast check runs at a device pixel ratio of **1.0**. Flutter's
+/// guideline matches each semantics rectangle to pixels of a screenshot, and
+/// at the test default of 3.0 that match is wrong for some layouts (#172):
+/// on Home in Hebrew it reported 1.23:1 for the "My drafts" heading, whose
+/// real colours are dark on light, because it measured the pale green of the
+/// floating button instead. The two tap-target guidelines do not use pixels
+/// and run at the normal ratio.
 Future<void> expectMeetsAccessibilityGuidelines(
   WidgetTester tester, {
-  bool contrast = false,
+  bool contrast = true,
 }) async {
   final handle = tester.ensureSemantics();
   try {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     if (contrast) {
-      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      final before = tester.view.devicePixelRatio;
+      tester.view.devicePixelRatio = 1.0;
+      try {
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      } finally {
+        tester.view.devicePixelRatio = before;
+        await tester.pumpAndSettle();
+      }
     }
   } finally {
     handle.dispose();
@@ -112,13 +129,13 @@ Future<void> expectUsableAtLargeText(
 /// Hebrew: the guidelines at the normal text size, and the large-text check.
 ///
 /// [pump] opens the screen; [actions] are the controls that must stay
-/// reachable at 200 % (the primary buttons). [contrast] is passed on to
+/// reachable at 200 % (the primary buttons). [contrast] (on by default) goes to
 /// [expectMeetsAccessibilityGuidelines].
 void registerScreenAccessibilityTests(
   String name, {
   required PumpScreen pump,
   List<Finder> actions = const [],
-  bool contrast = false,
+  bool contrast = true,
 }) {
   group('$name accessibility', () {
     for (final locale in accessibilityLocales) {
