@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · QA fixes for the connectivity guards (W1, #135)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
+| GitHub Issue | #135 (post-merge QA of #133) |
+| Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
+| Decisions | none |
+| Problems encountered | The CI checkout is shallow (`fetch-depth: 1`), so the history scan cannot see history in CI until the workflow change in #116 (Lior's, reserved) |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test` on the desktop; full suite in CI |
+| Commits / PR | branch `feature/135-qa133-guards` (PR "Closes #135") |
+
 ### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
 
 | Field | Value |
