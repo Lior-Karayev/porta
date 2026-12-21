@@ -19,6 +19,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §7 (#77); Supabase Auth mapping in §8.2 (#82). Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
+| K15 | Rate-limiting infrastructure (counters, limit checks, window, trusted client-IP rule, `rate-limited` code, E-08 summary shape) | §9 here; D-68, NFR-06, FD-04.10, FD-04.11; `porta_private.rate_limit_*` (#108) | Lior (INF) | P-F04 (Daniel), P-F01.3 (Lior), P-F05 (E-08 summaries, Avishag) | Proposed with #108; the E-08 summary shape (§9.6) is **pending Avishag's agreement**; the trusted header name waits for the O-1 probe (D-68) | pgTAP `92_` (#108) |
 
 ## 2. Known incompatibilities to resolve (from the 19 Dec audit)
 
@@ -195,6 +196,8 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
+| `rate-limited` | proposed (raised once #108 lands) | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
+| `rate-limit-invalid` | proposed (raised once #108 lands) | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
 
 Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `invitation-`, `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
 
@@ -213,6 +216,7 @@ Rule: the Dart name is the SQL value in lower case; an unknown wire value is an 
 ### 7.3 Tests
 
 `supabase/tests/database/91_error_enum_registry_contract_test.sql` (SQL side: scans the source of every function in `public` and `porta_private` for `raise`, compares the stored CHECK values and the session value `NONE`); `test/contracts/error_registry_contract_test.dart` (fixture shape, and that the SQL test repeats exactly the fixture's raised codes and enum values, so the two cannot drift). `test/contracts/dart_registry_contract_test.dart` (Dart side: the app's enums, failure classes, `SessionWire` and `mapAuthError` against the same fixtures).
+
 
 ## 8. Authentication adapter (P-F01.2 slice 1, #82)
 
@@ -246,3 +250,72 @@ A generic server error is never reported as an input failure (AC-14.24). `classi
 ### 8.3 K1: pre-sign-out hook (NFR-08)
 
 `PreSignOutHooks` (`lib/features/auth/domain/pre_sign_out_hooks.dart`) is created in the composition root and exposed as `AppDependencies.preSignOutHooks`. A feature calls `register(Future<void> Function())` once at start-up (P-F05.3, Avishag: remove the device push token). On sign-out the adapter runs the hooks one after another **while the session still exists**, each with a time limit (3 s); a hook that throws or does not finish is skipped and never stops sign-out (AC-14.42). Hooks also run when the 30-day rule ends a session; they do not run when the server has already rejected the session. The demo-only local repository does not run them (no server session).
+
+## 9. Rate-limiting infrastructure (INF #108, K15)
+
+Status: proposed with the #108 PR (contract commit first, helpers after). Owner: Lior (SE implements). Consumers: Daniel's P-F04 RPCs (#69; per-IP limit for invalid links, optional per-invitation counter), P-F01.3 `join_community` (join-code limit), later P-F06 (quota is separate and not covered here). Agreement needed from: porta-feature-engineer (error code `rate-limited`, §9.5); Avishag, owner of E-08 (summary shape, §9.6, **pending Avishag's agreement**). The helpers never write an E-08 row and create no table of P-F02..P-F05 (D-57).
+
+### 9.1 Model
+
+Fixed windows aligned to the epoch (UTC): `window_start = floor(epoch(p_at) / p_window_seconds) * p_window_seconds`. 60 s is the clock minute, 3600 s the clock hour. A counter is one row per (`scope`, `subject`, `window_start`) in the server-only table `porta_private.rate_limit_buckets (scope text, subject text, window_start timestamptz, hits integer, expires_at timestamptz)`; RLS enabled, no policy, no privilege for any client role, no USAGE on the schema. A limit looks at the bucket containing `p_at` and the previous `p_windows - 1` buckets (`p_windows = 1` is a plain fixed window, `10` is "the current and previous 9 minutes"). Expired rows are removed by the helpers themselves (`rate_limit_purge`, at most 25 per call), so nothing needs a scheduler. A bucket is removed once its last window has ended, so a later call at an earlier instant (only a test does that) no longer sees it.
+
+Every helper takes the decision instant `p_at` from the caller (always `porta_private.porta_now()` in production), so tests fix the clock without a test hook. Fixed windows allow a burst across a boundary (10 at 12:00:59 and 10 at 12:01:00); this is the accepted property of FD-04.10.
+
+### 9.2 Registered scopes (K15)
+
+`scope` is `^[a-z][a-z0-9_]{0,39}$` and `subject` is `^[0-9a-z:_-]{1,128}$`; other values raise `rate-limit-invalid`. A new scope is a row here, nothing else.
+
+| Scope | Subject | Window and limit | Counts | Consumer |
+|---|---|---|---|---|
+| `ip_invalid_link` | 64 hex characters: the keyed digest of the trusted client IP (§9.4) | 60 s buckets, `p_windows = 10`, limit 30 (NFR-06, FD-04.10, AC-08.7) | requests with an unknown or malformed token; a denied request is not counted | P-F04 (Daniel) |
+| `invitation` | lower-case hex digest of the invitation token (D-64 `invitation_token_digest`) | 60 s, `p_windows = 1`, limit 10 | **optional**: FD-04.10 as written counts receipts, so P-F04 may keep that; this scope is for a counter that needs no receipt | P-F04 (Daniel's choice) |
+| `join_code` | the account's `auth.uid()` as text | 3600 s, `p_windows = 1`, limit 5 failures (NFR-06 of P-F01) | wrong or unknown join codes; a successful join and a blocked attempt are not counted | P-F01.3 (Lior) |
+
+### 9.3 Helpers (schema `porta_private`; executable by no client role; `search_path=''`; callers are `SECURITY DEFINER` RPCs)
+
+| Signature | Behaviour |
+|---|---|
+| `rate_limit_window_start(p_at timestamptz, p_window_seconds integer) returns timestamptz` | start of the window containing `p_at`; the key of an E-08 summary (§9.6). `p_window_seconds` outside 1..86400 raises `rate-limit-invalid` |
+| `rate_limit_used(p_scope text, p_subject text, p_at timestamptz, p_window_seconds integer, p_windows integer default 1) returns integer` | sum of `hits` in the current and previous `p_windows - 1` windows; read-only; 0 when none. `p_windows` outside 1..60 raises `rate-limit-invalid` |
+| `rate_limit_hit(p_scope text, p_subject text, p_at timestamptz, p_window_seconds integer, p_windows integer default 1) returns integer` | counts one event in the window of `p_at` with an atomic upsert (`hits = hits + 1`, no lost count under concurrency); returns the new `rate_limit_used`. For events counted after the fact (a failed join code) |
+| `rate_limit_check(p_scope text, p_subject text, p_limit integer, p_at timestamptz, p_window_seconds integer, p_windows integer default 1) returns table (allowed boolean, used integer, window_start timestamptz, retry_after_seconds integer)` | atomic check-and-count: serialises callers of the same (scope, subject) with a transaction advisory lock; when `used >= p_limit` returns `allowed = false` and counts **nothing** (a denial neither counts nor extends the lock-out); otherwise counts the event and returns `allowed = true`. `used` is the total after the call, `window_start` the window of `p_at`, `retry_after_seconds` (at least 1) a lower bound until the oldest counted window leaves the range. Never raises for a denial |
+| `rate_limit_require(p_scope text, p_subject text, p_limit integer, p_at timestamptz, p_window_seconds integer, p_windows integer default 1) returns void` | raises `rate-limited` when `rate_limit_used >= p_limit`; counts nothing. The guard of an RPC that returns failures as exceptions; the failure itself is then counted with `rate_limit_hit`. It takes the same advisory lock as `rate_limit_check` and keeps it to the end of the transaction, so concurrent attempts of one subject run one after the other and a parallel burst cannot pass the guard together |
+| `rate_limit_purge(p_at timestamptz, p_max integer default 25) returns integer` | removes buckets whose last window has ended (`expires_at <= p_at`), at most `p_max` rows; called by `rate_limit_hit`, so no scheduler is needed; returns the number removed |
+| `rate_limit_ip_subject(p_ip_digest text) returns text` | the subject of scope `ip_invalid_link`: 64 hex characters in any case, returned lower-case; anything else (a raw IPv4/IPv6 address included) raises `rate-limit-invalid`, so a raw address cannot reach the table by mistake |
+
+`p_limit` must be at least 1 (`rate-limit-invalid` otherwise). Lock order: the advisory lock of `rate_limit_check` is taken when the helper is called, so P-F04 calls the `ip_invalid_link` check where its lock order puts the per-IP bucket (P-F04's global lock order: per-IP bucket rows only when no other row is held); the helper never locks an invitation, permission, receipt, user or gate row.
+
+**A counted event must commit.** `rate_limit_hit` and `rate_limit_check` write in the caller's transaction, so a later `raise exception` rolls the count back. Consequence for consumers: P-F04 returns `RATE_LIMITED` and `INVALID_LINK` as data (it already does), and P-F01.3 `join_community` must **not** raise after a wrong join code has been counted: it returns the refusal as data (a result row), and raises only `rate-limited` from `rate_limit_require` at its start (nothing was written before that point). This is a constraint on the P-F01.3 contract, to be written there.
+
+### 9.4 Trusted client-IP rule (D-68, PD-F04-13)
+
+| Rule | Value |
+|---|---|
+| Source | only the header the platform documents as trusted, read in the Edge Function (`invitation-status`, `gate-open`); `X-Forwarded-For` and every other client-supplied forwarding header is ignored. **The header name is recorded after the O-1 probe on the existing project and before the per-IP limit is built (D-68); it is not known yet, so this contract does not name one.** If the probe finds no trustworthy header, SB-14 returns to Lior |
+| Normalisation | IPv4 per address; IPv6 per `/64` prefix (AC-08.27); shared addresses share one bucket (accepted) |
+| Reduction | the Edge Function reduces the normalised address at once to `HMAC-SHA256(key, address)` in lower-case hex (64 characters); the key is an Edge Function secret, never in the repository, never in SQL |
+| In SQL | only the digest arrives (through `rate_limit_ip_subject`); no raw IP is stored in any table or log, nothing in SQL can compute the digest |
+
+### 9.5 Registry codes (K11)
+
+| Code | Raised by | Meaning | Client |
+|---|---|---|---|
+| `rate-limited` | `rate_limit_require` | too many attempts in the window; the caller is told only that, never the limit or the window | the P-F01.3 adapter maps it to its own failure (FE: porta-feature-engineer to confirm the name and the Dart mapping with #83) |
+| `rate-limit-invalid` | the helpers' argument checks | a scope, subject, limit or window outside §9.2 / §9.3: a programming or Edge Function error, never user input | never shown; an adapter maps any unregistered or unexpected failure to its `<feature>-unavailable` |
+
+Both are rows of §7.1 and `test/fixtures/error_codes.json` (status `raised`) in the implementation commits of this PR.
+
+### 9.6 RATE_LIMITED summary rows in E-08 (FR-26) — **pending Avishag's agreement**
+
+E-08 is Avishag's (P-F05, #92) and P-F04's SQL writes its rows (PD-F04-9, FD-04.11). #108 creates no E-08 table and writes no E-08 row. It proposes the shape so both sides build against one rule:
+
+| Item | Proposal |
+|---|---|
+| Row | `kind = RATE_LIMIT_SUMMARY`, `result = DENIED`, `reasonCode = RATE_LIMITED`, `attemptCount` ≥ 1, `occurredAt` = the `window_start` returned by `rate_limit_check` (so one row per window and a minute boundary gives two rows), `requestId` null, `guestNameSnapshot` null |
+| Per invitation (known token) | one row per (`invitationId`, `occurredAt`): unique key on those two columns where `kind = RATE_LIMIT_SUMMARY`; first denial inserts with `attemptCount = 1`, each further denial `on conflict (...) do update set attempt_count = attempt_count + 1` (atomic, no lost count); `communityId`, `permissionId`, `requestedGateId` from the invitation |
+| Per IP (unknown token) | depends on Lior's choice of PD-F04-4. With the recommended option **(b)**: one unkeyed row per `occurredAt` for all rate-limited invalid-link attempts, `invitationId`, `communityId`, `permissionId`, `requestedGateId` null, unique key on `occurredAt` where `kind = RATE_LIMIT_SUMMARY and invitationId is null`; no IP or IP-derived value in E-08. Options (a) and (c) need nothing more from #108 |
+| What the helper gives | the window key (`window_start`) and `used`; the upsert itself belongs to the recording API of P-F05.2 / P-F04 |
+| Tests in #108 | a pgTAP case models the upsert on a temporary table (one row per window, two across a boundary, `attemptCount` counts denials only); it touches no E-08 object |
+
+Questions for Avishag (relayed through Lior or the PD; no agent messages her): 1. the two unique keys and the atomic upsert as above; 2. `occurredAt` = window start for summary rows; 3. the system-only exception on `attemptCount` stays the only update path; 4. her read side needs no IP-related column.
+

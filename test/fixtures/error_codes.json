@@ -52,6 +52,30 @@
       "meaning": "A community time zone is not a valid IANA name. Raised only on the setup-script path; it never reaches a client."
     },
     {
+      "code": "rate-limited",
+      "status": "raised",
+      "owner": "Lior (INF rate limiting, #108)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.rate_limit_require"
+      ],
+      "meaning": "Too many attempts in the window (CONTRACTS.md section 9.5). The single refusal: no limit, window or count is disclosed. P-F04 does not raise it: it returns the upper-case reason RATE_LIMITED as data."
+    },
+    {
+      "code": "rate-limit-invalid",
+      "status": "raised",
+      "owner": "Lior (INF rate limiting, #108)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.rate_limit_validate",
+        "porta_private.rate_limit_window_start",
+        "porta_private.rate_limit_ip_subject"
+      ],
+      "meaning": "A rate-limit scope, subject, limit, window or IP digest outside CONTRACTS.md section 9: a programming or Edge Function error, never user input and never shown; an adapter maps it to its '<feature>-unavailable'."
+    },
+    {
       "code": "auth-invalid-credentials",
       "status": "client",
       "owner": "Lior (P-F01)",
@@ -116,7 +140,7 @@
     {
       "prefix": "rate-",
       "owner": "Lior (INF rate limiting)",
-      "note": "reserved for the rate-limit infrastructure; rows are added with that task."
+      "note": "rate-limited and rate-limit-invalid are registered above (#108); further rate- codes are added with the consumers."
     },
     {
       "prefix": "ai-",
