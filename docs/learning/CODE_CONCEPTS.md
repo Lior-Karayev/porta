@@ -340,3 +340,13 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | Why it is used here | Tests and demos need the same fixed ids every time, and a developer may run the seed again without resetting the database. |
 | How it works in Porta | The seed uses fixed UUIDs as keys. Community, gates and memberships are re-asserted with `do update`; the accounts (and their password hash) are left alone with `do nothing`. The sign-up trigger writes the `profiles` rows when an `auth.users` row is inserted. |
 | Possible exam question | What is the difference between `on conflict do nothing` and `on conflict do update`, and why can a seed that generates random ids with `gen_random_uuid()` not be made idempotent this way? |
+### One registry as the single source for two languages (contract fixture and drift guard)
+
+| Field | Value |
+|---|---|
+| File | `test/fixtures/error_codes.json`, `test/fixtures/enums.json`, `supabase/tests/database/91_error_enum_registry_contract_test.sql`, `test/contracts/error_registry_contract_test.dart` |
+| Class / method | `pg_temp.raise_sites()` and `pg_temp.raise_offenders()` (SQL); the `SQL contract test repeats the fixture` group (Dart) |
+| Explanation | One JSON file lists every error code and enum value. Each language tests itself against that file, so the server and the app cannot disagree without a test failing. |
+| Why it is used here | The database raises `permission-not-allowed` and the app maps the same string to a failure; a typo on either side would only show up at runtime. |
+| How it works in Porta | The pgTAP test reads the source of every function in `public` and `porta_private` with a regular expression and compares the codes it finds with the registry; the Dart test checks that the SQL test repeats exactly the fixture values (the database container cannot read the file). |
+| Possible exam question | Why does the SQL test repeat the values instead of reading the JSON file, and what stops the copy from going stale? |
