@@ -24,6 +24,8 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-22 · Dart side of the error and enum registry (W1, #77)
+
 ### 2026-12-21 · INF: PUBLIC holds no EXECUTE on application functions, proof by pgTAP (#123)
 
 | Field | Value |
@@ -44,6 +46,14 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 |---|---|
 | Sprint | W1 (20–26 Dec 2026) |
 | Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · SQL side: `porta-supabase-engineer` |
+| GitHub Issue | #77 (feature #55) |
+| Work completed | `test/contracts/dart_registry_contract_test.dart`: the Dart enums (`UserRole`, `MembershipStatus`), the client failure classes, `SessionWire` (every fixture value maps and round-trips; unknown or wrongly cased values throw) and `mapAuthError` (every code it can produce is registered; an unknown answer is `auth-unavailable`) are checked against `test/fixtures/error_codes.json` and `enums.json`; CONTRACTS.md §7 and §8.2 wording |
+| Decisions | none |
+| Problems encountered | none: the mapper (#82) and the registry (#134) were both on `develop` before this PR |
+| Tests performed | `dart format`, `flutter analyze`, targeted `flutter test test/contracts`; full suite in CI |
+| Commits / PR | branch `feature/77-dart-contract-test` (PR "Closes #77") |
+
 | AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · QA: `porta-project-director` |
 | GitHub Issue | #135 (post-merge QA of #133) |
 | Work completed | Key guard is an allowlist (publishable format or anon JWT); production refuses loopback hosts over `https` too; the health probe follows no redirect; the composition root re-validates an injected `AppConfig` against the flavor; `INTERNET` permission added to the main Android manifest (the release manifest had none); the secret scan fails closed (a failing `git log` throws, a shallow clone skips the history test with a printed reason); more refusal tests; CONTRACTS.md §6 wording |
