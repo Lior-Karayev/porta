@@ -1,0 +1,13 @@
+### 2026-12-21 · Setup-run workflow, executor, allowlist lint and CI checks: the reserved part of #185 (W1)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director (independent review), Lior (reserved) |
+| GitHub Issue | #185 (INF: setup-run workflow for gate, role and membership procedures) — part 2 of 2: the workflow side. Part 1 (migration, roles, procedures, ledger, pgTAP) is merged |
+| Work completed | `.github/workflows/supabase-setup-run.yml` (jobs: validate with no secret; routine in `supabase-setup`; privileged in `supabase-production` where Lior approves; self-test on pull requests). `.github/scripts/setup-run.py` (the allowlist lint, the routine/privileged classification and the SQL generator that rebuilds the psql script from the parsed calls), `setup-run-exec.sh` (lint, checksum, one transaction, redacted log, job summary), `setup-run-loglint.sh`, `setup-run-record.sh` (one comment per run on the tracking issue). 21 unit tests of the lint and generator, in the self-test of `Format, analyze, test`. CI job `Supabase pgTAP` runs `supabase/tests/setup/setup_concurrency.sh` and `setup_run_check.sh` (the executor end to end on fixtures and on every real run file: routine and privileged credentials, second pass reports only unchanged, repeat is a no-op, bypass refused by the database, failed verify rolls back, bad files refused before any connection, no secret or argument in the log). `supabase/setup/README.md` (format, procedures, review, dispatch, Lior's one-time steps) and `dispatch-tool-setup-mode.patch` (the `setup --file` mode for the dispatch tool, which lives outside the repository) |
+| Decisions | none new. A run is privileged when it calls `make_administrator` or `remove_member`, or carries `-- privileged: yes` (a file cannot show whether a deactivation hits the last active gate; the database refuses it for the routine credential anyway). The workflow reads the file only from `main`, unchanged since the dispatch; the executor never sends the file itself |
+| Problems encountered | `supabase test db` runs every `.sql` under `supabase/tests`, so the fixtures live in `.github/scripts/setup-run-fixtures`. A file that adds then renames a gate, or switches a gate off and on, is not idempotent as a whole (the CI check refuses it; README says so) |
+| Tests performed | `python -I -m unittest` (21), `ci-selftest.sh` locally, `setup_run_check.sh` and `setup_concurrency.sh` and `supabase test db` on the local stack (586 tests) |
+| Commits / PR | branch `ci/185-setup-run` (reserved: `.github/**`; Lior merges) |
