@@ -43,7 +43,15 @@
 .PARAMETER AllowDebug
   Measure a debuggable build anyway. The CSV and the summary say "NOT VALID EVIDENCE".
 .PARAMETER SelfTest
-  Run the parser and the summary on canned output, without adb, and exit.
+  Run the parser and the summary on canned output, and the whole script
+  against a fake adb that writes to stderr (like "daemon not running"), then
+  exit. It needs no phone and no real adb.
+
+.NOTES
+  Exit codes: 0 = a complete run, and for an online case a PASS verdict;
+  1 = an online case with a FAIL or NOT VALID EVIDENCE verdict (the same code
+  as har_to_nfr02.py for FAIL), or the self-test failed, or a precondition
+  threw; 2 = an incomplete run (fewer values than launches).
 
 .EXAMPLE
   .\scripts\measure_cold_start.ps1 -Case online-signed-in
@@ -129,6 +137,66 @@ if ($SelfTest) {
     if ($bad.Pass -or $bad.OverLimit -ne 1) { $failed += 'summary fail' }
     $short = Get-Summary @(900, 1000) 3000 3
     if ($short.Pass) { $failed += 'an incomplete run never passes' }
+
+    # PMQ-02, PMQ-08: the whole script against a fake adb that writes to stderr
+    # on every call, in a child process of the same PowerShell edition.
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('porta_cold_start_selftest_' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $fake = Join-Path $tmp 'fake-adb.cmd'
+        $fakeLines = @(
+            '@echo off',
+            'echo * daemon not running; starting now at tcp:5037 1>&2',
+            'if "%1"=="devices" goto devices',
+            'if "%1"=="shell" goto shell',
+            'exit /b 0',
+            ':devices',
+            'echo List of devices attached',
+            'echo FAKE123 device',
+            'exit /b 0',
+            ':shell',
+            'if "%2"=="getprop" goto getprop',
+            'if "%2"=="dumpsys" goto dumpsys',
+            'if "%2"=="am" if "%3"=="start" goto start',
+            'exit /b 0',
+            ':getprop',
+            'if "%3"=="ro.product.model" echo FakePhone',
+            'if "%3"=="ro.kernel.qemu" echo 0',
+            'if "%3"=="ro.product.device" echo realdevice',
+            'exit /b 0',
+            ':dumpsys',
+            'echo Package [%4]',
+            'echo   versionCode=7 minSdk=24',
+            'echo   versionName=0.0.7',
+            'echo   flags=[ ALLOW_BACKUP ]',
+            'exit /b 0',
+            ':start',
+            'echo Status: ok',
+            'echo LaunchState: COLD',
+            'echo TotalTime: %FAKE_TOTAL%',
+            'echo WaitTime: %FAKE_TOTAL%',
+            'exit /b 0'
+        )
+        [IO.File]::WriteAllText($fake, (($fakeLines -join "`r`n") + "`r`n"), [Text.Encoding]::ASCII)
+        $shellPath = (Get-Process -Id $PID).Path
+        function Invoke-FakeRun([string]$RunCase, [string]$Total) {
+            $env:FAKE_TOTAL = $Total
+            $csv = Join-Path $tmp ("$RunCase-$Total.csv")
+            & $shellPath -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Case $RunCase -Runs 2 -SettleSeconds 0 -AdbPath $fake -OutFile $csv | Out-Null
+            return [pscustomobject]@{ Exit = $LASTEXITCODE; Rows = $(if (Test-Path $csv) { @(Import-Csv $csv).Count } else { 0 }) }
+        }
+        try {
+            $pass = Invoke-FakeRun 'online-signed-in' '800'
+            if ($pass.Exit -ne 0 -or $pass.Rows -ne 2) { $failed += "fake adb with stderr: a PASS run exits 0 with 2 rows (exit $($pass.Exit), rows $($pass.Rows))" }
+            $slow = Invoke-FakeRun 'online-signed-in' '4000'
+            if ($slow.Exit -ne 1 -or $slow.Rows -ne 2) { $failed += "fake adb with stderr: a FAIL run exits 1 and still records its rows (exit $($slow.Exit), rows $($slow.Rows))" }
+            $offline = Invoke-FakeRun 'offline-signed-in' '4000'
+            if ($offline.Exit -ne 0) { $failed += "an offline case is reported, not judged: exit 0 (exit $($offline.Exit))" }
+        }
+        finally { Remove-Item Env:FAKE_TOTAL -ErrorAction SilentlyContinue }
+    }
+    finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+
     if ($failed.Count -gt 0) {
         Write-Host ('SELF-TEST FAILED: ' + ($failed -join ', '))
         exit 1
@@ -162,12 +230,25 @@ $adb = Find-Adb $AdbPath
 $adbArgs = @()
 if ($Serial) { $adbArgs += @('-s', $Serial) }
 
-function Invoke-Adb([string[]]$Arguments) {
-    $output = & $adb @adbArgs @Arguments 2>&1
-    return ($output | ForEach-Object { "$_" }) -join "`n"
+# Runs a native command and returns its stdout and stderr lines as text.
+# Windows PowerShell 5.1 turns every stderr line of a native command into a
+# terminating NativeCommandError while $ErrorActionPreference is 'Stop', and
+# adb writes to stderr in normal use ("daemon not running; starting now", some
+# `am start` errors). The preference is relaxed for this one call, so such a
+# line is data in the output, not the end of the script (PMQ-02).
+function Invoke-NativeText([string]$Path, [string[]]$Arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $output = & $Path @Arguments 2>&1 }
+    finally { $ErrorActionPreference = $previous }
+    return @($output | ForEach-Object { "$_" })
 }
 
-$devices = (& $adb devices 2>&1 | ForEach-Object { "$_" }) |
+function Invoke-Adb([string[]]$Arguments) {
+    return (Invoke-NativeText $adb ($adbArgs + $Arguments)) -join "`n"
+}
+
+$devices = Invoke-NativeText $adb @('devices') |
     Where-Object { $_ -match '^\S+\s+device\b' }
 if (-not $Serial -and @($devices).Count -ne 1) {
     throw "Exactly one device must be attached (found $(@($devices).Count)). Use -Serial to choose."
@@ -272,3 +353,6 @@ else {
     Write-Host 'This case is reported, not judged by the script: above the limit is a finding (plan section 4.3).'
 }
 if ($summary.Count -ne $Runs) { exit 2 }
+# A complete online run that fails, or is not valid evidence, is a failure for a
+# wrapper too (PMQ-08); the other cases are reported, not judged.
+if ($Case -like 'online*' -and (-not $valid -or -not $summary.Pass -or $notCold -gt 0)) { exit 1 }
