@@ -8,8 +8,8 @@ Live state, verified on 21 Dec 2026 with read-only calls (`gh api repos/Lior-Kar
 
 | Ruleset | Target | Verified rules | Bypass |
 |---|---|---|---|
-| **30089139 `develop-integrity`** | `refs/heads/develop` | `deletion`, `non_fast_forward`, `pull_request` (**0 approvals**, merge methods squash and merge), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP` (strict off) | none |
-| **29622745 `main-integrity`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `pull_request` (0 approvals, merge method merge only), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP`, `Release guard` (strict on) | none |
+| **30089139 `develop-integrity`** | `refs/heads/develop` | `deletion`, `non_fast_forward`, `pull_request` (**0 approvals**, **review-thread resolution required**, stale reviews dismissed on push, extra approval for unattributed changes, merge methods squash and merge), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP` (strict off) | none |
+| **29622745 `main-integrity`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `pull_request` (0 approvals, review-thread resolution required, stale reviews dismissed on push, extra approval for unattributed changes, merge method merge only), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP`, `Release guard` (strict on) | none |
 | **29622898 `main-restrict-updates`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `update` | Repository admin, pull-request mode |
 | **30089141 `release-tags`** | tags `refs/tags/v*` | `creation`, `update`, `deletion` | Repository admin, always |
 | `develop-review` | — | **Not applied, and retired by D-79** (one approval on `develop` is no longer required) | — |

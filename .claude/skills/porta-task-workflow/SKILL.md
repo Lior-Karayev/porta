@@ -27,7 +27,7 @@ Commands below work in **bash and PowerShell** unless marked. Replace `<n>` (iss
 | PRD reference (text) | `PVTF_lAHOCt8zec4BwbO_zhuXl0o` | |
 | Target date (date) | `PVTF_lAHOCt8zec4BwbO_zhuXl0k` | |
 
-The Implementer options `Laptop bot (Lior|Daniel|Avishag)` are obsolete (D-76): read them as the human, never set them. In `gh project item-list` JSON the keys are lower-case field names (`status`, `implementer`, `priority`, `iteration`, `"depends on"`, `"target date"`, `level`, `feature`, `content.number`).
+The Implementer options `Laptop bot (Lior|Daniel|Avishag)` become obsolete when D-76 (PR #120) is merged; until then, and afterwards for old items, read them as the human. Do not set them for new claims. In `gh project item-list` JSON, gh lowercases only the first letter of each field name (so `PRD reference` becomes `pRD reference`); the keys used here are `status`, `implementer`, `priority`, `iteration`, `"depends on"`, `"target date"`, `level`, `feature` and `content.number`.
 
 Set a single-select field (one field per call):
 
@@ -58,12 +58,12 @@ $items = (gh project item-list 3 --owner Lior-Karayev --format json -L 500 | Con
 
 ## 2. List the contributor's tasks
 
-Open items where Implementer is the contributor (or their obsolete laptop-bot option), plus joint tasks that name them:
+Open **Feature and Task** items (never Epics) where Implementer is the contributor (or their laptop-bot option), plus joint tasks that name them. A Feature item is the umbrella of its tasks: it gives context (PRD, acceptance criteria), and you claim the Feature itself only when it has no task sub-issues (for example a PRD-only feature).
 
 ```bash
 # bash; NAME=Daniel (or Lior, Avishag); LOGIN=XVortXx
 gh project item-list 3 --owner Lior-Karayev --format json -L 500 --jq '.items[]
-  | select(.content.type == "Issue")
+  | select(.content.type == "Issue" and .level != "Epic")
   | select(.status != "Integrated" and .status != "Released" and .status != "Done")
   | select(.implementer == "'"$NAME"'" or .implementer == "Laptop bot ('"$NAME"')" or ((.title | test("^Joint")) and ((.content.body // "") | test("'"$NAME"'|'"$LOGIN"'"))))
   | [.content.number, .status, (.priority // "-"), (.iteration.title // "-"), (."target date" // "-"), (."depends on" // "-"), .title] | @tsv'
@@ -72,7 +72,7 @@ gh project item-list 3 --owner Lior-Karayev --format json -L 500 --jq '.items[]
 ```powershell
 # PowerShell; $Name = 'Daniel'; $Login = 'XVortXx'
 $items = (gh project item-list 3 --owner Lior-Karayev --format json -L 500 | ConvertFrom-Json).items
-$items | Where-Object { $_.content.type -eq 'Issue' -and $_.status -notin 'Integrated','Released','Done' -and (
+$items | Where-Object { $_.content.type -eq 'Issue' -and $_.level -ne 'Epic' -and $_.status -notin 'Integrated','Released','Done' -and (
     $_.implementer -in $Name, "Laptop bot ($Name)" -or ($_.title -like 'Joint*' -and $_.content.body -match "$Name|$Login")) } |
   Select-Object @{n='n';e={$_.content.number}}, status, priority, @{n='iter';e={$_.iteration.title}}, 'target date', 'depends on', title |
   Format-Table -AutoSize
@@ -98,26 +98,14 @@ A Feature (or a task of one) needs an **approved Feature PRD** before code (D-61
 
 ## 4. Claim it, with no duplicates (one claimant per task)
 
-This is the single claiming rule for every agent, desktop bots included (`AGENTS.md` §4.6; it uses the same marker as the D-76 claiming rule proposed in PR #120).
+This is the single claiming rule for every agent, desktop bots included (`AGENTS.md` §4.6; it keeps the marker of the D-76 claiming paragraph proposed in PR #120 and replaces its order rule). **Claim order is decided by the claim branch alone:** the claim branch whose `branch_creation` event GitHub recorded first wins (repository activity API, server timestamp; on a tie, the lower activity `id`). Comments and fields do not decide the order, because comments can be edited and the field history cannot be read. A **joint task** has one claimant per part: the part's contributor name goes into the branch name (`feature/<n>-<name>-<slug>`) and into the marker (`part=<Name>`), and only branches of the same part compete.
 
-1. **Re-read** the item (step 0 query) right before claiming. Stop if Status is not Ready (or yours) or Implementer is another person or bot.
-2. **Check that nobody holds it:**
-   - `gh pr list --repo Lior-Karayev/porta --state open --search "<n>" --json number,author,headRefName` → no open PR for `#<n>` by someone else;
-   - `git ls-remote --heads origin "feature/<n>-*"` (also `fix/<n>-*`, `docs/<n>-*`) → no branch from someone else;
-   - claim markers → no **unreleased** marker from someone else:
-     - bash: `gh api repos/Lior-Karayev/porta/issues/<n>/comments --paginate --jq '.[] | select(.body | contains("porta-claim")) | [.id, .user.login, .created_at, .body] | @tsv'`
-     - PowerShell: `(gh api repos/Lior-Karayev/porta/issues/<n>/comments --paginate | ConvertFrom-Json) | Where-Object body -match 'porta-claim' | Select-Object id, @{n='login';e={$_.user.login}}, created_at, body`
-3. **Claim:** post (or edit, if you already have one) your one status comment with the marker and a short status:
-
-   ```markdown
-   <!-- porta-claim issue=<n> agent=<Name>-claude-code branch=feature/<n>-<slug> -->
-   ## Status
-   Claimed by <Name> (Claude Code). Next: <first step>.
-   ```
-
-   `gh issue comment <n> --repo Lior-Karayev/porta --body-file status.md` (a file avoids quoting problems in PowerShell). Later updates **edit** this comment: `gh api -X PATCH repos/Lior-Karayev/porta/issues/comments/<comment-id> -F body=@status.md`.
-4. Set **Implementer** = the contributor, then **Status** = In progress (two `item-edit` calls).
-5. Branch from an up-to-date `develop` and push it at once (the push is part of the claim):
+1. **Re-read** the item (section 0 query) right before claiming. Stop if Level is Epic, Status is not Ready (or already yours), or Implementer is another person or bot (for a joint task: a person outside the joint task).
+2. **Check that nobody holds it** (stop if any check finds someone else):
+   - linked PRs: `gh issue view <n> --repo Lior-Karayev/porta --json closedByPullRequestsReferences --jq '.closedByPullRequestsReferences[].number'`, then `gh pr view <p> --repo Lior-Karayev/porta --json state,author,headRefName` for each → no open PR from someone else;
+   - claim branches: `git ls-remote --heads origin "feature/<n>-*" "fix/<n>-*" "docs/<n>-*" "integration/<n>-*"` → no branch from someone else that is not released (a branch is released when the marker naming it says `released`);
+   - claim markers (for releases and status), bash: `gh api repos/Lior-Karayev/porta/issues/<n>/comments --paginate --jq '.[] | select(.body | contains("porta-claim")) | [.id, .user.login, .created_at, .body] | @tsv'`; PowerShell: `(gh api repos/Lior-Karayev/porta/issues/<n>/comments --paginate | ConvertFrom-Json) | Where-Object body -match 'porta-claim' | Select-Object id, @{n='login';e={$_.user.login}}, created_at, body`.
+3. **Claim by pushing the claim branch** from an up-to-date `develop`, with no commits of its own yet. Change no field and post nothing before the race check:
 
    ```sh
    git fetch origin
@@ -126,9 +114,38 @@ This is the single claiming rule for every agent, desktop bots included (`AGENTS
    ```
 
    (Use `fix/`, `docs/` or `integration/` when that fits; the branch must not track `origin/develop`, so push with `-u` to the new branch name.)
-6. **Race check:** list the claim markers again. The **earliest unreleased marker (comment `created_at`) wins**. If another claimant was earlier, you release: edit your marker to `<!-- porta-claim issue=<n> agent=… branch=… released -->`, put the fields back only if you changed them, delete your own new branch only if it has no commits beyond `origin/develop` (`git push origin --delete feature/<n>-<slug>`), tell your human, and go back to step 3.
+4. **Race check, before anything else.** For every claim branch of `<n>` (same part) that `git ls-remote` lists and that is not released, read its creation event and sort:
 
-Releasing a task you will not finish: edit the marker to `released`, set Status back to Ready, and leave Implementer as assigned by the PD (or clear it with `--clear` if you set it).
+   ```bash
+   # bash: one line per branch: timestamp, activity id, actor, ref (newest creation of that ref)
+   for ref in $(git ls-remote --heads origin "feature/<n>-*" "fix/<n>-*" "docs/<n>-*" "integration/<n>-*" | cut -f2); do
+     gh api "repos/Lior-Karayev/porta/activity?activity_type=branch_creation&ref=$ref" --jq '.[0] | [.timestamp, .id, .actor.login, .ref] | @tsv'
+   done | sort
+   ```
+
+   ```powershell
+   # PowerShell
+   git ls-remote --heads origin "feature/<n>-*" "fix/<n>-*" "docs/<n>-*" "integration/<n>-*" | ForEach-Object {
+     $ref = ($_ -split "`t")[1]
+     (gh api "repos/Lior-Karayev/porta/activity?activity_type=branch_creation&ref=$ref" | ConvertFrom-Json)[0] |
+       Select-Object timestamp, id, @{n='actor';e={$_.actor.login}}, ref
+   } | Sort-Object timestamp, id
+   ```
+
+   - **Not first:** you lost. Delete your own claim branch (it has no commits of its own): `git push origin --delete feature/<n>-<slug>`. Change no field, post no comment, tell your human, and pick another task (section 3).
+   - **First:** you won. Continue with step 5.
+5. **Winner only:** create a **new** status comment with the marker. Never add a marker to an existing or older comment, and never turn a `released` marker back into a claim; a later claim is always a new comment:
+
+   ```markdown
+   <!-- porta-claim issue=<n> part=<Name or all> agent=<Name>-claude-code branch=feature/<n>-<slug> -->
+   ## Status
+   Claimed by <Name> (Claude Code). Next: <first step>.
+   ```
+
+   `gh issue comment <n> --repo Lior-Karayev/porta --body-file status.md` (a file avoids quoting problems in PowerShell). Later updates **edit** this comment: `gh api -X PATCH repos/Lior-Karayev/porta/issues/comments/<comment-id> -F body=@status.md`.
+6. **Winner only:** set **Implementer** = the contributor, then **Status** = In progress (two `item-edit` calls). Re-read the item once: if a field was changed in the meantime, set it again.
+
+**Releasing a task** you will not finish: edit your marker to `<!-- porta-claim issue=<n> part=… agent=… branch=… released -->`; delete your claim branch if it has no commits of its own beyond `origin/develop`, otherwise keep it for the next claimant and say so in the status comment; set Status back to Ready, and clear Implementer (`--clear`) only if you set it.
 
 ## 5. Implement and open the PR
 
@@ -149,18 +166,20 @@ The body contains `Closes #<n>` (or `Refs #<n>` for partial work), the risk line
 
 ## 7. Merge (integration-first, D-79)
 
-You merge **only** when all hold:
-- it is your contributor's **own ordinary feature PR** (no reserved content: governance, `docs/team/*`, `AGENTS.md`, `CLAUDE.md`, `.github/**`, rulesets, credentials, billing, destructive migrations; `AGENTS.md` §4.4);
-- your contributor **tells you to merge it** in this session;
-- every required check is green **at the current head**: `gh pr checks <p> --repo Lior-Karayev/porta --required` all `pass`, and `gh pr view <p> --repo Lior-Karayev/porta --json headRefOid,mergeStateStatus,baseRefName` shows base `develop`;
-- no known unresolved High finding; a `supabase/migrations/**` change has its destructive-operation check in the PR body.
+**Engineer bots** (`porta-feature-engineer`, `porta-supabase-engineer`, the Database & Supabase Engineer), **background sessions and PR watchers** (for example `/ship`, `/steward`), and **scheduled or autonomous workers and subagents never merge**: they stop at `READY_FOR_HUMAN_REVIEW`. Only an **interactive** session directed by the contributor merges, and only when all of these hold:
+- it is your contributor's **own ordinary PR** into `develop`. Not ordinary (`AGENTS.md` §4.4): governance (`AGENTS.md`, `CLAUDE.md`, `docs/team/*`, decision status), `.github/**` and required checks, rulesets, permissions, CODEOWNERS, credentials and administrative access, billing, **production deployment authority** (who or what may deploy to the hosted Supabase project; deploy workflows, scripts, environments and secrets; D-74, D-77), destructive database operations;
+- your contributor tells you in this session to merge **that PR by number** ("merge #<p>"); a general "merge when green" does not count;
+- every required check is green **at the current head**: `gh pr checks <p> --repo Lior-Karayev/porta --required` all `pass`, and `gh pr view <p> --repo Lior-Karayev/porta --json headRefOid,mergeStateStatus,baseRefName` shows base `develop` and a mergeable state;
+- every review thread is resolved (`develop-integrity` requires thread resolution; the merge fails otherwise);
+- no **known** unresolved High finding: a High finding recorded on the PR or on a linked issue at merge time, not fixed and not accepted by Lior;
+- a `supabase/migrations/**` change has its destructive-operation check in the PR body as **pasted scan output** of the changed migrations, not only a statement (bash: `git diff --name-only origin/develop... -- supabase/migrations | xargs -r grep -niE 'drop |truncate|delete from|alter .* drop|alter .* type'`; PowerShell: `git diff --name-only origin/develop... -- supabase/migrations | ForEach-Object { Select-String -Path $_ -Pattern 'drop |truncate|delete from|alter .* drop|alter .* type' }`). Any hit is a candidate destructive operation: Lior decides and merges.
 
-Then `gh pr merge <p> --repo Lior-Karayev/porta --squash`. Never `--auto`, never `--admin`, never a release or someone else's PR. Otherwise stop at `READY_FOR_HUMAN_REVIEW`.
+Then `gh pr merge <p> --repo Lior-Karayev/porta --squash`. Never `--auto`, never `--admin`, never a release, a hotfix or someone else's PR. Otherwise stop at `READY_FOR_HUMAN_REVIEW`.
 
 ## 8. Integrated, Released, Submission
 
-- **Integrated:** only after `gh pr view <p> --repo Lior-Karayev/porta --json state,baseRefName,mergeCommit` shows `MERGED`, base `develop` and a merge commit. Set Status = Integrated. The issue closes through `Closes #<n>` at the merge (`develop` is the default branch); do not close it by hand.
-- **Released:** only after the merge commit is on `main` in a tagged release: `git fetch origin --tags`, `git merge-base --is-ancestor <mergeCommit-sha> origin/main` (exit 0), and `gh release view <tag> --repo Lior-Karayev/porta` / `git tag --contains <sha>` shows a `v*` tag. Normally the PD sets Released in its release step; leave it to the PD.
+- **Integrated:** only after `gh pr view <p> --repo Lior-Karayev/porta --json state,baseRefName,mergeCommit` shows `MERGED`, base `develop` and a merge commit. Set Status = Integrated. The issue closes through `Closes #<n>` at the merge (`develop` is the default branch); do not close it by hand. If the board's built-in "Item closed" workflow has already moved the item to Done, set it back to Integrated: Done comes later.
+- **Released:** any agent may set it, but only after verifying that the merge commit is on `main` in a tagged release: `git fetch origin --tags`, `git merge-base --is-ancestor <mergeCommit-sha> origin/main` (exit 0), and `git tag --contains <mergeCommit-sha>` or `gh release view <tag> --repo Lior-Karayev/porta` shows a `v*` tag. Normally the PD sets it in its release step.
 - **Submission status:** never set Submitted or Accepted without evidence (a submission record or Lior's statement) linked in the item. Leave it to Lior or the PD.
 - **Done:** set by the PD or Lior.
 
@@ -174,9 +193,11 @@ After the merge, or while CI runs on your PR, go back to section 3 and take the 
 |---|---|---|
 | `your authentication token is missing required scopes [project]` or `read:project` | The `gh` token lacks the Projects scope | `gh auth refresh -s project` (then `gh auth status` lists `project`). `read:project` only reads; editing fields needs `project` |
 | `Could not resolve to a ProjectV2 with the number 3` / empty list | Not a Project Writer, or signed in as another account | `gh auth status` (right account?); ask Lior to add you as a Writer on the Project; never borrow someone else's token |
+| `gh pr merge` refused because review threads are unresolved | `develop-integrity` requires every review conversation to be resolved | Answer or fix each thread; the person who opened it resolves it. Never bypass |
 | `Resource not accessible` / 403 on push or `gh pr create` | No repository Write access, or a fine-grained token | Sign in with `gh auth login` (OAuth, classic scopes); ask Lior to check the collaborator role |
 | `item-edit` fails with an unknown field or option id | The field or option was renamed or recreated | `gh project field-list 3 --owner Lior-Karayev --format json`, use the new id, and tell the PD so this table is updated |
 | Item missing from `item-list` | Issue not on the board, or more than `-L` items | `gh project item-add …` (section 0) or raise `-L` |
+| Activity API returns nothing for a claim branch | Branch created long ago, or the API is unavailable | Treat that branch as the earlier claim; if unsure, ask your human and the PD before continuing |
 | Dependencies API returns 404 | Old `gh`/API version or no access | Read "blocked by" in the issue sidebar or the `Depends on` field instead |
 | PowerShell drops inner double quotes in `--jq` | Windows PowerShell 5.1 native-argument quoting | Use the PowerShell `ConvertFrom-Json` variants, or run the bash variant in Git Bash |
 
