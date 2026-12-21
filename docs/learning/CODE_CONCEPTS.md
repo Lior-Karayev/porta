@@ -275,3 +275,36 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
 | Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
 
+### Function-typed seam for a third-party client (`SupabaseClientFactory`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/supabase_client_factory.dart`, `lib/app/dependencies.dart` |
+| Class / method | `SupabaseClientFactory` (a `typedef`), `initializeSupabaseClient`, `AppDependencies.create` |
+| Explanation | A `typedef` names a function type. A parameter of that type lets the caller choose the function: the real one in the app, a different one in a test. |
+| Why it is used here | `Supabase.initialize` needs device plugins. The composition root takes the factory as a parameter, so a unit test creates the client without a plugin or a network and can count that exactly one client is made (AC-INF1.1). |
+| How it works in Porta | `main()` calls `AppDependencies.create` with the default `initializeSupabaseClient`; `test/app/dependencies_test.dart` passes `_CountingFactory.call`, which returns a plain `SupabaseClient` and records the call. |
+| Possible exam question | Why is a function parameter enough here, and when would you write a full interface instead? |
+
+### Sealed class with an exhaustive `switch` (`ServerStatus`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/server_status.dart`, `lib/features/settings/presentation/server_status_tile.dart` |
+| Class / method | `ServerStatus`, `ServerConnected`, `ServerNotReachable`, `_ServerStatusTileState.build` |
+| Explanation | A `sealed` class has a fixed set of subclasses in one library. A `switch` over it must handle each subclass, and the compiler reports a missing case. |
+| Why it is used here | The settings line has exactly three states (checking, connected, not reachable). A sealed type cannot carry an error message, so nothing sensitive can reach the screen. |
+| How it works in Porta | `ServerStatusService.check()` returns a `ServerStatus`; the tile's `FutureBuilder` maps `null` (still checking), `ServerConnected` and `ServerNotReachable` to an icon and a translated text. |
+| Possible exam question | What happens at compile time if a third subclass is added and the tile is not changed? |
+
+### Regular expressions and an exact-match allowlist (secret scan)
+
+| Field | Value |
+|---|---|
+| File | `test/helpers/secret_scan.dart`, `test/core/secret_scan_test.dart` |
+| Class / method | `findSecretFormats`, `scanRepository`, `allowedDummyLiterals` |
+| Explanation | A `RegExp` finds text of a given shape; a JWT is decoded (base64url, then JSON) to read its `role`. An allowlist is a `Set` of exact strings, checked with `contains`, so a longer or different string is not allowed. |
+| Why it is used here | The scan must catch real-format secrets in files and in history but allow the bare words in guard code (D-69). Only two dummy test strings are allowed, exactly. |
+| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. |
+| Possible exam question | Why is a value one character longer than an allowed dummy literal still caught? |
+

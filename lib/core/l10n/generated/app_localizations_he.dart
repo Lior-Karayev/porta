@@ -384,6 +384,20 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get settingsServerChecking => 'שרת: בודק…';
+
+  @override
+  String get settingsServerConnected => 'שרת: מחובר';
+
+  @override
+  String settingsServerConnectedCommunity(String community) {
+    return 'שרת: מחובר · $community';
+  }
+
+  @override
+  String get settingsServerNotReachable => 'שרת: לא זמין';
+
+  @override
   String get permissionsFilterActive => 'פעילות';
 
   @override

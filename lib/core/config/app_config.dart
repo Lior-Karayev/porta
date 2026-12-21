@@ -8,9 +8,9 @@ import 'build_flavor.dart';
 ///
 /// - [local]: in-memory and on-device implementations, so the app runs and is
 ///   tested without any network service. Development and demo builds only.
-/// - [supabase]: the real backend (D-34). **No adapter exists in this build
-///   yet**, so choosing it makes `AppDependencies.create` stop at start-up
-///   with an error. It never falls back to [local].
+/// - [supabase]: the real backend (D-34). `AppDependencies.create` creates
+///   the one Supabase client for it (INF.1). It never falls back to [local]:
+///   a missing or invalid configuration stops the app at start-up.
 ///
 /// Which kind is used is decided once, by [AppConfig.resolveBackend], from the
 /// build flavor and the `--dart-define=PORTA_BACKEND=local|supabase` flag
@@ -22,17 +22,18 @@ import 'build_flavor.dart';
 /// - **Production:** Supabase only. Selecting `local` is rejected, and there
 ///   is no silent fallback to local.
 ///
-/// Whenever [supabase] is chosen, `SUPABASE_URL` (an `https` URL) and
-/// `SUPABASE_PUBLISHABLE_KEY` must be given too. The client never holds a
-/// privileged or secret key.
+/// Whenever [supabase] is chosen, `SUPABASE_URL` and
+/// `SUPABASE_PUBLISHABLE_KEY` must be given too. The URL must be `https`;
+/// only a development build may use plain `http`, and only for the loopback
+/// and emulator hosts of the local stack (see [AppConfig.validateSupabaseUrl]).
+/// The client never holds a privileged or secret key.
 enum BackendKind {
   /// Demo-only implementations that live on the device. Not available in a
   /// production release build (see [BuildFlavor]).
   local,
 
-  /// The real, hosted backend (Supabase Free, D-34). Its adapter is added by
-  /// a later sprint; until then selecting it fails fast at start-up.
-  /// Development and production builds only (D-60).
+  /// The real backend (Supabase Free, D-34, or the local stack in a
+  /// development build). Development and production builds only (D-60).
   supabase,
 }
 
@@ -75,7 +76,8 @@ class AppConfig {
   /// - `--dart-define=PORTA_BACKEND=local|supabase` picks the backend; see
   ///   [resolveBackend] for the rules per flavor (D-60). When it is not
   ///   given, the flavor's default is used.
-  /// - `--dart-define=SUPABASE_URL=https://...` and
+  /// - `--dart-define=SUPABASE_URL=https://...` (a development build may use
+  ///   plain `http` for the local stack, see [validateSupabaseUrl]) and
   ///   `--dart-define=SUPABASE_PUBLISHABLE_KEY=...` are the Supabase project
   ///   URL and its **publishable** key (the key that replaces the old anon
   ///   key). They are required when the Supabase backend is chosen and are
@@ -123,7 +125,7 @@ class AppConfig {
     String? url;
     String? key;
     if (backend == BackendKind.supabase) {
-      url = validateSupabaseUrl(supabaseUrlDefine);
+      url = validateSupabaseUrl(supabaseUrlDefine, flavor: flavor);
       key = validatePublishableKey(supabasePublishableKeyDefine);
     }
     return AppConfig(
@@ -195,14 +197,33 @@ class AppConfig {
         (flavor.allowsLocalBackend ? BackendKind.local : BackendKind.supabase);
   }
 
+  /// The hosts for which a development build may use plain `http`: the
+  /// machine itself and the Android emulator's alias for it. The local
+  /// Supabase stack has no TLS (INF1-3).
+  static const Set<String> loopbackHosts = {
+    '127.0.0.1',
+    'localhost',
+    '10.0.2.2',
+  };
+
   /// Checks the raw `SUPABASE_URL` text and returns it trimmed.
   ///
-  /// It must be an absolute `https` URL with a host. Plain `http` is
-  /// rejected so the client never talks to the backend in clear text. The
-  /// message never repeats the value.
+  /// It must be an absolute URL with a host and no user info (no `@` at all, so
+  /// an empty `user@` is refused too). The scheme is
+  /// `https` in every flavor, with one exception (INF1-3): in a
+  /// [BuildFlavor.development] build, plain `http` is accepted when the host
+  /// is one of [loopbackHosts], so the app can reach the local stack. A
+  /// production build never accepts `http`, not even for `127.0.0.1`, and a
+  /// development build refuses `http` for any other host (for example
+  /// `http://example.com`). [flavor] defaults to production, the strictest.
   ///
-  /// Throws [BackendConfigException] when it is empty or not `https`.
-  static String validateSupabaseUrl(String raw) {
+  /// The message never repeats the value.
+  ///
+  /// Throws [BackendConfigException] when it is empty or not acceptable.
+  static String validateSupabaseUrl(
+    String raw, {
+    BuildFlavor flavor = BuildFlavor.production,
+  }) {
     final value = raw.trim();
     if (value.isEmpty) {
       throw const BackendConfigException(
@@ -211,13 +232,19 @@ class AppConfig {
       );
     }
     final uri = Uri.tryParse(value);
+    final scheme = uri?.scheme.toLowerCase();
+    final isLoopbackHttp =
+        scheme == 'http' &&
+        flavor == BuildFlavor.development &&
+        loopbackHosts.contains(uri?.host);
     if (uri == null ||
-        uri.scheme.toLowerCase() != 'https' ||
+        (scheme != 'https' && !isLoopbackHttp) ||
         uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty) {
+        value.contains('@')) {
       throw const BackendConfigException(
         'SUPABASE_URL must be an absolute https URL with a host and no '
-        'user info.',
+        'user info. Only a development build may use plain http, and only '
+        'for 127.0.0.1, localhost or 10.0.2.2.',
       );
     }
     return value;
@@ -266,12 +293,13 @@ class AppConfig {
   /// The backend implementation to use.
   final BackendKind backendKind;
 
-  /// The Supabase project URL (`https`). Set only when [backendKind] is
-  /// [BackendKind.supabase]; no adapter reads it yet.
+  /// The Supabase project URL (`https`, or loopback `http` in a development
+  /// build). Set only when [backendKind] is [BackendKind.supabase]; read by
+  /// the composition root to create the client.
   final String? supabaseUrl;
 
   /// The Supabase publishable key (never a secret key). Set only when
-  /// [backendKind] is [BackendKind.supabase]; no adapter reads it yet.
+  /// [backendKind] is [BackendKind.supabase]; read by the composition root.
   final String? supabasePublishableKey;
 
   /// Whether the app starts signed in as the demo resident (development

@@ -2,13 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
+import 'package:porta/features/auth/data/supabase/unavailable_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/fake_clock.dart';
 import '../helpers/pump_app.dart';
@@ -18,13 +22,48 @@ Future<AppDependencies> _create(
   AppConfig? config,
   InMemoryStringStorage? users,
   InMemoryStringStorage? session,
+  SupabaseClientFactory? factory,
 }) => AppDependencies.create(
   flavor: flavor,
   config: config,
   userStorage: users ?? InMemoryStringStorage(),
   sessionStorage: session ?? InMemoryStringStorage(),
   clock: FakeClock(),
+  supabaseClientFactory: factory ?? _CountingFactory().call,
 );
+
+// Assembled at run time so no key-shaped literal is committed (D-69).
+final _publishableKey =
+    'sb_'
+    'publishable_'
+    'testtesttesttest';
+
+/// A valid Supabase configuration for [flavor]: the loopback `http` URL for
+/// development, an `https` URL for production.
+AppConfig _supabaseConfig(BuildFlavor flavor) => AppConfig.resolve(
+  flavor: flavor,
+  backendDefine: 'supabase',
+  supabaseUrlDefine: flavor == BuildFlavor.development
+      ? 'http://127.0.0.1:54321'
+      : 'https://example.supabase.test',
+  supabasePublishableKeyDefine: _publishableKey,
+);
+
+/// A client factory that counts calls and builds a real [SupabaseClient]
+/// without any plugin or network: the constructor opens no connection.
+class _CountingFactory {
+  int calls = 0;
+  String? lastKey;
+
+  Future<SupabaseClient> call({
+    required String url,
+    required String publishableKey,
+  }) async {
+    calls++;
+    lastKey = publishableKey;
+    return SupabaseClient(url, publishableKey);
+  }
+}
 
 /// Matches the [UnsupportedError] thrown by the AC-14.17 production guard (the
 /// local backend asked for in a production build), not any other refusal.
@@ -95,27 +134,86 @@ void main() {
   });
 
   group('backend selection at start-up (no silent fallback)', () {
-    const supabase = AppConfig(backendKind: BackendKind.supabase);
-
-    for (final flavor in BuildFlavor.values) {
-      test('supabase in ${flavor.name} fails fast, before any storage, '
-          'and never falls back to local', () async {
+    for (final flavor in [BuildFlavor.development, BuildFlavor.production]) {
+      test('supabase in ${flavor.name} creates one client and no local '
+          'repository (AC-INF1.1)', () async {
         final users = InMemoryStringStorage();
         final session = InMemoryStringStorage();
-        await expectLater(
-          _create(flavor, config: supabase, users: users, session: session),
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              contains('Supabase backend not available in this build yet'),
-            ),
-          ),
+        final factory = _CountingFactory();
+        final deps = await _create(
+          flavor,
+          config: _supabaseConfig(flavor),
+          users: users,
+          session: session,
+          factory: factory.call,
         );
+        addTearDown(deps.dispose);
+        expect(factory.calls, 1);
+        expect(factory.lastKey, _publishableKey);
+        expect(deps.serverStatus, isNotNull);
+        expect(deps.isDemoMode, isFalse);
+        expect(deps.debugCredentials, isNull);
+        expect(deps.authRepository, isNot(isA<LocalAuthRepository>()));
+        expect(deps.gateRepository, isNot(isA<LocalGateRepository>()));
+        expect(deps.authRepository, isA<UnavailableAuthRepository>());
+        expect(deps.session.isSignedIn, isFalse);
+        // Nothing of the local backend touched its storage.
         expect(users.values, isEmpty);
         expect(session.values, isEmpty);
       });
     }
+
+    test('the local backend creates no Supabase client and no status '
+        'service', () async {
+      final factory = _CountingFactory();
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _localConfig,
+        factory: factory.call,
+      );
+      addTearDown(deps.dispose);
+      expect(factory.calls, 0);
+      expect(deps.serverStatus, isNull);
+    });
+
+    test('start-up makes no network call (AC-INF1.7)', () async {
+      // The factory never opens a connection, and create() itself must not
+      // call the server: a dead loopback port would otherwise slow it down
+      // or fail it. It completes at once with the first screen's objects.
+      final stopwatch = Stopwatch()..start();
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+        factory: _CountingFactory().call,
+      );
+      addTearDown(deps.dispose);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
+      await deps.session.restore();
+      expect(deps.session.isSignedIn, isFalse);
+    });
+
+    test('a failing client initialisation stops the start, no fallback', () {
+      expect(
+        _create(
+          BuildFlavor.development,
+          config: _supabaseConfig(BuildFlavor.development),
+          factory: ({required url, required publishableKey}) =>
+              throw StateError('init failed'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('a Supabase config without a URL is refused before any client', () {
+      expect(
+        () => AppConfig.resolve(
+          flavor: BuildFlavor.production,
+          backendDefine: 'supabase',
+          supabasePublishableKeyDefine: _publishableKey,
+        ),
+        throwsA(isA<BackendConfigException>()),
+      );
+    });
 
     test('production with the default config (supabase) refuses to start', () {
       // No `config`: create() reads it for the flavor, which is supabase.
@@ -132,18 +230,6 @@ void main() {
         _create(BuildFlavor.production, config: _localConfig),
         throwsA(_acGuard),
       );
-    });
-
-    test('the error message carries no URL or key', () async {
-      try {
-        await _create(BuildFlavor.development, config: supabase);
-        fail('expected UnsupportedError');
-      } on UnsupportedError catch (e) {
-        expect(
-          e.message,
-          isNot(matches(RegExp('https?://|eyJ|key', caseSensitive: false))),
-        );
-      }
     });
 
     test('two compositions share no state (fresh stores per test)', () async {

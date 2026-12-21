@@ -6,7 +6,7 @@ This file is an **index**, not a second specification: each row points to the on
 
 | # | Contract | Authoritative definition | Owner | Consumers | Status | Shared fixtures |
 |---|---|---|---|---|---|---|
-| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; Supabase adapter throws (`lib/app/dependencies.dart:103-110`); server side in PR #127 | fakes only |
+| K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local only; with the Supabase backend `UnavailableAuthRepository` stands in until the adapter (#82); server side in PR #127 | fakes only |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
@@ -15,7 +15,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; no Firebase config | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5) | pgTAP `00_`, `10_`, `20_`, `21_` |
-| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69 | Lior | composition root | Implemented; Firebase and invite base URL missing | `test/core/build_flavor_test.dart` |
+| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, Firebase, invite base URL) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); Firebase and invite base URL missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/secret_scan_test.dart` |
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Three styles, no registry (#77). Server codes raised by PR #127 are listed in §5.6 | per-feature |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
@@ -125,3 +125,30 @@ Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth w
 `join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (SB-23 open); seed with fixed UUIDs (#76); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
 
 **Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its signature to the allow-list in `supabase/tests/database/20_baseline_privileges_test.sql` and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible).
+
+## 6. App configuration and connectivity (INF.1, #107)
+
+Source of truth for behaviour: `docs/features/INF.1-backend-integration.md` (approved 21 Dec 2026), D-60, D-69. Owner: Lior (FE implements). Consumers: every server feature (they receive the one client from the composition root and never create their own, INF1-2).
+
+### 6.1 K10: `SUPABASE_URL` scheme rule (development-only loopback exception)
+
+| Flavor | `https` | `http` | Anything else |
+|---|---|---|---|
+| production | accepted | **refused**, including `http://127.0.0.1…` | refused |
+| development | accepted | accepted **only** for the hosts `127.0.0.1`, `localhost`, `10.0.2.2` (any port; the local stack has no TLS) | refused |
+| demo | no Supabase (`PORTA_BACKEND=supabase` is refused, D-60) | refused | refused |
+
+- A URL with user info (any `@`), no host, or a host that only starts or ends like a loopback host (`localhost.example.com`, `127.0.0.1.example.com`) is refused in every flavor. `[::1]` is not on the list.
+- A missing URL, an empty key, a key of secret format (`sb_secret_…`, or a JWT with `role` `service_role`) or an `http` URL in production stops the start with a `BackendConfigException`. The message names the setting only: never a URL or a key.
+- Start-up checks configuration only and makes no network call (INF1-6). There is no fallback to the local backend.
+- The names stay `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (D-60, D-69); values come from the git-ignored `config/local.json` (`--dart-define-from-file`); `config/local.example.json` has empty values. On the Android emulator the local stack is `http://10.0.2.2:54321`; on a device, `adb reverse tcp:54321 tcp:54321` and `http://127.0.0.1:54321`.
+- Secret scan (D-69): `test/core/secret_scan_test.dart` scans tracked files and history for `sb_secret_…` values and `service_role` JWTs; the only allowed literals are the two dummy strings in `test/core/build_flavor_test.dart`, matched exactly; new fixtures are assembled at run time.
+
+### 6.2 K9: connectivity check (endpoint only, no database object)
+
+| Interface | Call | Result |
+|---|---|---|
+| Auth health | `GET <SUPABASE_URL>/auth/v1/health` with the header `apikey: <publishable key>`; no sign-in | HTTP 2xx = reachable; anything else, a timeout or a network error = "not reachable" (5 s per step) |
+| Community name (signed in) | `get_my_session()` (array of at most one row; zero rows or `community_id` null = no community), then `get_community_context()` (§5.5) | `name` shown as stored. `permission-not-allowed` or zero rows = "connected" without a name |
+
+No anonymous RPC exists or is added (D-67 SB-18). S-12 shows "Server: connected · <community>", "Server: connected" or "Server: not reachable" for a signed-in user whenever the Supabase backend is active; it never shows a URL or key.

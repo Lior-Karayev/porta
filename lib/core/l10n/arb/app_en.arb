@@ -475,6 +475,27 @@
       }
     }
   },
+  "settingsServerChecking": "Server: checking…",
+  "@settingsServerChecking": {
+    "description": "S-12 status line while the server connection is being checked (INF.1)."
+  },
+  "settingsServerConnected": "Server: connected",
+  "@settingsServerConnected": {
+    "description": "S-12 status line when the server answered but there is no community to show (INF.1)."
+  },
+  "settingsServerConnectedCommunity": "Server: connected · {community}",
+  "@settingsServerConnectedCommunity": {
+    "description": "S-12 status line when the server answered; the community name is shown as stored (INF.1).",
+    "placeholders": {
+      "community": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsServerNotReachable": "Server: not reachable",
+  "@settingsServerNotReachable": {
+    "description": "S-12 status line when the server did not answer in time (INF.1)."
+  },
   "permissionsFilterActive": "Active",
   "@permissionsFilterActive": {
     "description": "S-02 filter: active and scheduled permissions (FR-14)."
