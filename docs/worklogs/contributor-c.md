@@ -24,6 +24,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+### 2026-12-21 · Feature PRDs INF.1 and P-F01.2 (W1, #81, #80)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #81, #80 (features #55, #54) |
+| Work completed | 15-section Feature PRDs `INF.1-backend-integration.md` (PR #125) and `P-F01.2-supabase-authentication.md` (PR #126), each with its new-versus-submitted statement, acceptance criteria and open questions for Lior |
+| Decisions | none (open questions Q-INF1-1..3, Q-F012-1..6 for Lior) |
+| Problems encountered | `CONTRACTS.md` and the delivery plan are still on PR #41, so rows are cited as PR #41; names owned by the Database & Supabase Engineer are marked proposed |
+| Tests performed | Docs only: headings checked against `FEATURE_PRD_TEMPLATE.md` |
+| Commits / PR | PR #125, PR #126 |
+
 ### 2026-12-17 · Record Lior's decisions before Supabase setup (LIO-78 follow-ups)
 
 | Field | Value |
