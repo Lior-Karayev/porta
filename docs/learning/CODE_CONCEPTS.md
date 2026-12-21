@@ -275,3 +275,111 @@ Placeholders, not entries. Fill them in only when real code uses them.
 | How it works in Porta | The local store saves `reason.code` and reads it back with `AccessReason.fromCode`; `ActivityLabels.activityReason` maps every value to a localised text. |
 | Possible exam question | What happens at compile time if a new reason is added to `AccessReason` but not to `activityReason`? |
 
+### Function-typed seam for a third-party client (`SupabaseClientFactory`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/supabase_client_factory.dart`, `lib/app/dependencies.dart` |
+| Class / method | `SupabaseClientFactory` (a `typedef`), `initializeSupabaseClient`, `AppDependencies.create` |
+| Explanation | A `typedef` names a function type. A parameter of that type lets the caller choose the function: the real one in the app, a different one in a test. |
+| Why it is used here | `Supabase.initialize` needs device plugins. The composition root takes the factory as a parameter, so a unit test creates the client without a plugin or a network and can count that exactly one client is made (AC-INF1.1). |
+| How it works in Porta | `main()` calls `AppDependencies.create` with the default `initializeSupabaseClient`; `test/app/dependencies_test.dart` passes `_CountingFactory.call`, which returns a plain `SupabaseClient` and records the call. |
+| Possible exam question | Why is a function parameter enough here, and when would you write a full interface instead? |
+
+### Sealed class with an exhaustive `switch` (`ServerStatus`)
+
+| Field | Value |
+|---|---|
+| File | `lib/core/backend/server_status.dart`, `lib/features/settings/presentation/server_status_tile.dart` |
+| Class / method | `ServerStatus`, `ServerConnected`, `ServerNotReachable`, `_ServerStatusTileState.build` |
+| Explanation | A `sealed` class has a fixed set of subclasses in one library. A `switch` over it must handle each subclass, and the compiler reports a missing case. |
+| Why it is used here | The settings line has exactly three states (checking, connected, not reachable). A sealed type cannot carry an error message, so nothing sensitive can reach the screen. |
+| How it works in Porta | `ServerStatusService.check()` returns a `ServerStatus`; the tile's `FutureBuilder` maps `null` (still checking), `ServerConnected` and `ServerNotReachable` to an icon and a translated text. |
+| Possible exam question | What happens at compile time if a third subclass is added and the tile is not changed? |
+
+### Regular expressions and an exact-match allowlist (secret scan)
+
+| Field | Value |
+|---|---|
+| File | `test/helpers/secret_scan.dart`, `test/core/secret_scan_test.dart` |
+| Class / method | `findSecretFormats`, `scanRepository`, `allowedDummyLiterals` |
+| Explanation | A `RegExp` finds text of a given shape; a JWT is decoded (base64url, then JSON) to read its `role`. An allowlist is a `Set` of exact strings, checked with `contains`, so a longer or different string is not allowed. |
+| Why it is used here | The scan must catch real-format secrets in files and in history but allow the bare words in guard code (D-69). Only two dummy test strings are allowed, exactly. |
+| How it works in Porta | `scanRepository` reads `git ls-files` and the added lines of `git log -p`; the tests build secret-shaped fixtures at run time from fragments, so no literal reaches history. |
+| Possible exam question | Why is a value one character longer than an allowed dummy literal still caught? |
+
+### Row-level security with no policy, plus privilege revocation (deny by default)
+
+| Field | Value |
+|---|---|
+| File | `supabase/migrations/20261221034247_baseline_shared_schema.sql` (the four `create table` blocks and the default-privilege statements at the top) |
+| Class / method | `alter table … enable row level security`; `revoke all on table … from public, anon, authenticated`; `alter default privileges for role postgres …` |
+| Explanation | Row-level security (RLS) filters which rows a role may see or change. With RLS enabled and no policy, every row is hidden from every non-owner role. Privileges decide whether a role may touch a table at all. |
+| Why it is used here | D-67 SB-18: the app must not read or write the shared tables directly. A resident could otherwise update their own membership row. Privileges stop the statement, RLS stops it again if a grant is added by mistake. |
+| How it works in Porta | Clients call `SECURITY DEFINER` functions (`get_my_session()` and others) that run as the owner. The tests `20_baseline_privileges_test.sql` and `21_baseline_membership_test.sql` check both layers, including a deliberate grant inside a rolled-back transaction. |
+| Possible exam question | Why is "RLS enabled" alone not enough to protect a column such as `join_code`, and why do the functions still work when no policy exists? |
+
+### SECURITY DEFINER functions with a pinned search_path
+
+| Field | Value |
+|---|---|
+| File | `supabase/migrations/20261221034247_baseline_shared_schema.sql` (`porta_private.require_approved_member`, `public.get_community_context`) |
+| Class / method | `create function … security definer set search_path = ''` |
+| Explanation | A definer function runs with its owner's rights, not the caller's. Pinning `search_path` to empty forces every name to be schema-qualified, so a caller cannot plant a look-alike object that the function would pick up. |
+| Why it is used here | The helpers must read tables the client cannot read, and the caller identity must come from `auth.uid()`, never from a parameter. |
+| How it works in Porta | Every feature RPC will start with `porta_private.require_approved_member()`, which raises `permission-not-allowed` unless the caller's active membership is `APPROVED`. A catch-all pgTAP test fails for any function that lacks the pinned `search_path`. |
+| Possible exam question | What attack does `set search_path = ''` prevent in a `SECURITY DEFINER` function, and what must you do inside the function body because of it? |
+
+### Idempotent seed data with INSERT ... ON CONFLICT
+
+| Field | Value |
+|---|---|
+| File | `supabase/seed.sql` (communities, gates, `auth.users`, `auth.identities`, `community_members`) |
+| Class / method | `insert ... on conflict (id) do update set ...` and `on conflict ... do nothing` |
+| Explanation | A unique or primary key makes PostgreSQL detect that a row already exists. `ON CONFLICT` then updates it or skips it instead of raising an error, so running the same script again has the same result as running it once. |
+| Why it is used here | Tests and demos need the same fixed ids every time, and a developer may run the seed again without resetting the database. |
+| How it works in Porta | The seed uses fixed UUIDs as keys. Community, gates and memberships are re-asserted with `do update`; the accounts (and their password hash) are left alone with `do nothing`. The sign-up trigger writes the `profiles` rows when an `auth.users` row is inserted. |
+| Possible exam question | What is the difference between `on conflict do nothing` and `on conflict do update`, and why can a seed that generates random ids with `gen_random_uuid()` not be made idempotent this way? |
+### Port and adapter around a third-party client (`AuthPort`)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/auth_port.dart`, `supabase_client_auth_port.dart`, `supabase_auth_repository.dart` |
+| Class / method | `AuthPort` (interface), `SupabaseClientAuthPort`, `SupabaseAuthRepository` |
+| Explanation | A port is a small interface that your own code owns and that describes only what it needs from an outside library. An adapter implements the port with the library; everything else depends on the port. |
+| Why it is used here | `SupabaseAuthRepository` holds all the rules (validation, the 30-day expiry, offline behaviour, mapping). With a port, a test can replace the Supabase client by a fake and check those rules with no network and no plugin. |
+| How it works in Porta | `AuthRepository` is the interface the screens use. `SupabaseAuthRepository` implements it and calls only `AuthPort`. The composition root passes `SupabaseClientAuthPort(client)`; `test/helpers/fake_auth_port.dart` is the fake server used by the unit tests. |
+| Possible exam question | Why is `AuthPort` a second interface when `AuthRepository` already exists, and which tests would become slow or impossible without it? |
+
+### Classifying errors: rejected versus unreachable (fail closed, never fail on offline)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/data/supabase/auth_error_mapper.dart` |
+| Class / method | `classifySessionError`, `SessionVerdict`, and `mapAuthError` |
+| Explanation | An error can mean "the server said no" or "we could not ask". Treating both the same is a bug in one direction: either an offline user is signed out, or a revoked session stays signed in. |
+| Why it is used here | NFR-08 requires that a revoked or deleted session signs the user out, and NFR-14 requires that a network error never does. |
+| How it works in Porta | On app start `SupabaseAuthRepository._restore` asks the server. A definite refusal (an Auth 4xx, a missing session, a refused token, no profile row) is `rejected`: sign out. Everything else, including any error the function does not know, is `unreachable`: keep the saved display copy. |
+| Possible exam question | Why does `classifySessionError` default to `unreachable` for an unknown error, and what would the opposite default do to a user in a lift with no signal? |
+
+### A registry of callbacks with a time limit (`PreSignOutHooks`)
+
+| Field | Value |
+|---|---|
+| File | `lib/features/auth/domain/pre_sign_out_hooks.dart` |
+| Class / method | `PreSignOutHooks.register`, `PreSignOutHooks.runAll` |
+| Explanation | A callback registry lets code you do not know yet (a later feature) run at a moment you own. `Future.timeout` and a `try`/`catch` make sure one slow or broken callback cannot stop the rest. |
+| Why it is used here | When a user signs out, the device's push token must be removed while the session still exists, but the feature that knows about push tokens (P-F05.3) belongs to someone else and comes later. |
+| How it works in Porta | The composition root creates one `PreSignOutHooks` and gives it to `SupabaseAuthRepository`. On sign-out the repository calls `runAll` before it revokes the session; each hook gets 3 seconds and its errors are ignored (AC-14.42). |
+| Possible exam question | What would happen to a user who taps "Sign out" with no network if the hooks were awaited without a time limit? |
+
+### One registry as the single source for two languages (contract fixture and drift guard)
+
+| Field | Value |
+|---|---|
+| File | `test/fixtures/error_codes.json`, `test/fixtures/enums.json`, `supabase/tests/database/91_error_enum_registry_contract_test.sql`, `test/contracts/error_registry_contract_test.dart` |
+| Class / method | `pg_temp.raise_sites()` and `pg_temp.raise_offenders()` (SQL); the `SQL contract test repeats the fixture` group (Dart) |
+| Explanation | One JSON file lists every error code and enum value. Each language tests itself against that file, so the server and the app cannot disagree without a test failing. |
+| Why it is used here | The database raises `permission-not-allowed` and the app maps the same string to a failure; a typo on either side would only show up at runtime. |
+| How it works in Porta | The pgTAP test reads the source of every function in `public` and `porta_private` with a regular expression and compares the codes it finds with the registry; the Dart test checks that the SQL test repeats exactly the fixture values (the database container cannot read the file). |
+| Possible exam question | Why does the SQL test repeat the values instead of reading the JSON file, and what stops the copy from going stale? |

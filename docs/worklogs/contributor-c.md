@@ -38,6 +38,104 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | Docs only: headings checked against `FEATURE_PRD_TEMPLATE.md` |
 | Commits / PR | see the PR for #109 |
 
+### 2026-12-22 · Supabase auth adapter: sign-up, sign-in, sign-out, session restore (W1, #82)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` (post-merge QA, D-79) |
+| GitHub Issue | #82 (feature #54, PRD P-F01.2 slice 1) |
+| Work completed | `SupabaseAuthRepository` behind `AuthRepository` over a thin `AuthPort`; sign-up with the Dart-trimmed `full_name`, sign-in, sign-out, restore with the server re-read, the 30-day rule on the injected clock, the display copy for offline starts (a network error never signs out); K11 Auth error mapping and the C9 enum mapper; the `none` landing state; the router guard now needs role ADMIN **and** status APPROVED for `/admin`; `PreSignOutHooks` in the composition root (P-F05.3 registers the token removal); `UnavailableAuthRepository` removed; CONTRACTS.md §8, K1 and K11 |
+| Decisions | none (PRD decisions Q-F012-3, -5, -6, -8 implemented) |
+| Problems encountered | `supabase_flutter` uses PKCE by default, which needs an async storage even in a plain `SupabaseClient` (the integration test supplies one). `get_my_session()` is an array of at most one row, so zero rows is handled as signed out. A first start with an expired access token and no network needs the display copy, because the SDK cannot refresh |
+| Tests performed | `dart format`, `flutter analyze`, full `flutter test` on the desktop; integration test against the local stack with the seed (`test/integration/supabase_auth_test.dart`); see the PR for exact numbers and CI |
+| Commits / PR | branch `feature/82-supabase-auth-adapter` (PR linked from #82) |
+
+### 2026-12-21 · INF error-code and enum registry, SQL side (#77)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #77 (parent #55); this PR is "Refs #77", the Dart mapper follows with #82 ("Closes #77") |
+| Work completed | CONTRACTS.md section 7 (K11 failure-code style, HTTP surface, code table, reserved namespaces for P-F02..P-F05; K9 enum casing; C9 and C18 resolved); `test/fixtures/error_codes.json` and `enums.json`; pgTAP `91_error_enum_registry_contract_test.sql`; Dart `error_registry_contract_test.dart` (fixture shape, SQL/fixture sync, codes already in the app) |
+| Decisions | none new. The style already in the baseline (hyphenated lower case, `P0001`) is the registry style; no rename |
+| Problems encountered | The pgTAP container cannot read the repository fixtures, so the values are repeated in the SQL test and a Dart test guards the copy (same pattern as the D-64 vectors) |
+| Tests performed | `supabase db reset` + `supabase test db` locally (7 files, 262 tests, PASS, after merging develop); `flutter test test/contracts/error_registry_contract_test.dart` (11 tests); CI at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #77 |
+
+### 2026-12-21 · Supabase connectivity in the app (W1, #107)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #107 (feature #55) |
+| Work completed | `supabase_flutter` created once in the composition root from the D-69 names; production start-up guard (https only) with the development-only loopback `http` exception; Auth health connectivity check and the S-12 line "Server: connected · <community>"; D-69 secret scan with the history allowlist; CONTRACTS.md §6 (K10, K9) |
+| Decisions | none |
+| Problems encountered | Sign-in is P-F01.2 (#82): with the Supabase backend a stand-in `UnavailableAuthRepository` keeps the app honest until then |
+| Tests performed | `dart format`, `flutter analyze`, targeted and full `flutter test` on the desktop; see the PR for the exact results and CI |
+| Commits / PR | branch `feature/107-supabase-connectivity` (PR linked from #107) |
+
+### 2026-12-21 · Seed script with fixed UUIDs (W1, #76)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20-26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director |
+| GitHub Issue | #76 (parent #55) |
+| Work completed | Idempotent `supabase/seed.sql`: demo community, three gates (one closed), four demo accounts (approved resident, administrator, pending member, no membership) in `auth.users` with email identities so the sign-up trigger writes `profiles`; fixed ids and demo logins documented in `supabase/README.md` and `CONTRACTS.md` section 5.8; recovery redirect added to `config.toml` `additional_redirect_urls`; pgTAP `30_seed_demo_test.sql` |
+| Decisions | none; ids, accounts, password and redirect agreed with porta-feature-engineer through Orca |
+| Problems encountered | `supabase test db` mounts only `supabase/tests`, so a pgTAP file cannot re-run the seed; idempotency is checked by a manual double run instead. Test 21 counted every profile and had to filter by its fixture ids |
+| Tests performed | Local `supabase db reset` + `supabase test db` (all green, 19 new assertions); seed run twice more by hand with unchanged counts and row hashes; password sign-in and `get_my_session()` for all four accounts on the local Auth stack; CI `Supabase pgTAP` at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #76 |
+
+### 2026-12-21 · Integration-first merge policy (D-79) and the shared task workflow (D-80)
+
+| Field | Value |
+|---|---|
+| Sprint | Delivery W1 (`docs/sprints/DELIVERY_PLAN_2027.md`) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Orca desktop Project Director, implementing worker: Claude Code (Opus 5.5) · review: pending; reserved governance content, reviewed and merged by Lior himself |
+| GitHub Issue | — (Lior's decisions of 21 Dec 2026) |
+| Work completed | D-79: ordinary PRs merge into `develop` on green required checks; review moved to post-merge QA and the release review; `develop-review` retired. D-80: repository skill `porta-task-workflow`, `AGENTS.md` §4.6, `docs/team/CONTRIBUTOR_SETUP.md`; `porta-dev-session` and `porta-implement-issue` point to it |
+| Decisions | D-79, D-80 (Proposed until Lior merges) |
+| Problems encountered | Open PRs #118, #120, #121 also edit `DECISION_LOG.md`, `AGENTS.md`, the operating model and the skills (overlaps listed in the PR body) |
+| Tests performed | Live rulesets and Project field ids verified read-only; the skill's list and blocker queries run in bash and Windows PowerShell 5.1. No code changed |
+| Commits / PR | Branch `docs/integration-first-and-task-workflow` → PR to `develop` |
+
+### 2026-12-21 · INF baseline migration: shared tables, RLS deny-by-default and membership helpers (#75)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (weekly package, 20–26 Dec 2026) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | porta-supabase-engineer (Claude Sonnet 5.5, Orca desktop) → implementing · reviewing: porta-project-director (two independent reviews) |
+| GitHub Issue | #75 (parent #55) |
+| Work completed | Migration `20261221034247_baseline_shared_schema.sql`: default-privilege baseline (#123 direction), `porta_now()`, `normalise_request_key()`, `profiles` (+ sign-up trigger), `communities` (+ time-zone trigger), `gates`, `community_members`, the active-community composite foreign key, `current_member()`, `require_approved_member()`, `require_admin()`, `get_my_session()`, `get_community_context()`, `list_active_gates()`. pgTAP files 20 and 21. Contract rows K2, K8, K9, K11 and K13 proposed in CONTRACTS.md |
+| Decisions | D-67 (SB-16..SB-20) and D-71 applied; no new decision. C7 decided by the PD after the first review: the server copies the app rule, 1 to 80 characters after trim. Open and not decided here: SB-23 (reinstatement) |
+| Problems encountered | The membership transition trigger and the four membership RPCs are left to the join/decide task because SB-23 is open and nothing can write `community_members` yet |
+| Tests performed | `supabase db start` + `supabase test db` locally (all files green); CI `Supabase pgTAP` at the PR head (see the PR) |
+| Commits / PR | PR into `develop` linking #75 |
+
+### 2026-12-21 · Feature PRDs INF.1 and P-F01.2 (W1, #81, #80)
+
+| Field | Value |
+|---|---|
+| Sprint | W1 (20–26 Dec 2026) |
+| Human contributor | Lior (C) |
+| AI agent used | `porta-feature-engineer` (Claude Code, Orca desktop) · reviewing: `porta-project-director` |
+| GitHub Issue | #81, #80 (features #55, #54) |
+| Work completed | 15-section Feature PRDs `INF.1-backend-integration.md` (PR #125) and `P-F01.2-supabase-authentication.md` (PR #126), each with its new-versus-submitted statement, acceptance criteria and open questions for Lior |
+| Decisions | none (open questions Q-INF1-1..3, Q-F012-1..6 for Lior) |
+| Problems encountered | The independent review of PR #125 and #126 asked for changes in one round (loopback `http` for development, no anonymous health RPC, recovery versus D-71 SB-04, offline restore); both PRDs were revised |
+| Tests performed | Docs only: headings checked against `FEATURE_PRD_TEMPLATE.md` |
+| Commits / PR | PR #125, PR #126 |
+
 ### 2026-12-17 · Record Lior's decisions before Supabase setup (LIO-78 follow-ups)
 
 | Field | Value |

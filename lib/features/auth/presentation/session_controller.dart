@@ -43,6 +43,9 @@ class SessionController extends ChangeNotifier {
   /// The signed-in user's role, or null when signed out.
   UserRole? get role => _session?.role;
 
+  /// The signed-in user's membership status, or null when signed out.
+  MembershipStatus? get membershipStatus => _session?.membershipStatus;
+
   /// Whether a sign-in or sign-up request is running. Screens disable their
   /// button while this is true, so one tap makes one request (AC-14.11).
   bool get isBusy => _isBusy;

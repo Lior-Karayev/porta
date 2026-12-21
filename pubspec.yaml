@@ -47,6 +47,7 @@ dependencies:
   timezone: 0.9.4 # pinned exactly (P-F02 §11.4); 0.10+ pulls in `http`, which AC-13.15 forbids
   share_plus: ^13.3.1
   qr: ^3.0.2 # 3.x API (QrCode.fromData, QrImage), used by the P-F03 QR code
+  supabase_flutter: ^2.18.5
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/backend/server_status.dart';
+import '../core/backend/supabase_client_factory.dart';
+import '../core/backend/supabase_server_status_service.dart';
 import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
 import '../core/local_seed/local_seed.dart';
@@ -21,11 +24,16 @@ import '../features/auth/data/local/local_auth_repository.dart';
 import '../features/auth/data/local/local_session_store.dart';
 import '../features/auth/data/local/local_string_storage.dart';
 import '../features/auth/data/local/local_user_store.dart';
+import '../features/auth/data/supabase/session_record_store.dart';
+import '../features/auth/data/supabase/supabase_auth_repository.dart';
+import '../features/auth/data/supabase/supabase_client_auth_port.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/domain/auth_repository.dart';
+import '../features/auth/domain/pre_sign_out_hooks.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
+import '../features/community/data/supabase/unavailable_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
 import '../features/invitations/data/local/local_invitation_repository.dart';
@@ -35,6 +43,10 @@ import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/data/local/local_permission_repository.dart';
 import '../features/permissions/domain/permission_repository.dart';
 import 'draft_conversion.dart';
+
+/// The IANA time zone drafts assume until the server's community context
+/// (`get_community_context()`) is read by an adapter (CONTRACTS.md K13).
+const _communityTimeZone = 'Asia/Jerusalem';
 
 /// The composition root: the one place that creates the app's long-lived
 /// objects and decides which implementation of each dependency is used.
@@ -66,10 +78,12 @@ class AppDependencies {
     this.accessEventRepository,
     this.demoAccessEventRecorder,
     this.notificationSettings,
+    this.serverStatus,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
-  });
+    PreSignOutHooks? preSignOutHooks,
+  }) : preSignOutHooks = preSignOutHooks ?? PreSignOutHooks();
 
   /// Creates the dependencies for a real app run, following D-60.
   ///
@@ -80,12 +94,16 @@ class AppDependencies {
   /// (`local` in production, `supabase` in demo, an unknown value, or a
   /// missing or non-https `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`).
   ///
-  /// Throws [UnsupportedError], before touching any storage, when:
-  /// - the local backend is requested in a production build (the demo-only
-  ///   backend must never run there, AC-14.17); or
-  /// - the Supabase backend is requested: no adapter exists in this build yet,
-  ///   and the app never falls back to the local backend instead. A production
-  ///   build therefore refuses to start until the adapter exists.
+  /// Throws [UnsupportedError], before touching any storage, when the local
+  /// backend is requested in a production build (the demo-only backend must
+  /// never run there, AC-14.17).
+  ///
+  /// With the Supabase backend (INF.1) the one Supabase client is created
+  /// here, from the build-time URL and publishable key, through
+  /// [supabaseClientFactory] (the real `supabase_flutter` initialisation by
+  /// default; tests pass a factory that needs no plugin). No local repository
+  /// is created and there is no fallback to the local backend. Start-up makes
+  /// no request of its own (INF1-6).
   ///
   /// [userStorage] and [sessionStorage] default to `shared_preferences` and
   /// the platform's secure storage; tests pass in-memory storage.
@@ -97,16 +115,17 @@ class AppDependencies {
     SharedPreferences? draftStorage,
     Clock clock = const SystemClock(),
     LocalSeed seed = LocalSeed.demo,
+    SupabaseClientFactory supabaseClientFactory = initializeSupabaseClient,
   }) async {
     final appConfig = config ?? AppConfig.fromEnvironment(flavor);
     switch (appConfig.backendKind) {
       case BackendKind.supabase:
-        // Fail fast, with no fallback: choosing the real backend must never
-        // end up running on demo data. The adapter arrives in a later sprint
-        // (integration guide §4.1a). The message holds no URL or key.
-        throw UnsupportedError(
-          'Supabase backend not available in this build yet: refusing to '
-          'start. It does not fall back to the local backend.',
+        return _createSupabase(
+          config: appConfig,
+          clock: clock,
+          draftStorage: draftStorage,
+          sessionStorage: sessionStorage,
+          clientFactory: supabaseClientFactory,
         );
       case BackendKind.local:
         if (!flavor.allowsLocalBackend) {
@@ -196,6 +215,64 @@ class AppDependencies {
     }
   }
 
+  /// Builds the dependencies for the Supabase backend (INF.1).
+  ///
+  /// The client, the connectivity check for S-12, the authentication adapter
+  /// (P-F01.2, [SupabaseAuthRepository]) and the on-device drafts of P-F06.
+  /// The gate list and the other server features are replaced one by one by
+  /// their own adapters (P-F01.4 and later); until then
+  /// [UnavailableGateRepository] keeps the app from showing demo data.
+  static Future<AppDependencies> _createSupabase({
+    required AppConfig config,
+    required Clock clock,
+    required SharedPreferences? draftStorage,
+    required LocalStringStorage? sessionStorage,
+    required SupabaseClientFactory clientFactory,
+  }) async {
+    // AppConfig.resolve has validated both values for the Supabase backend,
+    // and they never reach a message or a log from here.
+    final url = config.supabaseUrl!;
+    final key = config.supabasePublishableKey!;
+    final client = await clientFactory(url: url, publishableKey: key);
+    final hooks = PreSignOutHooks();
+    final auth = SupabaseAuthRepository(
+      port: SupabaseClientAuthPort(client),
+      clock: clock,
+      records: SessionRecordStore(sessionStorage ?? createSecureStorage()),
+      hooks: hooks,
+    );
+    final session = SessionController(authRepository: auth);
+    final preferences = draftStorage ?? await SharedPreferences.getInstance();
+    return AppDependencies(
+      config: config,
+      authRepository: auth,
+      preSignOutHooks: hooks,
+      gateRepository: const UnavailableGateRepository(),
+      session: session,
+      clock: clock,
+      aiDraftService: FallbackDraftService(
+        local: const LocalRuleBasedDraftService(),
+        sanitize: sanitizeDraft,
+      ),
+      draftRepository: LocalDraftRepository(storage: preferences, clock: clock),
+      draftContext: () {
+        final user = session.session?.user;
+        if (user == null) throw const NoSignedInUser();
+        return DraftContext(
+          ownerUserId: user.id,
+          timeZone: _communityTimeZone,
+          activeGateNames: const [],
+        );
+      },
+      serverStatus: SupabaseServerStatusService(
+        client: client,
+        url: url,
+        publishableKey: key,
+      ),
+      onDispose: () => unawaited(auth.dispose()),
+    );
+  }
+
   /// Build-time configuration.
   final AppConfig config;
 
@@ -255,6 +332,10 @@ class AppDependencies {
   /// app is built without P-F05.
   final NotificationSettings? notificationSettings;
 
+  /// Checks the connection to the Supabase server for the S-12 status line
+  /// (INF1-7), or null when the Supabase backend is not in use.
+  final ServerStatusService? serverStatus;
+
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).
   final bool isDemoMode;
@@ -262,6 +343,12 @@ class AppDependencies {
   /// The demo resident's credentials for the debug sign-in button, or null.
   /// Set only in a development build (`BuildFlavor.allowsDebugSignInBypass`).
   final ({String email, String password})? debugCredentials;
+
+  /// Work to run before the session is revoked on sign-out (NFR-08, K1).
+  /// A feature registers its hook once at start-up, for example P-F05.3
+  /// removing the device push token. Only the Supabase adapter runs it: the
+  /// demo-only local backend has no server session to protect.
+  final PreSignOutHooks preSignOutHooks;
 
   /// Releases implementation resources, or null when there are none.
   final void Function()? onDispose;
