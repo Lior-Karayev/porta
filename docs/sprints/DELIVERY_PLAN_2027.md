@@ -63,8 +63,8 @@ Size S ≈ 2–3 days, M ≈ 4–5 days. "Must" is the Master PRD priority of th
 | **P-F05.5** | Offline activity: cached history and recent activity on S-04, mutations blocked offline | P-F05 | NFR-14, FR-27 (S-04) | Must | Avishag | P-F05.2 | S | 15 Jan |
 | **P-F05.3** | Push notification on a granted entry (FCM, device tokens, E-09) | P-F05 | FR-29 | Should | Avishag | P-F05.2 | M | — |
 | P-F05.4 | Notification preferences on the server: per-permission switch (S-03/S-04, coordinated with Daniel) and global switch S-12 applied by the push sender | P-F05 | FR-29 (switches), D-66 | Should | Avishag | P-F05.3 | S | — |
-| **P-F06.2** | AI drafts with Gemini through Firebase AI Logic: Hebrew/English free text to a structured draft, data-use notice, review in S-03 (save path owned by Daniel, D-48). **Development starts W2 in parallel**; submitted W5 | P-F06 | FR-35, FR-41 | Must | Lior | Firebase Spark setup; NFR-21 architecture decision (#74) for the server-side parts | M | 22 Jan |
-| P-F06.3 | AI usage protection: caps, kill switch, 8-second timeout and graceful manual fallback | P-F06 | FR-42, NFR-21 | Must | Lior | P-F06.2, decision #74 (**decided by 3 Jan**) | S | 22 Jan |
+| **P-F06.2** | AI drafts with Gemini through the Supabase Edge Function `ai-draft` (D-75): Hebrew/English free text to a structured draft, data-use notice, review in S-03 (save path owned by Daniel, D-48). **Development starts W2 in parallel**; submitted W5 | P-F06 | FR-35, FR-41 | Must | Lior | Gemini key without billing, free-tier limits and region check (#111, Lior only); Edge Function `ai-draft` (#113); NFR-21 architecture decision #74 (**decided 19 Dec 2026: D-75**) | M | 22 Jan |
+| P-F06.3 | AI usage protection: caps, kill switch, 8-second timeout and graceful manual fallback | P-F06 | FR-42, NFR-21 | Must | Lior | P-F06.2; atomic quota and kill switch, `consume_ai_quota()` (#112); decision #74 (**decided 19 Dec 2026: D-75**) | S | 22 Jan |
 
 **Bold** = planned for a submission week (12). The other seven are the **reserve backlog**. Five of them are **Must** (P-F01.4, P-F02.4, P-F04.4, P-F04.5, P-F06.3): they are **mandatory implementation scope** with the "Must by" date above, whether or not they are ever submitted; each is submitted only as its own feature, once, if a slot opens. P-F05.4 (Should) and P-F03.3 (Could) are pulled only if a slot opens.
 
@@ -94,7 +94,7 @@ Early completion is encouraged: a student who finishes a feature early starts th
                                                   ├→ INF.1 (W2) ; hosted part needs D-70 bound by D-74 (#40, #98)
                                                   └→ rate-limit infrastructure (12 Jan) → P-F01.3 join limit, P-F04.5
 P-F01.2 (W3) → P-F01.3 (W4); P-F01.2 → P-F01.4 (15 Jan; the membership helper is already in the INF baseline)
-Firebase Spark → P-F06.2 development (W2–W5) → P-F06.3 (22 Jan); server-side caps after decision #74
+#111 Gemini key and free-tier checks → #113 `ai-draft` + #112 `consume_ai_quota()` → P-F06.2 development (W2–W5) → P-F06.3 (22 Jan); #74 decided (D-75)
 P-F02.2 → P-F02.4 (W3–W4)
 ```
 
