@@ -38,6 +38,20 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 | Tests performed | Local `supabase db reset` + `supabase test db` (all green, 19 new assertions); seed run twice more by hand with unchanged counts and row hashes; password sign-in and `get_my_session()` for all four accounts on the local Auth stack; CI `Supabase pgTAP` at the PR head (see the PR) |
 | Commits / PR | PR into `develop` linking #76 |
 
+### 2026-12-21 · Integration-first merge policy (D-79) and the shared task workflow (D-80)
+
+| Field | Value |
+|---|---|
+| Sprint | Delivery W1 (`docs/sprints/DELIVERY_PLAN_2027.md`) |
+| Human contributor | Lior Karayev (C) |
+| AI agent used | Orca desktop Project Director, implementing worker: Claude Code (Opus 5.5) · review: pending; reserved governance content, reviewed and merged by Lior himself |
+| GitHub Issue | — (Lior's decisions of 21 Dec 2026) |
+| Work completed | D-79: ordinary PRs merge into `develop` on green required checks; review moved to post-merge QA and the release review; `develop-review` retired. D-80: repository skill `porta-task-workflow`, `AGENTS.md` §4.6, `docs/team/CONTRIBUTOR_SETUP.md`; `porta-dev-session` and `porta-implement-issue` point to it |
+| Decisions | D-79, D-80 (Proposed until Lior merges) |
+| Problems encountered | Open PRs #118, #120, #121 also edit `DECISION_LOG.md`, `AGENTS.md`, the operating model and the skills (overlaps listed in the PR body) |
+| Tests performed | Live rulesets and Project field ids verified read-only; the skill's list and blocker queries run in bash and Windows PowerShell 5.1. No code changed |
+| Commits / PR | Branch `docs/integration-first-and-task-workflow` → PR to `develop` |
+
 ### 2026-12-21 · INF baseline migration: shared tables, RLS deny-by-default and membership helpers (#75)
 
 | Field | Value |
