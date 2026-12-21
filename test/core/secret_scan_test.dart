@@ -245,9 +245,9 @@ void main() {
   });
 
   // The two checks below are the real gate. Neither passes silently when it
-  // could not look: a shallow clone (the CI checkout is one until #116 deepens
-  // it) is skipped for the history with the reason printed, and a missing git
-  // work tree is a failure in CI.
+  // could not look: locally a shallow clone is skipped for the history with the
+  // reason printed; in CI a shallow clone and a missing git work tree are both
+  // failures (PR182-02).
   final inCi = Platform.environment['CI'] == 'true';
 
   test(
@@ -273,9 +273,18 @@ void main() {
         return;
       }
       if (!result.historyVisible) {
+        // PR182-02: in CI a clone that hides history is a failure, never a
+        // silent skip (the workflow checks out with fetch-depth: 0).
+        if (inCi) {
+          fail(
+            'CI must check out the full history for the D-69 scan: '
+            'git rev-parse --is-shallow-repository printed '
+            '"${result.shallowProbe}"',
+          );
+        }
         markTestSkipped(
           'SKIPPED: shallow clone, the history scan cannot see all commits '
-          '(needs fetch-depth: 0; tracked in #116)',
+          '(git printed "${result.shallowProbe}"; CI fails here instead)',
         );
         return;
       }

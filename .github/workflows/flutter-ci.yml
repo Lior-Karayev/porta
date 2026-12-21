@@ -29,7 +29,8 @@ on:
 
 permissions:
   contents: read
-  checks: read   # ci-reuse-result.sh reads the earlier check runs of the head commit
+  checks: read    # ci-reuse-result.sh reads the earlier check runs of the head commit
+  actions: read   # ... and the workflow run each one belongs to (event, pull request, base)
 
 concurrency:
   # PR39-D1: a push run has its own group (the commit), so GitHub never replaces the queued run of a middle commit.
@@ -56,7 +57,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message; re-run the job.
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
       - name: Verify the merge ref is current
         if: github.event_name == 'pull_request'
         env:
@@ -76,6 +77,11 @@ jobs:
           BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
           JOB_NAME: Format, analyze, test
         run: bash .github/scripts/ci-reuse-result.sh
 
@@ -114,6 +120,19 @@ jobs:
         if: steps.detect.outputs.app == 'true'
         run: flutter analyze
 
+      # QA133-02 / PR182-02: the D-69 history scan (test/core/secret_scan_test.dart) needs the whole history. This step
+      # shows what git says right before the tests and stops the job when the clone is shallow; in CI the test itself
+      # fails instead of skipping.
+      - name: Assert the clone has the full history
+        if: steps.detect.outputs.app == 'true'
+        run: |
+          git --version
+          echo "is-shallow-repository: $(git rev-parse --is-shallow-repository)"
+          ls -l "$(git rev-parse --git-dir)/shallow" 2>&1 || echo "no shallow file in the git directory"
+          echo "commits reachable from HEAD: $(git rev-list --count HEAD)"
+          env | grep '^GIT_' || echo "no GIT_* variables"
+          [ "$(git rev-parse --is-shallow-repository)" = false ] || { echo "::error title=Shallow clone::the D-69 history scan cannot see the whole history"; exit 1; }
+
       - name: Run tests
         if: steps.detect.outputs.app == 'true'
         run: flutter test
@@ -129,7 +148,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message; re-run the job.
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
       - name: Verify the merge ref is current
         if: github.event_name == 'pull_request'
         env:
@@ -149,6 +168,11 @@ jobs:
           BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
           JOB_NAME: Android debug build
         run: bash .github/scripts/ci-reuse-result.sh
 
@@ -200,7 +224,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message; re-run the job.
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
       - name: Verify the merge ref is current
         if: github.event_name == 'pull_request'
         env:
@@ -220,6 +244,11 @@ jobs:
           BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
           JOB_NAME: Supabase pgTAP
         run: bash .github/scripts/ci-reuse-result.sh
 
@@ -281,7 +310,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message; re-run the job.
+      # PR39-D3: a stale refs/pull/N/merge (right after a retarget) fails here, with a message (a job re-run reuses the same ref: push, edit or reopen the PR).
       - name: Verify the merge ref is current
         if: github.event_name == 'pull_request'
         env:
@@ -301,6 +330,11 @@ jobs:
           BASE_CHANGED: ${{ github.event.changes.base && 'true' || 'false' }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
           JOB_NAME: Deno tests (Edge Functions)
         run: bash .github/scripts/ci-reuse-result.sh
 
@@ -316,13 +350,19 @@ jobs:
         if: steps.reuse.outputs.reuse != 'true'
         run: |
           found=0
+          missing=0
           for d in supabase/functions/*/; do
-            [ -f "${d}deno.json" ] || continue
+            if [ ! -f "${d}deno.json" ]; then
+              # PR182-05: a function without deno.json would be silently untested.
+              if [ -f "${d}index.ts" ]; then echo "::error title=Untested Edge Function::${d} has an index.ts but no deno.json"; missing=1; fi
+              continue
+            fi
             found=1
             echo "::group::${d}"
             (cd "$d" && deno --version | head -1 && deno fmt --check && deno lint && deno test --allow-read)
             echo "::endgroup::"
           done
+          [ "$missing" = 0 ] || exit 1
           [ "$found" = 1 ] || { echo "::error title=No Edge Function::no supabase/functions/*/deno.json found"; exit 1; }
 
   release-guard:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test of the CI helper scripts (#116): ci-reuse-result.sh (PR39-D2) and ci-check-merge-ref.sh (PR39-D3). It needs
+# Self-test of the CI helper scripts (#116): ci-reuse-result.sh (PR39-D2, PR182-01) and ci-check-merge-ref.sh (PR39-D3). It needs
 # only bash and git; the GitHub CLI is replaced by a stub. Run by the "Format, analyze, test" job of Flutter CI.
 # Exit 0 = every case behaved as expected.
 set -uo pipefail
@@ -13,15 +13,25 @@ failures=0
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; failures=$((failures + 1)); }
 
-# ---------------------------------------------------------------- reuse (PR39-D2)
-mkdir -p "$T/bin"
+# ---------------------------------------------------------------- reuse (PR39-D2, PR182-01)
+mkdir -p "$T/bin" "$T/runs"
 cat > "$T/bin/gh" <<'STUB'
 #!/usr/bin/env bash
+# gh api <path> ...: the check runs of the commit come from FAKE_RUNS; a workflow run comes from $STUB_RUNS/<id>.
 [ "${FAKE_RC:-0}" = 0 ] || exit "$FAKE_RC"
-printf '%b' "${FAKE_RUNS:-}"
+case "$2" in
+  repos/*/commits/*/check-runs*) printf '%s' "${FAKE_RUNS:-}" | sed 's/@T@/\t/g; s/@N@/\n/g' ;;
+  repos/*/actions/runs/*) f="$STUB_RUNS/${2##*/}"; [ -f "$f" ] && cat "$f" || exit 1 ;;
+  *) exit 1 ;;
+esac
 STUB
 chmod +x "$T/bin/gh"
 
+# The current event: pull request 7, base main at BASE1, run 900, workflow "Flutter CI".
+export EVENT_NAME=pull_request EVENT_ACTION=edited BASE_CHANGED=false PR_NUMBER=7 BASE_REF=main BASE_SHA=base1 RUN_ID=900 WORKFLOW_NAME='Flutter CI'
+export STUB_RUNS="$T/runs"
+setrun() { printf '%s\t%s\t%s\n' "$2" "$3" "$4" > "$T/runs/$1"; } # <run id> <event> <workflow name> <pr list>
+runs_clear() { rm -f "$T"/runs/*; }
 reuse() { # <expected true|false> <name> ; env of the case is set by the caller
   local want="$1" name="$2"
   : > "$T/out"
@@ -30,29 +40,53 @@ reuse() { # <expected true|false> <name> ; env of the case is set by the caller
   got="$(sed -n 's/^reuse=//p' "$T/out" | tail -n 1)"
   [ "$rc" = 0 ] && [ "$got" = "$want" ] && pass "reuse $want: $name" || fail "reuse $want: $name (exit $rc, got '$got')"
 }
-RUN_OK='2026-12-21T10:00:00Z\tFormat, analyze, test\tcompleted\tsuccess\t11\n'
-RUN_BAD='2026-12-21T10:05:00Z\tFormat, analyze, test\tcompleted\tfailure\t12\n'
-RUN_OLD_BAD='2026-12-21T09:00:00Z	Format, analyze, test	completed	failure	10
-'
-RUN_OTHER='2026-12-21T10:09:00Z\tAndroid debug build\tcompleted\tfailure\t13\n'
+# One check run (fields joined with @T@, rows with @N@; the gh stub turns them into tabs and newlines): <id> <name> <status> <conclusion> <workflow run>
+cr() { printf '%s@T@%s@T@%s@T@%s@T@https://github.com/o/r/actions/runs/%s/job/%s@N@' "$1" "$2" "$3" "$4" "$5" "$(( $1 + 5000 ))"; }
+J='Format, analyze, test'
+GOOD_PR='7:main:base1'
+runs_clear
+setrun 11 pull_request 'Flutter CI' "$GOOD_PR"
+setrun 12 pull_request 'Flutter CI' "$GOOD_PR"
+setrun 13 pull_request 'Flutter CI' "$GOOD_PR"
+setrun 21 push 'Flutter CI' ''
+setrun 22 pull_request 'Flutter CI' '8:main:base1'
+setrun 23 pull_request 'Flutter CI' '7:develop:base1'
+setrun 24 pull_request 'Flutter CI' '7:main:base0'
+setrun 25 pull_request 'Other workflow' "$GOOD_PR"
+setrun 26 pull_request 'Flutter CI' "8:main:base1,7:main:base1"
+setrun 27 pull_request 'Flutter CI' ''
 
-export EVENT_NAME=pull_request EVENT_ACTION=edited BASE_CHANGED=false
-FAKE_RUNS="$RUN_OK" reuse true  'a title or body edit after a success'
-FAKE_RUNS="$RUN_OK$RUN_OTHER" reuse true  'a failure of another job does not matter'
-FAKE_RUNS="$RUN_OLD_BAD$RUN_OK" reuse true  'an old failure followed by a success'
-FAKE_RUNS="$RUN_OK$RUN_BAD" reuse false 'a success followed by a failure: the failure is not hidden'
-FAKE_RUNS="$RUN_BAD" reuse false 'an earlier failure runs again'
-FAKE_RUNS='2026-12-21T10:00:00Z\tFormat, analyze, test\tcompleted\tcancelled\t14\n' reuse false 'an earlier cancelled run runs again'
-FAKE_RUNS='2026-12-21T10:00:00Z\tFormat, analyze, test\tcompleted\tskipped\t15\n' reuse false 'an earlier skipped run runs again'
-FAKE_RUNS='\tFormat, analyze, test\tin_progress\t\t16\n' reuse false 'a run still in progress does not count'
-FAKE_RUNS="$RUN_OTHER" reuse false 'no earlier run of this job'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse true  'a title or body edit after a success of this PR on the same base'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 102 'Android debug build' completed failure 11)" reuse true  'a failure of another job does not matter'
+FAKE_RUNS="$(cr 100 "$J" completed failure 12)$(cr 101 "$J" completed success 11)" reuse true  'an old failure followed by a newer success'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 100 "$J" completed failure 12)" reuse true  'the newest is decided by the check-run id, not by the order of the list'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 102 "$J" completed failure 12)" reuse false 'a success followed by a failure: the failure is not hidden'
+FAKE_RUNS="$(cr 101 "$J" completed failure 11)" reuse false 'an earlier failure runs again'
+FAKE_RUNS="$(cr 101 "$J" completed cancelled 11)" reuse false 'an earlier cancelled run runs again'
+FAKE_RUNS="$(cr 101 "$J" completed skipped 11)" reuse false 'an earlier skipped run runs again'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 102 "$J" in_progress '' 12)" reuse false 'PR182-01: a success followed by a newer run in progress (a retarget run) blocks the reuse'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 102 "$J" queued '' 12)" reuse false 'PR182-01: a success followed by a newer queued run blocks the reuse'
+FAKE_RUNS="$(cr 100 "$J" in_progress '' 12)$(cr 101 "$J" completed success 11)" reuse false 'PR182-01: an older run still in progress also blocks the reuse'
+FAKE_RUNS="$(cr 101 "$J" completed success 11)$(cr 102 "$J" in_progress '' 900)" reuse true  'the job of this very run (in progress) is not counted'
+FAKE_RUNS="$(cr 101 "$J" in_progress '' 12)" reuse false 'a run still in progress does not count'
+FAKE_RUNS="$(cr 101 "$J" completed success 21)" reuse false 'PR182-01: a success from a push run'
+FAKE_RUNS="$(cr 101 "$J" completed success 22)" reuse false 'PR182-01: a success from another pull request'
+FAKE_RUNS="$(cr 101 "$J" completed success 23)" reuse false 'PR182-01: a success from the same PR against another base branch'
+FAKE_RUNS="$(cr 101 "$J" completed success 24)" reuse false 'PR182-01: a success from the same PR against an earlier base commit'
+FAKE_RUNS="$(cr 101 "$J" completed success 25)" reuse false 'PR182-01: a success from another workflow'
+FAKE_RUNS="$(cr 101 "$J" completed success 27)" reuse false 'a success of a run that names no pull request'
+FAKE_RUNS="$(cr 101 "$J" completed success 26)" reuse true  'a run that names several pull requests, one of them this one'
+FAKE_RUNS="$(cr 101 "$J" completed success 99)" reuse false 'the workflow run of the success cannot be read'
+FAKE_RUNS="$(printf '101@T@%s@T@completed@T@success@T@@N@' "$J")" reuse false 'a success that does not say which run it belongs to'
+FAKE_RUNS="$(cr 101 'Android debug build' completed success 11)" reuse false 'no earlier run of this job'
 FAKE_RUNS='' reuse false 'no check runs at all'
-FAKE_RUNS="$RUN_OK" FAKE_RC=1 reuse false 'a lookup error runs the job'
-BASE_CHANGED=true FAKE_RUNS="$RUN_OK" reuse false 'a base change (retarget) always runs everything'
-EVENT_ACTION=synchronize FAKE_RUNS="$RUN_OK" reuse false 'a new push runs everything'
-EVENT_ACTION=opened FAKE_RUNS="$RUN_OK" reuse false 'an opened PR runs everything'
-EVENT_NAME=push EVENT_ACTION= FAKE_RUNS="$RUN_OK" reuse false 'a push event runs everything'
-unset EVENT_NAME EVENT_ACTION BASE_CHANGED
+FAKE_RUNS="$(cr 101 "$J" completed success 11)" FAKE_RC=1 reuse false 'a lookup error runs the job'
+BASE_CHANGED=true FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse false 'a base change (retarget) always runs everything'
+BASE_SHA=base2 FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse false 'PR182-01: the base moved since the earlier success'
+EVENT_ACTION=synchronize FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse false 'a new push runs everything'
+EVENT_ACTION=opened FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse false 'an opened PR runs everything'
+EVENT_NAME=push EVENT_ACTION= FAKE_RUNS="$(cr 101 "$J" completed success 11)" reuse false 'a push event runs everything'
+unset EVENT_NAME EVENT_ACTION BASE_CHANGED PR_NUMBER BASE_REF BASE_SHA RUN_ID WORKFLOW_NAME STUB_RUNS
 
 # ---------------------------------------------------------------- merge ref (PR39-D3)
 R="$T/repo"
