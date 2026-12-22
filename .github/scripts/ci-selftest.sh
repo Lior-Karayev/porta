@@ -133,6 +133,204 @@ git checkout -q --detach "$B"
 HEAD_SHA="$B" BASE_SHA="$A" mref 0 'HEAD is the PR head (no merge commit)'
 HEAD_SHA="$A" BASE_SHA="$A" mref 1 'HEAD is neither a merge nor the PR head'
 
+# ---------------------------------------------------------------- release guard (release/v*, Lior 21 Dec 2026)
+GUARD="$HERE/release-guard.sh"
+cd "$T" || exit 1
+git init -q --bare -b main rg-origin.git
+git clone -q rg-origin.git rg-work 2>/dev/null
+cd rg-work || exit 1
+git config user.email t@example.invalid; git config user.name t
+git checkout -q -b main 2>/dev/null || git checkout -q main
+mkdir -p supabase/migrations
+echo a > supabase/migrations/20260101000000_a.sql; git add .; git commit -q -m "main 1"; git push -q origin main
+git checkout -q -b develop
+echo b > supabase/migrations/20260102000000_b.sql; git add .; git commit -q -m "dev b"; C1="$(git rev-parse HEAD)"
+echo x > feature.txt; git add .; git commit -q -m "dev x"; C2="$(git rev-parse HEAD)"
+echo c > supabase/migrations/20260103000000_c.sql; git add .; git commit -q -m "dev c"; C3="$(git rev-parse HEAD)"
+git push -q origin develop
+git checkout -q -b side main; echo s > side.txt; git add .; git commit -q -m "side only"; CS="$(git rev-parse HEAD)"   # never on develop
+MAIN="$(git rev-parse main)"
+
+rel_branch() { # <name> <commit...> : a release branch from main with these commits cherry-picked -x
+  local name="$1"; shift
+  git checkout -q -B "$name" "$MAIN"
+  for c in "$@"; do git cherry-pick -x "$c" >/dev/null 2>&1 || { echo "cherry-pick failed for $c" >&2; return 1; }; done
+  git rev-parse HEAD
+}
+guard() { # <expected 0|1> <name> ; HEAD_REF, HEAD_REPO, HEAD_SHA, PR_BODY from the caller
+  local want="$1" name="$2"
+  git checkout -q --detach "${HEAD_SHA}"
+  HEAD_REPO="${HEAD_REPO:-o/r}" THIS_REPO=o/r BASE_SHA="$MAIN" GITHUB_STEP_SUMMARY="$T/summary" bash "$GUARD" > "$T/log" 2>&1
+  local rc=$?
+  [ "$rc" = "$want" ] && pass "release guard exit $want: $name" || { fail "release guard exit $want: $name (exit $rc)"; cat "$T/log"; }
+}
+review_body() { printf 'Release.\nIndependent review: https://example.test/reports/rel.md %s\n' "$1"; }
+
+# Plain heads keep their rules
+HEAD_SHA="$C3" HEAD_REF=develop PR_BODY='' guard 0 'develop head: no extra rule'
+HEAD_SHA="$C3" HEAD_REF=hotfix/9-fix PR_BODY='' guard 0 'hotfix/* head: no extra rule'
+HEAD_SHA="$C3" HEAD_REF=feature/x PR_BODY='' guard 1 'any other head is refused'
+HEAD_SHA="$C3" HEAD_REF=develop HEAD_REPO=fork/r PR_BODY='' guard 1 'a fork branch is refused'
+
+# A good selective release: cherry-picked, on main, migrations a,b are a prefix of develop's a,b,c, review for this head
+R1="$(rel_branch release/v1.0.0 "$C1" "$C2")"
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="$(review_body "$R1")" guard 0 'release/v*: traceable, prefix, reviewed head'
+
+# Review rule
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY='no review mentioned' guard 1 'release/v*: no review line'
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="$(review_body "$C3")" guard 1 'release/v*: the review is for another head'
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="Independent review: pending $R1" guard 1 'release/v*: the review line has no link'
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="Independent review: https://example.test/r.md ${R1:0:12}" guard 1 'release/v*: an abbreviated head SHA is not enough'
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="See https://example.test/r.md for $R1" guard 1 'release/v*: the line must be an "Independent review" line'
+
+# Ancestry: main moved on, the branch is no longer on it
+git checkout -q main; echo m > main2.txt; git add .; git commit -q -m "main 2"; git push -q origin main
+MAIN="$(git rev-parse main)"
+git fetch -q origin
+HEAD_SHA="$R1" HEAD_REF=release/v1.0.0 PR_BODY="$(review_body "$R1")" guard 1 'release/v*: main moved on, the merge base is not the main head'
+R1B="$(rel_branch release/v1.0.1 "$C1" "$C2")"
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="$(review_body "$R1B")" guard 0 'release/v*: re-cut on the current main passes'
+
+# Traceability
+git checkout -q -B release/v1.1.0 "$MAIN"; git cherry-pick -x "$C1" >/dev/null 2>&1; echo own > own.txt; git add .; git commit -q -m "release only fix"
+R2="$(git rev-parse HEAD)"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$(review_body "$R2")" guard 1 'release/v*: a commit without a cherry-pick trailer'
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Backports\n- %s hand-written fix\n\n## Other\n' "$R2" "$R2")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 0 'release/v*: the commit is listed by full SHA in Backports'
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Backports\n- %s hand-written fix\n' "$R2" "${R2:0:9}")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 0 'release/v*: the commit is listed by a 9-character SHA in Backports'
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Notes\n- %s hand-written fix\n' "$R2" "$R2")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 1 'release/v*: a SHA outside the Backports section does not count'
+git checkout -q -B release/v1.2.0 "$MAIN"; git cherry-pick -x "$CS" >/dev/null 2>&1
+R3="$(git rev-parse HEAD)"
+HEAD_SHA="$R3" HEAD_REF=release/v1.2.0 PR_BODY="$(review_body "$R3")" guard 1 'release/v*: the cherry-pick source is not on develop'
+
+# Migration order: c without b is a gap, not a prefix
+R4="$(rel_branch release/v1.3.0 "$C3")"
+HEAD_SHA="$R4" HEAD_REF=release/v1.3.0 PR_BODY="$(review_body "$R4")" guard 1 'release/v*: migrations a and c are not a prefix of a, b, c'
+R5="$(rel_branch release/v1.4.0 "$C1" "$C3")"
+HEAD_SHA="$R5" HEAD_REF=release/v1.4.0 PR_BODY="$(review_body "$R5")" guard 0 'release/v*: migrations a, b, c are the whole list (prefix)'
+
+# An empty release
+git checkout -q -B release/v1.5.0 "$MAIN"; R6="$(git rev-parse HEAD)"
+HEAD_SHA="$R6" HEAD_REF=release/v1.5.0 PR_BODY="$(review_body "$R6")" guard 1 'release/v*: no commit beyond main'
+
+# PR200-01: the migration rule compares (blob id, name): deleting or editing a migration of main is refused, even when the
+# commit is listed in Backports
+git checkout -q -B release/v2.0.0 "$MAIN"; git rm -q supabase/migrations/20260101000000_a.sql; git commit -q -m "drop a"
+R7="$(git rev-parse HEAD)"
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Backports\n- %s drop a\n' "$R7" "$R7")"
+HEAD_SHA="$R7" HEAD_REF=release/v2.0.0 PR_BODY="$BP" guard 1 'release/v*: deleting a migration of main is refused (even listed in Backports)'
+grep -q "Migration of main changed" "$T/log" && pass "release guard: the deletion is named as a changed migration of main" || fail "release guard: no message for the deleted migration"
+git checkout -q -B release/v2.0.1 "$MAIN"; echo changed > supabase/migrations/20260101000000_a.sql; git commit -q -am "edit a"
+R8="$(git rev-parse HEAD)"
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Backports\n- %s edit a\n' "$R8" "$R8")"
+HEAD_SHA="$R8" HEAD_REF=release/v2.0.1 PR_BODY="$BP" guard 1 'release/v*: editing the content of a migration of main is refused'
+git checkout -q -B release/v2.0.2 "$MAIN"; git cherry-pick -x "$C1" >/dev/null 2>&1; echo changed > supabase/migrations/20260102000000_b.sql; git commit -q -am "edit b"
+R9="$(git rev-parse HEAD)"
+BP="$(printf 'Release.\nIndependent review: https://example.test/r.md %s\n\n## Backports\n- %s edit b\n' "$R9" "$R9")"
+HEAD_SHA="$R9" HEAD_REF=release/v2.0.2 PR_BODY="$BP" guard 1 'release/v*: a migration that differs from develop'"'"'s content is refused'
+
+# PR200-02: only the visible body counts (no HTML comment, no code block), and every exemption is named
+REV="Independent review: https://example.test/r.md $R2"
+BP="$(printf 'Release.\n%s\n\n<!--\n## Backports\n- %s fix\n-->\n' "$REV" "$R2")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 1 'release/v*: a Backports section inside an HTML comment does not count'
+BP="$(printf 'Release.\n%s\n\n```\n## Backports\n- %s fix\n```\n' "$REV" "$R2")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 1 'release/v*: a Backports section inside a code block does not count'
+BP="$(printf 'Release.\n%s\n\n<!-- hidden\n## Backports\n- %s fix\n' "$REV" "$R2")"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 1 'release/v*: an unclosed HTML comment hides the rest of the body'
+BP="$(printf 'Release.\n%s\n\n## Backports\n- %s hand-written fix\n' "$REV" "$R2")"
+: > "$T/summary"
+HEAD_SHA="$R2" HEAD_REF=release/v1.1.0 PR_BODY="$BP" guard 0 'release/v*: a visible Backports section passes'
+grep -q "Backport exemptions" "$T/log" && pass "release guard: the exemption is a ::warning" || fail "release guard: no ::warning for the exemption"
+grep -q "$R2" "$T/summary" && grep -q "release only fix" "$T/summary" && pass "release guard: the job summary names the exempted commit (SHA and subject)" || fail "release guard: the summary does not name the exempted commit"
+
+# PR200-03: the review line is read from the visible body, and the SHA is bounded
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="$(printf 'Release.\n<!-- Independent review: https://example.test/r.md %s -->\n' "$R1B")" guard 1 'release/v*: a review line inside an HTML comment does not count'
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="Independent review: https://example.test/r.md ${R1B}a" guard 1 'release/v*: the head SHA followed by another hex digit does not count'
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="Independent review: https://example.test/r.md ${R1B}." guard 0 'release/v*: the head SHA followed by a full stop counts'
+
+# PR200-06: the body is read at run time when PR_NUMBER is set; an old event body is not used
+mkdir -p "$T/ghbin"
+cat > "$T/ghbin/gh" <<'STUB'
+#!/usr/bin/env bash
+[ "${FAKE_RC:-0}" = 0 ] || exit "$FAKE_RC"
+case "$2" in repos/*/pulls/*) printf '%s' "$FAKE_BODY" ;; *) exit 1 ;; esac
+STUB
+chmod +x "$T/ghbin/gh"
+live() { # <expected> <name> ; PR_BODY (event body), FAKE_BODY (live body), FAKE_RC from the caller
+  local want="$1" name="$2"
+  git checkout -q --detach "${HEAD_SHA}"
+  PATH="$T/ghbin:$PATH" PR_NUMBER=5 HEAD_REPO=o/r THIS_REPO=o/r BASE_SHA="$MAIN" GITHUB_STEP_SUMMARY="$T/summary" bash "$GUARD" > "$T/log" 2>&1
+  local rc=$?
+  [ "$rc" = "$want" ] && pass "release guard (live body) exit $want: $name" || { fail "release guard (live body) exit $want: $name (exit $rc)"; cat "$T/log"; }
+}
+GOOD="$(review_body "$R1B")"
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY='' FAKE_BODY="$GOOD" live 0 'the live body has the review, the event body is empty'
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="$GOOD" FAKE_BODY='review removed since' live 1 'the event body is old, the live body has no review line'
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="$GOOD" FAKE_BODY="$GOOD" FAKE_RC=1 live 1 'the live body cannot be read: the release is refused'
+
+# PR200-04 (advisory): a forged trailer is flagged by the patch-id comparison, not refused
+git checkout -q -B release/v3.0.0 "$MAIN"; echo forged > forged.txt; git add .; git commit -q -m "forged" -m "(cherry picked from commit $C2)"
+R10="$(git rev-parse HEAD)"
+: > "$T/summary"
+HEAD_SHA="$R10" HEAD_REF=release/v3.0.0 PR_BODY="$(review_body "$R10")" guard 0 'release/v*: a forged trailer passes the rule (a claim, not a content check)'
+grep -q "DIFFERS" "$T/summary" && pass "release guard: the summary flags the cherry-pick whose content differs from its source" || fail "release guard: the content difference is not flagged"
+: > "$T/summary"
+HEAD_SHA="$R1B" HEAD_REF=release/v1.0.1 PR_BODY="$(review_body "$R1B")" guard 0 'release/v*: genuine cherry-picks again'
+grep -q "same patch" "$T/summary" && ! grep -q "DIFFERS" "$T/summary" && pass "release guard: genuine cherry-picks are marked as the same patch" || fail "release guard: genuine cherry-picks are not marked as the same patch"
+
+# Bootstrap: no develop yet
+git push -q origin --delete develop 2>/dev/null
+git fetch -q --prune origin
+HEAD_SHA="$R1B" HEAD_REF=feature/anything PR_BODY='' guard 0 'bootstrap: before develop exists the rule does not apply'
+
+# ---------------------------------------------------------------- Deno check script (no function, missing deno.json, failing test)
+DENOCHK="$HERE/ci-deno-functions.sh"
+mkdir -p "$T/denobin"
+cat > "$T/denobin/deno" <<'STUB'
+#!/usr/bin/env bash
+# stub: records the sub-command; "test" fails when the folder holds FAIL_TEST
+echo "$1" >> "$DENO_LOG"
+[ "$1" = "--version" ] && { echo "deno stub"; exit 0; }
+[ "$1" = test ] && [ -f FAIL_TEST ] && exit 1
+[ "$1" = fmt ] && [ -f FAIL_FMT ] && exit 1
+[ "$1" = lint ] && [ -f FAIL_LINT ] && exit 1
+exit 0
+STUB
+chmod +x "$T/denobin/deno"
+deno_case() { # <expected 0|1> <name> <root> ; DENO_LOG is reset
+  local want="$1" name="$2" root="$3"
+  : > "$T/deno.log"
+  PATH="$T/denobin:$PATH" DENO_LOG="$T/deno.log" bash "$DENOCHK" "$root" > "$T/log" 2>&1
+  local rc=$?
+  [ "$rc" = "$want" ] && pass "deno check exit $want: $name" || { fail "deno check exit $want: $name (exit $rc)"; cat "$T/log"; }
+}
+F="$T/functions"
+rm -rf "$F"; deno_case 0 'no supabase/functions folder at all passes with a notice' "$F"
+grep -q "No Edge Function" "$T/log" && pass "deno check: the no-function pass prints its notice" || fail "deno check: no notice for the no-function pass"
+mkdir -p "$F/_shared"; echo x > "$F/_shared/util.ts"
+deno_case 0 'only a shared folder (no index.ts, no deno.json) passes' "$F"
+mkdir -p "$F/ai-draft"; echo x > "$F/ai-draft/index.ts"
+deno_case 1 'an index.ts without a deno.json fails' "$F"
+echo '{}' > "$F/ai-draft/deno.json"
+deno_case 0 'a function with deno.json and passing checks passes' "$F"
+grep -q '^test$' "$T/deno.log" && grep -q '^fmt$' "$T/deno.log" && grep -q '^lint$' "$T/deno.log" \
+  && pass "deno check: fmt, lint and test all ran" || fail "deno check: fmt, lint and test did not all run"
+touch "$F/ai-draft/FAIL_TEST"
+deno_case 1 'a failing test fails the check (not masked by the missing-function rule)' "$F"
+rm -f "$F/ai-draft/FAIL_TEST"; mkdir -p "$F/push-send"; echo x > "$F/push-send/index.ts"
+deno_case 1 'one function without deno.json among tested ones fails' "$F"
+rm -rf "$F/push-send"
+touch "$F/ai-draft/FAIL_FMT"; deno_case 1 'a failing deno fmt fails the check' "$F"; rm -f "$F/ai-draft/FAIL_FMT"
+touch "$F/ai-draft/FAIL_LINT"; deno_case 1 'a failing deno lint fails the check' "$F"; rm -f "$F/ai-draft/FAIL_LINT"
+deno_case 0 'and the same function passes again once fmt, lint and test pass' "$F"
+# functions exist but there is no deno on the PATH: not masked as a pass
+mkdir -p "$T/nodeno"; cp "$(command -v head)" "$T/nodeno/head"
+BASH_BIN="$(command -v bash)"
+PATH="$T/nodeno" DENO_LOG="$T/deno.log" "$BASH_BIN" "$DENOCHK" "$F" > "$T/log" 2>&1; rc=$?
+[ "$rc" = 1 ] && pass "deno check exit 1: functions exist but deno is missing" || { fail "deno check exit 1: functions exist but deno is missing (exit $rc)"; cat "$T/log"; }
+
 # ---------------------------------------------------------------- detect-app keeps a full clone full (PR182-02)
 DETECT="$HERE/detect-app.sh"
 cd "$T" || exit 1
