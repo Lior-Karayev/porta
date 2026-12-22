@@ -12,11 +12,16 @@
 #
 # Which code runs with the secrets: the scripts are checked out from this workflow's own commit
 # (github.sha, the tip of main) into main-code/ and run from there. The release tag supplies only
-# /supabase/ only (non-cone sparse checkout into release/): migrations, config, tests, Edge Functions. The
+# supabase/ (non-cone sparse checkout into release/): migrations, config, tests, Edge Functions. The
 # tag is resolved once, in validate, to a commit SHA that must be on main's first-parent chain
 # (a reviewed merge result, not a side commit of a merged branch). plan and deploy check out that
 # SHA and re-assert that the tag still points at it, so a tag moved while a run waits for approval
 # fails the run (F1). A tag ruleset for v* (no update or deletion) is Lior's to add.
+# prevent_self_review is ON for supabase-production (set by Lior, 22 Dec 2026) and Lior is its only reviewer, so a
+# run dispatched from Lior's account (by Lior or by any bot acting through it) can never be approved. Lior therefore
+# dispatches mode=plan only, and a deploy is dispatched by the deploy identity of ORCA_OPERATING_MODEL section 6.4
+# and approved by Lior. Turning the setting off, or adding a second reviewer, is a reserved setup change
+# (PR120-R2-02).
 # The repository is public: never enable shell tracing or print a connection string (ENV-6);
 # secrets are set only in the env of the steps that use them (F7).
 #
@@ -39,7 +44,7 @@ on:
         options: [plan, deploy]
         default: plan
       functions:
-        description: Edge Functions to deploy, comma separated names (empty = none)
+        description: Edge Functions to deploy, comma separated names on one line (empty = none)
         required: false
         default: ''
   pull_request:
@@ -313,6 +318,34 @@ jobs:
           $errors = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/.github/scripts/setup-supabase-environments.ps1", [ref]$null, [ref]$errors)
           if ($errors) { $errors | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+      - name: "The environment setup keeps the current protection values on a rerun (F26)"
+        shell: pwsh
+        run: |
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile("$PWD/.github/scripts/setup-supabase-environments.ps1", [ref]$null, [ref]$null)
+          $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-EnvironmentBody' }, $true)
+          if (-not $fn) { Write-Host '::error::Get-EnvironmentBody is missing'; exit 1 }
+          . ([scriptblock]::Create($fn.Extent.Text))
+          $script:failed = 0
+          function Check([string]$Name, [bool]$Ok) { if ($Ok) { Write-Host "ok   $Name" } else { Write-Host "FAIL $Name"; $script:failed++ } }
+          $current = '{"protection_rules":[{"type":"wait_timer","wait_timer":10},{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User","reviewer":{"id":99}}]},{"type":"branch_policy"}]}' | ConvertFrom-Json
+          $none = '{"protection_rules":[{"type":"branch_policy"}]}' | ConvertFrom-Json
+          $b = Get-EnvironmentBody $null $true 42 $null $null
+          Check 'a new environment: no wait, prevent_self_review off, Lior as reviewer' ($b.wait_timer -eq 0 -and $b.prevent_self_review -eq $false -and @($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 42)
+          $b = Get-EnvironmentBody $none $true 42 $null $null
+          Check 'an existing environment without a reviewer rule gets Lior' (@($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 42 -and $b.prevent_self_review -eq $false)
+          $b = Get-EnvironmentBody $current $true 42 $null $null
+          Check 'a rerun keeps wait_timer' ($b.wait_timer -eq 10)
+          Check 'a rerun keeps prevent_self_review on' ($b.prevent_self_review -eq $true)
+          Check 'a rerun keeps the current reviewers, not only Lior' (@($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 99 -and @($b.reviewers)[0].type -eq 'User')
+          $b = Get-EnvironmentBody $current $true 42 $false $null
+          Check 'a parameter turns prevent_self_review off' ($b.prevent_self_review -eq $false -and $b.wait_timer -eq 10)
+          $b = Get-EnvironmentBody $current $true 42 $null 0
+          Check 'a parameter changes the wait timer' ($b.wait_timer -eq 0 -and $b.prevent_self_review -eq $true)
+          $b = Get-EnvironmentBody $current $false 42 $null $null
+          Check 'the plan environment never has a reviewer' (@($b.reviewers).Count -eq 0)
+          Check 'admin bypass is always off' ($b.can_admins_bypass -eq $false -and (Get-EnvironmentBody $null $true 42 $null $null).can_admins_bypass -eq $false)
+          Check 'only branch policies by name (custom policies)' ($b.deployment_branch_policy.custom_branch_policies -eq $true -and $b.deployment_branch_policy.protected_branches -eq $false)
+          if ($script:failed) { exit 1 }
       - name: Start the stand-in target (all current migrations applied)
         run: supabase db start
       - name: Read-only plan role without grants yet (as in supabase-plan before the first deploy)
@@ -345,7 +378,7 @@ jobs:
           psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
           test "$(cat sim2/applied-now.txt)" = 29991231000000
           grep -q '"29991231000000"' sim2/verify.json
-      - name: "Case 2b: the read-only plan role (granted by verify) plans, and no privilege lets it write"
+      - name: "Case 2b: the read-only plan role (granted by grant-plan-role) plans, and no privilege lets it write"
         env:
           PLAN_URL: postgresql://porta_plan:plan-sim@127.0.0.1:54322/postgres
         run: |

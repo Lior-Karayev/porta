@@ -7,6 +7,7 @@ import '../core/backend/supabase_client_factory.dart';
 import '../core/backend/supabase_server_status_service.dart';
 import '../core/config/app_config.dart';
 import '../core/config/build_flavor.dart';
+import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
@@ -33,7 +34,7 @@ import '../features/auth/domain/pre_sign_out_hooks.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
-import '../features/community/data/supabase/unavailable_gate_repository.dart';
+import '../features/community/domain/active_gate_names.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
 import '../features/invitations/data/local/local_invitation_repository.dart';
@@ -43,6 +44,7 @@ import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/data/local/local_permission_repository.dart';
 import '../features/permissions/domain/permission_repository.dart';
 import 'draft_conversion.dart';
+import 'supabase_features.dart';
 
 /// The IANA time zone drafts assume until the server's community context
 /// (`get_community_context()`) is read by an adapter (CONTRACTS.md K13).
@@ -79,6 +81,7 @@ class AppDependencies {
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
+    this.connectivity,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -220,9 +223,10 @@ class AppDependencies {
   ///
   /// The client, the connectivity check for S-12, the authentication adapter
   /// (P-F01.2, [SupabaseAuthRepository]) and the on-device drafts of P-F06.
-  /// The gate list and the other server features are replaced one by one by
-  /// their own adapters (P-F01.4 and later); until then
-  /// [UnavailableGateRepository] keeps the app from showing demo data.
+  /// The gate list (P-F01.4, `SupabaseGateRepository`) and the other server
+  /// features come from `buildSupabaseFeatures` in `supabase_features.dart`:
+  /// a feature without its adapter stays null there, so the app never shows
+  /// demo data.
   static Future<AppDependencies> _createSupabase({
     required BuildFlavor flavor,
     required AppConfig config,
@@ -243,6 +247,10 @@ class AppDependencies {
       config.supabasePublishableKey ?? '',
     );
     final client = await clientFactory(url: url, publishableKey: key);
+    final connectivity = ConnectivityMonitor(
+      probe: supabaseConnectivityProbe(url: url, publishableKey: key),
+      clock: clock,
+    );
     final hooks = PreSignOutHooks();
     final auth = SupabaseAuthRepository(
       port: SupabaseClientAuthPort(client),
@@ -252,11 +260,26 @@ class AppDependencies {
     );
     final session = SessionController(authRepository: auth);
     final preferences = draftStorage ?? await SharedPreferences.getInstance();
+    // The one place where feature owners wire their Supabase adapter from the
+    // one shared client (INTEGRATION_GUIDE §4.1a).
+    final features = buildSupabaseFeatures(
+      SupabaseFeatureContext(client: client, session: session, clock: clock),
+    );
+    // The names of the gates for the drafts: read in the background after
+    // sign-in, so the synchronous draft context can use them (P-F06.2).
+    final gateNames = ActiveGateNames(
+      gates: features.gateRepository,
+      userId: () => session.session?.user.id,
+      communityId: () => session.session?.user.communityId,
+      now: clock.now,
+    );
+    void warmGateNames() => unawaited(gateNames.refresh());
+    session.addListener(warmGateNames);
     return AppDependencies(
       config: config,
       authRepository: auth,
       preSignOutHooks: hooks,
-      gateRepository: const UnavailableGateRepository(),
+      gateRepository: features.gateRepository,
       session: session,
       clock: clock,
       aiDraftService: FallbackDraftService(
@@ -270,15 +293,26 @@ class AppDependencies {
         return DraftContext(
           ownerUserId: user.id,
           timeZone: _communityTimeZone,
-          activeGateNames: const [],
+          activeGateNames: gateNames.names,
         );
       },
+      permissionRepository: features.permissionRepository,
+      communityContext: features.communityContext,
+      draftConversionLauncher: features.draftConversionLauncher,
+      invitationRepository: features.invitationRepository,
+      shareService: features.shareService,
+      accessEventRepository: features.accessEventRepository,
+      notificationSettings: features.notificationSettings,
+      connectivity: connectivity,
       serverStatus: SupabaseServerStatusService(
         client: client,
         url: url,
         publishableKey: key,
       ),
-      onDispose: () => unawaited(auth.dispose()),
+      onDispose: () {
+        session.removeListener(warmGateNames);
+        unawaited(auth.dispose());
+      },
     );
   }
 
@@ -345,6 +379,10 @@ class AppDependencies {
   /// (INF1-7), or null when the Supabase backend is not in use.
   final ServerStatusService? serverStatus;
 
+  /// Whether the server can be reached, for the app-wide offline banner
+  /// (NFR-14, #155), or null when there is no server (Demo Mode, tests).
+  final ConnectivityMonitor? connectivity;
+
   /// Whether the demo-only backend is in use, so S-01 and S-02 show the
   /// "Demo Mode" label (AC-14.18).
   final bool isDemoMode;
@@ -364,6 +402,7 @@ class AppDependencies {
 
   /// Releases resources held by the dependencies.
   void dispose() {
+    connectivity?.dispose();
     session.dispose();
     onDispose?.call();
   }

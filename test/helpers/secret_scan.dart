@@ -68,6 +68,7 @@ class SecretScanResult {
     required this.inFiles,
     required this.inHistory,
     required this.isShallow,
+    this.shallowProbe = '',
   });
 
   /// `path: value` for each secret-format value in a tracked file.
@@ -80,6 +81,11 @@ class SecretScanResult {
   /// the commits that exist, so a clean history proves nothing: see
   /// [historyVisible].
   final bool isShallow;
+
+  /// What `git rev-parse --is-shallow-repository` printed (`<git failed>` when
+  /// the command failed): the reason behind [isShallow], shown by a failing
+  /// history check so a CI skip is never a mystery (PR182-02).
+  final String shallowProbe;
 
   /// Whether the history scan saw the whole history. False for a shallow
   /// clone (QA133-02): the caller must say so (skip with a reason) and never
@@ -128,10 +134,14 @@ Future<SecretScanResult?> scanRepository(String root) async {
 
   final inHistory = <String>[];
   // `-G` keeps only the commits whose diff adds or removes a line that looks
-  // like either format; `-p` prints the patches to inspect.
+  // like either format; `-p` prints the patches to inspect. `-m` makes a merge
+  // commit show its diff against each parent: without it `git log -p` prints
+  // nothing for a merge, so a secret added in a conflict resolution, or in an
+  // "evil merge", would never be scanned (RQA-A-03).
   final log = await _git(root, [
     'log',
     '-p',
+    '-m',
     '--no-color',
     '--format=commit %H',
     '-G',
@@ -147,7 +157,9 @@ Future<SecretScanResult?> scanRepository(String root) async {
       commit = line.substring(7).trim();
     } else if (line.startsWith('+') && !line.startsWith('+++')) {
       for (final value in findSecretFormats(line.substring(1))) {
-        inHistory.add('$commit: $value');
+        final entry = '$commit: $value';
+        // A merge is shown once per parent: report each value once.
+        if (!inHistory.contains(entry)) inHistory.add(entry);
       }
     }
   }
@@ -155,6 +167,7 @@ Future<SecretScanResult?> scanRepository(String root) async {
     inFiles: inFiles,
     inHistory: inHistory,
     isShallow: isShallow,
+    shallowProbe: shallow == null ? '<git failed>' : shallow.trim(),
   );
 }
 

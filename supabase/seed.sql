@@ -77,9 +77,23 @@ on conflict (community_id, user_id) do update
       decided_at = case when excluded.status = 'PENDING' then null
                         else coalesce(public.community_members.decided_at, excluded.decided_at) end;
 
+-- The newcomer has NO membership by design (CONTRACTS.md 5.8). A local session may have joined a community with
+-- this account, so a re-run takes the pointer and any membership of the newcomer away again (INF #168, RQA-B-10).
+-- Memberships of the three members above are reset to the seeded state by the upsert above: a PENDING row that was
+-- approved by hand goes back to PENDING. Rows of other accounts are never touched.
+update public.profiles set active_community_id = null where id = '5eed0003-0000-4000-8000-000000000004';
+delete from public.community_members where user_id = '5eed0003-0000-4000-8000-000000000004';
+
 -- Active community pointer (SB-17): the three members point at the demo community; the newcomer has none.
 update public.profiles
    set active_community_id = '5eed0001-0000-4000-8000-000000000001'
  where id in ('5eed0003-0000-4000-8000-000000000001', '5eed0003-0000-4000-8000-000000000002',
               '5eed0003-0000-4000-8000-000000000003')
    and active_community_id is distinct from '5eed0001-0000-4000-8000-000000000001';
+
+-- AI kill switch (INF #112): ON for local development and demos, so a draft needs no manual step (the
+-- Edge Function ai-draft and the app tests of #113 and #114). The migration ships the switch OFF and this
+-- file never reaches the hosted project, which keeps it OFF until Lior turns it on after the #111 check.
+update porta_private.ai_settings
+   set ai_enabled = true, updated_at = porta_private.porta_now()
+ where ai_enabled is distinct from true;

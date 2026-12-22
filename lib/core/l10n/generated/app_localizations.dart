@@ -1522,6 +1522,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Welcome, {name}. Your account exists. Joining a community comes later, so there is nothing more to do here yet.'**
   String noCommunityBody(String name);
+
+  /// App-wide banner when the server cannot be reached and no earlier time is known (NFR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get offlineBanner;
+
+  /// App-wide banner when the server cannot be reached; {time} is the last time it was reached, 24-hour hh:mm (NFR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Offline: last updated {time}'**
+  String offlineBannerSince(String time);
 }
 
 class _AppLocalizationsDelegate

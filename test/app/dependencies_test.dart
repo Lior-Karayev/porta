@@ -11,6 +11,7 @@ import 'package:porta/features/auth/data/local/local_string_storage.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/community/data/supabase/supabase_gate_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -162,6 +163,23 @@ void main() {
         expect(session.values, isEmpty);
       });
     }
+
+    test('the Supabase build reads the gates from the server; features that '
+        'have no adapter yet stay null (#193)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.gateRepository, isA<SupabaseGateRepository>());
+      expect(deps.permissionRepository, isNull);
+      expect(deps.communityContext, isNull);
+      expect(deps.draftConversionLauncher, isNull);
+      expect(deps.invitationRepository, isNull);
+      expect(deps.shareService, isNull);
+      expect(deps.accessEventRepository, isNull);
+      expect(deps.notificationSettings, isNull);
+    });
 
     test('an injected config is checked again against the flavor, before any '
         'client is created (QA133-06)', () async {

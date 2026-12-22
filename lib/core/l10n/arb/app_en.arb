@@ -1074,5 +1074,18 @@
         "type": "String"
       }
     }
+  },
+  "offlineBanner": "Offline",
+  "@offlineBanner": {
+    "description": "App-wide banner when the server cannot be reached and no earlier time is known (NFR-14)."
+  },
+  "offlineBannerSince": "Offline: last updated {time}",
+  "@offlineBannerSince": {
+    "description": "App-wide banner when the server cannot be reached; {time} is the last time it was reached, 24-hour hh:mm (NFR-14).",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

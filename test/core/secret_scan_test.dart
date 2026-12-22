@@ -131,6 +131,32 @@ void main() {
       expect(result.inHistory.single, endsWith(key));
     });
 
+    test('a secret added only by a merge commit is found (git log needs -m, '
+        'RQA-A-03)', () async {
+      if (!gitAvailable) return;
+      await commitFile('a.txt', 'a\n');
+      await git(['checkout', '-q', '-b', 'side']);
+      await commitFile('b.txt', 'b\n');
+      await git(['checkout', '-q', '-']);
+      await commitFile('c.txt', 'c\n');
+      // An "evil merge": the merge itself adds the secret, no side commit has
+      // it.
+      await git(['merge', '--no-commit', '--no-ff', 'side']);
+      final key = _secretKey();
+      File('${repo.path}/a.txt').writeAsStringSync('a\nkey=$key\n');
+      await git(['add', 'a.txt']);
+      await git(['commit', '-q', '-m', 'merge side']);
+      // Remove it again, so only the history can show it.
+      await commitFile('a.txt', 'a\n');
+
+      final result = (await scanRepository(repo.path))!;
+      expect(result.inFiles, isEmpty);
+      expect(result.inHistory, isNotEmpty);
+      expect(result.inHistory.every((e) => e.endsWith(key)), isTrue);
+      // Git shows a merge once per parent; the value is reported once.
+      expect(result.inHistory.toSet().length, result.inHistory.length);
+    });
+
     test('a service_role JWT in a tracked file is found in both', () async {
       if (!gitAvailable) return;
       final token = _jwt({'role': 'service_role'});
@@ -219,9 +245,9 @@ void main() {
   });
 
   // The two checks below are the real gate. Neither passes silently when it
-  // could not look: a shallow clone (the CI checkout is one until #116 deepens
-  // it) is skipped for the history with the reason printed, and a missing git
-  // work tree is a failure in CI.
+  // could not look: locally a shallow clone is skipped for the history with the
+  // reason printed; in CI a shallow clone and a missing git work tree are both
+  // failures (PR182-02).
   final inCi = Platform.environment['CI'] == 'true';
 
   test(
@@ -247,9 +273,18 @@ void main() {
         return;
       }
       if (!result.historyVisible) {
+        // PR182-02: in CI a clone that hides history is a failure, never a
+        // silent skip (the workflow checks out with fetch-depth: 0).
+        if (inCi) {
+          fail(
+            'CI must check out the full history for the D-69 scan: '
+            'git rev-parse --is-shallow-repository printed '
+            '"${result.shallowProbe}"',
+          );
+        }
         markTestSkipped(
           'SKIPPED: shallow clone, the history scan cannot see all commits '
-          '(needs fetch-depth: 0; tracked in #116)',
+          '(git printed "${result.shallowProbe}"; CI fails here instead)',
         );
         return;
       }

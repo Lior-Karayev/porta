@@ -15,7 +15,9 @@ definition, not something the migration executes. A DO block does run, so its bo
 string literals, for EXECUTE '...') is scanned.
 
 Flagged: drop (any object, also ALTER TABLE ... DROP ...), truncate, delete from, MERGE ... THEN
-DELETE, ALTER [COLUMN] c [SET DATA] TYPE, disable row level security, no force row level security.
+DELETE, ALTER [COLUMN] c [SET DATA] TYPE, disable row level security, no force row level security,
+ALTER TABLE ... DISABLE TRIGGER / RULE (PR122-R6-06). Patterns are matched with "quoted identifiers"
+masked, so a table called "Drop Log" is not a drop (PR122-R6-07).
 
 Not flagged (D-78, proposed): DROP POLICY / TRIGGER / FUNCTION IF EXISTS (no CASCADE) that the
 same migration re-creates later in the file, the idempotent redefinition pattern. The match is
@@ -51,7 +53,14 @@ scan does not recognise gives no key, so no exemption.
 Accepted residuals, for the reviewer of the migration: function bodies are not scanned, so a function
 created and then called in the same migration (select f(); call p();) runs unscanned code, also one
 whose body changes the session; a DO block that builds a session change by other means than the
-forms above.
+forms above; dynamic SQL whose text is computed (EXECUTE of a concatenation, format() or a U&'...'
+string) is visible only to the human destructive-operation check. Known gaps found in the PR #144
+review, not closed here (PR144-03, PR144-04):
+- r20: grant execute on function public.g(int), public.f to public (a list of functions): only the
+  first name is read, so a grant to public on a later name keeps the exemption;
+- r21: grant ... on all functions in schema porta_private, public to public: only the first schema is read;
+- r25: set standard_conforming_strings = off (or backslash_quote) changes where a string literal ends;
+  the file then gets no exemption, but a plain drop table hidden by the different lexing is not found.
 """
 import re
 import sys
@@ -61,8 +70,9 @@ class ScanError(Exception):
     pass
 
 
-DOLLAR = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)?\$')
-WORD = re.compile(r'[A-Za-z0-9_]')
+# A dollar-quote tag is any letter (also non-ASCII, as in PostgreSQL's lexer), then letters, digits and underscores; case counts.
+DOLLAR = re.compile(r'\$([A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$')
+WORD = re.compile(r'[\w$\x80-\U0010ffff]')  # identifier characters: a $ after one is part of the name (any non-ASCII character continues an identifier in PostgreSQL)
 
 
 def split_statements(text, line0=1):
@@ -179,6 +189,16 @@ def norm(s):
     return ''.join(out).strip()
 
 
+# String literals (E'..' with backslash escapes, plain '..', dollar-quoted $tag$..$tag$) are skipped as whole
+# tokens, so a stray " inside a string never pairs with another one (PR144-02).
+TOKEN = re.compile(r"""(?<![\w$\x80-\U0010ffff])[eE]'(?:\\.|[^'\\]|'')*'|'(?:[^']|'')*'|(?<![\w$\x80-\U0010ffff])(?P<d>\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$).*?(?P=d)|(?P<q>"(?:[^"]|"")*")""", re.S)
+
+
+def mask_quoted(s):
+    """"Quoted identifiers" replaced by "q": what is inside them is a name, never a keyword. Strings are kept."""
+    return TOKEN.sub(lambda m: '"q"' if m.group('q') else m.group(0), s)
+
+
 NAME = r'("[^"]+"|[a-z_][a-z0-9_$]*)'
 QUAL = r'((?:"[^"]+"|[a-z_][a-z0-9_$]*)(?:\.(?:"[^"]+"|[a-z_][a-z0-9_$]*))?)'
 
@@ -190,19 +210,21 @@ PATTERNS = [
     ('alter column type', re.compile(r'\balter (?:column )?' + NAME + r' (?:set data )?type\b')),
     ('disable row level security', re.compile(r'\bdisable row level security\b')),
     ('no force row level security', re.compile(r'\bno force row level security\b')),
+    ('disable trigger or rule', re.compile(r'\bdisable (?:trigger|rule)\b')),
 ]
 
 DROP_PT = re.compile(r'^drop (policy|trigger) if exists ' + NAME + r' on ' + QUAL + r'(?: restrict)?$')
 DROP_FN = re.compile(r'^drop function if exists ' + QUAL + r' ?\(')
 CREATE_POLICY = re.compile(r'^create (policy) ' + NAME + r' on ' + QUAL)
-CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' .*? on ' + QUAL)
+CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' (?:"(?:[^"]|"")*"(?!")|[^"])*? on ' + QUAL)
 CREATE_FN = re.compile(r'^create (?:or replace )?function ' + QUAL + r' ?\(')
 
 ALIASES = {
     'int': 'integer', 'int4': 'integer', 'int2': 'smallint', 'int8': 'bigint', 'bool': 'boolean',
     'float8': 'double precision', 'float4': 'real', 'varchar': 'character varying', 'char': 'character',
     'bpchar': 'character', 'decimal': 'numeric', 'timestamptz': 'timestamp with time zone',
-    'timetz': 'time with time zone',
+    'timetz': 'time with time zone', 'float': 'double precision', 'timestamp': 'timestamp without time zone',
+    'time': 'time without time zone', 'bit varying': 'bit varying', 'varbit': 'bit varying',
 }
 MULTIWORD = ('double precision', 'character varying', 'character', 'timestamp with time zone',
              'timestamp without time zone', 'time with time zone', 'time without time zone',
@@ -266,6 +288,9 @@ def arg_types(args):
             a = a[m.end():]
         if mode == 'out':
             continue
+        fl = re.search(r'(?:^|\s)float ?\( ?(\d+) ?\)', a)  # float(n): real up to 24 bits, else double precision
+        if fl:
+            a = a.replace(fl.group(0), ' real' if int(fl.group(1)) <= 24 else ' double precision').strip()
         a = ' '.join(re.sub(r'\([^()]*\)', '', a).split())
         a = re.sub(r' array(?: ?\[\d*\])?$', '[]', a)  # T array and T array[n] are T[]
         words = a.split(' ')
@@ -273,7 +298,8 @@ def arg_types(args):
             a = ' '.join(words[1:])  # the first word is the argument name
         suffix = re.search(r'(\[\d*\])*$', a).group(0)
         base = a[:len(a) - len(suffix)].strip()
-        base = ALIASES.get(base.replace('pg_catalog.', ''), base.replace('pg_catalog.', ''))
+        base = re.sub(r'^(?:pg_catalog|public|"public")\.', '', base)  # public is the default schema of a type
+        base = ALIASES.get(base, base)
         if ' ' in base and base not in MULTIWORD:
             return None  # a type this scan does not recognise: no key, so no exemption
         types.append(base + suffix)
@@ -353,6 +379,7 @@ GRANT_ROLES = re.compile(r'\bto\b.*\b(?:public|anon|authenticated)\b')
 GRANT_FN = re.compile(r'^grant .*? on (?:function|routine) ' + QUAL)
 GRANT_ALL_FN = re.compile(r'^grant .*? on all (?:functions|routines) in schema ' + QUAL)
 ALTER_FN = re.compile(r'^alter (?:function|routine) ' + QUAL)
+OWNER_TO_POSTGRES = re.compile(r'\) owner to (?:postgres|"postgres")$')
 UNKEYED = 'a later grant or alter function that the scan cannot key after re-create'
 
 
@@ -363,7 +390,7 @@ def unkeyed_change(s, key):
         return bool(re.search(r'\bgrant\b', raw) and GRANT_ROLES.search(raw))
     m = ALTER_FN.match(norm(s['blank']))
     if m and qname(m.group(1)) == key[1]:
-        return True
+        return not OWNER_TO_POSTGRES.search(norm(s['blank']))
     if blank.startswith('grant ') and GRANT_ROLES.search(blank):
         m = GRANT_FN.match(norm(s['blank']))
         if m:
@@ -384,6 +411,9 @@ def missing_privileges(stmts, key, after):
                 return [UNKEYED]
             continue
         if key not in p[1]:
+            verb, roles = p[0], p[2]
+            if verb == 'grant' and 'public' in roles and any(k[1] == key[1] for k in p[1]):
+                return [UNKEYED]  # the same name with other types: another overload, or another spelling of this one
             continue
         verb, _, roles = p
         if 'public' in roles:  # only the last statement about public counts
@@ -401,13 +431,16 @@ def missing_privileges(stmts, key, after):
 
 SESSION_REASON = 'the file changes session settings (set, reset, set_config)'
 TRANSACTION_REASON = 'the file controls the transaction'
+UNICODE_REASON = 'the file uses U&"..." identifiers, whose names the scan does not decode'
 SET_OR_RESET = re.compile(r'^(?:set|reset)\b')
 HARMLESS_SET = re.compile(
     r'^set (?:(?:session|local) )?"?(?:statement_timeout|lock_timeout|idle_in_transaction_session_timeout'
     r'|client_min_messages|check_function_bodies)"? ?(?:=|to\b)')
 SESSION_IN_DO = re.compile(
-    r'\b(?:set|reset)\s+(?:(?:session|local)\s+)?"?(?:search_path|schema|role|session\s+authorization'
+    r'\b(?:set|reset)\s*(?:(?:session|local)\s*)?"?(?:search_path|schema|role|session\s*authorization'
     r'|session_authorization)\b|\breset\b')
+STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
+UNICODE_ID = re.compile(r'\bu&\s*"')
 PRIVILEGE_EXECUTE = re.compile(r'\s+on\b|\s*,')
 EXECUTE_LITERAL = re.compile(r"\s*'(?:[^']|'')*'\s*(?:;|using\b|$)")
 DO_STRING = re.compile(r"^do\s+(?:language\s+\w+\s+)?'((?:[^']|'')*)'(?:\s+language\s+\w+)?$", re.S | re.I)
@@ -415,6 +448,21 @@ TX_ANY = re.compile(r'^(?:begin|commit|rollback|end|abort|start transaction|prep
 TX_OPEN = re.compile(r'^(?:begin|start transaction)(?: transaction| work)?$')
 TX_CLOSE = re.compile(r'^(?:commit|end)(?: transaction| work)?$')
 CREATE_ATOMIC = re.compile(r'^create (?:or replace )?(?:function|procedure)\b.*\bbegin atomic\b')
+
+
+def literal_texts(text, depth=3):
+    """The string literals of a DO body read as SQL: their comments removed, their quotes undoubled (EXECUTE '...')."""
+    out = []
+    for m in STRING_LITERAL.finditer(text):
+        inner = m.group(0)[1:-1].replace("''", "'")
+        try:
+            stripped = ';'.join(st['raw'] for st in split_statements(inner))  # line breaks kept: a -- comment ends there
+        except ScanError:
+            stripped = inner  # not valid on its own: read as it is
+        out.append(lnorm(stripped))
+        if depth > 0:
+            out.extend(literal_texts(stripped, depth - 1))
+    return out
 
 
 def do_reason(s):
@@ -426,8 +474,9 @@ def do_reason(s):
             return SESSION_REASON
         bodies = [m.group(1).replace("''", "'")]
     for body in bodies:
-        text = lnorm(';'.join(st['raw'] for st in split_statements(body)))
-        if SESSION_IN_DO.search(text):
+        joined = ';'.join(st['raw'] for st in split_statements(body))
+        text = lnorm(joined)
+        if SESSION_IN_DO.search(text) or any(SESSION_IN_DO.search(t) for t in literal_texts(joined)):
             return SESSION_REASON
         for m in re.finditer(r'\bexecute\b', text):
             if PRIVILEGE_EXECUTE.match(text, m.end()):
@@ -447,7 +496,7 @@ def transaction_reason(stmts):
         if atomic:  # the body of a SQL-standard function: begin atomic ... end
             atomic = blank != 'end'
             continue
-        if CREATE_ATOMIC.match(blank):
+        if CREATE_ATOMIC.match(mask_quoted(blank)):
             atomic = True
             continue
         if TX_ANY.match(blank):
@@ -471,8 +520,10 @@ def no_exemption_reason(stmts):
     """
     for s in stmts:
         blank, raw = lnorm(s['blank']), lnorm(s['raw'])
-        if 'set_config' in raw or 'pg_settings' in raw:
+        if 'set_config' in raw or 'pg_settings' in raw or 'standard_conforming_strings' in raw:
             return SESSION_REASON
+        if UNICODE_ID.search(raw):
+            return UNICODE_REASON
         if re.match(r'do\b', blank):
             reason = do_reason(s)
             if reason:
@@ -490,14 +541,16 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
         if k:
             created[k] = idx
     for idx, s in enumerate(stmts):
-        text = norm(s['raw'] if use_raw else s['blank'])
+        src = s['raw'] if use_raw else s['blank']
+        text = norm(src)
         if re.match(r'do\b', lnorm(s['blank'])):
             if s['bodies']:
                 for body_line, body in s['bodies']:
                     # What runs in a DO body depends on its control flow: nothing is exempted there.
                     check(split_statements(body, body_line), True, path, findings, 'inside a DO block')
                 continue
-            text = norm(s['raw'])  # DO 'string body': the literal is the code
+            src = s['raw']  # DO 'string body': the literal is the code
+            text = norm(src)
         k = drop_key(text)
         if k and created.get(k, -1) > idx and not no_exempt:
             gaps = missing_privileges(stmts, k, created[k]) if k[0] == 'function' else []
@@ -505,7 +558,7 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
                 findings.append('%s:%d: drop function re-created without its privileges restored (D-78): %s: %s'
                                 % (path, s['line'], '; '.join(gaps), text[:100]))
             continue
-        low = text.lower()  # keywords are matched on fully lower-cased text, whatever "quotes" surround them
+        low = norm(mask_quoted(src)).lower()  # keywords are matched on fully lower-cased text with "quoted identifiers" masked
         for reason, pattern in PATTERNS:
             if pattern.search(low):
                 if reason == 'drop' and no_exempt:
@@ -515,6 +568,10 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
 
 
 def main(paths):
+    # A finding quotes the statement, which may hold any character; a console with a narrow code page must not crash the report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
     findings = []
     for path in paths:
         try:
