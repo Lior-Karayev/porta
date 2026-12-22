@@ -6,7 +6,9 @@ This file lists **names only**. Never write a value here or anywhere in the repo
 
 Passed to the Flutter app with `--dart-define-from-file=config/local.json`. Copy
 `config/local.example.json` to `config/local.json` (ignored by `config/.gitignore`) and fill in the
-values that Lior hands out.
+values of the hosted project, which are the repository variables `PORTA_SUPABASE_URL` and
+`PORTA_SUPABASE_PUBLISHABLE_KEY` of `Lior-Karayev/porta` (`gh variable get <name> -R Lior-Karayev/porta`,
+collaborator access needed).
 
 | Name | Meaning | Where the value lives |
 |---|---|---|
