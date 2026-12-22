@@ -6,9 +6,11 @@
 #   2. "Android debug build"    - flutter build apk --debug (compile check only, nothing is published)
 #   3. "Supabase pgTAP"         - local Supabase database + pgTAP, only when supabase/, test/fixtures/ or
 #                                 .github/workflows/ change
-#   4. "Release guard"          - PRs into main only: head must be develop or hotfix/* of this repository;
+#   4. "Release guard"          - PRs into main only: head must be develop, hotfix/* or release/v* of this repository (release/v*:
+#                                 ancestry, cherry-pick trailers, migration prefix, independent review of the head);
 #                                 reserved paths in the release are reported (advisory: Lior decides)
-#   5. "Deno tests (Edge Functions)" - deno fmt, lint and test of supabase/functions/** (#116; required by the develop ruleset)
+#   5. "Deno tests (Edge Functions)" - deno fmt, lint and test of supabase/functions/** (#116; no function = pass with a notice; not a required check
+#                                 until Lior adds it to the rulesets)
 # #116 follow-ups in this file: PR39-D1 (push runs have a unique group, so a queued run is never replaced),
 # PR39-D2 (a title or body edit does not re-run the jobs: ci-reuse-result.sh reports the earlier success again; a
 # retarget or any other earlier result still runs everything), PR39-D3 (ci-check-merge-ref.sh fails fast on a stale
@@ -356,29 +358,19 @@ jobs:
           deno-version: 2.9.9
 
       # Every Edge Function folder with a deno.json: format, lint and unit tests (no network, no Supabase, no secrets).
+      # No function at all passes with a notice; an index.ts without a deno.json, or any failing test, fails (script header).
       - name: Format, lint and test the Edge Functions
         if: steps.reuse.outputs.reuse != 'true'
-        run: |
-          found=0
-          missing=0
-          for d in supabase/functions/*/; do
-            if [ ! -f "${d}deno.json" ]; then
-              # PR182-05: a function without deno.json would be silently untested.
-              if [ -f "${d}index.ts" ]; then echo "::error title=Untested Edge Function::${d} has an index.ts but no deno.json"; missing=1; fi
-              continue
-            fi
-            found=1
-            echo "::group::${d}"
-            (cd "$d" && deno --version | head -1 && deno fmt --check && deno lint && deno test --allow-read)
-            echo "::endgroup::"
-          done
-          [ "$missing" = 0 ] || exit 1
-          [ "$found" = 1 ] || { echo "::error title=No Edge Function::no supabase/functions/*/deno.json found"; exit 1; }
+        run: bash .github/scripts/ci-deno-functions.sh
 
   release-guard:
     name: Release guard
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # PR200-06: the PR body is read at run time (gh api), so a re-run of an old run never judges an old body.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out code
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
@@ -386,8 +378,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Only develop (release) and hotfix/* of this repository (not a fork) may enter main. Reserved paths
-      # get a warning annotation and a summary list; for them the guard is advisory and Lior decides.
+      # Only develop (a full release), hotfix/* and release/v* (a selective release) of this repository (not a fork) may
+      # enter main. For release/v* the script also checks ancestry, cherry-pick traceability, the migration prefix and a
+      # recorded independent review of this head. Reserved paths get a warning annotation and a summary list; for them the
+      # guard is advisory and Lior decides. The rules are in .github/scripts/release-guard.sh (self-tested).
       - name: Check source branch and list reserved paths
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         env:
@@ -395,28 +389,11 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           THIS_REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          # Bootstrap (D-73 migration order): before develop exists, main is the only long-lived branch,
-          # so the rule cannot apply yet. This block becomes inactive as soon as develop exists.
-          if [ -z "$(git ls-remote --heads origin develop)" ]; then
-            echo "::notice title=Release guard (bootstrap)::develop does not exist yet; the release-branch rule starts once it does."
-            exit 0
-          fi
-          case "${HEAD_REF}" in
-            develop|hotfix/*) ;;
-            *) echo "::error title=Not a release or hotfix::PRs into main must come from develop or hotfix/*, not ${HEAD_REF}."; exit 1 ;;
-          esac
-          if [ "${HEAD_REPO}" != "${THIS_REPO}" ]; then
-            echo "::error title=Fork branch::PRs into main must come from a branch of ${THIS_REPO}, not ${HEAD_REPO}."; exit 1
-          fi
-          reserved=$(git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(AGENTS\.md|CLAUDE\.md|\.github/|docs/team/|docs/decisions/|docs/reviews/|supabase/migrations/|pubspec\.yaml|\.claude/skills/)' || true)
-          if [ -n "${reserved}" ]; then
-            echo "::warning title=Reserved paths in release::$(echo "${reserved}" | wc -l) reserved path(s) changed. Lior's approval is required; see the job summary."
-          fi
-          {
-            echo "### Reserved paths in this release"
-            if [ -n "${reserved}" ]; then echo "${reserved}" | sed 's/^/- /'; echo; echo "Lior's approval is required. This list is advisory: the guard does not fail on it."; else echo "None."; fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: bash .github/scripts/release-guard.sh
 
       - name: Not a pull request into main
         if: ${{ !(github.event_name == 'pull_request' && github.base_ref == 'main') }}
