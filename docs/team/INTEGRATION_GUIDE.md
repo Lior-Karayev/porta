@@ -174,7 +174,24 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
 `AppConfig.fromEnvironment` (`lib/core/config/app_config.dart`) reads `PORTA_BACKEND`,
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. To set them, copy `config/local.example.json` to the ignored
 `config/local.json`. Never commit the values. No secret or `service_role` key ever goes into the
-app. In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dart` calls
+app.
+
+**The hosted URL and key (repository variables).** The hosted project's URL and publishable key are
+the repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` of
+`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them and type them
+into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
+
+```text
+gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
+gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
+```
+
+Never put the values in a tracked file, a pull request or a comment. **The hosted project has no seed
+users**: the local seed (and its test password) is never applied there. The demo community "Porta
+Demo" will be created by a setup run, so until it has run, a hosted sign-in has no community to
+join. Use the local stack (`supabase/README.md`) when you need the seeded accounts.
+
+In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dart` calls
 `_createSupabase`, which builds:
 
 - the **one** `SupabaseClient` of the app, through `initializeSupabaseClient`
