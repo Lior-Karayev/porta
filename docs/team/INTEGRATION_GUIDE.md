@@ -187,10 +187,14 @@ app. In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dar
 
 The rest is not wired to Supabase yet:
 
-- The gate list is `UnavailableGateRepository` until P-F01.4 (#66, Lior), so `activeGateNames` is empty.
+- The gate list is wired (#193, an early slice of P-F01.4): `SupabaseGateRepository` over
+  `list_active_gates()`. So `activeGateNames` is filled for the drafts (it is read in the
+  background after sign-in, so the very first draft may still see an empty list).
+  `UnavailableGateRepository` no longer exists.
 - `permissionRepository`, `invitationRepository`, `shareService`, `accessEventRepository`,
-  `notificationSettings`, `communityContext` and `draftConversionLauncher` are not passed (null).
-  Their screens show the empty or placeholder state.
+  `notificationSettings`, `communityContext` and `draftConversionLauncher` come from
+  `buildSupabaseFeatures` (`lib/app/supabase_features.dart`) and are null until their owner wires
+  them. Their screens show the empty or placeholder state.
 - The local repositories are demo-only and never appear in the Supabase case (§4.1 step 4).
 
 **Steps for a feature owner** (Daniel for P-F02 and P-F04, Avishag for P-F03 and P-F05, D-57):
@@ -224,27 +228,33 @@ The rest is not wired to Supabase yet:
      `auth_error_mapper.dart` do.
    - The server decides who the user is (`auth.uid()`). If the client needs the signed-in user,
      read it from `session.session?.user`, as the local slices do. Never take it from a screen.
-3. **Wire it in `_createSupabase`** (`lib/app/dependencies.dart`). Build the port from the
-   existing `client` variable; never create a second client. Then pass the repository to the
-   `AppDependencies(...)` call at the end of `_createSupabase`:
+3. **Wire it in `buildSupabaseFeatures`** (`lib/app/supabase_features.dart`), the one place for
+   this. It receives a `SupabaseFeatureContext` with the app's **one** client (`context.client`),
+   the session and the clock; never create a second client. Add **one line**, in the field that
+   carries your name:
 
    ```text
-   final client = await clientFactory(url: url, publishableKey: key);   // exists: the one client
-   …
-   return AppDependencies(
-     …                                                                 // existing fields unchanged
-     permissionRepository: SupabasePermissionRepository(
-       port: SupabaseClientPermissionPort(client),
-       clock: clock,
-     ),
-   );
+   SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
+     return SupabaseFeatures(
+       gateRepository: …,                                  // exists (Lior)
+       permissionRepository: SupabasePermissionRepository(  // your line
+         port: SupabaseClientPermissionPort(context.client),
+         clock: context.clock,
+       ),
+     );
+   }
    ```
 
-   - The field and the provider in `PortaApp` already exist for P-F02 to P-F05 (§4.1 steps 3
-     and 5). Usually this call is the only line you change.
+   - The fields of `SupabaseFeatures` for P-F02 to P-F05, the copy into `AppDependencies` and
+     the provider in `PortaApp` already exist (§4.1 steps 3 and 5). Do **not** edit the
+     `AppDependencies(...)` call in `_createSupabase`: your line in `buildSupabaseFeatures` is
+     the only line you change, so two owners' PRs no longer touch the same lines.
+   - Add a test in `test/app/dependencies_test.dart` that the Supabase build sets your field
+     (the test "the Supabase build reads the gates from the server; features that have no adapter
+     yet stay null" shows the pattern; move your field out of its list of null fields).
    - If your feature needs work before sign-out (for example, P-F05.3 removes the push token),
-     register it on the `hooks` object (`PreSignOutHooks`). `_createSupabase` already passes that
-     object to the auth adapter.
+     it registers on the `hooks` object (`PreSignOutHooks`), which `_createSupabase` passes to the
+     auth adapter. The context does not carry `hooks` yet: ask Lior to add it with your PR.
    - Do not change any screen or controller. If you need to, the contract is wrong (§4.3).
 4. **Tests.** CI must never call a real Supabase project, and the normal `flutter test` needs no
    running stack. Use the patterns already in `test/`:
@@ -281,19 +291,14 @@ The rest is not wired to Supabase yet:
   exhausted and concurrent cases.
 - **Lior only:** a destructive migration, and anything reserved under AGENTS.md §4.4.
 
-**Known gap.** No separate seam hands the client to a feature adapter:
-
-- `client` is a local variable inside the private static method `_createSupabase`, and
-  `AppDependencies` has no field that exposes it.
-- So every Supabase adapter is wired by editing the same `AppDependencies(...)` call in
-  `lib/app/dependencies.dart`, a file Lior owns.
-- Two owners' PRs that do this at the same time change neighbouring lines and can conflict.
-
-Until Lior decides on a different seam:
+**The seam (#193).** The client is handed to feature adapters through
+`SupabaseFeatureContext`, so an adapter is wired in `lib/app/supabase_features.dart` without editing
+Lior's `AppDependencies(...)` call. Two owners still edit the same function, but each only adds
+their own line under their own comment (P-F02, P-F03, P-F05), so conflicts are rare:
 
 - keep each edit to the lines you add;
 - rebase on the latest `develop` before you push;
-- coordinate with the other owner when you both wire adapters in the same week.
+- if two of you wire adapters in the same week, say so in your PR descriptions.
 
 ### 4.2 F06 → F02 hand-off (for Daniel and Avishag)
 
