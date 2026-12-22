@@ -1,0 +1,47 @@
+--- a/porta-deploy-dispatch.mjs
++++ b/porta-deploy-dispatch.mjs
+@@ -12,6 +12,10 @@
+ //   node porta-deploy-dispatch.mjs deploy --tag vX.Y.Z [--functions "..."]
+ //       Deploy mode. Refused unless Lior created deploy-enabled in the secrets folder
+ //       (production deployment stays disabled until he does).
++//   node porta-deploy-dispatch.mjs setup --file supabase/setup/runs/YYYYMMDD-slug.sql
++//       Dispatch "Supabase setup run" on main for one reviewed run file (INF #185). Refused unless Lior created
++//       setup-enabled in the secrets folder. The workflow decides routine or privileged from the file and uses the
++//       matching GitHub environment (the privileged one needs Lior's approval); this tool only names the file.
+ import { createSign } from 'node:crypto';
+ import { readFileSync, existsSync } from 'node:fs';
+ import { spawnSync } from 'node:child_process';
+@@ -25,6 +29,9 @@
+ const KEY = join(DIR, 'porta-deploy-agent.private-key.pem');
+ const CONF = join(DIR, 'app.json'); // {"app_id": "<App ID or Client ID>"}, not secret
+ const DEPLOY_FLAG = join(DIR, 'deploy-enabled');
++const SETUP_WORKFLOW = 'Supabase setup run';
++const SETUP_FLAG = join(DIR, 'setup-enabled');
++const SETUP_FILE = /^supabase\/setup\/runs\/[0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*\.sql$/;
+ 
+ function fail(msg, code = 2) { console.error(`porta-deploy-dispatch: ${msg}`); process.exit(code); }
+ const b64url = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+@@ -113,7 +120,22 @@
+   process.exit(r.status ?? 1);
+ }
+ 
++async function setup(args) {
++  const i = args.indexOf('--file');
++  const file = i >= 0 ? args[i + 1] : undefined;
++  if (!file || !SETUP_FILE.test(file)) fail('--file supabase/setup/runs/YYYYMMDD-slug.sql is required');
++  if (!existsSync(SETUP_FLAG)) fail('setup runs are disabled: Lior enables them by creating setup-enabled in the secrets folder');
++  const { tok } = await mint();
++  const r = spawnSync('gh', ['workflow', 'run', SETUP_WORKFLOW, '-R', `${OWNER}/${REPO}`, '--ref', 'main', '-f', `file=${file}`],
++    { env: { ...process.env, GH_TOKEN: tok.token, GITHUB_TOKEN: '' }, encoding: 'utf8' });
++  await api('/installation/token', { method: 'DELETE', token: tok.token });
++  process.stdout.write(r.stdout || '');
++  process.stderr.write(r.stderr || '');
++  process.exit(r.status ?? 1);
++}
++
+ const [cmd, ...rest] = process.argv.slice(2);
+ if (cmd === 'check') await check();
+ else if (cmd === 'plan' || cmd === 'deploy') await dispatch(cmd, rest);
+-else fail('usage: check | plan --tag vX.Y.Z [--functions "..."] | deploy --tag vX.Y.Z [--functions "..."]');
++else if (cmd === 'setup') await setup(rest);
++else fail('usage: check | plan --tag vX.Y.Z [--functions "..."] | deploy --tag vX.Y.Z [--functions "..."] | setup --file supabase/setup/runs/YYYYMMDD-slug.sql');

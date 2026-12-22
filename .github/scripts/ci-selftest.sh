@@ -346,5 +346,23 @@ git clone -q --depth 1 "file://$T/det-origin.git" det-shallow 2>/dev/null
 ( cd det-shallow && GITHUB_OUTPUT="$T/det.out" bash "$DETECT" > "$T/det.log" 2>&1 ); rc=$?
 [ "$rc" = 0 ] && grep -q '^app=true' "$T/det.out" && pass "detect-app: a shallow clone still detects the app" || fail "detect-app: a shallow clone failed (exit $rc)"
 
+# ---------------------------------------------------------------- setup-run lint, generator and run files (INF #185)
+cd "$HERE/../.." || exit 1
+PYBIN=python3
+"$PYBIN" -c 1 >/dev/null 2>&1 || PYBIN=python
+if "$PYBIN" -I -m unittest discover -s "$HERE" -p 'test_setup_run.py' > "$T/unit.log" 2>&1; then
+  pass "setup-run: unit tests of the allowlist lint and the SQL generator ($(sed -n 's/^Ran \([0-9]*\) tests.*/\1/p' "$T/unit.log") tests)"
+else
+  fail "setup-run: unit tests"; tail -n 30 "$T/unit.log"
+fi
+shopt -s nullglob
+runfiles=0
+for f in supabase/setup/runs/*.sql; do
+  runfiles=$((runfiles + 1))
+  if "$PYBIN" -I "$HERE/setup-run.py" lint "$f" > /dev/null 2> "$T/lint.err"; then pass "setup-run: $f passes the allowlist"; else fail "setup-run: $f is refused: $(head -c 300 "$T/lint.err")"; fi
+done
+[ "$runfiles" = 0 ] && pass "setup-run: no run file yet on this branch (nothing to lint)"
+shopt -u nullglob
+
 echo
 if [ "$failures" = 0 ]; then echo "All CI helper cases passed."; else echo "$failures case(s) failed."; exit 1; fi
