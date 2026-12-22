@@ -264,8 +264,9 @@ jobs:
           if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          # .github/workflows/ is in scope so that a change to this job is itself exercised.
-          if git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(supabase/|test/fixtures/|\.github/workflows/)' ; then
+          # .github/workflows/ is in scope so that a change to this job is itself exercised, and so is .github/scripts/setup-run*
+          # (the executor, the lint and the fixtures of the setup-run check, PR202-02).
+          if git diff --name-only "${BASE_SHA}" HEAD | grep -E '^(supabase/|test/fixtures/|\.github/workflows/|\.github/scripts/setup-run)' ; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -300,6 +301,16 @@ jobs:
           bash supabase/tests/concurrency/ai_quota_concurrency.sh
           bash supabase/tests/concurrency/rate_limit_concurrency.sh
           bash supabase/tests/seed/seed_rerun_check.sh
+
+      # INF #185: the setup procedures with the two real login roles (concurrent runs of one file, concurrent last-gate
+      # deactivations, rollback, bypass refused by the database), then the executor end to end on fixtures and on every
+      # run file of the branch: idempotence (the second pass reports only unchanged), no-op repeat, no secret in the log.
+      # Both scripts refuse any host but 127.0.0.1 and put the roles back to NOLOGIN without a password when they end.
+      - name: Setup procedures and setup-run executor checks
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          bash supabase/tests/setup/setup_concurrency.sh
+          bash supabase/tests/setup/setup_run_check.sh
 
   deno-tests:
     name: Deno tests (Edge Functions)
