@@ -218,6 +218,7 @@ The rest is not wired to Supabase yet:
 
 1. **Server side first.**
    - Your migrations, RLS policies and database functions go in `supabase/migrations/`.
+   - Migration order: the due week's migrations merge first; before merging a later week's migration, give it a timestamp later than every due one ([operating model §5.2](ORCA_OPERATING_MODEL.md#52-release--main)).
    - Your pgTAP tests go in `supabase/tests/database/`.
    - `supabase/README.md` covers naming, ownership, the local stack and the Windows setup.
    - Build on the shared baseline and follow the contracts in `docs/architecture/CONTRACTS.md`.
