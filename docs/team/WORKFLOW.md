@@ -108,6 +108,53 @@ Review effort is proportional (`AGENTS.md`, Section 9).
 
 **Agent attribution:** for delegated work, the PR description and the work log name the implementing agent and the reviewing agent.
 
+### 5.1 Internal PR review in Daniel's and Avishag's sessions (D-85)
+
+A lightweight review that Daniel's and Avishag's own Claude Code sessions run **before** they merge their own ordinary PR into `develop` (`AGENTS.md` §4.2). It adds to the Project Director's post-merge quality assurance (D-79); it does not replace it.
+
+**Scope test.** The policy applies only when **all** of these hold. If any check fails or is unclear, the session does **not** delegate a review under this policy; it stops and reports instead.
+
+1. The session is a **top-level interactive** Claude Code session that the human started themself. It is not a subagent, not an Orca bot (Project Director, Feature Engineer, Supabase Engineer), not an Orca worker (its prompt has no Orca dispatch or task ID), and not a background, scheduled or watcher session.
+2. The human declared in this session that they are Daniel or Avishag (`AGENTS.md` §2).
+3. `gh api user -q .login` returns that contributor's account in `CONTRIBUTORS.md`: `XVortXx` for Daniel, `avishagyonatan-design` for Avishag.
+4. `gh pr view <p> --repo Lior-Karayev/porta --json author -q .author.login` returns the same account.
+
+The account checks confirm the declaration; they never replace it (`AGENTS.md` §2). Lior's sessions and every agent acting through `Lior-Karayev` fail check 3, so the policy never applies to them, and Orca's delegation boundaries stay as they are.
+
+**How many reviewers.** Use the existing risk classes (operating model §4.1); there is no new scale.
+
+| Change | Reviewers |
+|---|---|
+| Final class Low or Medium, and no `supabase/**` file changed | **One** independent reviewer (correctness) |
+| Final class **High** (by matrix, or by the High minimum: authentication, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data, business rules classed High), **or** any change under `supabase/**` (migrations, RLS, RPCs, Edge Functions) | **Two** independent reviewers: one **security**, one **correctness** |
+
+**Reviewer rules.**
+
+- A reviewer is a **fresh subagent** (the Agent tool) with no context from the authoring session. Check the provider first (`AGENTS.md` §5).
+- Give it only the **requirement IDs** (the ACs or FRs that the PR claims), the **diff** (`gh pr diff <p>`) and the **direct dependencies** of the changed code (callers, callees, the contract section). Do not give it the whole repository or the conversation, to keep token use low.
+- The reviewer is **read-only** and **must not spawn subagents**. Where the tool offers a reviewer type without the Agent, Edit and Write tools, use it; the prompt states both rules in any case.
+- It scores each finding with the existing terms (severity × likelihood → Low, Medium, High; operating model §4.2).
+
+Prompt template (fill the brackets; nothing else):
+
+```text
+You are an independent <security|correctness> reviewer for Porta PR #<p>, head <full SHA>.
+Rules: read AGENTS.md §4.3 and §7 first. You are read-only: do not edit files, commit, push,
+comment on GitHub or merge. Do not start subagents. Run only read-only commands.
+Requirements: <AC/FR ids, one line each>.
+Diff: run `gh pr diff <p> --repo Lior-Karayev/porta`.
+Direct dependencies you may read: <file paths or contract sections>.
+Report each finding as: id, file:line, what is wrong, severity (1-3) x likelihood (1-3) =
+class (Low 1-2, Medium 3-4, High 6-9), suggested fix. End with
+"Reviewed-SHA: <full SHA>" and "Verdict: APPROVE" or "Verdict: CHANGES_REQUESTED".
+```
+
+**Blocking.** A **High** finding blocks the merge until it is fixed and a reviewer has re-checked the fix at the new head (a delta review is enough). Only Lior may accept a residual High (operating model §4.2). Medium and Low findings may be deferred as issues with an owner (the Project field `Implementer`), an acceptance criterion and a milestone, following the notification policy (operating model §13).
+
+**Evidence.** One consolidated review comment on the PR per head SHA (operating model §13 rule 3), with the head SHA, each reviewer's lens and verdict, the findings and their disposition. A later commit makes it stale (`AGENTS.md` §4.3).
+
+**Authority does not change.** Daniel and Avishag still merge their own ordinary PRs into `develop` once every required check is green and the internal review has no open High finding (D-79). Reserved content, the Orca roles and boundaries, the Project Director's merge authority and promotion to `main` are unchanged.
+
 ## 6. Testing and Definition of Done
 
 Test layers (introduced from Sprint 1):
@@ -125,6 +172,14 @@ Test layers (introduced from Sprint 1):
 Results of milestone and sprint test runs are recorded in `docs/testing/TEST_REPORTS.md`. The usability test (Sprint 4) follows `docs/testing/USABILITY_TEST_PLAN.md`.
 
 **Platforms:** all tests run on **Android** (a physical device and the emulator) and on Chrome for Android for the guest page. There is currently no iOS test environment (D-36). A test report must never say a test passed on iOS unless it was actually run on iOS.
+
+### Autonomous verification (D-85)
+
+- **Agents own verification.** The agent that builds or validates a change is responsible for its technical, functional, security, integration and regression checks, Android checks included.
+- **Automated first.** Prefer unit, widget and integration tests, the Android emulator and CI on free GitHub-hosted runners (D-38). A device run by a person is the last resort, not the default.
+- **Lior is not a test runner.** Agents do not ask Lior to install builds or to run routine functional checks. His part is visual UI/UX review, product decisions, reserved approvals (`AGENTS.md` §4.4) and academic demonstrations.
+- **Unverified is not passed.** What cannot be verified automatically yet is recorded as **unverified**, with the reason, in the PR, the issue or `docs/testing/TEST_REPORTS.md`. It is never reported as passed.
+- New CI jobs for this (for example an emulator job) are CI changes, reserved to Lior (`AGENTS.md` §4.4); they are proposed as separate infrastructure issues.
 
 ### CI
 
