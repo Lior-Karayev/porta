@@ -1,6 +1,6 @@
 # P-F03 — Guest invitations and sharing
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Proposed owner: Avishag Yonatan** (Q-18 until Lior records the split). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Creating invitations, generating tokens and looking them up are **server** operations (NFR-04, `BACKEND_ARCHITECTURE.md` §7). The app only reads the owner's link (`linkFor`) and shares it. Any in-app token code is a local demo-only stand-in (D-53).
 
@@ -9,9 +9,9 @@
 | Feature ID | P-F03 |
 | Master PRD version | v2.2 (26 Nov 2026) |
 | Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
-| Feature owner | Avishag Yonatan (B), **proposed, pending Q-18** |
+| Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmations: Daniel ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313)) and Avishag ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086)); recorded in D-62 (PR #35) |
 | GitHub Issues | None yet |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-17 |
 
 ## 1. Project Details and Team Members
 
@@ -19,8 +19,8 @@ P-F03 — Guest invitations and sharing. Old feature IDs covered: F-08, F-10, pa
 
 | Role | Contributor | Parts / tasks | AI agent |
 |---|---|---|---|
-| Feature owner | Avishag Yonatan (B), proposed | Invitation domain (E-07). The server routine `create_invitation(permission_id)`: token generation and digest. The owner-only `linkFor`. S-05 share sheet, Copy link, QR (FR-18), and the S-05 route constant. Tests. Later: deep-link spike (Could) | Claude Code |
-| Contributing developer | Daniel Benfusi (A), proposed owner of P-F02 and P-F04 | P-F02's create function calls `create_invitation` **inside the same transaction** (PD-F02-17) and owns the navigation from S-03 and S-04 to S-05 (PD-F02-25). P-F04's server functions look up the token by digest for the guest page | Claude Code |
+| Feature owner | Avishag Yonatan (B), confirmed (D-57) | Invitation domain (E-07). The server routine `create_invitation(permission_id)`: token generation and digest. The owner-only `linkFor`. S-05 share sheet, Copy link, QR (FR-18), and the S-05 route constant. Tests. Later: deep-link spike (Could) | Claude Code |
+| Contributing developer | Daniel Benfusi (A), owner of P-F02 and P-F04 (D-57) | P-F02's create function calls `create_invitation` **inside the same transaction** (PD-F02-17) and owns the navigation from S-03 and S-04 to S-05 (PD-F02-25). P-F04's server functions look up the token by digest for the guest page | Claude Code |
 | Contributing developer | Lior Karayev (C) | Shared infrastructure, review | Omnigent |
 
 ## 2. Product Summary and Vision
@@ -152,12 +152,12 @@ Testing: backend tests for `create_invitation` (uniqueness, digest-only storage,
 
 | Type | ID | Description | Mitigation / handling |
 |---|---|---|---|
-| Dependency | PD-F02-17 | P-F02's create function calls `create_invitation` in the same transaction (Daniel, proposed) | Details agreed with Daniel: one shared token and digest routine, unique on `permissionId` |
+| Dependency | PD-F02-17 | P-F02's create function calls `create_invitation` in the same transaction (Daniel, D-57) | Details agreed with Daniel: one shared token and digest routine, unique on `permissionId` |
 | Dependency | — | P-F04 looks up the token by digest on the server | Agree the link format and test vectors (Q-25) |
 | Dependency | Q-09, Q-15 | Backend and guest-page host not decided | App side behind `InvitationRepository`; demo stand-in only (D-53) |
 | Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
 | Constraint | D-38, D-36 | $0; Android only | Free packages only |
-| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features under Q-18, so the same three-features gap may apply to them | Raise under Q-19; not agreed |
+| Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | Link preparation fails (offline, server error) | AC-05.9: error with Retry, actions disabled |
 | Edge case | — | Native share fails or is unavailable | AC-05.10: Copy link remains (Master §12) |
 | Edge case | — | Share cancelled by the resident | AC-05.11: silent, S-05 stays open |
@@ -179,7 +179,7 @@ Open questions (proposed numbers, to be recorded by Lior):
 
 | ID | Question | Owner · needed by |
 |---|---|---|
-| Q-18 | Record the split (Daniel: P-F02, P-F04; Avishag: P-F03, P-F05) | Daniel and Avishag, recorded by Lior |
+| Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57):** Daniel: P-F02, P-F04; Avishag: P-F03, P-F05 | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
 | Q-09 | Which free backend | Team · overdue |
 | Q-24 | Does the demo show a link before the backend exists (local stand-in), or does the local slice have no link, as P-F02 proposes? | Lior, Daniel, Avishag · **proposed answer implemented:** a demo-only stand-in (PD-F03-4), so S-05 can be shown |
