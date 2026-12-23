@@ -6,7 +6,7 @@ This document describes **how** the team and its AI agents work. The binding rul
 
 - **Three human contributors** (A, B, C), each owning features rather than a technology layer (D-39): [`CONTRIBUTORS.md`](CONTRIBUTORS.md). Lior (C) owns shared infrastructure, Home and navigation, P-F01 and P-F06. Daniel (A) owns P-F02 and P-F04; Avishag (B) owns P-F03 and P-F05 (D-57, which resolved Q-18).
 - A **feature owner** builds the feature end to end (screens, backend, data, tests) and keeps its Feature PRD current.
-- **AI agents** assist each contributor: Claude Code and other approved tools on each student's own machine (A, B and C); Omnigent coordinating Claude Code and Antigravity (C; Codex and OpenAI models are not approved, D-84). On Lior's desktop three Orca bots act through Lior's GitHub account, only when he starts work (D-76): the **Project Director** (`porta-project-director`) coordinates, reviews, checks integration, manages the GitHub Project and may merge; the **Feature Engineer** (`porta-feature-engineer`) and the **Supabase Engineer** (`porta-supabase-engineer`) implement Lior's tasks, agree contracts with each other and hand their PRs to the Project Director, which may merge them into `develop` once the required checks are green and reviews them after the merge (D-79); they never merge, approve or review.
+- **AI agents** assist each contributor: Claude Code and other approved tools on each student's own machine (A, B and C; Daniel and Avishag may use their own personal coding tools, Codex included, without using Lior's quota, D-84); Omnigent coordinating Claude Code and Antigravity (C; Lior's automated agents never use Codex or OpenAI models, D-84). On Lior's desktop three Orca bots act through Lior's GitHub account, only when he starts work (D-76): the **Project Director** (`porta-project-director`) coordinates, reviews, checks integration, manages the GitHub Project and may merge; the **Feature Engineer** (`porta-feature-engineer`) and the **Supabase Engineer** (`porta-supabase-engineer`) implement Lior's tasks, agree contracts with each other and hand their PRs to the Project Director, which may merge them into `develop` once the required checks are green and reviews them after the merge (D-79); they never merge, approve or review.
 - **Merging** follows `AGENTS.md` §4 (D-72, D-73, D-79) and [`ORCA_OPERATING_MODEL.md`](ORCA_OPERATING_MODEL.md). **Integration-first:** Lior, Daniel, Avishag and the Project Director may merge an ordinary PR into `develop` once its required checks are green at the head; the Project Director reviews after the merge and before each release. Only Lior and the Project Director merge into `main`. A contributor's own interactive development session may merge that contributor's own ordinary PR when the contributor names it; background sessions, watchers and engineer bots never merge; no other agent merges. Lior may review PRs together with ChatGPT; ChatGPT advises, and Lior decides.
 - **Work queue:** GitHub Issues and the GitHub Project "Porta — Product & Engineering". Paperclip is permanently retired.
 
@@ -64,7 +64,7 @@ Agents do not all read the same files automatically. This is what was **verified
 
 | Tool | Version checked | Reads `AGENTS.md` by itself? | Entry point configured | Verified how |
 |---|---|---|---|---|
-| Codex CLI | — | Not approved for Porta (D-84; reserved for Lior's personal use) | — | — |
+| Codex CLI | 0.170.0 | **Yes** (native `AGENTS.md` support) | `AGENTS.md` | Non-interactive run with no tools: Codex quoted the `AGENTS.md` heading from its loaded context. Since D-84 a contributor's own personal tool only; Lior's automated agents do not use it |
 | Antigravity CLI (`agy`) | 1.5.17 | **Yes** (reads `AGENTS.md` as a rule file) | `AGENTS.md` | Same test: it quoted the heading |
 | Claude Code | 2.1.332 | **No** (Claude Code reads `CLAUDE.md`) | `CLAUDE.md`, which imports `AGENTS.md` with `@AGENTS.md` and also says to read it | **Not verified end to end.** The non-interactive test could not run because the Claude Code CLI reported that its usage credits were exhausted. Re-run the test when credits are available (below). |
 | Omnigent | — | **Not by itself.** Omnigent runs Claude Code as its harness here, so it gets `AGENTS.md` through `CLAUDE.md`. Omnigent has no project-instruction mechanism of its own that was verified. | via `CLAUDE.md` | Inspection of this session's setup |
@@ -72,7 +72,7 @@ Agents do not all read the same files automatically. This is what was **verified
 
 **Known limitations and how to handle them:**
 
-1. **Subagents.** Subagents started by Claude Code (Agent tool) or by Omnigent may not load the parent's instructions. Every delegated prompt must either say *"Read `AGENTS.md` in the repository root before starting, and follow it"* or include the rules that apply to the task: scope, no merge, budget, and documentation.
+1. **Subagents.** Subagents started by Claude Code (Agent tool), by a contributor's Codex, or by Omnigent may not load the parent's instructions. Every delegated prompt must either say *"Read `AGENTS.md` in the repository root before starting, and follow it"* or include the rules that apply to the task: scope, no merge, budget, and documentation.
 2. **Agents started outside the repository root** may not find `AGENTS.md`. Start them from the repository root, or pass the path.
 3. **Claude Code without the import.** If `@AGENTS.md` is not expanded, the text in `CLAUDE.md` still tells Claude Code to read `AGENTS.md` first.
 4. **ChatGPT** cannot see repository files. When Lior reviews a PR with ChatGPT, paste the PR diff and the relevant `AGENTS.md` sections.
@@ -83,6 +83,7 @@ Agents do not all read the same files automatically. This is what was **verified
 ```bash
 Q='Do not use any tools or read any files. Using only the instructions already loaded into your context, quote the first heading line of the repository file AGENTS.md exactly. If it is not in your context, answer exactly: NOT LOADED.'
 claude -p "$Q" --disallowedTools "Read,Bash,Grep,Glob"
+codex exec --sandbox read-only "$Q"   # contributors' own Codex only (D-84)
 agy -p "$Q" --mode plan
 ```
 

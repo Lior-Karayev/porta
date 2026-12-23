@@ -13,7 +13,7 @@ One sentence, copied from `SPRINT_PLAN.md` (or the revised goal agreed at sprint
 
 | Issue | Feature | Task | Contributor | AI support | Depends on |
 |---|---|---|---|---|---|
-| #… | P-F0x | … | A / B / C | Claude Code / Antigravity | #… |
+| #… | P-F0x | … | A / B / C | Claude Code / Antigravity / contributor's own tool (A, B) | #… |
 
 ## 3. Milestone and deadlines in this sprint
 Milestones (M0/M1/M2) and instructor submission dates that fall inside this sprint.
