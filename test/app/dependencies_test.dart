@@ -74,17 +74,18 @@ class _CountingFactory {
 class _SpyFunctions extends Fake implements FunctionsClient {
   int invocations = 0;
 
+  /// What the next calls answer; a draft unless a test changes it.
+  int status = 200;
+  Object data = const {
+    'draft': {'guestName': 'Remote Dana'},
+  };
+
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #invoke) {
       invocations++;
       return Future<FunctionResponse>.value(
-        const FunctionResponse(
-          data: {
-            'draft': {'guestName': 'Remote Dana'},
-          },
-          status: 200,
-        ),
+        FunctionResponse(data: data, status: status),
       );
     }
     // The client constructor sets the default headers on every sub-client.
@@ -244,6 +245,7 @@ void main() {
       );
       addTearDown(deps.dispose);
       expect(deps.dataUseAcknowledgement, isNotNull);
+      expect(deps.aiAvailability, isNotNull);
       final result = await deps.aiDraftService.createDraft(
         text: 'Dana tomorrow 16:00-18:00',
         referenceInstant: DateTime(2026, 12, 15, 9),
@@ -325,6 +327,34 @@ void main() {
           final result = await ask(deps);
           expect(functions.invocations, 0);
           expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+        });
+
+        test('a refusal is remembered for the signed-in user, stops further '
+            'calls and is forgotten by the sign-out hooks (P-F06.3 AC-13.54, '
+            'AC-13.55)', () async {
+          final (deps, _, functions) = await signedIn('user-1');
+          await deps.dataUseAcknowledgement!.accept('user-1');
+          functions.status = 429;
+          functions.data = const {
+            'error': {'code': 'AI_QUOTA_USER'},
+          };
+
+          final refused = await ask(deps);
+          final again = await ask(deps);
+          expect(functions.invocations, 1);
+          expect(refused.fallbackReason, AiUnavailableReason.dailyLimitReached);
+          expect(again.fallbackReason, AiUnavailableReason.dailyLimitReached);
+          expect(
+            deps.aiAvailability!.rememberedRefusal,
+            AiUnavailableReason.dailyLimitReached,
+          );
+
+          await deps.preSignOutHooks.runAll(
+            timeout: const Duration(seconds: 5),
+          );
+          expect(deps.aiAvailability!.rememberedRefusal, isNull);
+          await ask(deps);
+          expect(functions.invocations, 2);
         });
       },
     );

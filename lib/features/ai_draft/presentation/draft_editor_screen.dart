@@ -8,6 +8,7 @@ import '../../../app/draft_conversion.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../domain/draft.dart';
+import 'ai_reason_line.dart';
 import 'draft_editor_args.dart';
 import 'draft_editor_controller.dart';
 import 'draft_labels.dart';
@@ -357,6 +358,10 @@ class _Banner extends StatelessWidget {
               style: theme.textTheme.titleSmall,
             ),
             if (message != null) ...[const SizedBox(height: 4), Text(message)],
+            AiReasonLine(
+              reason: controller.fallbackReason,
+              padding: const EdgeInsets.only(top: 8),
+            ),
             if (text.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(

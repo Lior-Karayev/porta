@@ -201,6 +201,47 @@ class A {
     }
   });
 
+  test('AC-13.57 one AI provider host, no billing, price or second provider '
+      '(D-38)', () {
+    final functionSources = [
+      for (final file in Directory(
+        'supabase/functions',
+      ).listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.ts') &&
+            !file.path.endsWith('_test.ts') &&
+            !file.path.endsWith('testkit.ts'))
+          file,
+    ];
+    expect(functionSources, isNotEmpty);
+
+    // Every external host the deployed function source names.
+    final url = RegExp(r'https?://([A-Za-z0-9.-]+)');
+    final hosts = {
+      for (final file in functionSources)
+        for (final match in url.allMatches(file.readAsStringSync()))
+          match.group(1)!,
+    }..removeAll(['localhost', '127.0.0.1']);
+    expect(hosts, {'generativelanguage.googleapis.com'});
+
+    final otherProvider = RegExp(
+      r'openai|anthropic|openrouter|mistral|cohere|groq|vertexai|aiplatform',
+      caseSensitive: false,
+    );
+    final money = RegExp(r'\b(billing|price|pricing)\b', caseSensitive: false);
+    final scanned = [
+      ...functionSources,
+      File('supabase/config.toml'),
+      ...dartFiles('lib/features/ai_draft'),
+      File('lib/app/dependencies.dart'),
+      File('lib/core/config/app_config.dart'),
+    ];
+    for (final file in scanned) {
+      final text = file.readAsStringSync();
+      expect(otherProvider.hasMatch(text), isFalse, reason: file.path);
+      expect(money.hasMatch(text), isFalse, reason: file.path);
+    }
+  });
+
   test('layers: domain imports no Flutter, no data, no presentation', () {
     for (final file in dartFiles('lib/features/ai_draft/domain')) {
       final text = file.readAsStringSync();

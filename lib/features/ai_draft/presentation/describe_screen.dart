@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../domain/ai_availability.dart';
 import '../domain/ai_draft_service.dart';
 import '../domain/draft_result.dart';
 import 'ai_data_use_notice.dart';
+import 'ai_reason_line.dart';
 import 'describe_controller.dart';
 import 'draft_editor_args.dart';
 
@@ -29,12 +31,14 @@ class DescribeScreen extends StatefulWidget {
 class _DescribeScreenState extends State<DescribeScreen> {
   final TextEditingController _text = TextEditingController();
   late final DescribeController _controller;
+  late final AiAvailability? _availability;
   DraftInputProblem? _problem;
 
   @override
   void initState() {
     super.initState();
     final deps = context.read<AppDependencies>();
+    _availability = deps.aiAvailability;
     _controller = DescribeController(
       service: deps.aiDraftService,
       context: deps.draftContext,
@@ -115,6 +119,10 @@ class _DescribeScreenState extends State<DescribeScreen> {
                 Text(
                   l10n.describePrivacyHint,
                   style: theme.textTheme.bodySmall,
+                ),
+                RememberedAiReasonLine(
+                  availability: _availability,
+                  padding: const EdgeInsets.only(top: 12),
                 ),
                 const SizedBox(height: 24),
                 if (busy)
