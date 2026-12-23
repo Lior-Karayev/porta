@@ -95,6 +95,8 @@ Severity (1 minor · 2 one feature breaks, reversible · 3 security/privacy, dat
 - **Medium minimum:** ordinary logic in own feature; new free pub.dev dependency; additive shared-interface change.
 - **High minimum:** critical logic (auth, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data); significant architectural change (D-59); breaking shared-interface change; CI workflows (also reserved, §2.1); backend/AI provider choice; secrets; academic submission artefacts; changes in another owner's scope.
 
+**If in doubt, the higher class; if unclear whether a reserved category applies (§2.1), it does** (and Lior merges). The first part covers the matrix score, the minimum by type and finding scores (§4.2).
+
 The D-42 rule "every PR by Daniel or Avishag is High" is **dropped**: it existed because only Lior could review them. Their PRs are classified like everyone else's.
 
 ### 4.2 Findings
