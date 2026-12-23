@@ -650,7 +650,7 @@ It never raises for a state and does not depend on who asks. The calling RPC tak
 
 ### 15.4 Consumers and version
 
-- App (porta-feature-engineer): `SupabaseGateRepository` over `list_active_gates()`; `permission-not-allowed` maps to the P-F01.3 "not allowed" state. The client code `gates-unavailable` (network and server errors) is registered by the adapter PR.
+- App (porta-feature-engineer): `SupabaseGateRepository` over `list_active_gates()`; `permission-not-allowed` is answered with an empty list and nothing is cached; the screen state follows the session membership state. The client code `gates-unavailable` (network and server errors) is raised by the merged adapter (#197) and is not yet registered; the P-F01.4 implementation PR (#66) adds it to §7.1 and `test/fixtures/error_codes.json` as a client code (owner Lior).
 - P-F02 to P-F05 owners add a row for each operation they add; the tripwire names a missing one.
 - The server part needs the P-F01.3 RPCs, so it lands after #231.
 - Change class (§3): High (authorization), forward-only; no table or data change.
