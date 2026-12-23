@@ -104,10 +104,12 @@ P-F02.2 → P-F02.4 (W3–W4)
 
 Feature PRD approved by the Sunday before its week (earlier when implementation starts earlier) · PRs to `develop` by Thursday · Wednesday integration check (Project Director) · Friday release candidate on `main` if eligible · submission from the released build.
 
+**Release strategy (D-86, 23 Dec 2026).** Features of later weeks may be developed in parallel and merged into `develop`, each after its Feature PRD is approved. Of the submission features, `main` gets only those due in that week and their prerequisites, through a selective `release/v*` branch (operating model §5.2, including the migration-order rule). Governance, CI, infrastructure, docs and fixes are not limited this way. The five reserve Must features (§3) reach `main` by `v1.0.0` at the latest, in a release that Lior chooses. The next submission is **Wed 30 Dec 2026** (W2): INF.1 (Lior), P-F02.2 (Daniel), P-F03.2 (Avishag). Its release must be on `main` by that date, so W2 cannot wait for the Friday candidate. `v0.4.0` already carries INF.1 and the prerequisites; the two features follow in a `v0.4.x`. P-F01.2 authentication stays in W3.
+
 | Week | Release | Submission features |
 |---|---|---|
 | W1 | `v0.3.0` | none (INF baseline, connectivity, auth adapter) |
-| W2 | `v0.4.0` | INF.1, P-F02.2, P-F03.2 |
+| W2 | `v0.4.x` | INF.1 (in `v0.4.0`), P-F02.2, P-F03.2 |
 | W3 | `v0.5.0` | P-F01.2, P-F04.2, P-F05.2 |
 | W4 | `v0.6.0` | P-F01.3, P-F02.3, P-F05.5 |
 | W5 | `v1.0.0-rc1` | P-F06.2, P-F04.3, P-F05.3 (end to end: invite → guest page → open → history → push) |
