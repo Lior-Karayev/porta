@@ -1,5 +1,7 @@
 # Porta — Sprint Plan (14-day sprints)
 
+> **D-84 (23 Dec 2026):** the agents Lior runs and manages (Orca bots, Omnigent, the Resource Director) no longer use Codex or any OpenAI model (reserved for Lior's personal use). Wherever a row below gives Codex to Lior's work (C) or to an agent review, read Claude Code (implementation and tests) or an independent Claude review worker (deep review); Antigravity stays available where approved. Agents Lior does not run or manage (for example Daniel's or Avishag's) may keep using their own tools, Codex included, for their rows. Completed rows are history.
+
 **Status:** **Approved by Lior on 26 Nov 2026 as the current development baseline (decision D-30).** The team may adjust sprint content and future dates during development. Every change is documented, explained, reviewed for its effect on the milestones, and recorded in `docs/decisions/DECISION_LOG.md`. Sprints stay 14 days long unless the team explicitly approves a process change, and an unfinished sprint is never silently extended.
 
 **Revisions:** dated revisions are in **§10 Revision log** (Revision 1, 1.1 and 1.2, 14 Dec 2026, D-44–D-50 and D-55; Revision 1.3, 15 Dec 2026, D-57 and D-34); the external-requirements rule is **§11**. Sections 1–9 below are the original plan of 26 Nov 2026 and are preserved (D-44); only the contributor paragraph below was updated by PR #3 (D-39).

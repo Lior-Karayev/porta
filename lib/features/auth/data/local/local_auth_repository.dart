@@ -8,6 +8,7 @@ import '../../domain/app_user.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/auth_repository.dart';
 import '../../domain/auth_rules.dart';
+import '../../domain/recovery_link.dart';
 import 'local_session_store.dart';
 import 'local_user_store.dart';
 import 'password_hasher.dart';
@@ -62,7 +63,8 @@ class LocalAuthRepository implements AuthRepository {
     final name = fullName.trim();
     final normalizedEmail = _normalizeEmail(email);
     final invalid = <AuthInputField>{
-      if (name.isEmpty || name.length > AuthRules.fullNameMaxLength)
+      if (name.isEmpty ||
+          AuthRules.fullNameLength(name) > AuthRules.fullNameMaxLength)
         AuthInputField.fullName,
       if (!AuthRules.isPlausibleEmail(normalizedEmail)) AuthInputField.email,
       if (password.length < AuthRules.minPasswordLength)
@@ -118,6 +120,35 @@ class LocalAuthRepository implements AuthRepository {
       // Never throws: the in-memory session is already cleared.
     }
   });
+
+  /// Demo Mode has no mail server, so it cannot send a reset email; S-01
+  /// does not offer "Forgot password" there. Throws [AuthUnavailableFailure].
+  @override
+  Future<void> requestPasswordReset({required String email}) =>
+      Future<void>.error(
+        const AuthUnavailableFailure(
+          detail:
+              'Demo Mode sends no email; password recovery needs the '
+              'Supabase backend.',
+        ),
+      );
+
+  /// No reset link exists in Demo Mode: every link is ignored.
+  @override
+  Future<RecoveryLinkOutcome> openRecoveryLink(Uri link) async =>
+      RecoveryLinkOutcome.ignored;
+
+  /// There is never a recovery session in Demo Mode.
+  @override
+  Future<void> completePasswordReset({required String newPassword}) =>
+      Future<void>.error(
+        const AuthRecoveryLinkFailure(
+          detail: 'No recovery session in Demo Mode.',
+        ),
+      );
+
+  @override
+  Future<void> cancelPasswordReset() async {}
 
   @override
   Future<AuthSession?> currentSession() => _serialized(() async {

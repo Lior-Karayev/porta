@@ -48,7 +48,7 @@ Ownership is **by feature** (D-39, on `main` since PR #3).
 | `lib/features/permissions/` (P-F02) | Daniel (P-F02 and P-F04 to Daniel, P-F03 and P-F05 to Avishag; D-57, Q-18 resolved 15 Dec 2026). Contract in architecture §3.5; local backend in PR #20. Lior builds no P-F02 code |
 | `lib/features/gate_access/` (P-F04, not created yet) and the folders of P-F03 and P-F05 | P-F04: Daniel; P-F03 and P-F05: Avishag (D-57). Lior's agents do not implement these on their behalf |
 | `lib/features/<feature>/data/supabase/` | The feature's owner (Lior for P-F01/P-F06; Daniel for P-F02/P-F04; Avishag for P-F03/P-F05; D-39, D-57) |
-| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and anon key. **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
+| `supabase/` at the repo root (D-34 is Confirmed, 15 Dec 2026; the folder is created at shared project setup) | **Lior** creates the folder and its README (how to apply migrations) as part of the shared Supabase project setup, which is also Lior's: creating the Free-tier project, its settings, and handing out the URL and publishable key (`SUPABASE_PUBLISHABLE_KEY`, D-60). **Each feature owner** adds and owns the migrations, RLS policies and database functions for their feature's tables (authorship per D-57; the write rules themselves are open in #23), coordinated with Lior on shared infrastructure and the shared schema (Lior's). Invitation-token storage, database write permissions and the shared interfaces are still open in GitHub issue #23 |
 | `config/.gitignore` | Lior. It keeps `config/local.json` (your local `--dart-define-from-file` values) out of Git (§4.1a) |
 | `docs/architecture/`, `.github/workflows/` | Lior: shared infrastructure, cross-feature contracts, CI |
 | `test/` | Same owner as the `lib/` file it tests |
@@ -144,8 +144,8 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
    ```
 
    Each `case` builds the **whole** app for one backend: auth, gates, AI draft, drafts, the
-   session, and every feature's repository, not only yours. When `case BackendKind.supabase:` is
-   added later (§4.1a), it must construct all of them too. Drafts stay local in every backend
+   session, and every feature's repository, not only yours. The Supabase case is built in
+   `_createSupabase`; your repository joins it when your Supabase adapter exists (§4.1a). Drafts stay local in every backend
    (architecture §8). Every other local repository is demo-only, so it must not appear in a
    non-demo `case`; agree any gap with Lior.
 5. **Provider in `PortaApp`** (`lib/app/app.dart`). Register the field in the `MultiProvider`,
@@ -167,44 +167,155 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
    `AppDependencies.create(flavor: BuildFlavor.development)` sets your field.
 7. Run the checks (§6), then open the PR (§5).
 
-### 4.1a Plug in a `data/supabase/` implementation (after D-34)
+### 4.1a Add a feature's Supabase adapter (`data/supabase/`)
 
-D-34 (Supabase Free, no payment method, no paid fallback) is Confirmed (15 Dec 2026, Q-09
-resolved). Until the shared project setup and the Sprint 2 decisions in GitHub issue #23
-(invitation-token storage, database write permissions, shared interfaces) are settled, the `local`
-backend is the only one, and nothing provider-specific is added.
+**What already exists on `develop`.** The Supabase backend is already in place, so do not add it a second time.
+`supabase_flutter` is a dependency (D-60, D-69). `BackendKind.supabase` exists, and
+`AppConfig.fromEnvironment` (`lib/core/config/app_config.dart`) reads `PORTA_BACKEND`,
+`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. To set them, copy `config/local.example.json` to the ignored
+`config/local.json`. Never commit the values. No secret or `service_role` key ever goes into the
+app.
 
-1. **Dependency**: add `supabase_flutter` (free; approved in D-60) to `pubspec.yaml` in its own PR, with
-   the version checked on pub.dev. Run `flutter pub deps` and check the transitive tree before you
-   change `guardrails_test.dart` in the same PR (P-F06 AC-13.15(c): `http` is allowed only as
-   `dependency: transitive`; a direct `http` or `dio` stays forbidden). Free tier only, no billing
-   account (D-38).
-2. **Config**: add `supabase` to `BackendKind` in `lib/core/config/app_config.dart`, and read
-   `PORTA_BACKEND`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from `--dart-define` in
-   `AppConfig.fromEnvironment(flavor)` (D-60; the publishable key replaces the legacy
-   `SUPABASE_ANON_KEY`). **Never commit the values.** Keep them in
-   `config/local.json` and run with `--dart-define-from-file=config/local.json`. That file is
-   ignored by `config/.gitignore`; check with `git check-ignore config/local.json`, which must
-   print the path. **No privileged key (service-role or secret key) ever goes into the app.** Lior
-   hands out the URL and publishable key of the shared project (§2). Rules per build (D-60,
-   P-F01 AC-14.17): **production** uses Supabase only and refuses `PORTA_BACKEND=local` and a
-   missing or malformed configuration (no silent fallback); **demo** uses the local backend only;
-   **development** uses the local backend unless `PORTA_BACKEND=supabase` is given. The debug
-   sign-in bypass is for debug builds with the local backend only.
-3. **Implementation**: `lib/features/<feature>/data/supabase/supabase_<name>_repository.dart`
-   `implements` the interface from `domain/` exactly. Follow the mapping table in architecture §8.
-   Catch every SDK exception at the boundary and throw the feature's `AppFailure` subclass
-   (architecture §4). Keep the Postgres row ↔ entity mapping in one `…_mapper.dart`.
-4. **Server side**: SQL migrations, RLS policies and database functions go in `supabase/` at the
-   repo root. Lior creates that folder and its README (how to apply migrations) with the shared
-   project setup (§2). Each feature owner adds the files for their own tables. Every rule in
-   architecture §7 is enforced there.
-5. **Wire it**: add `case BackendKind.supabase:` to `lib/app/dependencies.dart`, coordinated with
-   Lior. It constructs **every** dependency (§4.1 step 4), with `isDemoMode: false`. No screen and
-   no controller changes. If you find you need one, the contract is wrong: see §4.3.
-6. **Tests**: unit-test the mapper and the exception mapping with a fake or mocked client. CI must
-   never call a real Supabase project. Test RLS and functions separately (e.g. SQL tests run
-   against a local `supabase start` instance, which is free).
+**The hosted URL and key (repository variables).** The hosted project's URL and publishable key are
+the repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` of
+`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them and type them
+into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
+
+```text
+gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
+gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
+```
+
+Never put the values in a tracked file, a pull request or a comment. **The hosted project has no seed
+users**: the local seed (and its test password) is never applied there. The demo community "Porta
+Demo" will be created by a setup run, so until it has run, a hosted sign-in has no community to
+join. Use the local stack (`supabase/README.md`) when you need the seeded accounts.
+
+In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dart` calls
+`_createSupabase`, which builds:
+
+- the **one** `SupabaseClient` of the app, through `initializeSupabaseClient`
+  (`lib/core/backend/supabase_client_factory.dart`), held in the local variable `client`;
+- the server status line and the offline banner (INF.1: `SupabaseServerStatusService`,
+  `ConnectivityMonitor`);
+- the authentication adapter (P-F01.2): `SupabaseAuthRepository` over
+  `SupabaseClientAuthPort(client)`;
+- P-F06: local drafts and the remote engine, `SupabaseAiDraftFunctionPort(client)`.
+
+The rest is not wired to Supabase yet:
+
+- The gate list is wired (#193, an early slice of P-F01.4): `SupabaseGateRepository` over
+  `list_active_gates()`. So `activeGateNames` is filled for the drafts (it is read in the
+  background after sign-in, so the very first draft may still see an empty list).
+  `UnavailableGateRepository` no longer exists.
+- `permissionRepository`, `invitationRepository`, `shareService`, `accessEventRepository`,
+  `notificationSettings`, `communityContext` and `draftConversionLauncher` come from
+  `buildSupabaseFeatures` (`lib/app/supabase_features.dart`) and are null until their owner wires
+  them. Their screens show the empty or placeholder state.
+- The local repositories are demo-only and never appear in the Supabase case (§4.1 step 4).
+
+**Steps for a feature owner** (Daniel for P-F02 and P-F04, Avishag for P-F03 and P-F05, D-57):
+
+1. **Server side first.**
+   - Your migrations, RLS policies and database functions go in `supabase/migrations/`.
+   - Your pgTAP tests go in `supabase/tests/database/`.
+   - `supabase/README.md` covers naming, ownership, the local stack and the Windows setup.
+   - Build on the shared baseline and follow the contracts in `docs/architecture/CONTRACTS.md`.
+     Coordinate any change to a shared table with Lior.
+   - Your own development agent may write these files. Lior's agents do not (D-57).
+2. **A port for the client calls.** Copy the pattern of the two adapters that exist. Each adapter
+   talks to a small interface (a port) that its feature owns, and one class implements that
+   interface over the real client:
+   - **Auth:** `lib/features/auth/data/supabase/auth_port.dart` is the port.
+     `supabase_client_auth_port.dart` holds `SupabaseClientAuthPort(SupabaseClient client)`, the
+     only auth class that touches `supabase_flutter`.
+   - **AI draft:** `lib/features/ai_draft/data/remote/ai_draft_function_port.dart` is the port, and
+     `supabase_ai_draft_function_port.dart` implements it. Its `.parts(...)` constructor takes only
+     the pieces it uses (`FunctionsClient` and a `hasSession` function), so a test can replace them.
+
+   Put your adapter in `lib/features/<feature>/data/supabase/`. For example:
+   - `<name>_port.dart` (the port) and one `SupabaseClient<Name>Port` that implements it;
+   - `supabase_<name>_repository.dart`, which `implements` the `domain/` interface exactly and
+     talks only to the port.
+
+   Inside the adapter:
+   - Catch every SDK exception at the boundary and throw the feature's `AppFailure` subclass
+     (architecture §4).
+   - Keep the row ↔ entity mapping in one `…_mapper.dart`, as `session_row_mapper.dart` and
+     `auth_error_mapper.dart` do.
+   - The server decides who the user is (`auth.uid()`). If the client needs the signed-in user,
+     read it from `session.session?.user`, as the local slices do. Never take it from a screen.
+3. **Wire it in `buildSupabaseFeatures`** (`lib/app/supabase_features.dart`), the one place for
+   this. It receives a `SupabaseFeatureContext` with the app's **one** client (`context.client`),
+   the session and the clock; never create a second client. Add **one line**, in the field that
+   carries your name:
+
+   ```text
+   SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
+     return SupabaseFeatures(
+       gateRepository: …,                                  // exists (Lior)
+       permissionRepository: SupabasePermissionRepository(  // your line
+         port: SupabaseClientPermissionPort(context.client),
+         clock: context.clock,
+       ),
+     );
+   }
+   ```
+
+   - The fields of `SupabaseFeatures` for P-F02 to P-F05, the copy into `AppDependencies` and
+     the provider in `PortaApp` already exist (§4.1 steps 3 and 5). Do **not** edit the
+     `AppDependencies(...)` call in `_createSupabase`: your line in `buildSupabaseFeatures` is
+     the only line you change, so two owners' PRs no longer touch the same lines.
+   - Add a test in `test/app/dependencies_test.dart` that the Supabase build sets your field
+     (the test "the Supabase build reads the gates from the server; features that have no adapter
+     yet stay null" shows the pattern; move your field out of its list of null fields).
+   - If your feature needs work before sign-out (for example, P-F05.3 removes the push token),
+     it registers on the `hooks` object (`PreSignOutHooks`), which `_createSupabase` passes to the
+     auth adapter. The context does not carry `hooks` yet: ask Lior to add it with your PR.
+   - Do not change any screen or controller. If you need to, the contract is wrong (§4.3).
+4. **Tests.** CI must never call a real Supabase project, and the normal `flutter test` needs no
+   running stack. Use the patterns already in `test/`:
+   - **Fake port, to test the repository.** `test/helpers/fake_auth_port.dart` (`FakeAuthPort`, an
+     in-memory "server" behind `AuthPort`) drives
+     `test/features/auth/data/supabase_auth_repository_test.dart`.
+     `test/helpers/fake_ai_draft_function_port.dart` does the same for the AI draft.
+   - **Fake SDK part, to test the real port.**
+     `test/features/ai_draft/data/remote/supabase_ai_draft_function_port_test.dart` builds the port
+     with `.parts(...)` over `_FakeFunctions extends Fake implements FunctionsClient`.
+   - **Composition root.** `test/app/dependencies_test.dart` passes a `_CountingFactory` as
+     `supabaseClientFactory`. The factory returns `SupabaseClient(url, publishableKey)`, which opens
+     no connection. Add an assertion there that the Supabase case sets your field and still creates
+     exactly one client (`factory.calls == 1`).
+   - **Against the local stack (optional).** `test/integration/supabase_auth_test.dart` runs only
+     when `PORTA_IT_SUPABASE_URL` and `PORTA_IT_PUBLISHABLE_KEY` are set; otherwise it is skipped.
+   - **RLS and database functions.** Test them with pgTAP (`supabase test db`). CI runs these tests
+     in the required `Supabase pgTAP` check.
+5. Run the checks (§6), then open the PR (§5).
+
+**Shared files and who reviews (D-57, D-79).**
+
+- **Yours:** your `data/supabase/` folder, your migrations and your tests.
+- **Shared:** `lib/app/dependencies.dart`, the rest of `lib/app/`, and `lib/core/` are Lior's shared
+  infrastructure. Change only the lines that construct your repository. Say so in the PR
+  description and tag Lior (AGENTS.md §2). `CODEOWNERS` requests his review automatically, but no
+  ruleset requires it.
+- **Before the merge:** under D-79 no approval is needed. Your ordinary PR merges into `develop`
+  once every required check is green at its head (`Format, analyze, test`, `Android debug build`,
+  `Supabase pgTAP`). You, or your own interactive session, may merge it (AGENTS.md §4.2).
+- **After the merge:** review happens in the Project Director's quality assurance, before release.
+  Database permissions, RLS, invitation tokens and counters are critical logic (AGENTS.md §9).
+  They get a second-agent review, plus tests of the invalid, expired, suspended, cancelled,
+  exhausted and concurrent cases.
+- **Lior only:** a destructive migration, and anything reserved under AGENTS.md §4.4.
+
+**The seam (#193).** The client is handed to feature adapters through
+`SupabaseFeatureContext`, so an adapter is wired in `lib/app/supabase_features.dart` without editing
+Lior's `AppDependencies(...)` call. Two owners still edit the same function, but each only adds
+their own line under their own comment (P-F02, P-F03, P-F05), so conflicts are rare:
+
+- keep each edit to the lines you add;
+- rebase on the latest `develop` before you push;
+- if two of you wire adapters in the same week, say so in your PR descriptions.
 
 ### 4.2 F06 → F02 hand-off (for Daniel and Avishag)
 
@@ -281,14 +392,14 @@ implementations, which may have different owners. To change one:
 
 The full rules are in [`WORKFLOW.md`](WORKFLOW.md) §3 and `AGENTS.md` §4. In short:
 
-- One branch per task from the latest `main`: `<type>/<issue>-<short-name>`, e.g.
-  `feat/21-activity-screen`. Sprint 01 agent tasks use `s01/<name>`.
-- Push with `git push -u origin <branch>`. Never push to `main`, never force-push a shared branch.
+- One branch per task from the latest `develop`: `feature|fix|integration|docs/<issue>-<desc>`, e.g.
+  `feature/21-activity-screen` (hotfixes only: `hotfix/<issue>-<desc>` from `main`).
+- Push with `git push -u origin <branch>`. Never push to `main` or `develop`, never force-push a shared branch.
 - Commits: `feat:`, `fix:`, `docs:`, `test:`, `chore:`; small and focused; no secrets.
-- Open the PR with `gh pr create --base main`, copy the PR checklist from `WORKFLOW.md` §3, link
+- Open the PR with `gh pr create --base develop`, copy the PR checklist from `WORKFLOW.md` §3, link
   the Issue, and write "Depends on #N" when the PR builds on another open PR.
 - An agent-written PR starts with `Agent: <role> (…)`.
-- Merging follows `AGENTS.md` §4 (D-42); agents never enable auto-merge, and nobody merges or approves another
+- Merging follows `AGENTS.md` §4 (D-72, D-73); agents never enable auto-merge, and nobody merges or approves another
   contributor's PR on their behalf.
 
 ---

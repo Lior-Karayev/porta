@@ -24,6 +24,8 @@ One entry per significant task, newest first. Keep entries short; link to PRs in
 
 ## Entries
 
+From 22 Dec 2026, each new entry is its own file in `docs/worklogs/contributor-a/` (one file per task, named `YYYY-MM-DD-<issue>-<slug>.md`); the entries below are earlier.
+
 ### 2026-12-15 · P-F02 and P-F04 PRDs, revision 4; Q-09 options
 
 | Field | Value |

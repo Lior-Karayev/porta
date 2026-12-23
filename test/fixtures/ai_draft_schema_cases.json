@@ -1,0 +1,358 @@
+{
+  "$comment": "Pins ai_draft_schema.json (P-F06.2 #110). The Dart tests and the Deno tests of ai-draft must accept every valid case and reject every invalid case with their own validator. The Dart tests also run every valid case through parseRemoteDraftJson.",
+  "schema": "ai_draft_schema.json",
+  "valid": [
+    {
+      "name": "one-time, all fields",
+      "draft": {
+        "type": "ONE_TIME",
+        "guestName": "Dana",
+        "gateName": "Main gate",
+        "validFrom": "2026-12-14T16:00:00",
+        "validUntil": "2026-12-14T18:00:00",
+        "maxOpenings": 2
+      }
+    },
+    {
+      "name": "one-time without seconds",
+      "draft": {
+        "type": "ONE_TIME",
+        "validFrom": "2026-12-14T16:00",
+        "validUntil": "2026-12-14T18:00"
+      }
+    },
+    {
+      "name": "recurring, all fields",
+      "draft": {
+        "type": "RECURRING",
+        "guestName": "Gardener",
+        "gateName": "Garage",
+        "startDate": "2026-12-13",
+        "endDate": "2027-03-31",
+        "daysOfWeek": [
+          7
+        ],
+        "startTime": "07:00",
+        "endTime": "10:00",
+        "maxOpenings": 100
+      }
+    },
+    {
+      "name": "recurring window ending at midnight",
+      "draft": {
+        "type": "RECURRING",
+        "startTime": "22:00",
+        "endTime": "24:00"
+      }
+    },
+    {
+      "name": "only a guest name",
+      "draft": {
+        "guestName": "Plumber"
+      }
+    },
+    {
+      "name": "only a type",
+      "draft": {
+        "type": "RECURRING"
+      }
+    },
+    {
+      "name": "not understood",
+      "draft": {
+        "understood": false
+      }
+    },
+    {
+      "name": "hebrew guest name",
+      "draft": {
+        "type": "ONE_TIME",
+        "guestName": "שרברב",
+        "gateName": "שער ראשי"
+      }
+    },
+    {
+      "name": "understood true with a field",
+      "draft": {
+        "understood": true,
+        "guestName": "Dana"
+      }
+    },
+    {
+      "name": "openings above the limit still pass the schema (the sanitiser clears it)",
+      "draft": {
+        "type": "ONE_TIME",
+        "maxOpenings": 1000
+      }
+    },
+    {
+      "name": "end before start still passes the schema (the sanitiser flags it)",
+      "draft": {
+        "type": "ONE_TIME",
+        "validFrom": "2026-12-14T18:00:00",
+        "validUntil": "2026-12-14T16:00:00"
+      }
+    },
+    {
+      "name": "all seven weekdays",
+      "draft": {
+        "type": "RECURRING",
+        "daysOfWeek": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "name": "guest name of exactly 60 characters, counted in code points (60 emoji, 120 UTF-16 units)",
+      "draft": {
+        "guestName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "name": "a gate that is not in the community still passes the schema (the sanitiser clears it)",
+      "draft": {
+        "gateName": "Gate of another community"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "empty object",
+      "draft": {},
+      "reason": "no known key and understood is not false"
+    },
+    {
+      "name": "only understood true",
+      "draft": {
+        "understood": true
+      },
+      "reason": "no draft field"
+    },
+    {
+      "name": "unknown key",
+      "draft": {
+        "guestName": "Dana",
+        "isAdmin": true
+      },
+      "reason": "additionalProperties is false"
+    },
+    {
+      "name": "injected instruction as a key",
+      "draft": {
+        "guestName": "Dana",
+        "ignorePreviousRules": "yes"
+      },
+      "reason": "additionalProperties is false"
+    },
+    {
+      "name": "type in lower case",
+      "draft": {
+        "type": "one_time"
+      },
+      "reason": "enum is upper case"
+    },
+    {
+      "name": "unknown type",
+      "draft": {
+        "type": "WEEKLY"
+      },
+      "reason": "enum"
+    },
+    {
+      "name": "date-time with Z",
+      "draft": {
+        "validFrom": "2026-12-14T16:00:00Z"
+      },
+      "reason": "no zone suffix allowed"
+    },
+    {
+      "name": "date-time with an offset",
+      "draft": {
+        "validUntil": "2026-12-14T18:00:00+02:00"
+      },
+      "reason": "no zone suffix allowed"
+    },
+    {
+      "name": "date-time without a time",
+      "draft": {
+        "validFrom": "2026-12-14"
+      },
+      "reason": "needs T and a time"
+    },
+    {
+      "name": "month 13",
+      "draft": {
+        "startDate": "2026-13-01"
+      },
+      "reason": "pattern"
+    },
+    {
+      "name": "date with a time",
+      "draft": {
+        "endDate": "2027-03-31T00:00:00"
+      },
+      "reason": "date only"
+    },
+    {
+      "name": "weekday 0",
+      "draft": {
+        "daysOfWeek": [
+          0
+        ]
+      },
+      "reason": "minimum 1"
+    },
+    {
+      "name": "weekday 8",
+      "draft": {
+        "daysOfWeek": [
+          8
+        ]
+      },
+      "reason": "maximum 7"
+    },
+    {
+      "name": "weekday as text",
+      "draft": {
+        "daysOfWeek": [
+          "Sunday"
+        ]
+      },
+      "reason": "items are integers"
+    },
+    {
+      "name": "duplicate weekdays",
+      "draft": {
+        "daysOfWeek": [
+          1,
+          1
+        ]
+      },
+      "reason": "uniqueItems"
+    },
+    {
+      "name": "empty weekday list",
+      "draft": {
+        "daysOfWeek": []
+      },
+      "reason": "minItems 1"
+    },
+    {
+      "name": "time with seconds",
+      "draft": {
+        "startTime": "07:00:00"
+      },
+      "reason": "pattern HH:mm"
+    },
+    {
+      "name": "hour 25",
+      "draft": {
+        "endTime": "25:00"
+      },
+      "reason": "pattern"
+    },
+    {
+      "name": "24:00 as a start",
+      "draft": {
+        "startTime": "24:00"
+      },
+      "reason": "24:00 is allowed as an end only"
+    },
+    {
+      "name": "openings as text",
+      "draft": {
+        "maxOpenings": "2"
+      },
+      "reason": "integer"
+    },
+    {
+      "name": "openings as a decimal",
+      "draft": {
+        "maxOpenings": 2.5
+      },
+      "reason": "integer"
+    },
+    {
+      "name": "several gates",
+      "draft": {
+        "gateName": [
+          "Main gate",
+          "Garage"
+        ]
+      },
+      "reason": "one string"
+    },
+    {
+      "name": "empty guest name",
+      "draft": {
+        "guestName": ""
+      },
+      "reason": "minLength 1"
+    },
+    {
+      "name": "guest name over 60 characters",
+      "draft": {
+        "guestName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "reason": "maxLength 60"
+    },
+    {
+      "name": "guest name of 61 characters, counted in code points (61 emoji)",
+      "draft": {
+        "guestName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "reason": "maxLength 60 counts code points, not UTF-16 units"
+    },
+    {
+      "name": "openings 1.5",
+      "draft": {
+        "maxOpenings": 1.5
+      },
+      "reason": "integer"
+    },
+    {
+      "name": "weekday 1.5",
+      "draft": {
+        "daysOfWeek": [
+          1.5
+        ]
+      },
+      "reason": "items are integers"
+    },
+    {
+      "name": "date-time with a trailing line break",
+      "draft": {
+        "validFrom": "2026-12-14T16:00:00\n"
+      },
+      "reason": "the pattern is anchored: no trailing line break"
+    },
+    {
+      "name": "time with a trailing line break",
+      "draft": {
+        "startTime": "07:00\n"
+      },
+      "reason": "the pattern is anchored: no trailing line break"
+    },
+    {
+      "name": "null value",
+      "draft": {
+        "guestName": null
+      },
+      "reason": "null is not a string: omit the key"
+    },
+    {
+      "name": "understood as text",
+      "draft": {
+        "understood": "false",
+        "guestName": "Dana"
+      },
+      "reason": "boolean"
+    }
+  ]
+}

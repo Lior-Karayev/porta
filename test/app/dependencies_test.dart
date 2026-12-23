@@ -2,13 +2,20 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
+import 'package:porta/features/ai_draft/domain/draft_result.dart';
+import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
+import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/community/data/supabase/supabase_gate_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/fake_clock.dart';
 import '../helpers/pump_app.dart';
@@ -18,13 +25,100 @@ Future<AppDependencies> _create(
   AppConfig? config,
   InMemoryStringStorage? users,
   InMemoryStringStorage? session,
+  SupabaseClientFactory? factory,
 }) => AppDependencies.create(
   flavor: flavor,
   config: config,
   userStorage: users ?? InMemoryStringStorage(),
   sessionStorage: session ?? InMemoryStringStorage(),
   clock: FakeClock(),
+  supabaseClientFactory: factory ?? _CountingFactory().call,
 );
+
+// Assembled at run time so no key-shaped literal is committed (D-69).
+final _publishableKey =
+    'sb_'
+    'publishable_'
+    'testtesttesttest';
+
+/// A valid Supabase configuration for [flavor]: the loopback `http` URL for
+/// development, an `https` URL for production.
+AppConfig _supabaseConfig(BuildFlavor flavor) => AppConfig.resolve(
+  flavor: flavor,
+  backendDefine: 'supabase',
+  supabaseUrlDefine: flavor == BuildFlavor.development
+      ? 'http://127.0.0.1:54321'
+      : 'https://example.supabase.test',
+  supabasePublishableKeyDefine: _publishableKey,
+);
+
+/// A client factory that counts calls and builds a real [SupabaseClient]
+/// without any plugin or network: the constructor opens no connection.
+class _CountingFactory {
+  int calls = 0;
+  String? lastKey;
+
+  Future<SupabaseClient> call({
+    required String url,
+    required String publishableKey,
+  }) async {
+    calls++;
+    lastKey = publishableKey;
+    return SupabaseClient(url, publishableKey);
+  }
+}
+
+/// A `FunctionsClient` that counts `invoke` calls and answers each with a
+/// Gemini draft. `invoke` has a parameter of a package this project does not
+/// depend on directly, so the call is read through `noSuchMethod`.
+class _SpyFunctions extends Fake implements FunctionsClient {
+  int invocations = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #invoke) {
+      invocations++;
+      return Future<FunctionResponse>.value(
+        const FunctionResponse(
+          data: {
+            'draft': {'guestName': 'Remote Dana'},
+          },
+          status: 200,
+        ),
+      );
+    }
+    // The client constructor sets the default headers on every sub-client.
+    if (invocation.isGetter && invocation.memberName == #headers) {
+      return <String, String>{};
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
+
+/// A real client whose `functions` part is [spy]: no function request leaves
+/// the test, and its auth part is the real one, so a session can be set.
+class _SpyClient extends SupabaseClient {
+  _SpyClient(super.supabaseUrl, super.supabaseKey, this.spy);
+
+  final _SpyFunctions spy;
+
+  @override
+  FunctionsClient get functions => spy;
+}
+
+/// A stored session for [userId], not expired (its token has no `exp`).
+String _sessionJson(String userId) => jsonEncode({
+  'access_token': 'test-access-token',
+  'token_type': 'bearer',
+  'refresh_token': 'test-refresh-token',
+  'expires_in': 3600,
+  'user': {
+    'id': userId,
+    'aud': 'authenticated',
+    'app_metadata': <String, Object?>{},
+    'created_at': '2026-12-01T00:00:00Z',
+  },
+});
 
 /// Matches the [UnsupportedError] thrown by the AC-14.17 production guard (the
 /// local backend asked for in a production build), not any other refusal.
@@ -95,27 +189,245 @@ void main() {
   });
 
   group('backend selection at start-up (no silent fallback)', () {
-    const supabase = AppConfig(backendKind: BackendKind.supabase);
-
-    for (final flavor in BuildFlavor.values) {
-      test('supabase in ${flavor.name} fails fast, before any storage, '
-          'and never falls back to local', () async {
+    for (final flavor in [BuildFlavor.development, BuildFlavor.production]) {
+      test('supabase in ${flavor.name} creates one client and no local '
+          'repository (AC-INF1.1)', () async {
         final users = InMemoryStringStorage();
         final session = InMemoryStringStorage();
-        await expectLater(
-          _create(flavor, config: supabase, users: users, session: session),
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              contains('Supabase backend not available in this build yet'),
-            ),
-          ),
+        final factory = _CountingFactory();
+        final deps = await _create(
+          flavor,
+          config: _supabaseConfig(flavor),
+          users: users,
+          session: session,
+          factory: factory.call,
         );
+        addTearDown(deps.dispose);
+        expect(factory.calls, 1);
+        expect(factory.lastKey, _publishableKey);
+        expect(deps.serverStatus, isNotNull);
+        expect(deps.isDemoMode, isFalse);
+        expect(deps.debugCredentials, isNull);
+        expect(deps.authRepository, isNot(isA<LocalAuthRepository>()));
+        expect(deps.gateRepository, isNot(isA<LocalGateRepository>()));
+        expect(deps.authRepository, isA<SupabaseAuthRepository>());
+        expect(deps.session.isSignedIn, isFalse);
+        // Nothing of the local backend touched its storage.
         expect(users.values, isEmpty);
         expect(session.values, isEmpty);
       });
     }
+
+    test('the Supabase build reads the gates from the server; features that '
+        'have no adapter yet stay null (#193)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.gateRepository, isA<SupabaseGateRepository>());
+      expect(deps.permissionRepository, isNull);
+      expect(deps.communityContext, isNull);
+      expect(deps.draftConversionLauncher, isNull);
+      expect(deps.invitationRepository, isNull);
+      expect(deps.shareService, isNull);
+      expect(deps.accessEventRepository, isNull);
+      expect(deps.notificationSettings, isNull);
+    });
+
+    test('the remote engine exists only with Supabase: its notice store is '
+        'wired, and signed out the first draft is local with no call '
+        '(AC-13.45)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.dataUseAcknowledgement, isNotNull);
+      final result = await deps.aiDraftService.createDraft(
+        text: 'Dana tomorrow 16:00-18:00',
+        referenceInstant: DateTime(2026, 12, 15, 9),
+        timeZone: 'Asia/Jerusalem',
+        activeGateNames: const [],
+      );
+      // Nobody is signed in: the remote engine is skipped before any request,
+      // so this offline test cannot have called the network.
+      expect(result.source, DraftSource.localEngine);
+      expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+    });
+
+    group(
+      'signed in on the Supabase branch (AC-13.45, PR183-01, PR183-02)',
+      () {
+        Future<(AppDependencies, _SpyClient, _SpyFunctions)> signedIn(
+          String userId,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final functions = _SpyFunctions();
+          late _SpyClient client;
+          final deps = await _create(
+            BuildFlavor.development,
+            config: _supabaseConfig(BuildFlavor.development),
+            factory: ({required url, required publishableKey}) async =>
+                client = _SpyClient(url, publishableKey, functions),
+          );
+          addTearDown(deps.dispose);
+          await client.auth.recoverSession(_sessionJson(userId));
+          return (deps, client, functions);
+        }
+
+        Future<DraftResult> ask(AppDependencies deps) =>
+            deps.aiDraftService.createDraft(
+              text: 'Dana tomorrow 16:00-18:00',
+              referenceInstant: DateTime(2026, 12, 15, 9),
+              timeZone: 'Asia/Jerusalem',
+              activeGateNames: const [],
+            );
+
+        test('no function call before the notice is accepted, exactly one '
+            'after', () async {
+          final (deps, _, functions) = await signedIn('user-1');
+
+          final before = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(before.source, DraftSource.localEngine);
+          expect(before.fallbackReason, AiUnavailableReason.notAcknowledged);
+
+          await deps.dataUseAcknowledgement!.accept('user-1');
+          final after = await ask(deps);
+          expect(functions.invocations, 1);
+          expect(after.source, DraftSource.gemini);
+        });
+
+        test("another user's acceptance does not unlock the signed-in "
+            'user: the policy follows the client session', () async {
+          final (deps, _, functions) = await signedIn('user-1');
+          await deps.dataUseAcknowledgement!.accept('user-2');
+
+          final result = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(result.fallbackReason, AiUnavailableReason.notAcknowledged);
+        });
+
+        test('after sign-out no call is made, even for an accepted '
+            'user', () async {
+          final (deps, client, functions) = await signedIn('user-1');
+          await deps.dataUseAcknowledgement!.accept('user-1');
+          // The SDK drops the session first, then tells the server; with no
+          // network (every request here answers 400) that last step throws.
+          try {
+            await client.auth.signOut(scope: SignOutScope.local);
+          } on AuthException {
+            // Expected in this test: the session is already gone.
+          }
+          expect(client.auth.currentSession, isNull);
+
+          final result = await ask(deps);
+          expect(functions.invocations, 0);
+          expect(result.fallbackReason, AiUnavailableReason.notConfigured);
+        });
+      },
+    );
+
+    test(
+      'the local backend has no remote engine and no notice (AC-13.28)',
+      () async {
+        final deps = await _create(BuildFlavor.development);
+        addTearDown(deps.dispose);
+        expect(deps.dataUseAcknowledgement, isNull);
+      },
+    );
+
+    test('an injected config is checked again against the flavor, before any '
+        'client is created (QA133-06)', () async {
+      final factory = _CountingFactory();
+      final badConfigs = <String, AppConfig>{
+        // Resolved for development, handed to a production start.
+        'a loopback http URL': _supabaseConfig(BuildFlavor.development),
+        'a loopback https URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://127.0.0.1',
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no URL': AppConfig(
+          backendKind: BackendKind.supabase,
+          supabasePublishableKey: _publishableKey,
+        ),
+        'no key': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+        ),
+        'a key that is not publishable': const AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+          supabasePublishableKey: 'not-a-publishable-key',
+        ),
+      };
+      for (final entry in badConfigs.entries) {
+        await expectLater(
+          _create(
+            BuildFlavor.production,
+            config: entry.value,
+            factory: factory.call,
+          ),
+          throwsA(isA<BackendConfigException>()),
+          reason: entry.key,
+        );
+      }
+      expect(factory.calls, 0);
+    });
+
+    test('the local backend creates no Supabase client and no status '
+        'service', () async {
+      final factory = _CountingFactory();
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _localConfig,
+        factory: factory.call,
+      );
+      addTearDown(deps.dispose);
+      expect(factory.calls, 0);
+      expect(deps.serverStatus, isNull);
+    });
+
+    test('start-up makes no network call (AC-INF1.7)', () async {
+      // The factory never opens a connection, and create() itself must not
+      // call the server: a dead loopback port would otherwise slow it down
+      // or fail it. It completes at once with the first screen's objects.
+      final stopwatch = Stopwatch()..start();
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+        factory: _CountingFactory().call,
+      );
+      addTearDown(deps.dispose);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
+      await deps.session.restore();
+      expect(deps.session.isSignedIn, isFalse);
+    });
+
+    test('a failing client initialisation stops the start, no fallback', () {
+      expect(
+        _create(
+          BuildFlavor.development,
+          config: _supabaseConfig(BuildFlavor.development),
+          factory: ({required url, required publishableKey}) =>
+              throw StateError('init failed'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('a Supabase config without a URL is refused before any client', () {
+      expect(
+        () => AppConfig.resolve(
+          flavor: BuildFlavor.production,
+          backendDefine: 'supabase',
+          supabasePublishableKeyDefine: _publishableKey,
+        ),
+        throwsA(isA<BackendConfigException>()),
+      );
+    });
 
     test('production with the default config (supabase) refuses to start', () {
       // No `config`: create() reads it for the flavor, which is supabase.
@@ -132,18 +444,6 @@ void main() {
         _create(BuildFlavor.production, config: _localConfig),
         throwsA(_acGuard),
       );
-    });
-
-    test('the error message carries no URL or key', () async {
-      try {
-        await _create(BuildFlavor.development, config: supabase);
-        fail('expected UnsupportedError');
-      } on UnsupportedError catch (e) {
-        expect(
-          e.message,
-          isNot(matches(RegExp('https?://|eyJ|key', caseSensitive: false))),
-        );
-      }
     });
 
     test('two compositions share no state (fresh stores per test)', () async {

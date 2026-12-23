@@ -52,7 +52,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Set<AuthInputField> _validate() {
     final name = _name.text.trim();
     return {
-      if (name.isEmpty || name.length > AuthRules.fullNameMaxLength)
+      if (name.isEmpty ||
+          AuthRules.fullNameLength(name) > AuthRules.fullNameMaxLength)
         AuthInputField.fullName,
       if (!AuthRules.isPlausibleEmail(_email.text)) AuthInputField.email,
       if (_password.text.length < AuthRules.minPasswordLength)
@@ -82,6 +83,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final session = context.watch<SessionController>();
     // Fields the repository itself rejected (it checks again).
     final failure = session.lastFailure;
+    if (failure is SignUpPendingConfirmation) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.signUpTitle)),
+        body: Column(
+          children: [
+            const DemoModeBanner(),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: _ConfirmEmailNotice(
+                      onSignIn: () => context.goNamed(AppRoutes.signIn),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final invalid = {
       if (_checked) ..._invalid,
       if (failure is InvalidInputFailure) ...failure.fields,
@@ -167,6 +191,42 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What the user sees after the server accepted the sign-up but wants the
+/// email confirmed first (#210): a new address, or one never confirmed.
+class _ConfirmEmailNotice extends StatelessWidget {
+  const _ConfirmEmailNotice({required this.onSignIn});
+
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.mark_email_read_outlined, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l10n.signUpConfirmEmailNotice)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: onSignIn,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: Text(l10n.signInButton),
+        ),
+      ],
     );
   }
 }

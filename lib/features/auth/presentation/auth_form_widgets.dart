@@ -163,7 +163,11 @@ String? messageForFailure(BuildContext context, AppFailure? failure) {
     InvalidCredentialsFailure() => l10n.errorInvalidCredentials,
     EmailAlreadyUsedFailure() => l10n.errorEmailAlreadyUsed,
     InvalidInputFailure() => null,
+    // Not an error: the sign-up screen shows its own notice for it.
+    SignUpPendingConfirmation() => null,
     AuthUnavailableFailure() => l10n.errorAuthUnavailable,
+    AuthRecoveryLinkFailure() => l10n.recoveryLinkErrorMessage,
+    AuthRateLimitedFailure() => l10n.errorRateLimited,
     _ => l10n.errorUnexpected,
   };
 }

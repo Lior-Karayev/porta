@@ -83,6 +83,31 @@ class AppLocalizationsHe extends AppLocalizations {
       'הטיוטה נוצרת על ידי מנתח פשוט הפועל במכשיר בלבד, שקורא משפטים פשוטים בעברית ובאנגלית. זו אינה בינה מלאכותית, והטקסט שלכם אינו עוזב את המכשיר.';
 
   @override
+  String get describeAiNotice =>
+      'הטיוטה נוצרת על ידי בינה מלאכותית (Gemini) כשהיא זמינה, ועל ידי מנתח פשוט הפועל במכשיר כשאינה זמינה. יש לבדוק כל שדה לפני השמירה.';
+
+  @override
+  String get aiNoticeTitle => 'לפני שבינה מלאכותית מנסחת את המשפט';
+
+  @override
+  String get aiNoticeSent =>
+      'כשתלחצו על ״יצירת טיוטה״, המשפט שלכם נשלח ל-Gemini של Google דרך השרת של Porta. השרת מוסיף גם את שמות השערים הפעילים בקהילה שלכם. כתובות דוא״ל ומספרים הדומים למספרי טלפון מוסרים קודם.';
+
+  @override
+  String get aiNoticeFreeTier =>
+      'בתוכנית החינמית של Gemini, Google רשאית להשתמש במה שנשלח כדי לשפר את מוצריה, ובודקים אנושיים עשויים לקרוא אותו.';
+
+  @override
+  String get aiNoticePersonalData =>
+      'נא לא להקליד מספרי טלפון, כתובות או פרטים אישיים אחרים. עדיף לכתוב תפקיד או שם פרטי בלבד עבור האורח.';
+
+  @override
+  String get aiNoticeAccept => 'אישור';
+
+  @override
+  String get aiNoticeUseBasic => 'שימוש בטיוטה בסיסית';
+
+  @override
   String get describePrivacyHint =>
       'נא לא להקליד מספרי טלפון, כתובות או פרטים אישיים אחרים.';
 
@@ -328,6 +353,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get goToSignIn => 'כבר יש לכם חשבון? התחברו';
 
   @override
+  String get signUpConfirmEmailNotice =>
+      'בדקו את האימייל כדי לאשר את הכתובת, ואז התחברו.';
+
+  @override
   String get fullNameLabel => 'שם מלא';
 
   @override
@@ -382,6 +411,20 @@ class AppLocalizationsHe extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'מחוברים בתור $name';
   }
+
+  @override
+  String get settingsServerChecking => 'שרת: בודק…';
+
+  @override
+  String get settingsServerConnected => 'שרת: מחובר';
+
+  @override
+  String settingsServerConnectedCommunity(String community) {
+    return 'שרת: מחובר · $community';
+  }
+
+  @override
+  String get settingsServerNotReachable => 'שרת: לא זמין';
 
   @override
   String get permissionsFilterActive => 'פעילות';
@@ -779,4 +822,69 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get notificationsSaveFailed => 'ההגדרה לא נשמרה. נסו שוב.';
+
+  @override
+  String get noCommunityTitle => 'החשבון נוצר';
+
+  @override
+  String noCommunityBody(String name) {
+    return 'ברוכים הבאים, $name. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.';
+  }
+
+  @override
+  String get offlineBanner => 'לא מקוון';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'לא מקוון: עודכן לאחרונה ב-$time';
+  }
+
+  @override
+  String get forgotPasswordLink => 'שכחתם סיסמה?';
+
+  @override
+  String get recoveryRequestTitle => 'איפוס סיסמה';
+
+  @override
+  String get recoveryRequestIntro =>
+      'הזינו את כתובת האימייל. אם קיים חשבון, נשלח קישור לבחירת סיסמה חדשה.';
+
+  @override
+  String get recoverySendLink => 'שליחת קישור לאיפוס';
+
+  @override
+  String recoverySentMessage(String email) {
+    return 'אם קיים חשבון עבור $email, קישור לאיפוס בדרך אליכם. פתחו אותו במכשיר הזה.';
+  }
+
+  @override
+  String get recoveryUseAnotherAddress => 'שימוש בכתובת אחרת';
+
+  @override
+  String get recoveryBackToSignIn => 'חזרה להתחברות';
+
+  @override
+  String get recoveryNewPasswordTitle => 'בחירת סיסמה חדשה';
+
+  @override
+  String get recoveryNewPasswordLabel => 'סיסמה חדשה';
+
+  @override
+  String get recoverySavePassword => 'שמירת הסיסמה';
+
+  @override
+  String get recoveryPasswordChanged => 'הסיסמה שונתה. התחברו עם הסיסמה החדשה.';
+
+  @override
+  String get recoveryLinkErrorTitle => 'אי אפשר להשתמש בקישור הזה';
+
+  @override
+  String get recoveryLinkErrorMessage =>
+      'ייתכן שהקישור פג תוקף, כבר נעשה בו שימוש, או שנפתח במכשיר אחר. לא שונתה אף סיסמה.';
+
+  @override
+  String get recoveryRequestNewLink => 'בקשת קישור חדש';
+
+  @override
+  String get errorRateLimited => 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.';
 }

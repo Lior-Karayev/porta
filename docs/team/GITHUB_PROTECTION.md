@@ -1,8 +1,59 @@
-# GitHub Protection for `main`
+# GitHub Protection for `main` and `develop`
 
-This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md`, Section 4). **Lior applies the two rulesets below after the D-42 PR is merged.**
+This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md` §4.1, §4.5). Ruleset, CODEOWNERS and protection changes are reserved for Lior (`AGENTS.md` §4.4).
 
-## 1. Verified current state (14 Dec 2026)
+## Status (21 Dec 2026)
+
+Live state, verified on 21 Dec 2026 with read-only calls (`gh api repos/Lior-Karayev/porta/rulesets` and `.../rulesets/<id>`). Lior applied these rulesets on 21 Dec 2026; `develop` is the default branch.
+
+| Ruleset | Target | Verified rules | Bypass |
+|---|---|---|---|
+| **30089139 `develop-integrity`** | `refs/heads/develop` | `deletion`, `non_fast_forward`, `pull_request` (**0 approvals**, **review-thread resolution required**, stale reviews dismissed on push, extra approval for unattributed changes, merge methods squash and merge), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP` (strict off) | none |
+| **29622745 `main-integrity`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `pull_request` (0 approvals, review-thread resolution required, stale reviews dismissed on push, extra approval for unattributed changes, merge method merge only), required status checks `Format, analyze, test`, `Android debug build`, `Supabase pgTAP`, `Release guard` (strict on) | none |
+| **29622898 `main-restrict-updates`** | `refs/heads/main` | `deletion`, `non_fast_forward`, `update` | Repository admin, pull-request mode |
+| **30089141 `release-tags`** | tags `refs/tags/v*` | `creation`, `update`, `deletion` | Repository admin, always |
+| `develop-review` | — | **Not applied, and retired by D-79** (one approval on `develop` is no longer required) | — |
+
+The 19 Dec 2026 status below is kept as history.
+
+## Status (19 Dec 2026)
+
+Live state, verified on 19 Dec 2026 with read-only calls (`gh api repos/Lior-Karayev/porta/rulesets/<id>` and `.../rules/branches/main`):
+
+| Item | Verified value |
+|---|---|
+| Ruleset **29622745 `protect-main`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted from `~DEFAULT_BRANCH` on 19 Dec 2026; rules unchanged). Rules: `deletion`, `non_fast_forward`, `pull_request` with **0 required approvals**, **no code-owner review**, no dismiss-stale, no last-push approval, no required thread resolution, `require_extra_approval_for_unattributed_changes: true`, allowed merge methods merge, squash and rebase. No bypass. |
+| Ruleset **29622898 `restrict-main-updates`** | Active. Targets **`refs/heads/main`** explicitly (re-targeted 19 Dec 2026; rules unchanged). Rules: `deletion`, `non_fast_forward`, `update` (restrict updates). Bypass: **Repository admin**, mode **pull request only**. |
+| Required status checks | **None yet.** CI runs, but no check is required by any ruleset. |
+| CODEOWNERS | `.github/CODEOWNERS` (`* @Lior-Karayev`) exists, but **code-owner review is NOT enforced**: no ruleset requires it. |
+| `develop` | Not protected yet (no ruleset targets it). |
+| Recovery | An export of the rulesets as they were before the re-targeting is kept by Lior **outside the repository**. |
+| Who applied the re-target | Both rulesets were re-targeted on **19 Dec 2026** (ruleset `updated_at` 10:55 UTC) through the `Lior-Karayev` account by the desktop Orca agent, under Lior's approval of item **B1** of the migration approval request. |
+| Admin bypass | The `Lior-Karayev` account (Lior and every agent acting through it) holds the admin bypass, so approval independence is enforced by policy only (`ORCA_OPERATING_MODEL.md` §2.3). A dedicated identity for the Project Director (Stage 2, GitHub App) is tracked in issue #104. |
+
+The re-targeting is step 1 of the D-73 migration below; it is what makes it safe to change the default branch later, because rulesets that target `~DEFAULT_BRANCH` would otherwise move from `main` to `develop`.
+
+## Target state (D-73)
+
+The target configuration is the exact JSON in [`docs/team/rulesets/`](rulesets/) (`main-integrity`, `main-restrict-updates`, `develop-integrity`, `release-tags`; `develop-review` is retired by D-79), explained in [`ORCA_OPERATING_MODEL.md`](ORCA_OPERATING_MODEL.md) §6. Lior applies it in this order (operating model §6.1):
+
+1. Re-target `protect-main` and `restrict-main-updates` to `refs/heads/main` (no rule change). **Done 19 Dec 2026** (see Status).
+2. Merge the CI change (operating model §6.2) into `main` through a normal PR.
+3. Create `develop` from the verified `main` head SHA.
+4. Create the `develop` rulesets and add the required checks to `main`.
+5. Change the default branch to `develop`.
+6. Retarget open PRs that are not release-bound to `develop`.
+7. Verify: a test PR to `develop` runs CI and cannot merge red; a push to `develop` is refused; `main` refuses a non-admin merge.
+
+Record each completed step and its verification date in the Status section above, through a PR.
+
+---
+
+## Historical (D-42/D-58, superseded by D-72/D-73 on merge)
+
+Everything below describes the earlier Paperclip-based merge model and the 14 Dec 2026 recommendation. It is kept for traceability only and stops applying when Lior merges the PR that introduces D-72 and D-73. Where it conflicts with the sections above or with `AGENTS.md` §4, those win.
+
+### 1. Verified current state (14 Dec 2026)
 
 These values were read with the agents' GitHub credentials (read-only calls) by the Lior Co. CEO agent on 14 Dec 2026. Nothing was changed. The 25 Nov 2026 check is kept in the Git history of this file.
 
@@ -18,7 +69,7 @@ These values were read with the agents' GitHub credentials (read-only calls) by 
 
 **Conclusion:** `main` is **not protected** today. Until Lior applies and verifies the configuration in Section 3, the merge policy (`AGENTS.md` §4) is enforced by policy only.
 
-## 2. Enforcement of D-42
+### 2. Enforcement of D-42
 
 D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, stated honestly:
 
@@ -45,17 +96,17 @@ D-42 (`AGENTS.md` §4.1) sets eight rules. This is how each one is enforced, sta
 
 **Do not read more into this than it says:** no protection in this file is active until Lior has applied it and the checks in Section 5 have passed. Record the verification date in Section 1 through a PR.
 
-## 3. Recommended configuration (Lior applies it; agents never change settings)
+### 3. Recommended configuration (Lior applies it; agents never change settings)
 
-### Step 1: Default branch — done
+#### Step 1: Default branch — done
 
 `main` is already the default branch (verified 14 Dec 2026).
 
-### Step 2: Merge the CODEOWNERS file
+#### Step 2: Merge the CODEOWNERS file
 
 This PR adds `.github/CODEOWNERS` with one line, `* @Lior-Karayev`. It makes Lior the code owner of every path, which ruleset 2 needs ("Require review from Code Owners"). Changing this file is a High-risk change, like every change under `.github/**` (CODEOWNERS, PR templates and every CI workflow change, with no exceptions).
 
-### Step 3: Ruleset 1 — `protect-main` (no bypass, applies to everyone)
+#### Step 3: Ruleset 1 — `protect-main` (no bypass, applies to everyone)
 
 Settings → Rules → Rulesets → **New branch ruleset**:
 
@@ -93,7 +144,7 @@ gh api -X POST repos/Lior-Karayev/porta/rulesets --input - <<'JSON'
 JSON
 ```
 
-### Step 4: Ruleset 2 — `restrict-main-updates` (admin bypass, pull requests only)
+#### Step 4: Ruleset 2 — `restrict-main-updates` (admin bypass, pull requests only)
 
 | Field | Value |
 |---|---|
@@ -129,22 +180,22 @@ JSON
 
 `actor_id` 5 is GitHub's built-in *Repository admin* role. If the API rejects it, create the ruleset in the web UI with the values in the table.
 
-### Step 5: Keep auto-merge off
+#### Step 5: Keep auto-merge off
 
 Settings → General → Pull Requests → **Allow auto-merge** stays unchecked.
 
-### Step 6: Add required checks once Lior decides CI is proven
+#### Step 6: Add required checks once Lior decides CI is proven
 
 CI is on `main` (PR #6, LIO-4, workflow `Flutter CI`). Once Lior decides the CI checks are proven, edit `protect-main` → Require status checks to pass → add exactly these two checks: **`Format, analyze, test`** and **`Android debug build`**, and set the expected source to the **GitHub Actions** app, so only real Actions runs count: "If the status is set by any other person or integration, merging won't be allowed." *(GitHub Docs, Available rules for rulesets)*
 
-### Step 7: Give agents a limited token
+#### Step 7: Give agents a limited token
 
 - Repository access: only `Lior-Karayev/porta`.
 - Permissions: Contents **Read and write**, Pull requests **Read and write**, Issues **Read and write**, Metadata **Read**. Add Actions/Checks **Read** if agents need to read CI results.
 - **No** Administration permission, so that agents can never change rulesets or settings.
 - Contributors A and B configure their own tools with their own accounts in the same way.
 
-## 4. Resulting behaviour
+### 4. Resulting behaviour
 
 | Actor | Push directly to `main` | Merge a PR |
 |---|---|---|
@@ -165,7 +216,7 @@ CI is on `main` (PR #6, LIO-4, workflow `Flutter CI`). Once Lior decides the CI 
 
 **Why this replaces the earlier advice.** The 25 Nov version recommended one ruleset with 0 required approvals. That blocked direct pushes, but anyone with write access could still merge any PR. The task brief for D-42 also suggested "no required approvals count", because the shared agent account cannot approve its own PRs. The two-ruleset design keeps that property for the `Lior-Karayev` account (through the PR-only bypass) and adds the approval and update restriction for everyone else.
 
-## 5. Verify, then record it
+### 5. Verify, then record it
 
 Run these read-only checks after enabling both rulesets, and record the result and date in Section 1 (through a PR):
 
@@ -184,7 +235,7 @@ Practical checks:
 - **Next agent PR:** it merges only with green CI (once Step 6 is done).
 - **A direct `git push` to `main` from any account** is rejected. Never test this by pushing a real change to `main`: use a throwaway ruleset with the same rules on a `test/protected` branch, and delete both afterwards.
 
-## 6. Limitations
+### 6. Limitations
 
 1. **GitHub cannot tell identities apart.** Every Lior Co. Paperclip agent acts as `Lior-Karayev`, so to GitHub each one is the admin bypass actor. The rules that only the designated CEO merges, that the CEO cannot delegate, that the CEO merges only Low and Medium PRs and, under §4.3A, a subject-matter High PR, that the CEO never merges a PR it authored itself (opened, or pushed a commit to), and that the CEO never merges a PR by an external human contributor are **enforced in Paperclip and in policy, not in GitHub**. The conditions of `AGENTS.md` §4.3A (D-58) for a subject-matter High PR fall in the same category. Later fix (open question **Q-22**, recommended before the CEO's first merge under §4.3A, because that path covers more sensitive subject matter; **follow-up only, not applied by the D-58 PR**): turn the merge tool Off in Paperclip for every agent except the CEO, and give the CEO its own GitHub App identity as the only Integration bypass actor, with other agents on a credential without bypass.
 2. **Risk tiers, the risk matrix and the head-SHA rule for agent reviews are not enforced by GitHub.** Technically, the account can merge a High-risk PR that does not meet §4.3A, or a PR whose agent reviews are stale. Policy forbids it, and the CEO's SHA check before merging is the control. The two ruleset-2 settings above cover human approvals only: they cannot see an agent review comment.

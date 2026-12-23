@@ -4,7 +4,9 @@ import 'package:porta/app/app.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/app/draft_conversion.dart';
 import 'package:porta/app/router.dart';
+import 'package:porta/core/backend/server_status.dart';
 import 'package:porta/core/config/app_config.dart';
+import 'package:porta/core/connectivity/connectivity_monitor.dart';
 import 'package:porta/core/local_seed/local_seed.dart';
 import 'package:porta/core/time/clock.dart';
 import 'package:porta/features/activity/data/local/local_access_event_store.dart';
@@ -13,10 +15,12 @@ import 'package:porta/features/activity/domain/access_event_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
+import 'package:porta/features/ai_draft/domain/data_use_acknowledgement.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
+import 'package:porta/features/auth/domain/recovery_link.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
@@ -108,6 +112,7 @@ Future<AppDependencies> buildDependencies({
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
+  DataUseAcknowledgement? dataUseAcknowledgement,
   DraftRepository? draftRepository,
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
@@ -117,6 +122,9 @@ Future<AppDependencies> buildDependencies({
   ShareService? shareService,
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
+  ServerStatusService? serverStatus,
+  ConnectivityMonitor? connectivity,
+  RecoveryLinkSource? recoveryLinks,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -165,6 +173,7 @@ Future<AppDependencies> buildDependencies({
           local: const LocalRuleBasedDraftService(),
           sanitize: sanitizeDraft,
         ),
+    dataUseAcknowledgement: dataUseAcknowledgement,
     draftRepository:
         draftRepository ??
         LocalDraftRepository(storage: preferences, clock: effectiveClock),
@@ -190,6 +199,9 @@ Future<AppDependencies> buildDependencies({
               )
         : null,
     shareService: wantsInvitations ? shareService ?? FakeShareService() : null,
+    serverStatus: serverStatus,
+    connectivity: connectivity,
+    recoveryLinks: recoveryLinks,
     accessEventRepository: accessEventRepository ?? activity,
     demoAccessEventRecorder: activity,
     notificationSettings: activity == null
@@ -232,6 +244,7 @@ Future<AppDependencies> pumpPortaApp(
   AppConfig config = const AppConfig(),
   ({String email, String password})? debugCredentials,
   AiDraftService? aiDraftService,
+  DataUseAcknowledgement? dataUseAcknowledgement,
   DraftRepository? draftRepository,
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
@@ -241,6 +254,9 @@ Future<AppDependencies> pumpPortaApp(
   ShareService? shareService,
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
+  ServerStatusService? serverStatus,
+  ConnectivityMonitor? connectivity,
+  RecoveryLinkSource? recoveryLinks,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -252,6 +268,7 @@ Future<AppDependencies> pumpPortaApp(
     config: config,
     debugCredentials: debugCredentials,
     aiDraftService: aiDraftService,
+    dataUseAcknowledgement: dataUseAcknowledgement,
     draftRepository: draftRepository,
     withPermissions: withPermissions,
     permissionRepository: permissionRepository,
@@ -261,6 +278,9 @@ Future<AppDependencies> pumpPortaApp(
     shareService: shareService,
     withActivity: withActivity,
     accessEventRepository: accessEventRepository,
+    serverStatus: serverStatus,
+    connectivity: connectivity,
+    recoveryLinks: recoveryLinks,
   );
   await pumpAppWith(
     tester,

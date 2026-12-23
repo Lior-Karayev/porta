@@ -1,0 +1,500 @@
+# Controlled Supabase deployment (D-77). Reserved: changing this file changes deployment authority,
+# so only Lior merges it (AGENTS.md §4). Credentials live only in two GitHub environments, never on
+# a machine or in the repository:
+#   supabase-plan        read-only database role (porta_plan), no reviewer: mode=plan, and the plan
+#                        job that precedes every deploy (ENV-1). The role is read-only by default
+#                        (default_transaction_read_only), which only guards against accidents: a
+#                        session can lift it. What actually limits the role is that it has no grants.
+#   supabase-production  write role + Edge Function token + backup passphrase, Lior as required
+#                        reviewer: mode=deploy
+# Both environments allow only the branch main, and every run is dispatched with --ref main, so
+# only the reviewed copy of this file can reach the secrets (ENV-2).
+#
+# Which code runs with the secrets: the scripts are checked out from this workflow's own commit
+# (github.sha, the tip of main) into main-code/ and run from there. The release tag supplies only
+# supabase/ (non-cone sparse checkout into release/): migrations, config, tests, Edge Functions. The
+# tag is resolved once, in validate, to a commit SHA that must be on main's first-parent chain
+# (a reviewed merge result, not a side commit of a merged branch). plan and deploy check out that
+# SHA and re-assert that the tag still points at it, so a tag moved while a run waits for approval
+# fails the run (F1). A tag ruleset for v* (no update or deletion) is Lior's to add.
+# prevent_self_review is ON for supabase-production (set by Lior, 22 Dec 2026) and Lior is its only reviewer, so a
+# run dispatched from Lior's account (by Lior or by any bot acting through it) can never be approved. Lior therefore
+# dispatches mode=plan only, and a deploy is dispatched by the deploy identity of ORCA_OPERATING_MODEL section 6.4
+# and approved by Lior. Turning the setting off, or adding a second reviewer, is a reserved setup change
+# (PR120-R2-02).
+# The repository is public: never enable shell tracing or print a connection string (ENV-6);
+# secrets are set only in the env of the steps that use them (F7).
+#
+# - workflow_dispatch: run by porta-supabase-engineer (or Lior) for a release tag on main.
+#   mode=plan: validate, plan. mode=deploy: validate, plan (shown to the approver), then the gated
+#   deploy job: backup, apply, verify, record.
+# - pull_request: self-test of this mechanism against a throwaway local database (no secrets,
+#   no hosted project), whenever the workflow or its scripts change.
+name: Supabase deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag on main to deploy (vX.Y.Z)
+        required: true
+      mode:
+        description: plan (no changes) or deploy
+        type: choice
+        options: [plan, deploy]
+        default: plan
+      functions:
+        description: Edge Functions to deploy, comma separated names on one line (empty = none)
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/supabase-deploy.yml
+      - .github/scripts/supabase-deploy.sh
+      - .github/scripts/destructive-scan.py
+      - .github/scripts/deploy-selftest-unit.sh
+      - .github/scripts/lint-deploy-logging.sh
+      - .github/scripts/setup-supabase-environments.ps1
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 3.6.0
+
+jobs:
+  # Only a tagged commit on main's first-parent chain may be deployed, and its database tests must
+  # pass from zero. Also checks the requested Edge Function names before anyone is asked to approve.
+  validate:
+    if: github.event_name == 'workflow_dispatch'
+    name: Validate release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: main-code
+          persist-credentials: false
+      - name: Tag is a release on main, workflow from main
+        id: release
+        working-directory: main-code
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash .github/scripts/supabase-deploy.sh release-check
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ steps.release.outputs.sha }}
+          path: release
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Edge Function names exist in this release
+        working-directory: release
+        env:
+          FUNCTIONS: ${{ inputs.functions }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" functions-check
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Migrations from zero and pgTAP
+        working-directory: release
+        run: |
+          supabase db start
+          supabase test db
+
+  # Read-only look at the target: pending set, drift, order, destructive scan. In deploy mode this
+  # runs before the gated deploy job, so the approver sees the pending set in this run's summary.
+  # supabase-plan: secret SUPABASE_DB_URL (porta_plan).
+  plan:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    name: Plan ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: supabase-plan
+    outputs:
+      pending: ${{ steps.pending.outputs.list }}
+    env:
+      # The read-only plan role cannot run the CLI's dry run; the deploy job runs it.
+      PLAN_DRY_RUN: '0'
+      FUNCTIONS: ${{ inputs.functions }}
+      OUT_DIR: deploy-out
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: main-code
+          persist-credentials: false
+      - name: Tag still points at the validated commit
+        working-directory: main-code
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECT_SHA: ${{ needs.validate.outputs.sha }}
+        run: bash .github/scripts/supabase-deploy.sh release-recheck
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          path: release
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Plan (history, order, destructive scan)
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" plan
+      - name: Pending set for the next job
+        id: pending
+        working-directory: release
+        run: |
+          list="$(paste -sd, deploy-out/pending.txt)"
+          echo "list=${list:-none}" >> "$GITHUB_OUTPUT"
+      - name: Record
+        if: always()
+        working-directory: release
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          MODE: ${{ inputs.mode }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          pending=n/a
+          if [ -f deploy-out/pending.txt ]; then pending="$(paste -sd, deploy-out/pending.txt)"; pending="${pending:-none}"; fi
+          {
+            echo "### Supabase plan record (${MODE} run)"
+            echo "- Tag: ${TAG} (${SHA})"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Outcome: ${OUTCOME}"
+            echo "- Pending: ${pending}"
+            echo "- Functions: ${FUNCTIONS:-none}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Waits for Lior's approval (required reviewer of supabase-production), then re-checks the tag,
+  # plans again with the write role and refuses to run if the pending set differs from the one
+  # the plan job showed.
+  # supabase-production: secrets SUPABASE_DB_URL (postgres), SUPABASE_ACCESS_TOKEN, BACKUP_PASSPHRASE;
+  # variable SUPABASE_PROJECT_REF. Lior configures both environments
+  # (.github/scripts/setup-supabase-environments.ps1).
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'deploy'
+    needs: [validate, plan]
+    name: Deploy ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: supabase-production
+    # One deployment at a time; a second one waits. (GitHub keeps one waiting run per group.)
+    concurrency:
+      group: supabase-production-deploy
+      cancel-in-progress: false
+    env:
+      PLAN_DRY_RUN: '1'
+      FUNCTIONS: ${{ inputs.functions }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      OUT_DIR: deploy-out
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: main-code
+          persist-credentials: false
+      - name: Tag still points at the validated commit (after the approval wait)
+        working-directory: main-code
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECT_SHA: ${{ needs.validate.outputs.sha }}
+        run: bash .github/scripts/supabase-deploy.sh release-recheck
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          path: release
+          sparse-checkout: /supabase/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Plan (same pending set as shown, destructive scan, dry run)
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EXPECT_PENDING: ${{ needs.plan.outputs.pending }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" plan
+      - name: Backup before changes (encrypted, round trip checked)
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" backup
+      - name: Keep the backup
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: supabase-backup-${{ inputs.tag }}-${{ github.run_id }}
+          path: |
+            release/deploy-out/*.enc
+            release/deploy-out/backup.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Apply migrations
+        id: apply
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" apply
+      # Its own step, after Apply whatever its result: a first deploy that dies midway must not
+      # leave the plan role without access to the history (every later plan would fail and this
+      # job needs the plan).
+      - name: Let the plan role read the history
+        if: always() && steps.apply.conclusion != 'skipped'
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" grant-plan-role
+      - name: Verify
+        if: always() && steps.apply.conclusion != 'skipped'
+        working-directory: release
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" verify
+      - name: Deploy Edge Functions
+        working-directory: release
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash "$GITHUB_WORKSPACE/main-code/.github/scripts/supabase-deploy.sh" functions
+      - name: Record
+        if: always()
+        working-directory: release
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          pending=n/a applied=n/a functions=none
+          if [ -f deploy-out/pending.txt ]; then pending="$(paste -sd, deploy-out/pending.txt)"; pending="${pending:-none}"; fi
+          if [ -f deploy-out/verify.json ]; then applied="$(jq -r '.migrations_applied | join(",") | if . == "" then "none" else . end' deploy-out/verify.json)"; fi
+          if [ -s deploy-out/functions-result.txt ]; then functions="$(paste -sd, deploy-out/functions-result.txt | sed 's/,/; /g')"; fi
+          {
+            echo "### Supabase deploy record"
+            echo "- Tag: ${TAG} (${SHA})"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Outcome: ${OUTCOME}"
+            echo "- Pending before: ${pending}"
+            echo "- Migrations applied: ${applied}"
+            echo "- Functions (requested: ${FUNCTIONS:-none}): ${functions}"
+            echo "- Backup artifact: supabase-backup-${TAG}-${GITHUB_RUN_ID}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Self-test of the mechanism. "Production" here is a throwaway local database in the runner.
+  simulate:
+    if: github.event_name == 'pull_request'
+    name: Deploy simulation (local, no secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Its own group per pull request: a newer push replaces the older run, and a deploy that waits
+    # for approval never blocks it.
+    concurrency:
+      group: supabase-deploy-simulate-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      BACKUP_PASSPHRASE: dummy-passphrase-for-the-simulation-0123456789
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: "Unit cases: destructive scan, release check, function names, mask, backup crypto, log lint"
+        run: bash .github/scripts/deploy-selftest-unit.sh
+      - name: The environment setup script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/.github/scripts/setup-supabase-environments.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+      - name: "The environment setup keeps the current protection values on a rerun (F26)"
+        shell: pwsh
+        run: |
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile("$PWD/.github/scripts/setup-supabase-environments.ps1", [ref]$null, [ref]$null)
+          $fn = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-EnvironmentBody' }, $true)
+          if (-not $fn) { Write-Host '::error::Get-EnvironmentBody is missing'; exit 1 }
+          . ([scriptblock]::Create($fn.Extent.Text))
+          $script:failed = 0
+          function Check([string]$Name, [bool]$Ok) { if ($Ok) { Write-Host "ok   $Name" } else { Write-Host "FAIL $Name"; $script:failed++ } }
+          $current = '{"protection_rules":[{"type":"wait_timer","wait_timer":10},{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User","reviewer":{"id":99}}]},{"type":"branch_policy"}]}' | ConvertFrom-Json
+          $none = '{"protection_rules":[{"type":"branch_policy"}]}' | ConvertFrom-Json
+          $b = Get-EnvironmentBody $null $true 42 $null $null
+          Check 'a new environment: no wait, prevent_self_review off, Lior as reviewer' ($b.wait_timer -eq 0 -and $b.prevent_self_review -eq $false -and @($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 42)
+          $b = Get-EnvironmentBody $none $true 42 $null $null
+          Check 'an existing environment without a reviewer rule gets Lior' (@($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 42 -and $b.prevent_self_review -eq $false)
+          $b = Get-EnvironmentBody $current $true 42 $null $null
+          Check 'a rerun keeps wait_timer' ($b.wait_timer -eq 10)
+          Check 'a rerun keeps prevent_self_review on' ($b.prevent_self_review -eq $true)
+          Check 'a rerun keeps the current reviewers, not only Lior' (@($b.reviewers).Count -eq 1 -and @($b.reviewers)[0].id -eq 99 -and @($b.reviewers)[0].type -eq 'User')
+          $b = Get-EnvironmentBody $current $true 42 $false $null
+          Check 'a parameter turns prevent_self_review off' ($b.prevent_self_review -eq $false -and $b.wait_timer -eq 10)
+          $b = Get-EnvironmentBody $current $true 42 $null 0
+          Check 'a parameter changes the wait timer' ($b.wait_timer -eq 0 -and $b.prevent_self_review -eq $true)
+          $b = Get-EnvironmentBody $current $false 42 $null $null
+          Check 'the plan environment never has a reviewer' (@($b.reviewers).Count -eq 0)
+          Check 'admin bypass is always off' ($b.can_admins_bypass -eq $false -and (Get-EnvironmentBody $null $true 42 $null $null).can_admins_bypass -eq $false)
+          Check 'only branch policies by name (custom policies)' ($b.deployment_branch_policy.custom_branch_policies -eq $true -and $b.deployment_branch_policy.protected_branches -eq $false)
+          if ($script:failed) { exit 1 }
+      - name: Start the stand-in target (all current migrations applied)
+        run: supabase db start
+      - name: Read-only plan role without grants yet (as in supabase-plan before the first deploy)
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create role porta_plan login password 'plan-sim'" -c "alter role porta_plan set default_transaction_read_only = on" -c "create role porta_nogrant login password 'nogrant-sim'"
+      - name: "Case 1: nothing pending"
+        run: |
+          OUT_DIR=sim1 bash .github/scripts/supabase-deploy.sh plan
+          test ! -s sim1/pending.txt
+          # the plan job hands over "none" for an empty set
+          EXPECT_PENDING=none OUT_DIR=sim1b bash .github/scripts/supabase-deploy.sh plan
+      - name: "Case 2: one new migration is planned, backed up (encrypted), applied and verified"
+        run: |
+          printf 'create schema if not exists deploy_sim;\ncreate table deploy_sim.marker (id int primary key);\n' \
+            > supabase/migrations/29991231000000_deploy_simulation.sql
+          export OUT_DIR=sim2
+          bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2/pending.txt)" = 29991231000000
+          bash .github/scripts/supabase-deploy.sh backup
+          # Only encrypted files remain, and they decrypt to the dumps that were recorded.
+          test -z "$(ls sim2/*.sql 2>/dev/null)"
+          for f in schema roles data; do
+            want="$(grep " $f.sql\$" sim2/backup.sha256 | cut -d' ' -f1)"
+            got="$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in "sim2/$f.sql.enc" | sha256sum | cut -d' ' -f1)"
+            test -n "$want" && test "$want" = "$got"
+          done
+          bash .github/scripts/supabase-deploy.sh apply
+          bash .github/scripts/supabase-deploy.sh grant-plan-role
+          bash .github/scripts/supabase-deploy.sh verify
+          psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
+          test "$(cat sim2/applied-now.txt)" = 29991231000000
+          grep -q '"29991231000000"' sim2/verify.json
+      - name: "Case 2b: the read-only plan role (granted by grant-plan-role) plans, and no privilege lets it write"
+        env:
+          PLAN_URL: postgresql://porta_plan:plan-sim@127.0.0.1:54322/postgres
+        run: |
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2b bash .github/scripts/supabase-deploy.sh plan
+          test ! -s sim2b/pending.txt
+          test "$(wc -l < sim2b/applied.txt)" -ge 1
+          # The read-only default is lifted in every attempt, so only the missing privileges can stop it.
+          refused() {
+            if out="$(printf '%s\n' "$1" | psql "$PLAN_URL" -v ON_ERROR_STOP=1 -q 2>&1)"; then
+              echo "::error::porta_plan could run: $1"; exit 1
+            fi
+            case "$out" in *"permission denied"*) ;; *) echo "::error::refused for another reason: $out"; exit 1 ;; esac
+          }
+          refused $'set default_transaction_read_only = off;\nbegin read write;\ncreate table public.plan_role_write (i int);'
+          refused $'begin read write;\ncreate schema plan_role_schema;'
+          refused $'begin read write;\ninsert into supabase_migrations.schema_migrations(version, name) values (\'1\', \'x\');'
+          refused $'begin read write;\ndelete from supabase_migrations.schema_migrations;'
+          # No table is writable, no schema allows CREATE, no SECURITY DEFINER function in the
+          # Porta schemas is executable by the role.
+          psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 > sim2b/privileges.txt <<'SQL'
+          select 'table ' || n.nspname || '.' || c.relname
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where c.relkind in ('r', 'p', 'v', 'm', 'f')
+             and n.nspname not in ('pg_catalog', 'information_schema')
+             and has_table_privilege('porta_plan', c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')
+          union all
+          select 'schema ' || nspname from pg_namespace where has_schema_privilege('porta_plan', oid, 'CREATE')
+          union all
+          select 'function ' || n.nspname || '.' || p.proname
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname in ('public', 'porta_private')
+             and has_function_privilege('porta_plan', p.oid, 'EXECUTE');
+          SQL
+          cat sim2b/privileges.txt
+          test ! -s sim2b/privileges.txt
+      - name: "Case 2c: an unreadable history fails the plan instead of listing everything as pending (ENV-3)"
+        run: |
+          set +e
+          DB_URL=postgresql://porta_nogrant:nogrant-sim@127.0.0.1:54322/postgres PLAN_DRY_RUN=0 OUT_DIR=sim2c bash .github/scripts/supabase-deploy.sh plan; rc1=$?
+          DB_URL=postgresql://postgres:postgres@127.0.0.1:1/postgres PLAN_DRY_RUN=0 OUT_DIR=sim2d bash .github/scripts/supabase-deploy.sh plan; rc2=$?
+          set -e
+          echo "permission denied: $rc1, unreachable: $rc2"
+          test "$rc1" = 6
+          test "$rc2" = 6
+          test ! -s sim2c/pending.txt
+          test ! -s sim2d/pending.txt
+      - name: "Case 2d: a plan that differs from the one shown for approval stops the deploy"
+        run: |
+          printf 'create table deploy_sim.second (id int);\n' > supabase/migrations/29991231000002_deploy_simulation_second.sql
+          set +e
+          EXPECT_PENDING=29991231000009 PLAN_DRY_RUN=0 OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh plan; rc1=$?
+          EXPECT_PENDING=29991231000002 PLAN_DRY_RUN=0 OUT_DIR=sim2f bash .github/scripts/supabase-deploy.sh plan; rc2=$?
+          EXPECT_PENDING=none PLAN_DRY_RUN=0 OUT_DIR=sim2g bash .github/scripts/supabase-deploy.sh plan; rc3=$?
+          EXPECT_PENDING= PLAN_DRY_RUN=0 OUT_DIR=sim2h bash .github/scripts/supabase-deploy.sh plan; rc4=$?
+          set -e
+          rm supabase/migrations/29991231000002_deploy_simulation_second.sql
+          test "$rc1" = 4
+          test "$rc2" = 0
+          test "$rc3" = 4
+          test "$rc4" = 4
+      - name: "Case 2e: a failed apply does not lock the plan role out (the grant step runs after it)"
+        env:
+          PLAN_URL: postgresql://porta_plan:plan-sim@127.0.0.1:54322/postgres
+        run: |
+          # The state of a first deploy that died before the grant: the plan role cannot read the history.
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "revoke select on supabase_migrations.schema_migrations from porta_plan" -c "revoke usage on schema supabase_migrations from porta_plan"
+          printf 'select 1/0;\n' > supabase/migrations/29991231000003_deploy_simulation_fail.sql
+          PLAN_DRY_RUN=0 OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2e/pending.txt)" = 29991231000003
+          set +e
+          OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh apply; rc_apply=$?
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2e1 bash .github/scripts/supabase-deploy.sh plan > sim2e1.log 2>&1; rc_locked=$?
+          set -e
+          cat sim2e1.log
+          test "$rc_apply" != 0
+          test "$rc_locked" = 6
+          grep -q 'Recovery' sim2e1.log
+          # What the workflow does after Apply, whatever its result:
+          OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh grant-plan-role
+          DB_URL="$PLAN_URL" PLAN_DRY_RUN=0 OUT_DIR=sim2e2 bash .github/scripts/supabase-deploy.sh plan
+          test "$(cat sim2e2/pending.txt)" = 29991231000003
+          # verify reports what is still pending and still writes verify.json
+          set +e; OUT_DIR=sim2e bash .github/scripts/supabase-deploy.sh verify; rc_verify=$?; set -e
+          rm supabase/migrations/29991231000003_deploy_simulation_fail.sql
+          test "$rc_verify" = 5
+          grep -q '"pending_after":1' sim2e/verify.json
+      - name: "Case 3: a destructive migration is blocked (exit 3)"
+        run: |
+          printf 'drop table deploy_sim.marker;\n' > supabase/migrations/29991231000001_deploy_simulation_drop.sql
+          set +e; OUT_DIR=sim3 bash .github/scripts/supabase-deploy.sh plan; rc=$?; set -e
+          rm supabase/migrations/29991231000001_deploy_simulation_drop.sql
+          test "$rc" = 3
+          grep -q ': drop:' sim3/destructive.txt
+          psql "$DB_URL" -Atc "select to_regclass('deploy_sim.marker')" | grep -q deploy_sim.marker
+      - name: "Case 3b: a pending migration older than the newest applied one is blocked (exit 4)"
+        run: |
+          printf 'select 1;\n' > supabase/migrations/20000101000000_deploy_simulation_old.sql
+          set +e; OUT_DIR=sim3b bash .github/scripts/supabase-deploy.sh plan > sim3b.log 2>&1; rc=$?; set -e
+          rm supabase/migrations/20000101000000_deploy_simulation_old.sql
+          cat sim3b.log
+          test "$rc" = 4
+          grep -q 'Out-of-order' sim3b.log
+      - name: "Case 3c: a fresh project without a history table lists everything as pending"
+        run: |
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "create database sim_fresh"
+          mkdir -p sim-fresh-migrations
+          printf 'create table a (id int);\n' > sim-fresh-migrations/20260101000000_a.sql
+          printf 'create table b (id int);\n' > sim-fresh-migrations/20260102000000_b.sql
+          MIG_DIR=sim-fresh-migrations DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/sim_fresh PLAN_DRY_RUN=0 OUT_DIR=sim3c bash .github/scripts/supabase-deploy.sh plan
+          test ! -s sim3c/applied.txt
+          test "$(paste -sd, sim3c/pending.txt)" = 20260101000000,20260102000000
+      - name: "Case 4: history drift on the target is blocked (exit 4)"
+        run: |
+          psql "$DB_URL" -c "insert into supabase_migrations.schema_migrations(version, name) values ('29991231999999', 'applied_elsewhere')"
+          set +e; OUT_DIR=sim4 bash .github/scripts/supabase-deploy.sh plan; rc=$?; set -e
+          test "$rc" = 4
+      - name: Summary
+        if: always()
+        run: echo "Simulation finished with ${{ job.status }}; no hosted project was contacted." >> "$GITHUB_STEP_SUMMARY"

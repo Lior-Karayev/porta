@@ -51,7 +51,9 @@ file_size_limit = "50MiB"
 enabled = true
 # Local-only URLs. The hosted project's redirect URLs are set by the Supabase management role.
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = []
+# Recovery link target (P-F01.2 K10/K12; custom scheme of the Android applicationId, with and without the
+# trailing slash). The hosted allow-list is set on the dashboard by Lior.
+additional_redirect_urls = ["il.ac.kinneret.porta://recovery-callback/", "il.ac.kinneret.porta://recovery-callback"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
@@ -66,6 +68,13 @@ enable_confirmations = false
 [edge_runtime]
 enabled = true
 policy = "oneshot"
+
+# ai-draft (INF #113, CONTRACTS.md section 12): the gateway verifies the caller's JWT. The function reads GEMINI_API_KEY
+# (Lior's secret, hosted only) and, for the local demo and the tests, AI_DRAFT_PROVIDER=fake from an env file you pass to
+# `supabase functions serve ai-draft --env-file <file>` (never committed; see supabase/tests/functions/ai_draft_local_e2e.py).
+# Never set AI_DRAFT_PROVIDER=fake on the hosted project.
+[functions.ai-draft]
+verify_jwt = true
 
 [analytics]
 enabled = false

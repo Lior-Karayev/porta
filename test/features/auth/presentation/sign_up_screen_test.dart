@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/router.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/auth/domain/auth_failure.dart';
 
 import '../../../helpers/fake_auth_repository.dart';
 import '../../../helpers/pump_app.dart';
@@ -124,6 +125,34 @@ void main() {
       findsOneWidget,
     );
     expect(spy.signUpCalls, 0);
+  });
+
+  testWidgets('a sign-up the server accepted without a session shows the '
+      '"check your email" notice, not the unavailable error (#210)', (
+    tester,
+  ) async {
+    final spy = await _openSignUp(tester);
+    spy.signUpFailure = const SignUpPendingConfirmation();
+    await _fill(tester);
+    await _submit(tester);
+
+    expect(
+      find.text('Check your email to confirm your address, then sign in.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('not available'), findsNothing);
+    expect(find.textContaining('already has an account'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('My permissions'), findsNothing);
+
+    // The button leads back to sign-in, which starts clean.
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Check your email to confirm your address, then sign in.'),
+      findsNothing,
+    );
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 
   testWidgets('an existing email shows the "already has an account" message '

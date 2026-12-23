@@ -1,12 +1,18 @@
 # Migrations
 
-This folder holds one migration so far, and it must stay the earliest:
+This folder holds three migrations so far. The first must stay the earliest:
 
 - `20260101000000_porta_private_invitation_token_helpers.sql` (SB-11, LIO-152): the shared invitation
   token/digest helpers in `porta_private` (D-64). P-F03's `create_invitation` and P-F04's lookup
   **call** them and never re-implement them. Every other migration must have a later timestamp, so
   it runs after the helpers exist. A pgTAP test (`10_porta_private_token_helpers_test.sql`) fails if
   an earlier migration appears.
+
+- `20261221034247_baseline_shared_schema.sql` (INF.1 #75; D-67 SB-16..SB-20): the default-privilege baseline (issue #123), `porta_private.porta_now()` and `normalise_request_key()`, the four shared tables `profiles`, `communities`, `community_members` and `gates` (RLS enabled, no policy, no client privilege), the sign-up trigger, the membership helpers `current_member()`, `require_approved_member()` and `require_admin()`, and the read RPCs `get_my_session()`, `get_community_context()` and `list_active_gates()`. Its tests are `20_baseline_privileges_test.sql` and `21_baseline_membership_test.sql`; the names are the contract rows of `docs/architecture/CONTRACTS.md`. Not in it, on purpose: `join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (proposal section 3 and step 6, SB-23 open), the seed (#76) and the error-code registry (#77).
+
+- `20261221051500_rate_limiting_infrastructure.sql` (INF #108; CONTRACTS.md section 9, K15; D-68): the rate-limiting infrastructure in `porta_private` only: the server-only `rate_limit_buckets` counters (RLS on, no client privilege), the fixed-window helpers `rate_limit_window_start`, `rate_limit_used`, `rate_limit_hit`, `rate_limit_check` and `rate_limit_require`, the keyed IP-digest subject `rate_limit_ip_subject`, and the registry codes `rate-limited` and `rate-limit-invalid`. Its test is `92_rate_limiting_test.sql`. Not in it, on purpose: any E-08 row or table (P-F04 and P-F05 own those) and the trusted client-IP header name (D-68, #146), so per-IP limits stay off until that is known.
+
+**Rules for every new function** (the baseline revokes the PostgreSQL and Supabase defaults, so nothing is implicit): each function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs) and nothing for `public` or `anon` unless a contract names it; a function in `porta_private` gets no grant at all and is called only from definer functions; `SECURITY DEFINER` functions pin `set search_path = ''`. A new client RPC also adds its signature to the allow-list in `20_baseline_privileges_test.sql` and its caller-state rows (SETUP_DECISIONS section 5). A trigger default that calls a function (for example `porta_now()`) needs EXECUTE for the role that inserts, so a direct `service_role` insert that omits `created_at` fails until a grant exists. Extensions that `postgres` installs later get no PUBLIC EXECUTE either; check their grants.
 
 The rest of the schema is not written yet.
 

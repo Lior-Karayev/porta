@@ -45,11 +45,11 @@ cd build/web && python3 -m http.server 8080 --bind 127.0.0.1             # any s
 # open http://127.0.0.1:8080/
 ```
 
-`--dart-define=PORTA_DEMO=true` is required: a release web build without it is a production build, which uses the Supabase backend only and, while no Supabase adapter exists, refuses to start (AC-14.17, D-60). A demo build uses the local backend only; `PORTA_BACKEND=supabase` is rejected there. Verified with every `*.gstatic.com` and `*.googleapis.com` host blocked: the app renders (English and Hebrew) and completes describe → draft → save (details in the PR). If you add a font or a script, bundle it too.
+`--dart-define=PORTA_DEMO=true` is required: a release web build without it is a production build, which uses the Supabase backend only and refuses to start without a valid Supabase configuration (AC-14.17, D-60). A demo build uses the local backend only; `PORTA_BACKEND=supabase` is rejected there. Verified with every `*.gstatic.com` and `*.googleapis.com` host blocked: the app renders (English and Hebrew) and completes describe → draft → save (details in the PR). If you add a font or a script, bundle it too.
 
-**Demo accounts and Demo Mode.** Sprint 01 has no network backend: users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it never runs the demo-only backend (AC-14.17) and has no silent fallback to it (D-60). Only `lib/main.dart` reads `PORTA_DEMO`.
+**Demo accounts and Demo Mode.** With the local backend (the default in development, and the only one in Demo Mode) users live on the device (`LocalAuthRepository`, demo-only, not security). Seeded fake accounts: `resident@porta.local` (resident) and `admin@porta.local` (administrator), password `porta-demo`; anyone can also sign up, and every new user becomes an approved resident of the demo community (D-49). The app shows a visible **Demo Mode** label on the sign-in and home screens. A **release** build without `--dart-define=PORTA_DEMO=true` is a *production* build: it never runs the demo-only backend (AC-14.17) and has no silent fallback to it (D-60). Only `lib/main.dart` reads `PORTA_DEMO`.
 
-**Choosing the backend (D-60).** `--dart-define=PORTA_BACKEND=local|supabase` selects it; a wrong value stops the app at start-up.
+**Choosing the backend (D-60, D-69).** `--dart-define=PORTA_BACKEND=local|supabase` selects it; a wrong value stops the app at start-up.
 
 | Build | `PORTA_BACKEND` not given | `local` | `supabase` |
 |---|---|---|---|
@@ -57,7 +57,16 @@ cd build/web && python3 -m http.server 8080 --bind 127.0.0.1             # any s
 | demo (profile, or release with `PORTA_DEMO=true`) | local | local | **rejected** |
 | production (release) | Supabase | **rejected** | Supabase |
 
-Choosing Supabase also needs `--dart-define=SUPABASE_URL=https://<project>.supabase.co` (an `https` URL) and `--dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable key>`. Keep both in the untracked `config/local.json` and pass them with `--dart-define-from-file`; never commit them. Only the **publishable** key may be in the client: a secret or `service_role` key is rejected, and it must never be put in a build. **The Supabase adapter does not exist yet**, so choosing Supabase (including every production build) currently stops at start-up by design; it never falls back to local data.
+Choosing Supabase also needs `--dart-define=SUPABASE_URL=https://<project>.supabase.co` (an `https` URL) and `--dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable key>`. Copy `config/local.example.json` (the three names `PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, empty values) to the untracked `config/local.json`, fill it in and pass it with `--dart-define-from-file=config/local.json`; never commit the values (`git check-ignore config/local.json` must print the path). A development build may also use the local stack's loopback URL (`http://127.0.0.1:54321`, see `supabase/README.md`). Only the **publishable** key may be in the client: a secret or `service_role` key is rejected, and it must never be put in a build. `lib/core/config/app_config.dart` (`AppConfig.fromEnvironment`) reads these names. With Supabase selected, `lib/app/dependencies.dart` creates the one Supabase client (INF.1: `supabase_flutter`, the server status line and the offline banner) and the Supabase authentication adapter (P-F01.2: sign-up, sign-in, session restore, sign-out, password recovery); it never falls back to local data. The other server features get their adapters later: the gate list is already read from the server (`list_active_gates()`, #193, an early slice of P-F01.4), and permissions, invitations and activity are not wired to the server yet.
+
+**The hosted project (URL and publishable key).** The two values are repository variables of `Lior-Karayev/porta`: `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY`. The key is public by design (a publishable key, protected by row-level security). Reading a variable needs collaborator access. Copy `config/local.example.json` to `config/local.json`, then read the values with the GitHub CLI and type them in:
+
+```text
+gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
+gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
+```
+
+Set `PORTA_BACKEND` to `supabase` and put the two values in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The file is ignored by Git; never copy the values into a tracked file, a pull request or a comment. **The hosted project has no seed users** (the local seed is never applied there, and its test password must never be used there). The demo community "Porta Demo" will be created by a setup run; until it has run, a hosted sign-in has no community to join. For local work against the stack in `supabase/README.md`, use the loopback URL and the local stack's key instead.
 
 Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition root), `lib/core/` (config, theme, l10n, errors), `lib/features/<feature>/{domain,data,presentation}/`, `lib/shared/widgets/`. `test/` mirrors `lib/`. To add a feature, create its folder under `lib/features/`, register its objects in `dependencies.dart` and its routes in `router.dart`. Hebrew is the default language (right to left); strings live in `lib/core/l10n/arb/`.
 
@@ -75,11 +84,11 @@ Code layout: `lib/app/` (app widget, router, `dependencies.dart` composition roo
 | `docs/decisions/DECISION_LOG.md` | Confirmed / proposed / open decisions |
 | `docs/features/` | Feature PRDs (15-section template, D-41; one per feature before it is built) |
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
-| `docs/worklogs/` | One work log per contributor |
+| `docs/worklogs/` | Work logs: one folder per contributor, one file per entry (D-82), plus the earlier `contributor-{a,b,c}.md` |
 | `docs/reviews/` | Review log and detailed review findings |
 | `docs/testing/` | Test reports |
-| `docs/learning/` | Code Concepts Index |
+| `docs/learning/` | Code Concepts Index (`CODE_CONCEPTS.md` and `concepts/`, one file per new concept) |
 
 ## How work is merged
 
-Every change goes through a Pull Request to `main` and declares a risk tier (Low, Medium, High). Agents open PRs and stop at `READY_FOR_HUMAN_REVIEW`. **Lior merges every High-risk PR himself, except a High PR whose tier comes only from its subject matter, which the designated merge agent may merge under the strict conditions of `AGENTS.md` §4.3A (D-58); Lior merges every PR by a human contributor other than Lior (Daniel, Avishag, any future team member, and PRs from their agents or tools), at any tier.** Low- and Medium-risk PRs by Lior or by Lior's agents may also be merged by the designated merge agent after the required reviews and checks, **except a PR the merge agent authored itself (or pushed a commit to), which Lior merges at any tier**. No other agent merges (`AGENTS.md` §4, D-42).
+Work branches start from `develop`, the default integration branch, and every change goes through a Pull Request to `develop` that declares its risk class (severity × likelihood, with minimum classes for sensitive changes). Feature PRs are squash-merged into `develop`; `main` is the release branch and changes only through release PRs from `develop` and hotfix PRs. Lior, Daniel, Avishag and the Project Director (`porta-project-director`, a desktop Orca bot invoked on demand) may merge an ordinary PR into `develop` once its required checks are green at the head (integration-first, D-79); the Project Director then runs quality assurance on `develop`, and a comprehensive integration review before each release. Only Lior and the Project Director merge into `main`. Reserved categories (governance, CI, rulesets, credentials, billing, destructive database operations) are merged by Lior himself. Full rules: `AGENTS.md` §4 and [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATING_MODEL.md) (D-72, D-73, D-79).

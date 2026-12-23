@@ -233,6 +233,48 @@ abstract class AppLocalizations {
   /// **'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.'**
   String get describeOfflineNotice;
 
+  /// Label under the text field on S-13 when the remote engine is active (replaces describeOfflineNotice).
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts are made by AI (Gemini) when it is available, and by a basic offline parser when it is not. Check every field before you save.'**
+  String get describeAiNotice;
+
+  /// Title of the one-time data-use notice on S-13 (AC-13.29, AC-13.34).
+  ///
+  /// In en, this message translates to:
+  /// **'Before AI drafts your sentence'**
+  String get aiNoticeTitle;
+
+  /// What is sent, in the data-use notice (AC-13.34).
+  ///
+  /// In en, this message translates to:
+  /// **'When you tap “Create draft”, your sentence is sent to Google’s Gemini through Porta’s server. The server also adds the names of your community’s active gates. E-mail addresses and phone-like numbers are removed first.'**
+  String get aiNoticeSent;
+
+  /// The free-tier data-use risk, in the data-use notice (R-19).
+  ///
+  /// In en, this message translates to:
+  /// **'On Gemini’s free tier, Google may use what is sent to improve its products, and human reviewers may read it.'**
+  String get aiNoticeFreeTier;
+
+  /// The personal-data guidance, in the data-use notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please don’t enter phone numbers, addresses or other personal data. Use a role or a first name for the guest.'**
+  String get aiNoticePersonalData;
+
+  /// Accepts the data-use notice and sends the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get aiNoticeAccept;
+
+  /// Declines the data-use notice for now: the offline parser drafts and nothing is sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use basic draft'**
+  String get aiNoticeUseBasic;
+
   /// Privacy hint on S-13.
   ///
   /// In en, this message translates to:
@@ -683,6 +725,12 @@ abstract class AppLocalizations {
   /// **'Already have an account? Sign in'**
   String get goToSignIn;
 
+  /// Shown after sign-up when the server wants the email confirmed first (#210). Shown for a new or not yet confirmed address; a confirmed existing address gets the "already has an account" message instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email to confirm your address, then sign in.'**
+  String get signUpConfirmEmailNotice;
+
   /// Label of the full-name field.
   ///
   /// In en, this message translates to:
@@ -784,6 +832,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {name}'**
   String settingsSignedInAs(String name);
+
+  /// S-12 status line while the server connection is being checked (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: checking…'**
+  String get settingsServerChecking;
+
+  /// S-12 status line when the server answered but there is no community to show (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: connected'**
+  String get settingsServerConnected;
+
+  /// S-12 status line when the server answered; the community name is shown as stored (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: connected · {community}'**
+  String settingsServerConnectedCommunity(String community);
+
+  /// S-12 status line when the server did not answer in time (INF.1).
+  ///
+  /// In en, this message translates to:
+  /// **'Server: not reachable'**
+  String get settingsServerNotReachable;
 
   /// S-02 filter: active and scheduled permissions (FR-14).
   ///
@@ -1486,6 +1558,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The setting was not saved. Try again.'**
   String get notificationsSaveFailed;
+
+  /// Title of the landing state for a signed-in user with no community yet (P-F01.2 AC-14.40).
+  ///
+  /// In en, this message translates to:
+  /// **'Account created'**
+  String get noCommunityTitle;
+
+  /// Landing state for a signed-in user whose membership status is NONE: the account exists and joining a community comes later.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name}. Your account exists. Joining a community comes later, so there is nothing more to do here yet.'**
+  String noCommunityBody(String name);
+
+  /// App-wide banner when the server cannot be reached and no earlier time is known (NFR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get offlineBanner;
+
+  /// App-wide banner when the server cannot be reached; {time} is the last time it was reached, 24-hour hh:mm (NFR-14).
+  ///
+  /// In en, this message translates to:
+  /// **'Offline: last updated {time}'**
+  String offlineBannerSince(String time);
+
+  /// Link on S-01 that opens the password-recovery email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPasswordLink;
+
+  /// Title of the S-01 recovery email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get recoveryRequestTitle;
+
+  /// Text above the email field of the recovery form.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address. If an account exists, we send a link to choose a new password.'**
+  String get recoveryRequestIntro;
+
+  /// Button that requests the reset email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send reset link'**
+  String get recoverySendLink;
+
+  /// Neutral confirmation after a reset request; it is the same for every address (AC-14.35).
+  ///
+  /// In en, this message translates to:
+  /// **'If an account exists for {email}, a reset link is on its way. Open it on this device.'**
+  String recoverySentMessage(String email);
+
+  /// Button on the confirmation that returns to the email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another address'**
+  String get recoveryUseAnotherAddress;
+
+  /// Button that returns to the sign-in form.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to sign in'**
+  String get recoveryBackToSignIn;
+
+  /// Title of the new-password form reached from the email link.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a new password'**
+  String get recoveryNewPasswordTitle;
+
+  /// Label of the new-password field.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get recoveryNewPasswordLabel;
+
+  /// Button that saves the new password.
+  ///
+  /// In en, this message translates to:
+  /// **'Save password'**
+  String get recoverySavePassword;
+
+  /// Shown on S-01 after the new password was saved (AC-14.36).
+  ///
+  /// In en, this message translates to:
+  /// **'Your password was changed. Sign in with the new password.'**
+  String get recoveryPasswordChanged;
+
+  /// Title of the link-error state (AC-14.37).
+  ///
+  /// In en, this message translates to:
+  /// **'This link cannot be used'**
+  String get recoveryLinkErrorTitle;
+
+  /// Body of the link-error state (AC-14.37).
+  ///
+  /// In en, this message translates to:
+  /// **'The link may have expired, been used already, or been opened on another device. No password was changed.'**
+  String get recoveryLinkErrorMessage;
+
+  /// Button of the link-error state that opens the email form.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a new link'**
+  String get recoveryRequestNewLink;
+
+  /// Shown when the server limits password-recovery requests (AC-14.38); never the server's own text.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Please try again later.'**
+  String get errorRateLimited;
 }
 
 class _AppLocalizationsDelegate

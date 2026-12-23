@@ -83,6 +83,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drafts are made by a basic offline parser that reads simple Hebrew and English sentences. It is not AI, and your text never leaves this device.';
 
   @override
+  String get describeAiNotice =>
+      'Drafts are made by AI (Gemini) when it is available, and by a basic offline parser when it is not. Check every field before you save.';
+
+  @override
+  String get aiNoticeTitle => 'Before AI drafts your sentence';
+
+  @override
+  String get aiNoticeSent =>
+      'When you tap “Create draft”, your sentence is sent to Google’s Gemini through Porta’s server. The server also adds the names of your community’s active gates. E-mail addresses and phone-like numbers are removed first.';
+
+  @override
+  String get aiNoticeFreeTier =>
+      'On Gemini’s free tier, Google may use what is sent to improve its products, and human reviewers may read it.';
+
+  @override
+  String get aiNoticePersonalData =>
+      'Please don’t enter phone numbers, addresses or other personal data. Use a role or a first name for the guest.';
+
+  @override
+  String get aiNoticeAccept => 'Accept';
+
+  @override
+  String get aiNoticeUseBasic => 'Use basic draft';
+
+  @override
   String get describePrivacyHint =>
       'Please don\'t type phone numbers, addresses or other personal data.';
 
@@ -332,6 +357,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToSignIn => 'Already have an account? Sign in';
 
   @override
+  String get signUpConfirmEmailNotice =>
+      'Check your email to confirm your address, then sign in.';
+
+  @override
   String get fullNameLabel => 'Full name';
 
   @override
@@ -387,6 +416,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsSignedInAs(String name) {
     return 'Signed in as $name';
   }
+
+  @override
+  String get settingsServerChecking => 'Server: checking…';
+
+  @override
+  String get settingsServerConnected => 'Server: connected';
+
+  @override
+  String settingsServerConnectedCommunity(String community) {
+    return 'Server: connected · $community';
+  }
+
+  @override
+  String get settingsServerNotReachable => 'Server: not reachable';
 
   @override
   String get permissionsFilterActive => 'Active';
@@ -791,4 +834,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsSaveFailed => 'The setting was not saved. Try again.';
+
+  @override
+  String get noCommunityTitle => 'Account created';
+
+  @override
+  String noCommunityBody(String name) {
+    return 'Welcome, $name. Your account exists. Joining a community comes later, so there is nothing more to do here yet.';
+  }
+
+  @override
+  String get offlineBanner => 'Offline';
+
+  @override
+  String offlineBannerSince(String time) {
+    return 'Offline: last updated $time';
+  }
+
+  @override
+  String get forgotPasswordLink => 'Forgot password?';
+
+  @override
+  String get recoveryRequestTitle => 'Reset password';
+
+  @override
+  String get recoveryRequestIntro =>
+      'Enter your email address. If an account exists, we send a link to choose a new password.';
+
+  @override
+  String get recoverySendLink => 'Send reset link';
+
+  @override
+  String recoverySentMessage(String email) {
+    return 'If an account exists for $email, a reset link is on its way. Open it on this device.';
+  }
+
+  @override
+  String get recoveryUseAnotherAddress => 'Use another address';
+
+  @override
+  String get recoveryBackToSignIn => 'Back to sign in';
+
+  @override
+  String get recoveryNewPasswordTitle => 'Choose a new password';
+
+  @override
+  String get recoveryNewPasswordLabel => 'New password';
+
+  @override
+  String get recoverySavePassword => 'Save password';
+
+  @override
+  String get recoveryPasswordChanged =>
+      'Your password was changed. Sign in with the new password.';
+
+  @override
+  String get recoveryLinkErrorTitle => 'This link cannot be used';
+
+  @override
+  String get recoveryLinkErrorMessage =>
+      'The link may have expired, been used already, or been opened on another device. No password was changed.';
+
+  @override
+  String get recoveryRequestNewLink => 'Request a new link';
+
+  @override
+  String get errorRateLimited => 'Too many attempts. Please try again later.';
 }
