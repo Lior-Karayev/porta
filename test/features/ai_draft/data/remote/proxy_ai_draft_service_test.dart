@@ -103,6 +103,34 @@ void main() {
     });
   });
 
+  group('a sentence in either language (AC-13.32, AC-13.33)', () {
+    const sentences = {
+      'Hebrew': 'דנה מחר מ-10:00 עד 12:00',
+      'English': 'Dana tomorrow from 10:00 to 12:00',
+    };
+    for (final MapEntry(key: language, value: sentence) in sentences.entries) {
+      test(
+        '$language is sent as typed; what the model left out stays open',
+        () async {
+          final port = FakeAiDraftFunctionPort.json(200, {
+            'draft': {
+              'type': 'ONE_TIME',
+              'guestName': 'Dana',
+              'validFrom': '2026-12-14T10:00:00',
+              'validUntil': '2026-12-14T12:00:00',
+            },
+          });
+          final result = await ask(port, sentence);
+          expect(port.bodies.single['text'], sentence);
+          expect(result.kind, DraftResultKind.draft);
+          expect(result.source, DraftSource.gemini);
+          expect(result.draft!.gateName, isNull);
+          expect(result.draft!.maxOpenings, isNull);
+        },
+      );
+    }
+  });
+
   group('a valid answer', () {
     test('a draft is read and labelled gemini by the result source', () async {
       final port = FakeAiDraftFunctionPort.json(200, {
