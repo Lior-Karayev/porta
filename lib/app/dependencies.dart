@@ -14,12 +14,15 @@ import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
+import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
 import '../features/ai_draft/data/local/local_draft_repository.dart';
 import '../features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import '../features/ai_draft/data/remote/ai_draft_policy.dart';
 import '../features/ai_draft/data/remote/proxy_ai_draft_service.dart';
+import '../features/ai_draft/data/remote/refusal_recording_engine.dart';
 import '../features/ai_draft/data/remote/supabase_ai_draft_function_port.dart';
+import '../features/ai_draft/domain/ai_availability.dart';
 import '../features/ai_draft/domain/ai_draft_service.dart';
 import '../features/ai_draft/domain/data_use_acknowledgement.dart';
 import '../features/ai_draft/domain/draft_context.dart';
@@ -80,6 +83,7 @@ class AppDependencies {
     required this.draftRepository,
     required this.draftContext,
     this.dataUseAcknowledgement,
+    this.aiAvailability,
     this.permissionRepository,
     this.communityContext,
     this.draftConversionLauncher,
@@ -276,6 +280,19 @@ class AppDependencies {
     final session = SessionController(authRepository: auth);
     final preferences = draftStorage ?? await SharedPreferences.getInstance();
     final dataUse = LocalDataUseAcknowledgement(storage: preferences);
+    // The same client session the function port sends (PR183-02): the notice
+    // choice and a remembered refusal belong to the user whose token is used.
+    String? aiUserId() => client.auth.currentSession?.user.id;
+    final aiMemory = AiAvailabilityMemory(
+      policy: AiDraftPolicy(currentUserId: aiUserId, acknowledgement: dataUse),
+      storage: preferences,
+      clock: clock,
+      currentUserId: aiUserId,
+    );
+    hooks.register(() async {
+      final userId = aiUserId();
+      if (userId != null) await aiMemory.forget(userId);
+    });
     // The one place where feature owners wire their Supabase adapter from the
     // one shared client (INTEGRATION_GUIDE §4.1a).
     final features = buildSupabaseFeatures(
@@ -305,15 +322,17 @@ class AppDependencies {
       aiDraftService: FallbackDraftService(
         local: const LocalRuleBasedDraftService(),
         sanitize: sanitizeDraft,
-        remote: ProxyAiDraftService(port: SupabaseAiDraftFunctionPort(client)),
-        remotePolicy: AiDraftPolicy(
-          // The same client session the function port sends (PR183-02): the
-          // notice choice is looked up for the user whose token is used.
-          currentUserId: () => client.auth.currentSession?.user.id,
-          acknowledgement: dataUse,
+        remote: RefusalRecordingEngine(
+          engine: ProxyAiDraftService(
+            port: SupabaseAiDraftFunctionPort(client),
+          ),
+          memory: aiMemory,
+          currentUserId: aiUserId,
         ),
+        remotePolicy: aiMemory,
       ),
       dataUseAcknowledgement: dataUse,
+      aiAvailability: aiMemory,
       draftRepository: LocalDraftRepository(storage: preferences, clock: clock),
       draftContext: () {
         final user = session.session?.user;
@@ -368,6 +387,10 @@ class AppDependencies {
   /// remote engine (the local backend, the demo): S-13 then shows no notice
   /// and no AI claim (AC-13.28).
   final DataUseAcknowledgement? dataUseAcknowledgement;
+
+  /// The last refusal of AI drafts that is still remembered (P-F06.3), or
+  /// null in a build with no remote engine.
+  final AiAvailability? aiAvailability;
 
   /// Saves drafts on this device (P-F06).
   final DraftRepository draftRepository;

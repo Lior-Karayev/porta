@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../ai_draft/presentation/ai_reason_line.dart';
 import '../../ai_draft/presentation/draft_card.dart';
 import '../../ai_draft/presentation/drafts_controller.dart';
 import '../../auth/presentation/demo_mode_banner.dart';
@@ -63,30 +64,38 @@ class HomeScreen extends StatelessWidget {
 /// describe the permission in words (S-13).
 Future<void> showNewPermissionChooser(BuildContext context) {
   final l10n = context.l10n;
+  final availability = context.read<AppDependencies>().aiAvailability;
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.edit_note),
-            title: Text(l10n.newPermissionFillForm),
-            onTap: () {
-              Navigator.of(sheetContext).pop();
-              context.pushNamed(AppRoutes.newPermission);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.auto_awesome),
-            title: Text(l10n.describeInWords),
-            onTap: () {
-              Navigator.of(sheetContext).pop();
-              context.pushNamed(AppRoutes.describePermission);
-            },
-          ),
-        ],
+      // Scrolls when the reason line and large text do not fit the sheet.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_note),
+              title: Text(l10n.newPermissionFillForm),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.pushNamed(AppRoutes.newPermission);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: Text(l10n.describeInWords),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.pushNamed(AppRoutes.describePermission);
+              },
+            ),
+            RememberedAiReasonLine(
+              availability: availability,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -135,6 +144,10 @@ class _EmptyPermissions extends StatelessWidget {
               icon: const Icon(Icons.auto_awesome),
               label: Text(l10n.describeInWords),
               onPressed: () => context.pushNamed(AppRoutes.describePermission),
+            ),
+            RememberedAiReasonLine(
+              availability: context.read<AppDependencies>().aiAvailability,
+              padding: const EdgeInsets.only(top: 12),
             ),
             const SizedBox(height: 32),
             const _MyDrafts(),
