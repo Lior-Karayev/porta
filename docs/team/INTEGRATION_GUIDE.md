@@ -306,7 +306,7 @@ The rest is not wired to Supabase yet:
   Database permissions, RLS, invitation tokens and counters are critical logic (AGENTS.md §9).
   They get a second-agent review, plus tests of the invalid, expired, suspended, cancelled,
   exhausted and concurrent cases.
-- **Lior only:** a destructive migration, and anything reserved under AGENTS.md §4.4.
+- **Not yours to merge:** a destructive migration (Lior only), and anything reserved under AGENTS.md §4.4 (Lior or the Project Director, D-86).
 
 **The seam (#193).** The client is handed to feature adapters through
 `SupabaseFeatureContext`, so an adapter is wired in `lib/app/supabase_features.dart` without editing
