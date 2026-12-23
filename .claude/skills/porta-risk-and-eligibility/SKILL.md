@@ -42,7 +42,7 @@ Since D-79 this table is not a gate for merging into `develop`. Review merged PR
 
 **Authority stage first.** The integration-first rules below apply from Lior's merge of the PR that adds D-79. Before that merge, the D-72 rules apply (pre-merge independent verification of C, matrix-High merged by Lior); report "eligible under D-79: yes/no" separately.
 
-**Author identity.** Laptop bots of all three students push through their humans' accounts, and Lior's bots through `Lior-Karayev`. Take the accountable author from the PR body's declared author or the linked issue's assignee, not from the account alone. An undeclared author on a shared account is a Low finding: "declare the author".
+**Author identity.** Laptop bots of all three students push through their humans' accounts, and Lior's bots through `Lior-Karayev`. Take the accountable author from the PR body's declared author or the linked issue's Project field `Implementer` (`porta-task-workflow`), not from the GitHub assignee or the account alone. A `Desktop FE (Lior)` or `Desktop SE (Lior)` value makes Lior accountable, an old `Laptop bot (X)` value makes X accountable, and `Project Director` marks code changed by the PD, which needs the independent review of `AGENTS.md` §4.3. An undeclared author on a shared account is a Low finding: "declare the author".
 
 **Mandatory validation evidence** (never waived, whichever machine is online): Dart/Flutter change → `Format, analyze, test` + `Android debug build` green at head; SQL/migration change → `Supabase pgTAP` green at head (until that job exists: a laptop run posted on the PR with commands, SHA and results); behaviour only observable on a device → a device run posted by the author. Missing evidence = validation gap = not eligible.
 
