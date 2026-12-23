@@ -303,8 +303,47 @@ void main() {
     );
 
     test('an answer without a session (email confirmation on) is '
-        'AuthUnavailable, not a signed-in user', () async {
+        'SignUpPendingConfirmation, not a signed-in user (#210)', () async {
       device.port.sessionOnSignUp = false;
+      expect(
+        await _failureOf(
+          () => auth.signUp(
+            fullName: 'Noa',
+            email: 'noa@example.com',
+            password: 'long-enough-1',
+          ),
+        ),
+        isA<SignUpPendingConfirmation>(),
+      );
+      expect(device.storage.values, isEmpty);
+      expect(device.port.hasSession, isFalse);
+    });
+
+    test('the same address again gets the same outcome, so the answer never '
+        'says whether the account existed (#210)', () async {
+      device.port.sessionOnSignUp = false;
+      Future<Object?> signUp() => _failureOf(
+        () => auth.signUp(
+          fullName: 'Noa',
+          email: 'noa@example.com',
+          password: 'long-enough-1',
+        ),
+      );
+      final first = await signUp();
+      final second = await signUp();
+      expect(first, isA<SignUpPendingConfirmation>());
+      expect(second, isA<SignUpPendingConfirmation>());
+      expect((second! as AuthFailure).code, (first! as AuthFailure).code);
+      expect(device.port.hasSession, isFalse);
+    });
+
+    test('a server error (5xx) is still AuthUnavailable, not a pending '
+        'confirmation (#210)', () async {
+      device.port.nextSignUpError = const AuthApiException(
+        'upstream down',
+        statusCode: '503',
+        code: 'unexpected_failure',
+      );
       expect(
         await _failureOf(
           () => auth.signUp(

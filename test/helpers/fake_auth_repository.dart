@@ -209,6 +209,10 @@ class SpyAuthRepository implements AuthRepository {
   /// Completes the next calls only when released (to test "in flight").
   Completer<void>? gate;
 
+  /// When set, every [signUp] throws it (for example a
+  /// `SignUpPendingConfirmation`) instead of asking [inner].
+  AuthFailure? signUpFailure;
+
   @override
   Future<AuthSession> signIn({
     required String email,
@@ -227,6 +231,8 @@ class SpyAuthRepository implements AuthRepository {
   }) async {
     signUpCalls++;
     await gate?.future;
+    final failure = signUpFailure;
+    if (failure != null) throw failure;
     return inner.signUp(fullName: fullName, email: email, password: password);
   }
 

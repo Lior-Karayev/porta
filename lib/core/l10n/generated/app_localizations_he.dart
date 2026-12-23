@@ -353,6 +353,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get goToSignIn => 'כבר יש לכם חשבון? התחברו';
 
   @override
+  String get signUpConfirmEmailNotice =>
+      'בדקו את האימייל כדי לאשר את הכתובת, ואז התחברו.';
+
+  @override
   String get fullNameLabel => 'שם מלא';
 
   @override

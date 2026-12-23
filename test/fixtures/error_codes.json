@@ -133,6 +133,12 @@
       "meaning": "Network, timeout, a sign-in or sign-up rate limit, or any other Auth failure the user cannot fix. AppFailure.detail may carry the cause."
     },
     {
+      "code": "auth-signup-confirmation-pending",
+      "status": "client",
+      "owner": "Lior (P-F01)",
+      "meaning": "Sign-up: the server accepted the request but returned no session because the project asks users to confirm their email first (#210). An outcome, not an error. The answer is the same for a new and for an existing address, so it never reveals which."
+    },
+    {
       "code": "auth-recovery-link-expired",
       "status": "client",
       "owner": "Lior (P-F01)",

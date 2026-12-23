@@ -430,6 +430,10 @@
   "@goToSignIn": {
     "description": "Link from sign-up to sign-in."
   },
+  "signUpConfirmEmailNotice": "Check your email to confirm your address, then sign in.",
+  "@signUpConfirmEmailNotice": {
+    "description": "Shown after sign-up when the server wants the email confirmed first (#210). Does not say whether the account is new, so a repeated sign-up gets the same text."
+  },
   "fullNameLabel": "Full name",
   "@fullNameLabel": {
     "description": "Label of the full-name field."

@@ -197,6 +197,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
+| `auth-signup-confirmation-pending` | client | created in the P-F01.2 adapter when a sign-up is accepted but returns no session ("Confirm email" is on, #210) | an outcome, not an error: the screen says to confirm the email and sign in; the same for a new and an existing address | Lior (P-F01) |
 | `auth-recovery-link-expired`, `auth-rate-limited` | client | created in the P-F01.2 recovery path from Supabase Auth answers (`mapRecoveryError`, §8.4) | password recovery: the reset link cannot be used (expired, used, another install, ended session); the Auth server limits requests | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
 | `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |

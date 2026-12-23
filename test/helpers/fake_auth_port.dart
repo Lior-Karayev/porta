@@ -229,6 +229,14 @@ class FakeAuthPort implements AuthPort {
       throw error;
     }
     if (accounts.containsKey(email)) {
+      if (!sessionOnSignUp) {
+        // Confirmation on: the server answers an existing address like a new
+        // one (no error, no session), so it never says who has an account.
+        return AuthPortSignUp(
+          user: AuthPortUser(id: accounts[email]!.id, email: email),
+          hasSession: false,
+        );
+      }
       throw const AuthApiException(
         'User already registered',
         statusCode: '422',

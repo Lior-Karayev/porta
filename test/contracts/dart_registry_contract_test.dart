@@ -80,6 +80,7 @@ void main() {
       'auth-email-already-used': const EmailAlreadyUsedFailure(),
       'auth-invalid-input': const InvalidInputFailure({AuthInputField.email}),
       'auth-unavailable': const AuthUnavailableFailure(),
+      'auth-signup-confirmation-pending': const SignUpPendingConfirmation(),
       'auth-recovery-link-expired': const AuthRecoveryLinkFailure(),
       'auth-rate-limited': const AuthRateLimitedFailure(),
       'draft-storage': const DraftStorageFailure(),
@@ -201,7 +202,10 @@ void main() {
         mapAuthError(api('anything_else')).code,
       };
       // The two recovery codes come from the recovery mapper (K11, 8.4).
+      // The pending-confirmation outcome is created by the repository from a
+      // sign-up answer without a session, not by an error mapping (#210).
       reached
+        ..add(const SignUpPendingConfirmation().code)
         ..add(mapRecoveryError(api(null), RecoveryStep.link)!.code)
         ..add(
           mapRecoveryError(
