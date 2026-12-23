@@ -49,8 +49,9 @@ final class InvalidInputFailure extends AuthFailure {
 /// expected outcome, not an error: the screen tells the user to confirm the
 /// address and sign in.
 ///
-/// It is the same answer whether the address is new or already has an
-/// account (the server answers both alike), so it never reveals which.
+/// The server gives it for a new address and for one that was never
+/// confirmed. An existing **confirmed** address is not this outcome: it keeps
+/// [EmailAlreadyUsedFailure] (AC-14.3).
 final class SignUpPendingConfirmation extends AuthFailure {
   /// Creates the outcome.
   const SignUpPendingConfirmation() : super('auth-signup-confirmation-pending');

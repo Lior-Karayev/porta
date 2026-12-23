@@ -196,8 +196,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 }
 
 /// What the user sees after the server accepted the sign-up but wants the
-/// email confirmed first (#210). The wording does not say whether the account
-/// is new, so a repeated sign-up gets the same text.
+/// email confirmed first (#210): a new address, or one never confirmed.
 class _ConfirmEmailNotice extends StatelessWidget {
   const _ConfirmEmailNotice({required this.onSignIn});
 

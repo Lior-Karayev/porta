@@ -319,8 +319,8 @@ void main() {
       expect(device.port.hasSession, isFalse);
     });
 
-    test('the same address again gets the same outcome, so the answer never '
-        'says whether the account existed (#210)', () async {
+    test('the same address again, still unconfirmed, is pending again '
+        '(#210)', () async {
       device.port.sessionOnSignUp = false;
       Future<Object?> signUp() => _failureOf(
         () => auth.signUp(
@@ -329,11 +329,26 @@ void main() {
           password: 'long-enough-1',
         ),
       );
-      final first = await signUp();
-      final second = await signUp();
-      expect(first, isA<SignUpPendingConfirmation>());
-      expect(second, isA<SignUpPendingConfirmation>());
-      expect((second! as AuthFailure).code, (first! as AuthFailure).code);
+      expect(await signUp(), isA<SignUpPendingConfirmation>());
+      expect(await signUp(), isA<SignUpPendingConfirmation>());
+      expect(device.port.hasSession, isFalse);
+    });
+
+    test('confirmation on and an existing confirmed address keeps the '
+        '"already has an account" outcome (AC-14.3, #210)', () async {
+      device.port.sessionOnSignUp = false;
+      device.port.addAccount(email: 'noa@example.com');
+      expect(
+        await _failureOf(
+          () => auth.signUp(
+            fullName: 'Noa',
+            email: 'noa@example.com',
+            password: 'long-enough-1',
+          ),
+        ),
+        isA<EmailAlreadyUsedFailure>(),
+      );
+      expect(device.storage.values, isEmpty);
       expect(device.port.hasSession, isFalse);
     });
 

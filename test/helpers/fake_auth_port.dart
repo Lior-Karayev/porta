@@ -17,6 +17,7 @@ class FakeAccount {
     this.role,
     this.communityId,
     this.status = 'NONE',
+    this.confirmed = true,
   });
 
   /// The Auth user id.
@@ -39,6 +40,11 @@ class FakeAccount {
 
   /// `NONE`, `PENDING`, `APPROVED`, `REJECTED` or `REMOVED`.
   String status;
+
+  /// Whether the email was confirmed. Seeded accounts are; an account made by
+  /// a sign-up that returned no session (confirmation on) is not, until
+  /// confirmed.
+  bool confirmed;
 }
 
 /// A fake Supabase server behind [AuthPort]: no network, no plugin.
@@ -162,6 +168,7 @@ class FakeAuthPort implements AuthPort {
     String? role,
     String? communityId,
     String status = 'NONE',
+    bool confirmed = true,
   }) {
     final account = FakeAccount(
       id: '00000000-0000-4000-8000-${(_next++).toString().padLeft(12, '0')}',
@@ -171,6 +178,7 @@ class FakeAuthPort implements AuthPort {
       role: role,
       communityId: communityId,
       status: status,
+      confirmed: confirmed,
     );
     accounts[email] = account;
     return account;
@@ -228,15 +236,18 @@ class FakeAuthPort implements AuthPort {
       nextSignUpError = null;
       throw error;
     }
-    if (accounts.containsKey(email)) {
-      if (!sessionOnSignUp) {
-        // Confirmation on: the server answers an existing address like a new
-        // one (no error, no session), so it never says who has an account.
+    final existing = accounts[email];
+    if (existing != null) {
+      if (!sessionOnSignUp && !existing.confirmed) {
+        // Confirmation on, address never confirmed: the server sends the mail
+        // again and answers like a new address (a user, no session).
         return AuthPortSignUp(
-          user: AuthPortUser(id: accounts[email]!.id, email: email),
+          user: AuthPortUser(id: existing.id, email: email),
           hasSession: false,
         );
       }
+      // A confirmed address, or confirmation off: the real port reports
+      // `user_already_exists` (an empty identities list becomes this error).
       throw const AuthApiException(
         'User already registered',
         statusCode: '422',
@@ -247,6 +258,7 @@ class FakeAuthPort implements AuthPort {
       email: email,
       password: password,
       fullName: fullName,
+      confirmed: sessionOnSignUp,
     );
     final user = AuthPortUser(id: account.id, email: email);
     if (sessionOnSignUp) {
