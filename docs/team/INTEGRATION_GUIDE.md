@@ -218,6 +218,7 @@ The rest is not wired to Supabase yet:
 
 1. **Server side first.**
    - Your migrations, RLS policies and database functions go in `supabase/migrations/`.
+   - Migration order: the due week's migrations merge first; before merging a later week's migration, give it a timestamp later than every due one ([operating model §5.2](ORCA_OPERATING_MODEL.md#52-release--main)).
    - Your pgTAP tests go in `supabase/tests/database/`.
    - `supabase/README.md` covers naming, ownership, the local stack and the Windows setup.
    - Build on the shared baseline and follow the contracts in `docs/architecture/CONTRACTS.md`.
@@ -306,7 +307,7 @@ The rest is not wired to Supabase yet:
   Database permissions, RLS, invitation tokens and counters are critical logic (AGENTS.md §9).
   They get a second-agent review, plus tests of the invalid, expired, suspended, cancelled,
   exhausted and concurrent cases.
-- **Lior only:** a destructive migration, and anything reserved under AGENTS.md §4.4.
+- **Not yours to merge:** a destructive migration (Lior only), and anything reserved under AGENTS.md §4.4 (Lior or the Project Director, D-86).
 
 **The seam (#193).** The client is handed to feature adapters through
 `SupabaseFeatureContext`, so an adapter is wired in `lib/app/supabase_features.dart` without editing
