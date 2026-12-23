@@ -24,7 +24,7 @@ Write the line in the review: `Risk: severity S × likelihood L = P → matrix X
 
 Each finding: severity × likelihood → Low/Medium/High, never below what the reviewer gave without evidence.
 - **High unresolved → blocks merge.** Only Lior may accept a residual High (reserved).
-- **Medium/Low** may be deferred only with a GitHub issue that has owner, acceptance criterion and milestone; link it in the review.
+- **Medium/Low** may be deferred only with a GitHub issue that has owner, acceptance criterion and milestone; link it in the review. On Daniel's and Avishag's work, add the fix request to their next task: its issue counts, and the merge does not wait (`AGENTS.md` §4.3, D-86).
 
 ## C. Independent verification (proportional)
 

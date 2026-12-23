@@ -100,7 +100,7 @@ Review effort is proportional (`AGENTS.md`, Section 9).
 **Who reviews (D-72, timing D-79):** independent verification is proportional to the risk class (`AGENTS.md` §4.3; table in operating model §4.3) and happens after the merge into `develop` and before release. In short: Low needs one review by someone other than the author (the Project Director or a teammate); Medium adds a full Project Director review with an integration check; High adds two independent reviews (isolated reviewers or teammates) with different lenses, and Lior merges a release with a matrix-High change; reserved content gets its independent review, with the reviewer's own severity × likelihood, before the merge, and Lior or the Project Director merges it (D-86).
 
 - The author never reviews their own PR. An **independent reviewer** is a teammate or an isolated worker started with no Project Director context; switching persona in the same session is not independent.
-- Each finding is scored severity × likelihood. **An unresolved High finding blocks merging.** Medium and Low findings may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone.
+- Each finding is scored severity × likelihood. **An unresolved High finding blocks merging.** Medium and Low findings may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone; for Daniel's and Avishag's work, the issue of their next task counts as that issue, and the merge does not wait for it (`AGENTS.md` §4.3, D-86).
 - **Stale reviews:** a review names the head SHA it reviewed (`Reviewed-SHA: <full SHA>`) and ends with `Verdict: APPROVE` or `Verdict: CHANGES_REQUESTED`. Any later commit makes it stale.
 - Because the Project Director acts through Lior's account, its reviews are PR comments starting with `Agent: Project Director (Orca)`, not GitHub approvals from a second person (operating model §2.3). Agent PRs and agent comments always start with an `Agent: …` line.
 
@@ -151,7 +151,7 @@ class (Low 1-2, Medium 3-4, High 6-9), suggested fix. End with
 "Reviewed-SHA: <full SHA>" and "Verdict: APPROVE" or "Verdict: CHANGES_REQUESTED".
 ```
 
-**Blocking.** A **High** finding blocks the merge until it is fixed and a reviewer has re-checked the fix at the new head (a delta review is enough). Only Lior may accept a residual High (operating model §4.2). Medium and Low findings may be deferred as issues with an owner (the Project field `Implementer`), an acceptance criterion and a milestone, following the notification policy (operating model §13).
+**Blocking.** A **High** finding blocks the merge until it is fixed and a reviewer has re-checked the fix at the new head (a delta review is enough). Only Lior may accept a residual High (operating model §4.2). Medium and Low findings may be deferred as issues with an owner (the Project field `Implementer`), an acceptance criterion and a milestone, following the notification policy (operating model §13). The issue of their next task counts as that issue, and the merge does not wait for the Project Director to add the fix request (`AGENTS.md` §4.3, D-86); the review comment below documents the finding.
 
 **Evidence.** One consolidated review comment on the PR per head SHA (operating model §13 rule 3), with the head SHA, each reviewer's lens and verdict, the findings and their disposition. A later commit makes it stale (`AGENTS.md` §4.3).
 

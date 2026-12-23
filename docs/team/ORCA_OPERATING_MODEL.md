@@ -108,7 +108,7 @@ The D-42 rule "every PR by Daniel or Avishag is High" is **dropped**: it existed
 
 ### 4.2 Findings
 
-Each finding is scored separately (severity × likelihood). **A High unresolved finding blocks merging.** Medium and Low may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone. Only Lior may accept a residual High. On Daniel's and Avishag's work, a finding below High does not hold their work or their merge: the review documents it, and the PD adds a fix request with an acceptance criterion to their next task (D-86, `AGENTS.md` §4.3).
+Each finding is scored separately (severity × likelihood). **A High unresolved finding blocks merging.** Medium and Low may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone. Only Lior may accept a residual High. On Daniel's and Avishag's work, a finding below High does not hold their work or their merge: the review documents it, and the PD adds a fix request with an acceptance criterion to their next task, whose issue counts as the required one if it has an owner and a milestone; the merge does not wait for the request (D-86, `AGENTS.md` §4.3).
 
 ### 4.3 Independent verification (proportional)
 
@@ -165,7 +165,7 @@ From `main`; minimal diff; minimum class Medium; green checks; independent revie
 
 The PD coordinates QA of what was merged into `develop`, highest class first; a matrix-High change is reviewed within two working days of its merge and before PRs that depend on it are merged: code quality; integration and regression testing (CI on `develop` pushes, plus local evidence requested from the owner); architecture and shared-contract consistency (`docs/architecture/CONTRACTS.md`); security and authorization review; requirements traceability to the Feature PRD. Reviews follow §4.3 and are recorded on the merged PR (one consolidated review per head, §13). Findings:
 
-- **Corrective issue** for each finding that needs a fix, owned through the Project field `Implementer` (normally the author), linked to the merged PR; Medium and Low findings are recorded and fixed without interrupting development.
+- **Corrective issue** for each finding that needs a fix, owned through the Project field `Implementer` (normally the author), linked to the merged PR; Medium and Low findings are recorded and fixed without interrupting development. For a finding below High on Daniel's or Avishag's work, the issue of their next task counts as the corrective issue (§4.2, D-86).
 - **Serious regression** (for example `develop` red, a broken shared contract, or a security defect): the PD may open a **revert PR** for the offending merge (`git revert -m 1` or `git revert <squash-sha>`), which follows §5.1 like any ordinary PR; the author re-lands the fix.
 - **High finding** unresolved on `develop` blocks the next release (§5.2) until fixed or reverted; only Lior may accept it.
 - **Accepted gap:** `strict` is off on `develop` and there is no pre-merge semantic-conflict check, so two green PRs can still break `develop` together. Push CI on `develop` and this QA (revert PR if serious) cover that risk.
