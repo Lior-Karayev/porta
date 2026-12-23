@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(154);
+select plan(158);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -158,19 +158,39 @@ select is((select array_agg(u.signature order by u.signature) from unlisted u),
 drop function public.zz_unlisted();
 drop function public.get_my_session(text);
 
-select is_empty(
-  $q$select m.signature from matrix m join app_functions f on f.signature = m.signature
+-- The row rules, one view each, so the P-F04 sample rows below run through the same text (#236 F2).
+create temporary view bad_grants as
+  select m.signature from matrix m join app_functions f on f.signature = m.signature
       where (m.kind = 'client-rpc' and (not has_function_privilege('authenticated', f.oid, 'EXECUTE')
               or has_function_privilege('anon', f.oid, 'EXECUTE')
               or has_function_privilege('service_role', f.oid, 'EXECUTE')))
          or (m.kind = 'server-function' and (not has_function_privilege('service_role', f.oid, 'EXECUTE')
               or has_function_privilege('anon', f.oid, 'EXECUTE')
-              or has_function_privilege('authenticated', f.oid, 'EXECUTE')))$q$,
+              or has_function_privilege('authenticated', f.oid, 'EXECUTE')));
+create temporary view bad_definer as
+  select m.signature from matrix m join app_functions f on f.signature = m.signature
+      where not f.prosecdef or not coalesce(f.proconfig, '{}') @> array['search_path=""'];
+create temporary view bad_server_rows as
+  select signature from matrix
+   where (kind = 'server-function') <> (helper = 'service-role')
+      or (kind = 'server-function' and (callers <> '{}' or refusal is distinct from 'no-execute'));
+-- A route that delegates to a server function has callers of its own; its Deno tests prove them.
+create temporary view bad_routes as
+  select e.signature from matrix e
+   where e.kind = 'edge-route' and e.delegates_to is not null
+     and not exists (select 1 from matrix m
+                      where m.signature = e.delegates_to
+                        and (m.kind = 'server-function'
+                             or (m.kind = 'client-rpc' and m.callers = e.callers
+                                 and m.refusal is not distinct from e.refusal)));
+create temporary view bad_refusals as
+  select signature from matrix
+      where (refusal is null) <> (callers @> '{no-membership,pending,rejected,removed,resident,admin}'::text[]);
+
+select is_empty('select signature from bad_grants',
   'client RPCs are executable by authenticated only, server functions by service_role only');
 
-select is_empty(
-  $q$select m.signature from matrix m join app_functions f on f.signature = m.signature
-      where not f.prosecdef or not coalesce(f.proconfig, '{}') @> array['search_path=""']$q$,
+select is_empty('select signature from bad_definer',
   'every row''s function is SECURITY DEFINER with an empty search_path');
 
 select is_empty(
@@ -196,26 +216,22 @@ select is(
   array['public.cancel_join()', 'public.get_my_session()', 'public.join_community(text)'],
   'only the three named client RPCs run without a role helper');
 
-select is_empty(
-  $q$select e.signature from matrix e
-      where e.kind = 'edge-route' and e.delegates_to is not null
-        and not exists (select 1 from matrix m
-                         where m.signature = e.delegates_to and m.kind in ('client-rpc', 'server-function')
-                           and m.callers = e.callers and m.refusal = e.refusal)$q$,
-  'an edge route has the callers and refusal of the row it delegates to');
+select is_empty('select signature from bad_routes',
+  'an edge route names the row it delegates to; for a client RPC the callers and refusal are the same');
 
-select is_empty(
-  $q$select signature from matrix
-      where (refusal is null) <> (callers @> '{no-membership,pending,rejected,removed,resident,admin}'::text[])$q$,
+select is_empty('select signature from bad_refusals',
   'a row has no refusal exactly when every signed-in state is a caller');
 
+select is_empty('select signature from bad_server_rows',
+  'a server function, and only it, has helper service-role, with no callers and no-execute');
+
 -- 2. The helper comes first (section 15.2) -------------------------------------------------------------------
-select is_empty(
-  $q$select m.signature
+create temporary view bad_helper_calls as
+  select m.signature
        from matrix m
        join app_functions f on f.signature = m.signature
        left join app_functions d on d.signature = m.delegates_to
-      where m.kind in ('client-rpc', 'server-function') and m.helper <> 'none-by-design'
+      where m.kind in ('client-rpc', 'server-function') and m.helper not in ('none-by-design', 'service-role')
         and not coalesce(
           f.lanname = 'plpgsql'
           and case
@@ -224,7 +240,9 @@ select is_empty(
                 else pg_temp.calls_first(f.prosrc, m.delegates_to)
                      and d.lanname = 'plpgsql'
                      and pg_temp.calls_first(d.prosrc, 'porta_private.' || m.helper || '()')
-              end, false)$q$,
+              end, false);
+
+select is_empty('select signature from bad_helper_calls',
   'every client RPC with a helper calls it first, itself or through the function it delegates to');
 
 select is(
@@ -243,6 +261,25 @@ select is(
     pg_temp.calls_first(E'declare\n  u uuid := auth.uid();\n  v t := porta_private.require_admin();\nbegin\n  null;\nend', 'porta_private.require_admin()')],
   array[false, false, false, false],
   'negative control: a later call, a comment, a string and a second initialiser do not count');
+
+-- The rows section 15.1 describes for P-F04: a server function and an open route that delegates to it.
+create function public.zz_server() returns void language sql security definer set search_path = '' as 'select';
+revoke all on function public.zz_server() from public, anon, authenticated;
+grant execute on function public.zz_server() to service_role;
+insert into matrix values
+  ('public.zz_server()', 'server-function', 'P-F04', 'service-role', null, '{}', 'no-execute'),
+  ('zz-open', 'edge-route', 'P-F04', 'none-by-design', 'public.zz_server()', '{guest,no-membership,pending,rejected,removed,resident,admin}', null);
+select is_empty(
+  $q$select signature from unlisted union all select signature from bad_grants
+     union all select signature from bad_definer union all select signature from bad_server_rows
+     union all select signature from bad_routes union all select signature from bad_refusals
+     union all select signature from bad_helper_calls$q$,
+  'positive control: a server-function row and an open edge route that delegates to it break no rule');
+update matrix set helper = 'none-by-design' where signature = 'public.zz_server()';
+select is((select array_agg(signature) from bad_server_rows), array['public.zz_server()'],
+  'negative control: a server function without helper service-role is named');
+delete from matrix where signature in ('public.zz_server()', 'zz-open');
+drop function public.zz_server();
 
 -- 3. No function can give a role or write a community or a gate (AC-10.26) -----------------------------------
 select is_empty(
@@ -394,6 +431,11 @@ insert into calls values
      $q$select 'OK' from public.decide_member('97000000-0000-4000-8000-000000000012', 'APPROVED')$q$);
 
 -- 4. Every client RPC in every caller state (AC-10.21, 10.24) -------------------------------------------------
+select is_empty(
+  $q$(select signature from matrix where kind = 'client-rpc' except select signature from calls)
+     union all
+     (select signature from calls except select signature from matrix where kind = 'client-rpc')$q$,
+  'every client-rpc row has a call here, so it gets its caller-state, anon and fault tests');
 -- One deliberate extra: a rejected row with role ADMIN (script path only) cannot be reopened by join_community.
 select is(
     p.outcome || case when p.broke then ' BROKE' else '' end
