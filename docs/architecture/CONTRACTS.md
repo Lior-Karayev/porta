@@ -584,3 +584,73 @@ Before the trigger merges, Lior verifies read-only that `session_user` is not `a
 - P-F02 to P-F05: `cancel_join` can leave a former member with no row while their feature data exists. A missing membership row counts as not approved: a check refuses on no row (`status is distinct from 'APPROVED'`, never `<>`), a guest request answers `SUSPENDED`, and the feature tests that case. Feature tables reference `profiles` and `communities`, not `community_members`, so a cancel is neither blocked nor cascades.
 - The implementation migration also corrects the database comment on `communities.join_code`, which names an admin join-code RPC that does not exist.
 - Change class (§3): additive, forward-only; Medium at least, the implementation gets deep review. The app calls these RPCs only where the migration is applied.
+
+## 15. Role matrix and gate state (P-F01.4, K2)
+
+Proposed with #66; agreed when porta-feature-engineer and porta-supabase-engineer name the same commit or the contract PR is merged. Sources: `docs/features/P-F01.4-roles-and-gates.md` §8, §11 and §13. The setup procedure list and the run-file format that the PRD names for this contract are §13.2 and §13.4 (membership procedures: also §14.7); this section does not change them.
+
+### 15.1 The matrix fixture
+
+`test/fixtures/role_matrix.json` holds one row for each operation. It is the single list: `supabase/tests/database/97_role_matrix_contract_test.sql` repeats every field of every row as literals, and a Dart test compares the two (the `91_` pattern). The PRD proposes the name `94_`; that number is taken.
+
+| Key | Value |
+|---|---|
+| `signature` | a function: `schema.name(type,type)`, argument types as `pg_catalog.oidvectortypes` names them, joined by `,` with no space. An Edge Function route: its directory name under `supabase/functions/` |
+| `kind` | `client-rpc`, `server-function`, `edge-route` or `setup-operation` |
+| `owner` | the feature id, for example `P-F01.3` |
+| `helper` | `require_approved_member`, `require_admin`, `none-by-design` or `service-role` |
+| `delegates-to` | optional: the signature of the function that calls the helper for this one (F014-3) |
+| `callers` | the states that pass, in this order: `no-membership`, `pending`, `rejected`, `removed`, `resident`, `admin`. Empty when no signed-in state passes |
+| `refusal` | what a state outside `callers` gets: `permission-not-allowed`, a registered code of the feature (§7.1) or data result, or `no-execute` (the database refuses with SQLSTATE `42501`); `null` when every state passes |
+
+**Caller states.** A state is the signed-in user's membership row that the active community points at. `no-membership`: a profile and no row. `pending`, `rejected`, `removed`: a row in that status, whatever its role. `resident` and `admin`: an `APPROVED` row with that role. `anonymous` is never in `callers`: it is tested as database role `anon` (`no-execute`) and as `authenticated` without a user (the helper refuses, or for `get_my_session` no row). "Approved member of another community" is a test case of each row, not a value: it passes the helper for its own community only and must not read or change anything in the other one (§14.4).
+
+**First rows.** The operations of the baseline, P-F01.3, P-F01.4 and P-F06.
+
+| `signature` | `kind` | `owner` | `helper` | `callers` | `refusal` |
+|---|---|---|---|---|---|
+| `public.get_my_session()` | `client-rpc` | `INF.1` | `none-by-design` | all six | `null` |
+| `public.get_community_context()` | `client-rpc` | `INF.1` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
+| `public.list_active_gates()` | `client-rpc` | `P-F01.4` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
+| `public.ai_draft_authorize()` (`delegates-to` `porta_private.consume_ai_quota()`) | `client-rpc` | `P-F06.1` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
+| `public.join_community(text)` | `client-rpc` | `P-F01.3` | `none-by-design` | all but `removed` | `community-membership-removed` |
+| `public.cancel_join()` | `client-rpc` | `P-F01.3` | `none-by-design` | `pending` | `community-not-pending` |
+| `public.list_pending_members()` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
+| `public.decide_member(uuid,text)` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
+| `ai-draft` (`delegates-to` `public.ai_draft_authorize()`) | `edge-route` | `P-F06.1` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
+| `porta_setup.create_community(text,text)`, `add_gate(text,text)`, `rename_gate(text,text,text)`, `set_gate_active(text,text,boolean)`, `make_administrator(text,text)` | `setup-operation` | `P-F01.4` | `none-by-design` | none | `no-execute` |
+| `porta_setup.remove_member(text,text)`, `reinstate_member(text,text)` | `setup-operation` | `P-F01.3` | `none-by-design` | none | `no-execute` |
+
+The fixture writes one row for each signature, with the schema, also where this table groups them. A state in `callers` means the role check lets it through; the operation's own rules (rate limit, quota, input) still apply. `join_community` refuses `removed` only for the code of the community that removed the caller.
+
+### 15.2 Tripwire rules
+
+- Every function in `public` and `porta_private` that is not extension-owned, is not a trigger function and is executable by `anon`, `authenticated` or `service_role` is a `client-rpc` or `server-function` row, and each such row has its function. An added overload or a changed argument list fails.
+- A `client-rpc` is executable by `authenticated` and by neither `anon` nor `service_role`. A `server-function` is executable by `service_role` only (none today). **The implementation migration revokes `EXECUTE` from `service_role`** on `get_my_session`, `get_community_context`, `list_active_gates` and `ai_draft_authorize`, which the Supabase default privileges gave it (AC-10.24). Nothing in the repository calls them as `service_role`; a new RPC revokes it as §14's RPCs do.
+- Every row's function is `SECURITY DEFINER` with `search_path = ''`.
+- A `client-rpc` calls its helper first, except `get_my_session()`, `join_community(text)` and `cancel_join()` (F014-3). The text check ignores comments: the function is `plpgsql`; if its `DECLARE` section has an initialiser, the first one calls the helper, otherwise the first statement after `BEGIN` does. With `delegates-to`, "calls the helper" means calls that function, which passes the same check.
+- A `setup-operation` row has its procedure in `porta_setup` and each procedure has a row (`_` helpers, `verify_*` and `run_*` are not operations). No client role or `service_role` can execute it.
+- The Dart test also compares the `edge-route` rows with the directories of `supabase/functions/` (names starting with `_` excluded) and checks that each `porta_setup.` call in `supabase/setup/runs/*.sql`, other than `verify_*`, is a row.
+- `97_` prints each operation with the callers that pass (AC-10.35). Its list replaces the `authenticated` allow-lists of `20_` and `22_`; their other assertions stay.
+- A row is added by the pull request that creates the function, route or procedure. A release that leaves out a migration leaves out its rows too.
+
+The text check is a tripwire. The proof is the caller-state rows: for every operation, each state outside `callers` gets `refusal` and nothing is written, and each state in `callers` passes (AC-10.21, AC-10.22).
+
+### 15.3 `gate_state` (offered helper)
+
+`porta_private.gate_state(p_community_id uuid, p_gate_id uuid) returns text`: `STABLE`, `SECURITY DEFINER`, `search_path = ''`, `EXECUTE` for no client role and not for `service_role`, so it is not a matrix row.
+
+| Input | Answer |
+|---|---|
+| a gate of that community with `is_active` | `ACTIVE` |
+| a gate of that community without it | `INACTIVE` |
+| a gate of another community, an unknown id, or a null argument | `NOT_FOUND` |
+
+It never raises for a state and does not depend on who asks. The calling RPC takes the community from its helper or from the stored permission, never from client input. Using it is a choice of P-F02 and P-F04; their refusals and codes stay theirs (D-57).
+
+### 15.4 Consumers and version
+
+- App (porta-feature-engineer): `SupabaseGateRepository` over `list_active_gates()`; `permission-not-allowed` maps to the P-F01.3 "not allowed" state. The client code `gates-unavailable` (network and server errors) is registered by the adapter PR.
+- P-F02 to P-F05 owners add a row for each operation they add; the tripwire names a missing one.
+- The server part needs the P-F01.3 RPCs, so it lands after #231.
+- Change class (§3): High (authorization), forward-only; no table or data change.
