@@ -128,7 +128,7 @@ The account checks confirm the declaration; they never replace it (`AGENTS.md` �
 | Change | Reviewers |
 |---|---|
 | Final class Low or Medium, and no `supabase/**` file changed | **One** independent reviewer (correctness) |
-| Final class **High** (by matrix, or by the High minimum: authentication, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data, business rules classed High), **or** any change under `supabase/**` (migrations, RLS, RPCs, Edge Functions) | **Two** independent reviewers: one **security**, one **correctness** |
+| Final class **High** (by matrix, or by the High minimum: authentication, authorization, RLS, invitation tokens, migrations, counters, concurrency, sensitive data), **or** a change to shared business rules or to an authorization check in client code, **or** any change under `supabase/**` (migrations, RLS, RPCs, Edge Functions) | **Two** independent reviewers: one **security**, one **correctness** |
 
 **Reviewer rules.**
 
@@ -155,7 +155,7 @@ class (Low 1-2, Medium 3-4, High 6-9), suggested fix. End with
 
 **Evidence.** One consolidated review comment on the PR per head SHA (operating model §13 rule 3), with the head SHA, each reviewer's lens and verdict, the findings and their disposition. A later commit makes it stale (`AGENTS.md` §4.3).
 
-**Authority does not change.** Daniel and Avishag still merge their own ordinary PRs into `develop` once every required check is green and the internal review has no open High finding (D-79). Reserved content, the Orca roles and boundaries, the Project Director's merge authority and promotion to `main` are unchanged.
+**Authority does not change.** Daniel and Avishag still merge their own ordinary PRs into `develop` once every required check is green and the internal review has no open High finding (D-79, D-85). Reserved content, the Orca roles and boundaries, the Project Director's merge authority and promotion to `main` are unchanged.
 
 ## 6. Testing and Definition of Done
 

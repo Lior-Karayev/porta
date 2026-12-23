@@ -89,7 +89,7 @@ The full policy is [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATIN
 
 | Into | Who | When |
 |---|---|---|
-| `develop` | Lior, Daniel, Avishag, and the Project Director (`porta-project-director`, the desktop Orca review bot acting through Lior's GitHub account; the desktop engineer bots never merge, D-76) | an **ordinary PR** (no reserved content, no destructive migration, no known unresolved High finding) once every required check is green at the PR head (Section 4.3). No approval and no independent review is needed before this merge (D-79) |
+| `develop` | Lior, Daniel, Avishag, and the Project Director (`porta-project-director`, the desktop Orca review bot acting through Lior's GitHub account; the desktop engineer bots never merge, D-76) | an **ordinary PR** (no reserved content, no destructive migration, no known unresolved High finding) once every required check is green at the PR head (Section 4.3). No approval and no independent review is needed before this merge (D-79); the only addition is that Daniel's and Avishag's own sessions first run the internal review of D-85 (`docs/team/WORKFLOW.md` §5.1) |
 | `main` | Lior, and the Project Director | an eligible release or hotfix PR (operating model §5.2–5.3) with no reserved content, no matrix-High change and no destructive migration |
 | either, with reserved content (Section 4.4) or a destructive migration; `main` also with a matrix-High change | **Lior only, with his own merge action** | the PR is otherwise eligible |
 
@@ -116,7 +116,7 @@ Governance and merge-authority changes (this file, `CLAUDE.md`, `docs/team/*`, d
 2. Make sure CI is green at the head SHA, and post local-only evidence if the change needs it.
 3. Answer review findings with new commits (no force-push after review starts).
 4. Update documentation (Section 8) and the issue's `## Status` comment.
-5. Merge only if you are allowed to (Section 4.2) and the PR is eligible: for an ordinary PR into `develop`, every required check green at the head.
+5. Merge only if you are allowed to (Section 4.2) and the PR is eligible: for an ordinary PR into `develop`, every required check green at the head. Daniel's and Avishag's own sessions first run the D-85 internal review (`docs/team/WORKFLOW.md` §5.1); this changes nothing for anyone else.
 
 ### 4.6 Task workflow on the GitHub Project (D-80, mandatory)
 
