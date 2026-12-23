@@ -75,7 +75,7 @@ The table below shows every mandatory item and where **PRD v2.2** (`docs/prd/Por
 |---|---|---|
 | Shared rules for all AI agents | `AGENTS.md` | ✅ |
 | Claude Code directed to the shared rules | `CLAUDE.md` (`@AGENTS.md` import) | ✅ configured · ⚠️ discovery not verified end-to-end (Claude CLI out of credits; `docs/team/WORKFLOW.md` §4) |
-| Instruction discovery checked per tool | `docs/team/WORKFLOW.md` §4 | ✅ Codex and Antigravity verified (history; since D-84 Codex is only a contributor's own tool, never Lior's automated agents) |
+| Instruction discovery checked per tool | `docs/team/WORKFLOW.md` §4 | ✅ Codex and Antigravity verified (history; since D-84 Codex is only for agents Lior does not run or manage) |
 | Human identity and ownership procedure | `AGENTS.md` §2, `docs/team/CONTRIBUTORS.md` | ✅ |
 | Merging is controlled: Lior merges High-risk PRs and every PR by another human contributor; the designated merge agent may merge only Low and Medium PRs that it did not author (D-26, "only Lior authorises merges", was replaced by D-42 when it was merged) | `AGENTS.md` §4, D-42 | ✅ policy · ⚠️ GitHub protection **not active** (`docs/team/GITHUB_PROTECTION.md`, Q-17) |
 | Sprint plan, carryover procedure | `docs/sprints/` | ✅ |
