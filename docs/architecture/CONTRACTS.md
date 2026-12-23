@@ -193,7 +193,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 
 | Code | Status | Raised by / created by | Meaning | Owner |
 |---|---|---|---|---|
-| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
+| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join` and the membership transition trigger (§14) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
@@ -202,6 +202,9 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
 | `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
 | `rate-limit-invalid` | raised | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
+| `community-membership-removed` | raised | `public.join_community` | this community removed the caller (§14.3) | Lior (P-F01.3) |
+| `community-not-pending` | raised | `public.cancel_join`, `public.decide_member` | nothing pending to cancel or decide (§14.4) | Lior (P-F01.3) |
+| `community-invalid-decision` | raised | `public.decide_member` | a decision other than `APPROVED` or `REJECTED`; the app never sends one (§14.4) | Lior (P-F01.3) |
 | `AI_DISABLED` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the AI kill switch is off (§11); no quota is consumed | Lior (P-F06, #112) |
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
