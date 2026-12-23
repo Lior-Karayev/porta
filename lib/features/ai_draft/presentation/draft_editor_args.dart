@@ -1,4 +1,5 @@
 import '../domain/draft.dart';
+import '../domain/draft_result.dart';
 import '../domain/permission_draft.dart';
 
 /// Which message the draft editor shows at the top.
@@ -34,6 +35,7 @@ class DraftEditorArgs {
     required this.source,
     required this.banner,
     this.originalText = '',
+    this.fallbackReason,
   });
 
   /// A blank draft, optionally carrying the typed [originalText].
@@ -41,7 +43,8 @@ class DraftEditorArgs {
     this.originalText = '',
     this.banner = DraftBanner.blank,
   }) : draft = const Draft(),
-       source = DraftSource.manual;
+       source = DraftSource.manual,
+       fallbackReason = null;
 
   /// The content to edit, with its flags.
   final Draft draft;
@@ -54,4 +57,7 @@ class DraftEditorArgs {
 
   /// What the resident typed on S-13 (may be empty).
   final String originalText;
+
+  /// Why the remote engine did not draft, when the offline parser stepped in.
+  final AiUnavailableReason? fallbackReason;
 }

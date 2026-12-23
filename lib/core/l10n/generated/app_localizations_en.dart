@@ -237,6 +237,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'AI is unavailable right now. A basic offline draft was used. Please check every field.';
 
   @override
+  String get aiRefusedUserLimit =>
+      'You used today\'s AI drafts. Try again tomorrow.';
+
+  @override
+  String get aiRefusedGlobalLimit => 'AI drafts are used up for today.';
+
+  @override
+  String get aiRefusedSwitchedOff => 'AI drafts are switched off right now.';
+
+  @override
+  String get aiUnavailableLabel => 'AI drafts unavailable';
+
+  @override
   String get draftEditorBlankBanner =>
       'Blank draft. Fill in the fields by hand.';
 

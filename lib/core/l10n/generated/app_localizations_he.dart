@@ -236,6 +236,19 @@ class AppLocalizationsHe extends AppLocalizations {
       'הבינה המלאכותית אינה זמינה כרגע. נעשה שימוש בטיוטה בסיסית במכשיר. נא לבדוק כל שדה.';
 
   @override
+  String get aiRefusedUserLimit =>
+      'טיוטות הבינה המלאכותית שלכם להיום נוצלו. אפשר לנסות שוב מחר.';
+
+  @override
+  String get aiRefusedGlobalLimit => 'טיוטות הבינה המלאכותית להיום נגמרו.';
+
+  @override
+  String get aiRefusedSwitchedOff => 'טיוטות הבינה המלאכותית כבויות כרגע.';
+
+  @override
+  String get aiUnavailableLabel => 'טיוטות בינה מלאכותית אינן זמינות';
+
+  @override
   String get draftEditorBlankBanner => 'טיוטה ריקה. מלאו את השדות ידנית.';
 
   @override
