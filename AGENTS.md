@@ -7,7 +7,6 @@ It applies to every AI agent, whichever human contributor launched it:
 - Orca (the desktop bots: Project Director, Feature Engineer, Supabase Engineer; D-76)
 - Omnigent (orchestrator)
 - Claude Code
-- Codex
 - Antigravity
 - Subagents launched by any of the above
 - Any AI coding agent used in the future
@@ -128,8 +127,9 @@ Repository protection settings and their verified status are in [`docs/team/GITH
 
 ## 5. Delegation
 
-- Approved agents: Orca (orchestration: the desktop Project Director `porta-project-director`, and the desktop engineer bots `porta-feature-engineer` and `porta-supabase-engineer` (Lior's scope only, acting through Lior's GitHub account, no merge, approval or review authority, D-76), running Claude; contributors' own development agents), Omnigent (orchestration only), Claude Code, Codex and Antigravity, each through its own first-party sign-in. ChatGPT is used by Lior for PR review and is **advisory only**. Do not use OpenRouter or any unverified gateway, and do not enable automatic cost-based routing whose providers cannot be verified.
-- **Verify the provider before launching a subagent:** check that no provider override is configured (for example a custom base URL, an alternative model provider in the tool's config, or an API-key environment variable for a paid API), and that the tool reports its first-party sign-in (`codex login status`, `agy models`, Claude Code's own account). If this cannot be verified, do not launch it; report instead.
+- Approved agents: Orca (orchestration: the desktop Project Director `porta-project-director`, and the desktop engineer bots `porta-feature-engineer` and `porta-supabase-engineer` (Lior's scope only, acting through Lior's GitHub account, no merge, approval or review authority, D-76), running Claude; contributors' own development agents), Omnigent (orchestration only), Claude Code and Antigravity, each through its own first-party sign-in. **Codex and all OpenAI models and coding agents are not approved for Porta work (D-84):** they are reserved for Lior's personal use, and no agent launches, delegates to, consults or routes work to them. ChatGPT is used by Lior personally for PR review and is **advisory only**. Do not use OpenRouter or any unverified gateway, and do not enable automatic cost-based routing whose providers cannot be verified.
+- **Verify the provider before launching a subagent:** check that no provider override is configured (for example a custom base URL, an alternative model provider in the tool's config, or an API-key environment variable for a paid API), and that the tool reports its first-party sign-in (`agy models`, Claude Code's own account). If this cannot be verified, do not launch it; report instead.
+- **Context limit (D-84, trial from 23 Dec 2026):** every agent session works within an absolute **150,000-token context**, whatever the model's window. Checkpoint at about 120k or at the next phase boundary (PR opened, review recorded, handoff received), then continue after compaction from the checkpoint, or move the next task, PR or phase to a fresh session (`--chat new`) that starts from the checkpoint file. On Lior's desktop the bots' Claude Code settings enforce it by compacting automatically at 150k (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, a setting only Lior changes). Mandatory validation, reviews and evidence are never shortened to fit; split the work instead.
 - If an approved agent is unavailable or rate-limited, pause that task and report it. **Never silently fall back** to a paid API or another provider.
 - When the delegated agent cannot reliably discover this file by itself, the delegated prompt must include the applicable rules or tell the agent to read `AGENTS.md` first (see `docs/team/WORKFLOW.md`, Section 4).
 - Record which agent implemented and which agent reviewed delegated work (Section 8).
