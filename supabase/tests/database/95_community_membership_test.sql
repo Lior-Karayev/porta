@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(85);
+select plan(104);
 
 -- Helpers (pg_temp, gone at rollback) ----------------------------------------------------------------
 create function pg_temp.uid(p_n integer) returns uuid language sql immutable as $$
@@ -100,6 +100,27 @@ select is(pg_temp.err_as(null, $$select public.join_community('PPPPPPPP95')$$), 
 select is(pg_temp.err_as(99, $$select public.join_community('PPPPPPPP95')$$), 'permission-not-allowed',
   'join_community: a token without a profile is refused');
 
+-- The block always ends in an exception, so the read-only setting is undone with its subtransaction.
+create function pg_temp.read_only_join(p_user int, p_code text) returns text language plpgsql as $$
+begin
+  perform pg_temp.as_user(p_user);
+  begin
+    set local transaction_read_only = on;
+    perform public.join_community(p_code);
+    raise exception 'answered';
+  exception when others then
+    return sqlerrm;
+  end;
+end;
+$$;
+select is(pg_temp.read_only_join(12, 'PPPPPPPP95'), 'permission-not-allowed',
+  'join_community: a read-only transaction learns nothing about a right code');
+select is(pg_temp.read_only_join(12, 'NOSUCHCODE'), 'permission-not-allowed',
+  'join_community: nor about a wrong one');
+select is((select count(*)::int from porta_private.rate_limit_buckets
+            where scope = 'join_code' and subject = pg_temp.uid(12)::text), 0,
+  'join_community: nothing was counted for those calls');
+
 select pg_temp.as_user(13);
 select results_eq($$select * from public.join_community('NOSUCHCODE')$$, $$values ('CODE_NOT_FOUND', null::text)$$,
   'join_community: an unknown code is returned, not raised');
@@ -137,6 +158,10 @@ select pg_temp.as_user(2);
 select results_eq($$select * from public.join_community('QQQQQQQQ95')$$, $$values ('ALREADY_MEMBER', 'PENDING')$$,
   'join_community: a pending request elsewhere counts as membership');
 select is(pg_temp.member(2, 'b'), null, 'join_community: ALREADY_MEMBER writes no row');
+select is(pg_temp.pointer(5) || pg_temp.pointer(2), 'AA', 'join_community: ALREADY_MEMBER leaves the pointer');
+select is((select count(*)::int from porta_private.rate_limit_buckets
+            where scope = 'join_code' and subject in (pg_temp.uid(5)::text, pg_temp.uid(2)::text)), 0,
+  'join_community: ALREADY_MEMBER is not counted');
 
 select pg_temp.as_user(11);
 select results_eq($$select * from public.join_community('PPPPPPPP95')$$, $$values ('JOINED', 'PENDING')$$,
@@ -147,6 +172,10 @@ select is((select (decided_by is null and decided_at is null and requested_at > 
 
 select is(pg_temp.err_as(4, $$select public.join_community('PPPPPPPP95')$$), 'community-membership-removed',
   'join_community: a removed member is not re-admitted');
+select is(pg_temp.member(4, 'a') || ' ' || pg_temp.pointer(4), 'ADMIN/REMOVED A',
+  'join_community: the refusal leaves the row and the pointer');
+select is(pg_temp.err_as(3, $$select public.join_community('PPPPPPPP95')$$), 'permission-not-allowed',
+  'join_community: a REJECTED administrator row is not reopened by a re-join');
 select pg_temp.as_user(4);
 select results_eq($$select * from public.join_community('QQQQQQQQ95')$$, $$values ('JOINED', 'PENDING')$$,
   'join_community: a removal in one community does not block another');
@@ -251,8 +280,14 @@ select is(pg_temp.err_as(null, $$update public.community_members set status = 'A
   'OK', 'trigger: a script may approve with a deciding account');
 select is(pg_temp.err_as(null, $$update public.community_members set role = 'ADMIN' where user_id = pg_temp.uid(5)$$),
   'OK', 'trigger: a script may change a role');
+select is(pg_temp.err_as(null, $$update public.community_members set status = 'APPROVED', decided_by = pg_temp.uid(6) where user_id = pg_temp.uid(4) and community_id = '95000000-0000-4000-8000-00000000c0a1'$$),
+  'permission-not-allowed', 'trigger: REMOVED does not become APPROVED');
+select is(pg_temp.err_as(null, $$update public.community_members set status = 'REJECTED', decided_by = pg_temp.uid(6) where user_id = pg_temp.uid(4) and community_id = '95000000-0000-4000-8000-00000000c0a1'$$),
+  'permission-not-allowed', 'trigger: REMOVED does not become REJECTED');
 select is(pg_temp.err_as(null, $$update public.community_members set status = 'PENDING', decided_at = null, decided_by = null where user_id = pg_temp.uid(4) and community_id = '95000000-0000-4000-8000-00000000c0a1'$$),
-  'OK', 'trigger: a script may reopen a removed membership');
+  'permission-not-allowed', 'trigger: a removed administrator row is not reopened as an administrator''s');
+select is(pg_temp.err_as(null, $$update public.community_members set status = 'PENDING', role = 'RESIDENT', decided_at = null, decided_by = null where user_id = pg_temp.uid(4) and community_id = '95000000-0000-4000-8000-00000000c0a1'$$),
+  'OK', 'trigger: a script may reopen a removed membership as a resident''s');
 select lives_ok($$insert into public.community_members (community_id, user_id, role, status, decided_at)
                   values ('95000000-0000-4000-8000-00000000c0b1', pg_temp.uid(17), 'ADMIN', 'APPROVED', now())$$,
   'trigger: a script may seed an administrator');
@@ -274,10 +309,37 @@ select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('
   'unchanged', 'reinstate_member: an approved member is unchanged');
 select is(pg_temp.pointer(6), 'A', 'reinstate_member: an empty pointer is set also when nothing else changed');
 
+-- The exemption from REJECTED and REMOVED (section 14.6), and a pointer left on another community's closed row (14.7)
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('P95 Community A', 'm8@p95.example.test')$$),
+  'updated', 'make_administrator: from a REJECTED row');
+select is(pg_temp.member(8, 'a'), 'ADMIN/APPROVED', 'make_administrator: the REJECTED row is an approved administrator''s');
+insert into public.community_members (community_id, user_id, role, status, decided_at)
+values ('95000000-0000-4000-8000-00000000c0a1', pg_temp.uid(18), 'RESIDENT', 'REMOVED', now());
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('P95 Community A', 'm18@p95.example.test')$$),
+  'updated', 'make_administrator: from a REMOVED row');
+select is(pg_temp.member(18, 'a'), 'ADMIN/APPROVED', 'make_administrator: the REMOVED row is an approved administrator''s');
+select is(pg_temp.as_role('porta_setup_admin', $$select porta_setup.make_administrator('P95 Community B', 'm3@p95.example.test')$$),
+  'created', 'make_administrator: a user whose only other row is REJECTED');
+select is(pg_temp.pointer(3), 'B', 'make_administrator: a pointer on another community''s REJECTED row moves');
+insert into public.community_members (community_id, user_id, role, status, decided_at)
+values ('95000000-0000-4000-8000-00000000c0a1', pg_temp.uid(12), 'RESIDENT', 'REJECTED', now()),
+       ('95000000-0000-4000-8000-00000000c0b1', pg_temp.uid(12), 'RESIDENT', 'REMOVED', now());
+update public.profiles set active_community_id = '95000000-0000-4000-8000-00000000c0a1' where id = pg_temp.uid(12);
+select is(pg_temp.as_role('porta_setup', $$select porta_setup.reinstate_member('P95 Community B', 'm12@p95.example.test')$$),
+  'updated', 'reinstate_member: a REMOVED member gets an open request');
+select is(pg_temp.pointer(12), 'B', 'reinstate_member: a pointer on another community''s REJECTED row moves');
+
 -- Deleting the deciding account ---------------------------------------------------------------------------------
 select lives_ok($$delete from auth.users where id = pg_temp.uid(6)$$, 'deleting an administrator''s account succeeds');
 select is((select status || '/' || (decided_by is null)::text from public.community_members where user_id = pg_temp.uid(7)),
   'APPROVED/true', 'the member they approved stays approved, with no deciding account');
+
+-- After the hour (AC-10.9). The clock is the one thing replaced, inside this rolled-back transaction.
+create or replace function porta_private.porta_now() returns timestamptz language sql volatile set search_path = '' as
+  $$ select pg_catalog.clock_timestamp() + interval '1 hour' $$;
+select pg_temp.as_user(13);
+select results_eq($$select * from public.join_community('PPPPPPPP95')$$, $$values ('JOINED', 'PENDING')$$,
+  'join_community: after the hour the blocked account can join');
 
 select * from finish();
 rollback;

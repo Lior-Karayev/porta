@@ -193,7 +193,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 
 | Code | Status | Raised by / created by | Meaning | Owner |
 |---|---|---|---|---|
-| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join` and the membership transition trigger (§14) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
+| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join`, `decide_member` and the membership transition trigger (§14) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
@@ -518,7 +518,7 @@ Proposed with #56; agreed when porta-feature-engineer and porta-supabase-enginee
 
 ### 14.3 `join_community`, in this order
 
-0. **Caller.** Without a signed-in user and profile: `permission-not-allowed`. This comes before the limit, because a null subject raises `rate-limit-invalid`.
+0. **Caller.** Without a signed-in user and profile: `permission-not-allowed`. This comes before the limit, because a null subject raises `rate-limit-invalid`. A read-only transaction (PostgREST runs a `GET` in one) is refused here too, with `permission-not-allowed`: a failed code could not be counted there, so neither answer is given. The app calls the RPC with `POST`. Other ways to roll a counted attempt back are tracked in #232.
 1. **Limit.** Scope `join_code`, subject the user, 5 counted failures per hour (§9.2). A blocked call raises `rate-limited`, writes nothing and is not counted.
 2. **Code.** The server trims and upper-cases the text, as the app does. Null, empty, longer than 12 characters, a character outside `A-Z0-9`, or no community with that code: the failure is counted and the answer is (`CODE_NOT_FOUND`, null). Nothing raises after a count (§9.3).
 3. **Another community.** If the caller is `PENDING` or `APPROVED` in another community: (`ALREADY_MEMBER`, that status). Nothing is written or counted (AC-10.7a). This comes before any row the caller has in the code's community.
@@ -541,7 +541,7 @@ So `JOINED` means: the caller now has a `PENDING` or `APPROVED` membership in th
 
 `cancel_join()` takes the user lock of §14.3, then deletes the `PENDING` row the caller's active community points at; the pointer becomes null. When it does not point at a `PENDING` row: `community-not-pending`.
 
-`decide_member` checks, in order: the caller is an approved administrator (`permission-not-allowed`); `p_decision` is exactly `APPROVED` or `REJECTED` (null or any other text: `community-invalid-decision`); then it locks the target's row in the administrator's community, so concurrent decisions and a concurrent cancel have one winner.
+`decide_member` checks, in order: the caller is an approved administrator (`permission-not-allowed`); `p_decision` is exactly `APPROVED` or `REJECTED` (null or any other text: `community-invalid-decision`); then it reads the caller's own `ADMIN` / `APPROVED` row `for share` and raises `permission-not-allowed` when it is gone, so an administrator removed while the call waits decides nothing; then it locks the target's row in the administrator's community when that row is `PENDING`, so concurrent decisions and a concurrent cancel have one winner. A row in another status is read without a lock, so two administrators naming each other cannot deadlock.
 
 | Target | Answer |
 |---|---|
@@ -570,6 +570,11 @@ No answer depends on another community, so an administrator cannot learn whether
 One `before insert or update` trigger on `community_members`, shipped in the migration of the first writer RPC, enforces the matrix and the steps of the schema proposal §3, whatever the caller. The API path is `session_user = 'authenticator'`. A refused move raises `permission-not-allowed`.
 
 One addition to the proposal, needed by §13.2 (`make_administrator`): a row that is `ADMIN` after the change may become `APPROVED` from any status without `decided_by`, only when both `session_user <> 'authenticator'` and `current_user = 'porta_setup_owner'`. The trigger function is `SECURITY INVOKER`, so inside a setup procedure `current_user` is that owner. Every other writer, including the seed, a migration and a hand-written statement, keeps the matrix. Residents always keep it: an approval or rejection by update needs `decided_by`, and a removed resident returns only through `PENDING`.
+
+Two further refusals:
+
+- On the API path, an approval or rejection whose `decided_by` is the member, or that changes `requested_at`, is refused.
+- On every path, a row that becomes `PENDING` has role `RESIDENT`, so a request is never approved into an administrator. A `REJECTED` administrator who sends the code again gets `permission-not-allowed` from `join_community`; `make_administrator` restores them.
 
 Before the trigger merges, Lior verifies read-only that `session_user` is not `authenticator` in the hosted SQL editor and in a migration applied with `supabase db push`, and records it for a setup run too (PRD175-07).
 

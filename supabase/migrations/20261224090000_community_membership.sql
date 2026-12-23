@@ -89,6 +89,11 @@ begin
     return new;
   end if;
 
+  -- an open request is a resident's: reopening a row never carries a role back to PENDING (AC-10.26)
+  if new.status = 'PENDING' and new.role <> 'RESIDENT' then
+    raise exception 'permission-not-allowed' using errcode = 'P0001';
+  end if;
+
   -- step 3: the transition matrix; the script path is a superset of the API path
   if not (
        (old.status = 'PENDING' and new.status in ('APPROVED', 'REJECTED'))
@@ -101,6 +106,11 @@ begin
 
   -- step 4: an approval or rejection names who decided
   if new.status in ('APPROVED', 'REJECTED') and new.decided_by is null then
+    raise exception 'permission-not-allowed' using errcode = 'P0001';
+  end if;
+  -- through the API nobody decides their own request, and a decision keeps the request time
+  if v_api and new.status in ('APPROVED', 'REJECTED')
+     and (new.decided_by = new.user_id or new.requested_at is distinct from old.requested_at) then
     raise exception 'permission-not-allowed' using errcode = 'P0001';
   end if;
   return new;
@@ -131,6 +141,10 @@ declare
 begin
   -- 0: caller, before the limit (a null subject would raise rate-limit-invalid)
   if v_user is null or not exists (select 1 from public.profiles p where p.id = v_user) then
+    raise exception 'permission-not-allowed' using errcode = 'P0001';
+  end if;
+  -- a read-only transaction (PostgREST uses one for GET) cannot count a failed code, so it gets no code answer
+  if pg_catalog.current_setting('transaction_read_only') = 'on' then
     raise exception 'permission-not-allowed' using errcode = 'P0001';
   end if;
   -- 1: 5 counted failures per hour (section 9.2); a blocked call writes nothing
@@ -239,11 +253,25 @@ begin
   if p_decision is null or p_decision not in ('APPROVED', 'REJECTED') then
     raise exception 'community-invalid-decision' using errcode = 'P0001';
   end if;
-  -- only the administrator's own community is read, so no answer depends on another one
+  -- the authority holds until commit: a removal of this administrator that came first is seen here, a later one waits
+  perform 1 from public.community_members m
+    where m.community_id = v_admin.community_id and m.user_id = v_admin.user_id
+      and m.role = 'ADMIN' and m.status = 'APPROVED'
+      for share;
+  if not found then
+    raise exception 'permission-not-allowed' using errcode = 'P0001';
+  end if;
+  -- only the administrator's own community is read, so no answer depends on another one. Only a PENDING row is locked
+  -- for update, so two administrators who name each other cannot deadlock on the share locks above
   select m.* into v_row
     from public.community_members m
-   where m.community_id = v_admin.community_id and m.user_id = p_user_id
+   where m.community_id = v_admin.community_id and m.user_id = p_user_id and m.status = 'PENDING'
      for update;
+  if not found then
+    select m.* into v_row
+      from public.community_members m
+     where m.community_id = v_admin.community_id and m.user_id = p_user_id and m.status <> 'PENDING';
+  end if;
   if not found or v_row.status not in ('PENDING', p_decision) then
     raise exception 'community-not-pending' using errcode = 'P0001';
   end if;
@@ -260,10 +288,10 @@ begin
 end;
 $$;
 
-revoke all on function public.join_community(text) from public, anon, authenticated;
-revoke all on function public.cancel_join() from public, anon, authenticated;
-revoke all on function public.list_pending_members() from public, anon, authenticated;
-revoke all on function public.decide_member(uuid, text) from public, anon, authenticated;
+revoke all on function public.join_community(text) from public, anon, authenticated, service_role;
+revoke all on function public.cancel_join() from public, anon, authenticated, service_role;
+revoke all on function public.list_pending_members() from public, anon, authenticated, service_role;
+revoke all on function public.decide_member(uuid, text) from public, anon, authenticated, service_role;
 grant execute on function public.join_community(text) to authenticated;
 grant execute on function public.cancel_join() to authenticated;
 grant execute on function public.list_pending_members() to authenticated;

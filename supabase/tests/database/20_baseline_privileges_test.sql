@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(87);
+select plan(91);
 
 -- Structure -----------------------------------------------------------------------------------------
 select has_table('public', 'profiles', 'public.profiles exists');
@@ -128,6 +128,10 @@ select function_privs_are('public', 'list_pending_members', array[]::text[], 'an
 select function_privs_are('public', 'list_pending_members', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute list_pending_members()');
 select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'anon', array[]::text[], 'anon cannot execute decide_member(uuid, text)');
 select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'authenticated', array['EXECUTE'], 'authenticated can execute decide_member(uuid, text)');
+select function_privs_are('public', 'join_community', array['text'], 'service_role', array[]::text[], 'service_role cannot execute join_community(text)');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute cancel_join()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute list_pending_members()');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'service_role', array[]::text[], 'service_role cannot execute decide_member(uuid, text)');
 select function_privs_are('porta_private', 'require_approved_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_approved_member()');
 select function_privs_are('porta_private', 'require_admin', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_admin()');
 select function_privs_are('porta_private', 'current_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute current_member()');

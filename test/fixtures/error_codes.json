@@ -28,7 +28,8 @@
         "porta_private.require_admin",
         "porta_private.community_members_transition",
         "public.join_community",
-        "public.cancel_join"
+        "public.cancel_join",
+        "public.decide_member"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
     },
