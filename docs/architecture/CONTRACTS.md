@@ -508,15 +508,16 @@ Proposed with #56; agreed when porta-feature-engineer and porta-supabase-enginee
 
 | RPC | Caller | Returns | Raises | A repeated call |
 |---|---|---|---|---|
-| `join_community(p_code text)` | any signed-in user | exactly one row `(result text, membership_status text)` | `rate-limited`, `community-membership-removed`, `permission-not-allowed` | gives the same answer; a repeated `JOINED` writes and counts nothing |
+| `join_community(p_code text)` | any signed-in user | exactly one row `(result text, membership_status text)` | `rate-limited`, `community-membership-removed`, `permission-not-allowed` | gives the same answer; a repeated `JOINED` changes no membership row and counts nothing, and step 5 still applies |
 | `cancel_join()` | any signed-in user | nothing (`void`) | `community-not-pending`, `permission-not-allowed` | raises `community-not-pending`: read the session again |
 | `list_pending_members()` | approved administrator | rows `(user_id uuid, full_name text, email text, requested_at timestamptz)`: the `PENDING` rows of the administrator's community, ordered by `requested_at`, then `user_id`; no rows when none | `permission-not-allowed` | read only |
 | `decide_member(p_user_id uuid, p_decision text)` | approved administrator | exactly one row `(user_id uuid, membership_status text, decided_by uuid, decided_at timestamptz)` with the current state | `permission-not-allowed`, `community-not-pending`, `community-invalid-decision` | the same decision returns the current state without a write |
 
 ### 14.3 `join_community`, in this order
 
+0. **Caller.** Without a signed-in user and profile: `permission-not-allowed`. This comes before the limit, because a null subject raises `rate-limit-invalid`.
 1. **Limit.** Scope `join_code`, subject the user, 5 counted failures per hour (§9.2). A blocked call raises `rate-limited`, writes nothing and is not counted.
-2. **Code.** The server trims and upper-cases the text, as the app does. Empty, longer than 12 characters, a character outside `A-Z0-9`, or no community with that code: the failure is counted and the answer is (`CODE_NOT_FOUND`, null). Nothing raises after a count (§9.3).
+2. **Code.** The server trims and upper-cases the text, as the app does. Null, empty, longer than 12 characters, a character outside `A-Z0-9`, or no community with that code: the failure is counted and the answer is (`CODE_NOT_FOUND`, null). Nothing raises after a count (§9.3).
 3. **Another community.** If the caller is `PENDING` or `APPROVED` in another community: (`ALREADY_MEMBER`, that status). Nothing is written or counted (AC-10.7a). This comes before any row the caller has in the code's community.
 4. **The code's community.** By the caller's row there:
 
@@ -529,21 +530,24 @@ Proposed with #56; agreed when porta-feature-engineer and porta-supabase-enginee
 
 5. **Pointer (F5).** After `JOINED`, the active community moves to this membership when it is null or points at a `REJECTED` or `REMOVED` one; never away from a `PENDING` or `APPROVED` one.
 
-So `JOINED` means: the caller now has a `PENDING` or `APPROVED` membership in the code's community. A null `membership_status` comes only with `CODE_NOT_FOUND` and says nothing about the caller's own state. The check and the write run under the per-user advisory lock of the setup procedures (§13.2), so the app and a setup run cannot give one user two active memberships.
+So `JOINED` means: the caller now has a `PENDING` or `APPROVED` membership in the code's community. A null `membership_status` comes only with `CODE_NOT_FOUND` and says nothing about the caller's own state.
+
+**Locks.** After the limit and the code checks, and before it reads any membership, `join_community` takes the per-user lock of the setup procedures (§13.2): `pg_advisory_xact_lock(hashtextextended('porta_setup:user:' || <user id>, 0))`. It reads its row in the code's community `for update` before it chooses the answer, so a concurrent decision or removal is seen. `cancel_join` takes the same user lock. Every writer locks in one order: rate-limit lock, user lock, membership row, profile. So the app and a setup run cannot give one user two active memberships.
 
 ### 14.4 `cancel_join`, `list_pending_members`, `decide_member`
 
-`cancel_join()` deletes the `PENDING` row the caller's active community points at; the pointer becomes null. When it does not point at a `PENDING` row: `community-not-pending`.
+`cancel_join()` takes the user lock of §14.3, then deletes the `PENDING` row the caller's active community points at; the pointer becomes null. When it does not point at a `PENDING` row: `community-not-pending`.
 
-`decide_member` checks, in order: the caller is an approved administrator (`permission-not-allowed`); `p_decision` is exactly `APPROVED` or `REJECTED` (`community-invalid-decision`); then it locks the target's row in the administrator's community, so concurrent decisions and a concurrent cancel have one winner.
+`decide_member` checks, in order: the caller is an approved administrator (`permission-not-allowed`); `p_decision` is exactly `APPROVED` or `REJECTED` (null or any other text: `community-invalid-decision`); then it locks the target's row in the administrator's community, so concurrent decisions and a concurrent cancel have one winner.
 
 | Target | Answer |
 |---|---|
-| `PENDING` row | writes the status, `decided_by` = the administrator and `decided_at`; an approval sets the target's active community when it is null |
+| `PENDING` row | writes the status, `decided_by` = the administrator and `decided_at`; an approval applies the pointer rule of §14.3 step 5 to the target |
 | row already in the requested status | the current row, no write (`decided_by` may be null: a setup-made administrator, or a deleted deciding account) |
 | row in any other status | `community-not-pending` |
-| no row here, and the target is `PENDING` or `APPROVED` in another community | `permission-not-allowed` |
-| no row here otherwise (cancelled, unknown or null id) | `community-not-pending` |
+| no row in the administrator's community (cancelled, a user of another community only, unknown or null id) | `community-not-pending` |
+
+No answer depends on another community, so an administrator cannot learn whether a former applicant joined one.
 
 ### 14.5 Codes and client failures (K11)
 
@@ -562,16 +566,21 @@ So `JOINED` means: the caller now has a `PENDING` or `APPROVED` membership in th
 
 One `before insert or update` trigger on `community_members`, shipped in the migration of the first writer RPC, enforces the matrix and the steps of the schema proposal §3, whatever the caller. The API path is `session_user = 'authenticator'`. A refused move raises `permission-not-allowed`.
 
-One addition to the proposal, needed by §13.2: on the setup path, a row that is `ADMIN` after the change may become `APPROVED` from any status without `decided_by` (`make_administrator`). Residents keep the matrix: an approval or rejection by update needs `decided_by`, and a removed resident returns only through `PENDING`.
+One addition to the proposal, needed by §13.2 (`make_administrator`): a row that is `ADMIN` after the change may become `APPROVED` from any status without `decided_by`, only when both `session_user <> 'authenticator'` and `current_user = 'porta_setup_owner'`. The trigger function is `SECURITY INVOKER`, so inside a setup procedure `current_user` is that owner. Every other writer, including the seed, a migration and a hand-written statement, keeps the matrix. Residents always keep it: an approval or rejection by update needs `decided_by`, and a removed resident returns only through `PENDING`.
 
-Before the trigger merges, Lior verifies read-only that `session_user` is not `authenticator` in the hosted SQL editor and in a migration applied with `supabase db push` (PRD175-07).
+Before the trigger merges, Lior verifies read-only that `session_user` is not `authenticator` in the hosted SQL editor and in a migration applied with `supabase db push`, and records it for a setup run too (PRD175-07).
+
+**Where the API path is tested.** `supabase test db` logs in as `postgres`, so every pgTAP call takes the setup path, also under `set role authenticated`. pgTAP therefore covers the setup path only. The API-path cells (schema proposal §10 tests 4 and 5) and the two-session cases (test 7) run in `supabase/tests/concurrency/community_membership_check.sh`, which logs in with `psql` as `authenticator`, switches to `authenticated` with the caller's claims, and uses and removes its own throwaway rows. The implementation PR adds the script and posts its run output at the head. CI runs it only once `.github/workflows/flutter-ci.yml` names it. That line is reserved content (operating model §6.2): a separate PR that Lior merges after the script is on `develop`.
 
 ### 14.7 Setup procedures and the pointer
 
-`reinstate_member` and `make_administrator` follow the pointer rule of §14.3 step 5, so a reinstated or promoted user is not left on another community's `REJECTED` or `REMOVED` state. This changes §13.2 (today `make_administrator` sets the pointer only when it is null and `reinstate_member` does not set it) and ships with the implementation migration.
+`reinstate_member` and `make_administrator` follow the pointer rule of §14.3 step 5, also when the result is `unchanged` (no membership row is written, the pointer may be), so a reinstated or promoted user is not left on another community's `REJECTED` or `REMOVED` state. This changes §13.2 (today `make_administrator` sets the pointer only when it is null and `reinstate_member` does not set it) and ships with the implementation migration.
 
 ### 14.8 Consumers and version
 
 - App (porta-feature-engineer): `MembershipRepository` (join, cancel join, list pending, decide) with its Supabase adapter, the S-01 membership states and S-08, `redirectForSession` for every non-approved status (K12), and the additive `AuthRepository.refreshSession`.
 - Server: P-F01.4 builds on the states and the trigger.
+- Seed (`supabase/seed.sql`): the trigger refuses `APPROVED → PENDING` on both paths, so the implementation PR makes the seed delete and re-insert a demo membership row whose state differs from the seeded one, and `supabase/tests/seed/seed_rerun_check.sh` approves with `decided_by`. The matrix is not loosened for the seed.
+- P-F02 to P-F05: `cancel_join` can leave a former member with no row while their feature data exists. A missing membership row counts as not approved: a check refuses on no row (`status is distinct from 'APPROVED'`, never `<>`), a guest request answers `SUSPENDED`, and the feature tests that case. Feature tables reference `profiles` and `communities`, not `community_members`, so a cancel is neither blocked nor cascades.
+- The implementation migration also corrects the database comment on `communities.join_code`, which names an admin join-code RPC that does not exist.
 - Change class (§3): additive, forward-only; Medium at least, the implementation gets deep review. The app calls these RPCs only where the migration is applied.
