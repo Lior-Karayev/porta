@@ -162,9 +162,11 @@ class SupabaseAuthRepository implements AuthRepository {
       throw mapAuthError(error);
     }
     if (!created.hasSession) {
-      throw const AuthUnavailableFailure(
-        detail: 'Sign-up returned no session (email confirmation is on).',
-      );
+      // The server accepted the sign-up but wants the email confirmed first
+      // (a new or a not yet confirmed address). Nothing is signed in and
+      // nothing stored. A confirmed existing address never gets here: the
+      // port reports it as user_already_exists (#210).
+      throw const SignUpPendingConfirmation();
     }
     return _completeSignIn(created.user);
   });

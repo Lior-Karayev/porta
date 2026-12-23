@@ -725,6 +725,12 @@ abstract class AppLocalizations {
   /// **'Already have an account? Sign in'**
   String get goToSignIn;
 
+  /// Shown after sign-up when the server wants the email confirmed first (#210). Shown for a new or not yet confirmed address; a confirmed existing address gets the "already has an account" message instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email to confirm your address, then sign in.'**
+  String get signUpConfirmEmailNotice;
+
   /// Label of the full-name field.
   ///
   /// In en, this message translates to:

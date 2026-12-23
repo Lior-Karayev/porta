@@ -105,6 +105,7 @@
   "signUpButton": "יצירת חשבון",
   "goToSignUp": "חדשים כאן? צרו חשבון",
   "goToSignIn": "כבר יש לכם חשבון? התחברו",
+  "signUpConfirmEmailNotice": "בדקו את האימייל כדי לאשר את הכתובת, ואז התחברו.",
   "fullNameLabel": "שם מלא",
   "emailLabel": "אימייל",
   "passwordLabel": "סיסמה",
