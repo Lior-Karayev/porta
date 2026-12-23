@@ -108,7 +108,7 @@ The D-42 rule "every PR by Daniel or Avishag is High" is **dropped**: it existed
 
 ### 4.2 Findings
 
-Each finding is scored separately (severity × likelihood). **A High unresolved finding blocks merging.** Medium and Low may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone. Only Lior may accept a residual High.
+Each finding is scored separately (severity × likelihood). **A High unresolved finding blocks merging.** Medium and Low may be deferred only with a GitHub issue that has an owner, an acceptance criterion and a milestone. Only Lior may accept a residual High. On Daniel's and Avishag's work, a finding below High does not hold their work or their merge: the review documents it, and the PD adds a fix request with an acceptance criterion to their next task (D-86, `AGENTS.md` §4.3).
 
 ### 4.3 Independent verification (proportional)
 
