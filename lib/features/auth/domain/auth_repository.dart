@@ -15,8 +15,9 @@ abstract interface class AuthRepository {
   /// with [MembershipStatus.approved] in the demo community (Demo Mode,
   /// D-49); a backend creates [MembershipStatus.none] until the user joins.
   ///
-  /// Throws [InvalidInputFailure], [EmailAlreadyUsedFailure] or
-  /// [AuthUnavailableFailure].
+  /// Throws [InvalidInputFailure], [EmailAlreadyUsedFailure],
+  /// [AuthUnavailableFailure] or, when the server wants the email confirmed
+  /// before it gives a session, [SignUpPendingConfirmation] (#210).
   Future<AuthSession> signUp({
     required String fullName,
     required String email,

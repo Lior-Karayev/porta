@@ -44,6 +44,19 @@ final class InvalidInputFailure extends AuthFailure {
   final Set<AuthInputField> fields;
 }
 
+/// Sign-up: the server accepted the request but gave no session, because
+/// the project asks users to confirm their email first (#210). It is an
+/// expected outcome, not an error: the screen tells the user to confirm the
+/// address and sign in.
+///
+/// The server gives it for a new address and for one that was never
+/// confirmed. An existing **confirmed** address is not this outcome: it keeps
+/// [EmailAlreadyUsedFailure] (AC-14.3).
+final class SignUpPendingConfirmation extends AuthFailure {
+  /// Creates the outcome.
+  const SignUpPendingConfirmation() : super('auth-signup-confirmation-pending');
+}
+
 /// The authentication service or the device storage cannot be used now.
 final class AuthUnavailableFailure extends AuthFailure {
   /// Creates the failure; [detail] is for developers only.

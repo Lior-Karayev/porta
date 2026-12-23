@@ -357,6 +357,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goToSignIn => 'Already have an account? Sign in';
 
   @override
+  String get signUpConfirmEmailNotice =>
+      'Check your email to confirm your address, then sign in.';
+
+  @override
   String get fullNameLabel => 'Full name';
 
   @override
