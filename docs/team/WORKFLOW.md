@@ -110,16 +110,18 @@ Review effort is proportional (`AGENTS.md`, Section 9).
 
 ### 5.1 Internal PR review in Daniel's and Avishag's sessions (D-85)
 
-A lightweight review that Daniel's and Avishag's own Claude Code sessions run **before** they merge their own ordinary PR into `develop` (`AGENTS.md` §4.2). It adds to the Project Director's post-merge quality assurance (D-79); it does not replace it.
+A lightweight review that Daniel's and Avishag's own top-level sessions, in any approved tool (`AGENTS.md` §5, D-84), run **before** they merge their own ordinary PR into `develop` (`AGENTS.md` §4.2). It adds to the Project Director's post-merge quality assurance (D-79); it does not replace it.
 
 **Scope test.** The policy applies only when **all** of these hold. If any check fails or is unclear, the session does **not** delegate a review under this policy; it stops and reports instead.
 
-1. The session is a **top-level interactive** Claude Code session that the human started themself. It is not a subagent, not an Orca bot (Project Director, Feature Engineer, Supabase Engineer), not an Orca worker (its prompt has no Orca dispatch or task ID), and not a background, scheduled or watcher session.
+1. The session is a **top-level interactive session of an approved tool** (`AGENTS.md` §5) that the human started themself. It is not a subagent, not an agent that Lior runs or manages (an Orca bot: Project Director, Feature Engineer, Supabase Engineer; an Orca worker, whose prompt has an Orca dispatch or task ID; Omnigent; the Resource Director), and not a background, scheduled, watcher or delegated session.
 2. The human declared in this session that they are Daniel or Avishag (`AGENTS.md` §2).
 3. `gh api user -q .login` returns that contributor's account in `CONTRIBUTORS.md`: `XVortXx` for Daniel, `avishagyonatan-design` for Avishag.
 4. `gh pr view <p> --repo Lior-Karayev/porta --json author -q .author.login` returns the same account.
 
-The account checks confirm the declaration; they never replace it (`AGENTS.md` §2). Lior's sessions and every agent acting through `Lior-Karayev` fail check 3, so the policy never applies to them, and Orca's delegation boundaries stay as they are.
+The account checks confirm the declaration; they never replace it (`AGENTS.md` §2). Lior's sessions and every agent acting through `Lior-Karayev` fail check 3.
+
+**Boundaries.** The policy never applies to the agents Lior runs and manages (his Orca bots, their workers and subagents, Omnigent, the Resource Director), to Lior's own sessions, or to any background, scheduled or delegated session. If identity or role cannot be established, there is no delegation under this policy. The existing Orca delegation boundaries stay as they are; which tools each kind of agent may use, and the context limit, are set by `AGENTS.md` §5 (D-84), not here.
 
 **How many reviewers.** Use the existing risk classes (operating model §4.1); there is no new scale.
 
@@ -130,9 +132,9 @@ The account checks confirm the declaration; they never replace it (`AGENTS.md` �
 
 **Reviewer rules.**
 
-- A reviewer is a **fresh subagent** (the Agent tool) with no context from the authoring session. Check the provider first (`AGENTS.md` §5).
+- A reviewer is a **fresh subagent or a fresh session of the same tool**, with no context from the authoring session. Check the provider first (`AGENTS.md` §5, including a contributor's own tool).
 - Give it only the **requirement IDs** (the ACs or FRs that the PR claims), the **diff** (`gh pr diff <p>`) and the **direct dependencies** of the changed code (callers, callees, the contract section). Do not give it the whole repository or the conversation, to keep token use low.
-- The reviewer is **read-only** and **must not spawn subagents**. Where the tool offers a reviewer type without the Agent, Edit and Write tools, use it; the prompt states both rules in any case.
+- The reviewer is **read-only** and **must not start subagents**. Where the tool offers a read-only mode or a reviewer type without subagent, edit and write tools, use it; the prompt states both rules in any case.
 - It scores each finding with the existing terms (severity × likelihood → Low, Medium, High; operating model §4.2).
 
 Prompt template (fill the brackets; nothing else):
