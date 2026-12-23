@@ -73,8 +73,8 @@ void main() {
   });
 
   group('error_codes.json against the client failures', () {
-    // Every client-status code is created by one failure class; the code the
-    // class carries must be the registered string, exactly.
+    // Every client-status code is created with one failure class; the code the
+    // failure carries must be the registered string, exactly.
     final created = <String, AppFailure>{
       'auth-invalid-credentials': const InvalidCredentialsFailure(),
       'auth-email-already-used': const EmailAlreadyUsedFailure(),
@@ -84,6 +84,9 @@ void main() {
       'auth-recovery-link-expired': const AuthRecoveryLinkFailure(),
       'auth-rate-limited': const AuthRateLimitedFailure(),
       'draft-storage': const DraftStorageFailure(),
+      // The gate adapter creates the base class with this code;
+      // supabase_gate_repository_test.dart checks that it does.
+      'gates-unavailable': const AppFailure('gates-unavailable'),
     };
 
     test('every client code in the fixture has a failure class here', () {

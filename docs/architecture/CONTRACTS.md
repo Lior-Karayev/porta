@@ -91,7 +91,7 @@ Feature tables reference these by foreign key (D-57); none of them may add a cli
 |---|---|
 | composite type `porta_private.membership (user_id uuid, community_id uuid, role text, membership_status text)` | return shape of the three helpers |
 | `current_member() returns setof membership` | zero rows when `auth.uid()` has no active membership (or no session); otherwise the row with its status; never raises; never an authorisation check |
-| `require_approved_member() returns membership` | the row if `membership_status = 'APPROVED'`; else raises `permission-not-allowed`. First statement of every feature RPC; owner and community come only from it |
+| `require_approved_member() returns membership` | the row if `membership_status = 'APPROVED'` and the role is set; else raises `permission-not-allowed`. First statement of every feature RPC; owner and community come only from it |
 | `require_admin() returns membership` | as above and `role = 'ADMIN'`; else raises `permission-not-allowed` |
 | `porta_now() returns timestamptz` | `clock_timestamp()`; the only time source for server-written columns |
 
@@ -127,7 +127,7 @@ Sign-up with a missing or out-of-bounds `full_name` fails inside Supabase Auth w
 
 `join_community`, `cancel_join`, `list_pending_members`, `decide_member` and the membership transition trigger (contract in §14); error-code registry and Dart mapping (#77); rate limiting. No anonymous `health_check()` RPC (D-67 SB-18; PD decision, 21 Dec 2026): the app checks connectivity through the Auth health endpoint and reads the community after sign-in through `get_my_session()` / `get_community_context()`.
 
-**Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its signature to the allow-list in `supabase/tests/database/20_baseline_privileges_test.sql` and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible).
+**Rules for later migrations (K9).** Every new function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs); the baseline removes the PostgreSQL and Supabase defaults, so nothing is implicit. A new client RPC adds its row to the role matrix (§15: `test/fixtures/role_matrix.json` and `supabase/tests/database/97_role_matrix_contract_test.sql`) and its caller-state rows in the same PR (this is the tripwire that makes a new RPC visible). Since #66, `service_role` gets no `EXECUTE` by default either.
 
 ### 5.8 Local seed (INF #76; `supabase/seed.sql`)
 
@@ -200,6 +200,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `auth-signup-confirmation-pending` | client | created in the P-F01.2 adapter when a sign-up is accepted but returns no session ("Confirm email" is on, #210) | an outcome, not an error: the screen says to confirm the email and sign in; given for a new or a not yet confirmed address; an existing confirmed address keeps `auth-email-already-used` (§8.2) | Lior (P-F01) |
 | `auth-recovery-link-expired`, `auth-rate-limited` | client | created in the P-F01.2 recovery path from Supabase Auth answers (`mapRecoveryError`, §8.4) | password recovery: the reset link cannot be used (expired, used, another install, ended session); the Auth server limits requests | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
+| `gates-unavailable` | client | the app's gate adapter (`SupabaseGateRepository`) | the list of active gates could not be read (network or server error) | Lior (P-F01.4) |
 | `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
 | `rate-limit-invalid` | raised | the `porta_private.rate_limit_*` argument checks | a scope, subject, limit or window outside §9; never user input, never shown | Lior (INF) |
 | `community-membership-removed` | raised | `public.join_community` | this community removed the caller (§14.3) | Lior (P-F01.3) |
@@ -409,7 +410,7 @@ Status: proposed with the #112 PR (contract commit first, SQL after). Owner: Lio
 | Item | Contract |
 |---|---|
 | Signature | `public.ai_draft_authorize() returns void`; no arguments; the caller is `auth.uid()` of the JWT |
-| Security | `SECURITY DEFINER`, `set search_path = ''`, `EXECUTE` for `authenticated` only (revoked from `public` and `anon`; added to the allow-list of `20_baseline_privileges_test.sql` with its caller-state rows) |
+| Security | `SECURITY DEFINER`, `set search_path = ''`, `EXECUTE` for `authenticated` only (revoked from `public` and `anon`; its row in the role matrix, §15, is added with its caller-state rows) |
 | Success | returns nothing (PostgREST: HTTP 200 with a null body); exactly **one** unit is consumed from the caller's daily quota and from the global daily quota, atomically (both or neither) |
 | Failure | K11 form: `raise exception '<code>' using errcode = 'P0001'` (message = code, §7.1); nothing is consumed by a refusal |
 | Order of checks | 1. approved membership (`require_approved_member()`: `permission-not-allowed`); 2. kill switch (`AI_DISABLED`); 3. per-user cap (`AI_QUOTA_USER`); 4. global cap (`AI_QUOTA_GLOBAL`). A non-member never learns the state of the switch or the quota |
@@ -645,7 +646,7 @@ The file is one object with the single key `rows`. An optional key that does not
 
 The fixture writes one row for each signature, with the schema, also where this table groups them.
 
-**One meaning of `callers`.** A state is in `callers` when a call with valid input, about the community of that state's row, succeeds; the operation's limits (rate limit, quota, kill switch) are set aside. Every other signed-in state gets `refusal` and nothing is written. So `cancel_join()` lists `pending` only, although it has no role check, and `join_community` lists every state but `removed`, which it refuses only for the code of the community that removed the caller.
+**One meaning of `callers`.** A state is in `callers` when a call with valid input, about the community of that state's row, succeeds; the operation's limits (rate limit, quota, kill switch) are set aside. Every other signed-in state gets `refusal` and nothing is written. So `cancel_join()` lists `pending` only, although it has no role check, and `join_community` lists every state but `removed`, which it refuses only for the code of the community that removed the caller. One row that no app path can create is also refused: `join_community` raises `permission-not-allowed` for a `REJECTED` membership whose role is `ADMIN`, because an open request is a resident's (the transition trigger, AC-10.26); only a direct database script can write such a row.
 
 **Refusals outside the states.** `authenticated` without a user or without a profile: `join_community` and `cancel_join` raise `permission-not-allowed`; `get_my_session` returns no row; every helper refuses. `join_community` in a read-only transaction raises `permission-not-allowed` (§14.1).
 
@@ -688,7 +689,7 @@ It never raises for a state and does not depend on who asks. It takes no lock, s
 
 ### 15.4 Consumers and version
 
-- App (porta-feature-engineer): `SupabaseGateRepository` over `list_active_gates()`; `permission-not-allowed` is answered with an empty list and nothing is cached. The session in the app can be stale, so the app then reads it again (`get_my_session()`), and its membership state moves the screen to the P-F01.3 "not allowed" state (AC-10.34). The merged adapter (#197) does not start that read yet: it is an app change of porta-feature-engineer's, outside #66's server work. The client code `gates-unavailable` (network and server errors) is raised by the merged adapter (#197) and is not yet registered; the P-F01.4 implementation PR (#66) adds it to §7.1 and `test/fixtures/error_codes.json` as a client code (owner Lior).
+- App (porta-feature-engineer): `SupabaseGateRepository` over `list_active_gates()`; `permission-not-allowed` is answered with an empty list and nothing is cached. The session in the app can be stale, so the app then reads it again (`get_my_session()`), and its membership state moves the screen to the P-F01.3 "not allowed" state (AC-10.34). The merged adapter (#197) does not start that read yet: it is an app change of porta-feature-engineer's, outside #66's server work. The client code `gates-unavailable` (network and server errors) is raised by the merged adapter (#197) and is registered by #66 in §7.1 and `test/fixtures/error_codes.json` as a client code (owner Lior).
 - P-F02 to P-F05 owners add a row for each operation they add; the tripwire names a missing one.
 - The server part needs the P-F01.3 RPCs, so it lands after #231.
 - Change class (§3): High (authorization), forward-only; no table or data change.
