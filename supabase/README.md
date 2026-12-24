@@ -163,15 +163,25 @@ update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit =
 resets it (midnight in `provider_reset_zone`). It ends by itself. To end it early, first read who reported it, then clear it:
 
 ```sql
-select u.email, s.provider_paused_until
-  from porta_private.ai_settings s join auth.users u on u.id = s.provider_paused_by;
+select u.email, s.provider_paused_until, s.updated_at
+  from porta_private.ai_settings s left join auth.users u on u.id = s.provider_paused_by;
 
 update porta_private.ai_settings set provider_paused_until = null, updated_at = porta_private.porta_now();
 ```
 
-Turning `ai_enabled` on does not clear it. An approved resident who has just used a draft can set it again, up to their
-daily limit. In case of abuse, remove that member with a privileged setup run of `porta_setup.remove_member` (CONTRACTS.md
-section 13); a removed member's reports do nothing.
+`updated_at` is when the switch-off was set, until somebody changes a setting. `email` is empty when that account was
+deleted. Turning `ai_enabled` on does not clear the switch-off.
+
+**The recorded member is normally innocent:** when the quota really is used up, whoever's draft met it first is recorded.
+An approved resident who has just used a draft can also set the switch-off by calling the database directly, again and
+again up to their daily limit. To tell the two apart, look in the function log around `updated_at`:
+
+- a `provider_exhausted` line: the function reported it, after Gemini answered that the day's quota is used up;
+- no such line, while the log of that time is still kept: it was set by a direct call. That is abuse.
+
+In case of abuse, remove that member with a privileged setup run of `porta_setup.remove_member` (CONTRACTS.md section 13);
+a removed member's reports do nothing. **Warning:** that setup run is a file in this repository and carries the member's
+e-mail address, and the repository is public. Do not put a real resident's address in it without Lior's decision.
 
 **Which cause is it?** The function log shows `refused:AI_QUOTA_USER`, `refused:AI_QUOTA_GLOBAL` or `refused:AI_DISABLED`.
 The last one is either the kill switch or the provider switch-off: the `ai_settings` row above tells which. The report itself

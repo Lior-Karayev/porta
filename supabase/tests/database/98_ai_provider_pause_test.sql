@@ -1,5 +1,5 @@
 -- P-F06.3 #70: AI drafts stop when the provider's daily quota is used up (CONTRACTS.md, "P-F06.3 provider
--- daily quota"; AC-13.47).
+-- daily quota"; AC-13.51, AC-13.53).
 --
 -- What this file proves:
 --   1. Structure and privileges: the new columns, the default zone, the zone check, and that only
@@ -14,7 +14,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(58);
 
 create or replace function porta_private.porta_now() returns timestamptz language sql stable set search_path = '' as
   $$ select pg_catalog.current_setting('zz.now')::timestamptz $$;
@@ -53,19 +53,20 @@ create function pg_temp.clear() returns void language sql as $$
   update porta_private.ai_settings set provider_paused_until = null, updated_at = porta_private.porta_now();
 $$;
 
--- Fixtures: approved 21..23, pending 24, no membership 25 -------------------------------------------------------
+-- Fixtures: approved 21..23, pending 24, no membership 25, rejected 26, removed 27 -------------------------------
 insert into auth.users (id, aud, role, email, raw_user_meta_data)
 select pg_temp.u(n), 'authenticated', 'authenticated', 'ap' || n || '@example.test',
        jsonb_build_object('full_name', 'AI Pause ' || n)
-  from unnest(array['21', '22', '23', '24', '25']) n;
+  from unnest(array['21', '22', '23', '24', '25', '26', '27']) n;
 insert into public.communities (id, name, time_zone, join_code)
 values ('00000000-0000-4000-8000-00000000c0a2', 'AI Pause Community', 'Asia/Jerusalem', 'APAPAPAPAP');
 insert into public.community_members (community_id, user_id, role, status, decided_at)
 select '00000000-0000-4000-8000-00000000c0a2', pg_temp.u(n), 'RESIDENT',
-       case when n = '24' then 'PENDING' else 'APPROVED' end, case when n = '24' then null else now() end
-  from unnest(array['21', '22', '23', '24']) n;
+       case n when '24' then 'PENDING' when '26' then 'REJECTED' when '27' then 'REMOVED' else 'APPROVED' end,
+       case when n = '24' then null else now() end
+  from unnest(array['21', '22', '23', '24', '26', '27']) n;
 update public.profiles set active_community_id = '00000000-0000-4000-8000-00000000c0a2'
- where id in (select pg_temp.u(n) from unnest(array['21', '22', '23', '24']) n);
+ where id in (select pg_temp.u(n) from unnest(array['21', '22', '23', '24', '26', '27']) n);
 update porta_private.ai_settings set ai_enabled = true;
 
 -- 1. Structure and privileges ---------------------------------------------------------------------------------
@@ -89,6 +90,28 @@ select lives_ok($$select pg_temp.draft('21')$$, 'member 21 consumes a unit at 10
 select is(pg_temp.report('22') || pg_temp.report('24') || pg_temp.report('25') || pg_temp.report(null), '',
   'another member, a pending one, a non-member and no user all get the empty answer');
 select is(pg_temp.paused_until(), null, 'and none of them changes anything');
+
+-- The same callers, each with a unit consumed this very instant (written directly: the draft RPC refuses them),
+-- so that only the membership check stands between their report and the switch-off.
+insert into porta_private.ai_usage_daily (user_id, usage_day, used, last_used_at)
+select pg_temp.u(n), porta_private.ai_day(porta_private.porta_now()), 1, porta_private.porta_now()
+  from unnest(array['24', '25', '26', '27']) n;
+select is(pg_temp.report('24'), '', 'a pending member with a unit this instant gets the empty answer');
+select is(pg_temp.paused_until(), null, 'and changes nothing');
+select is(pg_temp.report('25'), '', 'a user with no membership and a unit this instant gets the empty answer');
+select is(pg_temp.paused_until(), null, 'and changes nothing');
+select is(pg_temp.report('26'), '', 'a rejected member with a unit this instant gets the empty answer');
+select is(pg_temp.paused_until(), null, 'and changes nothing');
+select is(pg_temp.report('27'), '', 'a removed member with a unit this instant gets the empty answer');
+select is(pg_temp.paused_until(), null, 'and changes nothing');
+select is(pg_temp.report('99') || coalesce(pg_temp.paused_until()::text, 'none'), 'none',
+  'a signed-in user without a profile gets the empty answer and changes nothing');
+-- Control: the same unit counts once its owner is approved.
+update public.community_members set status = 'APPROVED' where user_id = pg_temp.u('27');
+select pg_temp.report('27');
+select is(pg_temp.paused_by(), pg_temp.u('27'), 'the same unit is taken once its owner is an approved member');
+select pg_temp.clear();
+delete from porta_private.ai_usage_daily where user_id in (select pg_temp.u(n) from unnest(array['24', '25', '26', '27']) n);
 select pg_temp.at('2026-12-21 10:00:31+00');
 select is(pg_temp.report('21'), '', '31 seconds after the unit: the empty answer');
 select is(pg_temp.paused_until(), null, 'and nothing changes');
@@ -98,11 +121,18 @@ select pg_temp.at('2026-12-21 10:00:30+00');
 select is(pg_temp.report('21'), '', '30 seconds after the unit: the same empty answer');
 select is(pg_temp.paused_until(), '2026-12-22 08:00:00+00'::timestamptz, 'drafts stop until the next Pacific midnight');
 select is(pg_temp.paused_by(), pg_temp.u('21'), 'the reporter is recorded');
+select is((select updated_at from porta_private.ai_settings), '2026-12-21 10:00:30+00'::timestamptz,
+  'and updated_at is the instant of the report');
 select throws_ok($$select pg_temp.draft('22')$$, 'P0001', 'AI_DISABLED', 'another member gets AI_DISABLED');
 select is((select coalesce(sum(used), 0)::int from porta_private.ai_usage_daily where user_id = pg_temp.u('22'))
           || '/' || (select used::text from porta_private.ai_usage_global where usage_day = '2026-12-21'),
   '0/1', 'the refused request consumes nothing, neither the user nor the community count');
 select throws_ok($$select pg_temp.draft('24')$$, 'P0001', 'permission-not-allowed', 'membership is checked before the switch-off');
+update porta_private.ai_settings set user_daily_limit = 1;
+select throws_ok($$select pg_temp.draft('21')$$, 'P0001', 'AI_DISABLED', 'the switch-off is answered before the user cap');
+update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit = 1;
+select throws_ok($$select pg_temp.draft('22')$$, 'P0001', 'AI_DISABLED', 'and before the community cap');
+update porta_private.ai_settings set global_daily_limit = 200;
 update porta_private.ai_settings set ai_enabled = false;
 update porta_private.ai_settings set ai_enabled = true;
 select throws_ok($$select pg_temp.draft('22')$$, 'P0001', 'AI_DISABLED', 'turning the kill switch off and on does not clear it');
@@ -146,6 +176,14 @@ select pg_temp.draft('21');
 select pg_temp.report('21');
 select is(pg_temp.paused_until(), '2027-03-15 07:00:00+00'::timestamptz, 'spring forward: the next Pacific midnight is 23 hours after the last one');
 select pg_temp.clear();
+
+-- A summer instant: the provider's zone is at UTC-7.
+select pg_temp.at('2027-07-15 10:00:00+00');
+select pg_temp.draft('21');
+select pg_temp.report('21');
+select is(pg_temp.paused_until(), '2027-07-16 07:00:00+00'::timestamptz, 'in summer the next Pacific midnight is at 07:00 UTC');
+select pg_temp.clear();
+
 select pg_temp.at('2027-11-07 07:00:10+00');
 select pg_temp.draft('21');
 select pg_temp.report('21');

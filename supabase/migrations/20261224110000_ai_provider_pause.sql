@@ -1,4 +1,4 @@
--- Migration: AI drafts stop when the provider's daily quota is used up (task #70, P-F06.3 AC-13.47)
+-- Migration: AI drafts stop when the provider's daily quota is used up (task #70, P-F06.3 AC-13.51, AC-13.53)
 -- Owner (D-57): Lior (P-F06 / INF)    Implemented by: porta-supabase-engineer
 --
 -- Contract: docs/architecture/CONTRACTS.md, "P-F06.3 provider daily quota" (sections 11 and 12).

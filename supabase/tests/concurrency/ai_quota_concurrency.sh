@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Concurrency check of public.ai_draft_authorize() (INF #112; D-71 SB-21; CONTRACTS.md section 11): many sessions at
-# the same moment never exceed the per-user cap or the global cap, and the counters equal the successes.
+# the same moment never exceed the per-user cap or the global cap, and the counters equal the successes. And of
+# public.ai_note_provider_exhausted() (#70): reports that arrive together set the switch-off once.
 # pgTAP runs in one session and cannot prove this; this script opens real parallel psql sessions.
 #
 # LOCAL STACK ONLY (it changes ai_settings and the usage tables and puts them back): the script refuses any
@@ -22,7 +23,7 @@ esac
 RESIDENT=5eed0003-0000-4000-8000-000000000001
 ADMIN=5eed0003-0000-4000-8000-000000000002
 T="$(mktemp -d)"
-trap 'psql "$DB_URL" -Atq -c "update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit = 200, ai_enabled = true; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global" >/dev/null 2>&1; rm -rf "$T"' EXIT
+trap 'psql "$DB_URL" -Atq -c "update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit = 200, ai_enabled = true, provider_paused_until = null; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global; drop trigger if exists zz_count_pause_writes on porta_private.ai_settings; drop function if exists porta_private.zz_count_pause_writes(); drop table if exists porta_private.zz_pause_writes" >/dev/null 2>&1; rm -rf "$T"' EXIT
 failures=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; failures=$((failures + 1)); }
@@ -50,7 +51,7 @@ run_parallel() { # <user id> <count> <prefix>
 count() { grep -l -- "$2" "$T"/$1-*.out 2>/dev/null | wc -l | tr -d ' '; }
 
 # Scenario 1: SESSIONS parallel calls of one user, user cap 20, global cap 200.
-q "update porta_private.ai_settings set ai_enabled = true, user_daily_limit = 20, global_daily_limit = 200; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global" > /dev/null
+q "update porta_private.ai_settings set ai_enabled = true, user_daily_limit = 20, global_daily_limit = 200, provider_paused_until = null; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global" > /dev/null
 run_parallel "$RESIDENT" "$SESSIONS" a
 refused="$(count a 'AI_QUOTA_USER')"
 used="$(q "select coalesce(sum(used), 0) from porta_private.ai_usage_daily where user_id = '$RESIDENT'" | tr -d '\r')"
@@ -73,6 +74,38 @@ mx="$(q "select coalesce(max(used), 0) from porta_private.ai_usage_daily" | tr -
 [ "$(( $(count b 'AI_QUOTA_GLOBAL') + $(count c 'AI_QUOTA_GLOBAL') ))" -gt 0 ] && ok "some calls were refused with AI_QUOTA_GLOBAL" || bad "no call was refused with AI_QUOTA_GLOBAL"
 deadlocks="$(grep -l -i 'deadlock' "$T"/*.out 2>/dev/null | wc -l | tr -d ' ')"
 [ "$deadlocks" = 0 ] && ok "no deadlock" || bad "$deadlocks sessions reported a deadlock"
+
+# Scenario 3: two users each consume a unit, then SESSIONS reports arrive while another session holds the settings
+# row, so that all of them have read "no switch-off" before any of them can write. A temporary trigger counts writes.
+q "update porta_private.ai_settings set global_daily_limit = 200; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global" > /dev/null
+q "create table porta_private.zz_pause_writes (n int);
+   create function porta_private.zz_count_pause_writes() returns trigger language plpgsql as
+     'begin insert into porta_private.zz_pause_writes values (1); return null; end';
+   create trigger zz_count_pause_writes after update on porta_private.ai_settings
+     for each row execute function porta_private.zz_count_pause_writes()" > /dev/null
+call_as "$RESIDENT" "$T/d-resident.out"
+call_as "$ADMIN" "$T/d-admin.out"
+report_as() { # <user id> <out file>
+  psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 <<SQL > "$2" 2>&1
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', '$1', 'role', 'authenticated')::text, true);
+select public.ai_note_provider_exhausted();
+commit;
+SQL
+}
+q "begin; select 1 from porta_private.ai_settings for update; select pg_sleep(4); commit" > /dev/null &
+sleep 1
+for i in $(seq 1 "$SESSIONS"); do
+  if [ $((i % 2)) = 0 ]; then report_as "$RESIDENT" "$T/e-$i.out" & else report_as "$ADMIN" "$T/e-$i.out" & fi
+done
+sleep 2
+waiting="$(q "select count(*) from pg_catalog.pg_stat_activity where wait_event_type = 'Lock' and query like '%ai_note_provider_exhausted%'" | tr -d '\r')"
+wait
+writes="$(q "select count(*) from porta_private.zz_pause_writes" | tr -d '\r')"
+[ "$waiting" -gt 1 ] && ok "$waiting reports were waiting for the settings row at the same moment" || bad "the reports did not overlap ($waiting waiting)"
+[ "$writes" = 1 ] && ok "$SESSIONS parallel reports wrote the switch-off once" || bad "parallel reports wrote the settings $writes times, expected 1"
+[ "$(count e 'ERROR')" = 0 ] && ok "no report failed" || bad "$(count e 'ERROR') reports failed"
 
 echo
 if [ "$failures" = 0 ]; then echo "All concurrency checks passed."; else echo "$failures concurrency check(s) failed."; exit 1; fi

@@ -164,6 +164,27 @@ Deno.test("Gemini: only a 429 with a PerDay quota violation is a used-up daily q
   }
 });
 
+Deno.test("Gemini: a 429 whose body stalls ends with the request's timeout and is not a daily quota", async () => {
+  const r = rig();
+  // As the real fetch does: aborting the request's signal errors the body stream that is still open.
+  r.deps.fetch = (_url, init) =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            const abort = init?.signal;
+            abort?.addEventListener("abort", () => {
+              controller.error(abort.reason);
+            });
+          },
+        }),
+        { status: 429 },
+      ),
+    );
+  const out = geminiProvider(r.deps)(prompt, AbortSignal.timeout(50));
+  assert.equal(await kind(out), "provider_429");
+});
+
 Deno.test("the fake provider answers a valid draft for the day after the local date, with no network", async () => {
   const out = JSON.parse(await fakeProvider()(prompt, signal()));
   assert.equal(isValidDraft(out), true);
