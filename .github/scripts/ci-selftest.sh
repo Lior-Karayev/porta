@@ -355,6 +355,14 @@ if "$PYBIN" -I -m unittest discover -s "$HERE" -p 'test_setup_run.py' > "$T/unit
 else
   fail "setup-run: unit tests"; tail -n 30 "$T/unit.log"
 fi
+
+# ---------------------------------------------------------------- review gates of develop (D-87)
+if "$PYBIN" -I -m unittest discover -s "$HERE" -p 'test_review_gates.py' > "$T/gates.log" 2>&1; then
+  pass "review-gates: unit tests ($(sed -n 's/^Ran \([0-9]*\) tests.*/\1/p' "$T/gates.log") tests)"
+else
+  fail "review-gates: unit tests"; tail -n 30 "$T/gates.log"
+fi
+
 shopt -s nullglob
 runfiles=0
 for f in supabase/setup/runs/*.sql; do

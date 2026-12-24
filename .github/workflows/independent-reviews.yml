@@ -1,0 +1,42 @@
+# Sets the commit status "Independent reviews" on pull requests into develop (D-87): success at once for an ordinary change,
+# otherwise only when the independent reviews its paths need are recorded as comments for the current head. It also records a
+# Claude review in place of Gemini when Lior asked for one. The comment format is in docs/team/WORKFLOW.md 5.2.
+# Runs from the default branch, never runs code of the pull request, holds no secret and cannot merge or push.
+name: Independent reviews
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited, auto_merge_enabled, auto_merge_disabled]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  # Every run computes the result from the current state, so a waiting run may be replaced by a newer one.
+  group: independent-reviews-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  reviews:
+    name: Check recorded reviews
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Evaluate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: python3 -I .github/scripts/review-gates.py reviews --pr "$PR"
