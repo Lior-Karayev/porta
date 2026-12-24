@@ -11,8 +11,6 @@ on:
   workflow_run:
     workflows: [Flutter CI]
     types: [completed]
-  pull_request_target:
-    types: [ready_for_review]
   schedule:
     - cron: '23 9 * * *'   # daily, after the free quota resets at midnight Pacific time
   workflow_dispatch:
@@ -33,7 +31,7 @@ permissions:
 
 concurrency:
   # One group per head or pull request: GitHub keeps only one waiting run per group.
-  group: gemini-review-${{ github.event.workflow_run.head_sha || github.event.pull_request.number || inputs.pr || 'sweep' }}
+  group: gemini-review-${{ github.event.workflow_run.head_sha || inputs.pr || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
@@ -60,7 +58,7 @@ jobs:
           GEMINI_MODELS: ${{ vars.GEMINI_REVIEW_MODELS }}   # optional; the default order is in the script
           EVENT_NAME: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ inputs.pr }}
           FORCE: ${{ inputs.force }}
         run: |
           case "$EVENT_NAME" in

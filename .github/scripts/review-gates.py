@@ -233,6 +233,7 @@ class Gemini:
         problem = "no answer"
         for attempt in range(2):
             if attempt:
+                print(f"{model}: {problem}; trying again.")
                 self.sleep(65)  # the per-minute limits have reset by then
             request = urllib.request.Request(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
@@ -364,6 +365,7 @@ def review_pull(gh, number, gemini, force=False, diffs=file_diffs, sleep=time.sl
     if worst >= BLOCKING:
         gh.set_status(sha, GEMINI, "failure", f"Highest finding {worst} ({level(worst)}): fix it before the merge")
     else:
+        update_reviews(gh, number)  # auto-merge may have been switched on for reserved content since the last evaluation
         gh.set_status(sha, GEMINI, "success", f"{len(findings)} finding(s), highest score {worst}")
     return True
 
@@ -461,23 +463,23 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     gemini = commands.add_parser("gemini")
-    target = gemini.add_mutually_exclusive_group(required=True)
-    target.add_argument("--pr", type=int)
-    target.add_argument("--head")
-    target.add_argument("--sweep", action="store_true")
     gemini.add_argument("--force", action="store_true")
-    reviews = commands.add_parser("reviews")
-    reviews.add_argument("--pr", type=int, required=True)
+    for command in (gemini, commands.add_parser("reviews")):
+        target = command.add_mutually_exclusive_group(required=True)
+        target.add_argument("--pr", type=int)
+        target.add_argument("--head")
+        target.add_argument("--sweep", action="store_true")
     args = parser.parse_args()
     gh = GitHub(os.environ["REPO"], os.environ["GH_TOKEN"])
-    if args.command == "reviews":
-        update_reviews(gh, args.pr)
-        return
     if args.pr:
         numbers = [args.pr]
     else:
         pulls = gh.pages(f"pulls?state=open&base={BASE}&sort=created&direction=asc")
         numbers = [p["number"] for p in pulls if args.sweep or p["head"]["sha"] == args.head]
+    if args.command == "reviews":
+        for number in numbers:
+            update_reviews(gh, number)
+        return
     models = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or DEFAULT_MODELS).split(",")]
     if not all(re.fullmatch(r"[a-z0-9.-]+", m) for m in models):
         sys.exit("GEMINI_REVIEW_MODELS must be model names separated by commas.")

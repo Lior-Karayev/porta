@@ -24,7 +24,8 @@ on:
   pull_request:
     # `edited` includes a base change. Without it, a result computed for the old base stays on the head SHA.
     # Every job has no job-level condition, so each one reports again on edited events.
-    types: [opened, synchronize, reopened, edited]
+    # `ready_for_review`: the review checks of develop (D-87) skip drafts and start from the end of this workflow.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
     branches: [main, develop]
 
