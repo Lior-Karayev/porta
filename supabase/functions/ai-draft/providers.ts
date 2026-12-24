@@ -2,6 +2,7 @@
 import { OPEN_MARK } from "./prompt.ts";
 import { toGeminiSchema } from "./schema.ts";
 import {
+  DAILY_QUOTA,
   type Deps,
   type Prompt,
   type Provider,
@@ -11,6 +12,7 @@ import {
 export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 const MODEL_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
+const MAX_ERROR_BYTES = 16 * 1024;
 
 /**
  * The Gemini Developer API through REST. The key travels in the x-goog-api-key header, never in a URL, and is never
@@ -47,7 +49,11 @@ export function geminiProvider(deps: Pick<Deps, "env" | "fetch">): Provider {
           : "network",
       );
     }
-    if (res.status === 429) throw new ProviderError("provider_429");
+    if (res.status === 429) {
+      throw new ProviderError(
+        await isDailyQuota(res) ? DAILY_QUOTA : "provider_429",
+      );
+    }
     if (!res.ok) {
       throw new ProviderError(
         res.status >= 500 ? "provider_5xx" : "provider_4xx",
@@ -80,8 +86,54 @@ export function geminiProvider(deps: Pick<Deps, "env" | "fetch">): Provider {
 }
 
 /**
+ * True only for the 429 that says a daily quota is used up: error.details[] holds a google.rpc.QuotaFailure with a
+ * violation whose quotaId contains PerDay (CONTRACTS.md section 12). A body that is unreadable, longer than 16 KB or
+ * of another shape is false. The shape is not confirmed against a real answer (#111).
+ */
+async function isDailyQuota(res: Response): Promise<boolean> {
+  try {
+    const raw = await readUpTo(res, MAX_ERROR_BYTES);
+    if (raw === null) return false;
+    const body = JSON.parse(raw) as { error?: { details?: unknown } };
+    const details = body?.error?.details;
+    return Array.isArray(details) && details.some((d) => {
+      const entry = d as { "@type"?: unknown; violations?: unknown };
+      const type = entry?.["@type"];
+      return typeof type === "string" &&
+        type.endsWith("google.rpc.QuotaFailure") &&
+        Array.isArray(entry.violations) &&
+        entry.violations.some((v) => {
+          const id = (v as { quotaId?: unknown })?.quotaId;
+          return typeof id === "string" && id.includes("PerDay");
+        });
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** The body as text, or null when there is none or it is longer than max bytes (the rest is not read). */
+async function readUpTo(res: Response, max: number): Promise<string | null> {
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/**
  * Local and test use only (AI_DRAFT_PROVIDER=fake; a hosted project never sets it): no network, a fixed valid draft
- * for tomorrow 16:00 to 18:00, or the answers a test needs. It never reads the resident's text beyond two switches.
+ * for tomorrow 16:00 to 18:00, or the answers a test needs. It never reads the resident's text beyond three switches.
  */
 export function fakeProvider(): Provider {
   return (prompt: Prompt): Promise<string> => {
@@ -90,6 +142,9 @@ export function fakeProvider(): Provider {
     }
     if (prompt.user.includes(`${OPEN_MARK}\n!invalid`)) {
       return Promise.resolve(JSON.stringify({ type: "ONE_TIME", extra: true }));
+    }
+    if (prompt.user.includes(`${OPEN_MARK}\n!exhausted`)) {
+      return Promise.reject(new ProviderError(DAILY_QUOTA));
     }
     const [y, m, d] = prompt.context.date.split("-").map(Number);
     const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);

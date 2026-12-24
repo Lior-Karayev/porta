@@ -47,9 +47,10 @@
       "sqlstate": "P0001",
       "httpStatus": 400,
       "raisedBy": [
-        "porta_private.communities_validate_time_zone"
+        "porta_private.communities_validate_time_zone",
+        "porta_private.ai_settings_validate_reset_zone"
       ],
-      "meaning": "A community time zone is not a valid IANA name. Raised only on the setup-script path; it never reaches a client."
+      "meaning": "A time zone is not a valid IANA name: a community's, or the AI provider's reset zone. Raised only on the setup-script and operator paths; it never reaches a client."
     },
     {
       "code": "rate-limited",

@@ -84,8 +84,8 @@ def main():
     resident = token("resident@demo.porta.test")
     pending = token("pending@demo.porta.test")
     nobody = token("none@demo.porta.test")
-    sql("update porta_private.ai_settings set ai_enabled = true, user_daily_limit = 20, global_daily_limit = 200; "
-        "delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global")
+    sql("update porta_private.ai_settings set ai_enabled = true, user_daily_limit = 20, global_daily_limit = 200, "
+        "provider_paused_until = null; delete from porta_private.ai_usage_daily; delete from porta_private.ai_usage_global")
 
     s, h, b = call(resident, {"text": sentence, **ref})
     d = parse(b)
@@ -97,6 +97,11 @@ def main():
     check("not understood is a 200 { draft: { understood: false } }", s == 200 and parse(b) == {"draft": {"understood": False}}, f"{s} {b[:120]}")
     s, _, b = call(resident, {"text": "!invalid", **ref})
     check("a provider answer the schema rejects is 502 AI_UNAVAILABLE", s == 502 and parse(b) == {"error": {"code": "AI_UNAVAILABLE"}}, f"{s} {b[:120]}")
+    s, _, b = call(resident, {"text": "!exhausted", **ref})
+    check("a used-up daily quota is still 502 AI_UNAVAILABLE", s == 502 and parse(b) == {"error": {"code": "AI_UNAVAILABLE"}}, f"{s} {b[:120]}")
+    s, _, b = call(resident, {"text": sentence, **ref})
+    check("after it: 503 AI_DISABLED until the provider's reset", s == 503 and parse(b) == {"error": {"code": "AI_DISABLED"}}, f"{s} {b[:120]}")
+    sql("update porta_private.ai_settings set provider_paused_until = null, updated_at = porta_private.porta_now()")
     s, _, b = call(None, {"text": sentence, **ref})
     check("no Authorization header: never a draft (401 from a gateway that checks the JWT, else 403 permission-not-allowed from the function)", s in (401, 403) and not (parse(b) or {}).get("draft"), f"{s} {b[:120]}")
     s, _, b = call(pending, {"text": sentence, **ref})

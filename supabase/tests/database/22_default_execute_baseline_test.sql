@@ -95,8 +95,8 @@ select is(
   (select array_agg(f.signature order by f.signature) from app_functions f
     where has_function_privilege('authenticated', f.oid, 'EXECUTE')
       and f.schema_name in ('public', 'porta_private')),
-  array['ai_draft_authorize()', 'get_community_context()', 'get_my_session()', 'list_active_gates()']::text[],
-  'authenticated can execute exactly the three shared read RPCs and ai_draft_authorize(), and no function in porta_private');
+  array['ai_draft_authorize()', 'ai_note_provider_exhausted()', 'get_community_context()', 'get_my_session()', 'list_active_gates()']::text[],
+  'authenticated can execute exactly the three shared read RPCs and the two AI RPCs, and no function in porta_private');
 
 select * from finish();
 

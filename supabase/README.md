@@ -136,6 +136,47 @@ ids and never count whole tables, because the seed rows are present.
 Password recovery: `config.toml` allows the redirect `il.ac.kinneret.porta://recovery-callback/` (with and
 without the trailing slash) for the local Auth service. The hosted allow-list is set on the dashboard by Lior.
 
+## AI drafts: operating the limits (runbook, Lior)
+
+Run these in the SQL editor of the project concerned (CONTRACTS.md sections 11.3 and 11.5). No agent runs them on the hosted
+project. Each change takes effect on the next request, with no deploy.
+
+```sql
+-- State: kill switch, provider switch-off and limits
+select ai_enabled, provider_paused_until, provider_paused_by, provider_reset_zone, user_daily_limit, global_daily_limit, updated_at
+  from porta_private.ai_settings;
+
+-- Usage: the last 7 days, then per user on the latest day
+select usage_day, used from porta_private.ai_usage_global order by usage_day desc limit 7;
+select user_id, used, last_used_at from porta_private.ai_usage_daily
+ where usage_day = (select max(usage_day) from porta_private.ai_usage_global) order by used desc;
+
+-- Kill switch off, and on again
+update porta_private.ai_settings set ai_enabled = false, updated_at = porta_private.porta_now();
+update porta_private.ai_settings set ai_enabled = true, updated_at = porta_private.porta_now();
+
+-- Change the limits (D-75: not lowered without a decision)
+update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit = 200, updated_at = porta_private.porta_now();
+```
+
+**Provider switch-off.** When Gemini answers that the day's quota is used up, AI answers "switched off" until the provider
+resets it (midnight in `provider_reset_zone`). It ends by itself. To end it early, first read who reported it, then clear it:
+
+```sql
+select u.email, s.provider_paused_until
+  from porta_private.ai_settings s join auth.users u on u.id = s.provider_paused_by;
+
+update porta_private.ai_settings set provider_paused_until = null, updated_at = porta_private.porta_now();
+```
+
+Turning `ai_enabled` on does not clear it. An approved resident who has just used a draft can set it again, up to their
+daily limit. In case of abuse, remove that member with a privileged setup run of `porta_setup.remove_member` (CONTRACTS.md
+section 13); a removed member's reports do nothing.
+
+**Which cause is it?** The function log shows `refused:AI_QUOTA_USER`, `refused:AI_QUOTA_GLOBAL` or `refused:AI_DISABLED`.
+The last one is either the kill switch or the provider switch-off: the `ai_settings` row above tells which. The report itself
+is logged `provider_exhausted`, or `report_failed` when the database did not accept it.
+
 ## Migration naming
 
 `<UTC timestamp YYYYMMDDHHMMSS>_<snake_case_description>.sql`, generated with

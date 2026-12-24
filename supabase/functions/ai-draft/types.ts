@@ -52,7 +52,7 @@ export interface Prompt {
 /** Returns the raw text of the model's answer (a JSON document), or throws a ProviderError. */
 export type Provider = (prompt: Prompt, signal: AbortSignal) => Promise<string>;
 
-/** Why a provider call failed. The caller maps every kind to AI_UNAVAILABLE; the kind is for the log only. */
+/** Why a provider call failed. The caller maps every kind to AI_UNAVAILABLE; only DAILY_QUOTA is also reported. */
 export class ProviderError extends Error {
   constructor(public readonly kind: string) {
     super(kind);
@@ -75,3 +75,7 @@ export interface Deps {
 
 export const PROVIDER_TIMEOUT_MS = 6000;
 export const RPC_TIMEOUT_MS = 3000;
+/** The limit of the report of a used-up daily quota, so it cannot delay the answer for long. */
+export const REPORT_TIMEOUT_MS = 1500;
+/** The one ProviderError kind the handler acts on: Gemini said that a daily quota is used up. */
+export const DAILY_QUOTA = "provider_daily_quota";

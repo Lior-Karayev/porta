@@ -142,11 +142,11 @@ alter table public.profiles
 
   | Helper (all in `porta_private`, executable by no client role) | No membership | `PENDING`, `REJECTED`, `REMOVED` | `APPROVED` | Called by |
   |---|---|---|---|---|
-  | `current_member()` | **zero rows**, never raises | the row, with its status, never raises | the row | **only** `get_my_session()` and the two helpers below. **Never** used as an authorisation check |
+  | `current_member()` | **zero rows**, never raises | the row, with its status, never raises | the row | **only** `get_my_session()`, the two helpers below, and, for one use that guards no data, `ai_note_provider_exhausted()` (CONTRACTS.md section 11.5). **Never** used as an authorisation check |
   | `require_approved_member()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row | **every feature RPC starts with it** (Daniel's and Avishag's too, awaiting owners, D-57), and `get_community_context()`, `list_active_gates()` |
   | `require_admin()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row if `role = 'ADMIN'`, otherwise raises `permission-not-allowed` | `list_pending_members()`, `decide_member()` |
 
-  `get_my_session()`, `join_community()` and `cancel_join()` are the only client RPCs that start without `require_approved_member()`, because their callers may have no approved membership yet (the same three exceptions as PR #28 §5). `get_my_session()` calls `current_member()`; the other two read `auth.uid()` directly. All three have their own tests (§10, tests 3, 5 and 6).
+  `get_my_session()`, `join_community()` and `cancel_join()` are the only client RPCs that start without `require_approved_member()`, because their callers may have no approved membership yet (the same three exceptions as PR #28 §5). `get_my_session()` calls `current_member()`; the other two read `auth.uid()` directly. All three have their own tests (§10, tests 3, 5 and 6). Since P-F06.3, `ai_note_provider_exhausted()` also starts without it: it returns nothing and only records that the AI provider's daily quota is used up (CONTRACTS.md section 11.5).
 - **Role.** `ADMIN` is set only by the setup script (D-31: nobody can make anyone an administrator in the app). **No RPC writes `role`**; the behaviour tests of §10 (test 5) check that no client-callable function can produce an `ADMIN` row, and the trigger of §3 refuses it on the API path.
 - **Who and when (FR-05, NFR-20):** `decided_by`, `decided_at`. `REMOVED` is set by the setup script; its `decided_by` may be null, which the check allows. The trigger requires `decided_by` only on the transition into `APPROVED` or `REJECTED` (§3, F3).
 - **Active community (SB-17).** Options:
