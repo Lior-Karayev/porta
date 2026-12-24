@@ -1,4 +1,4 @@
--- P-F01.3 #56: community membership (migration 20261224090000_community_membership.sql; CONTRACTS.md section 14;
+-- P-F01.3 #56: community membership (migration 20270111090000_community_membership.sql; CONTRACTS.md section 14;
 -- proposal sections 3 and 10).
 --
 -- Covers the four client RPCs per caller state, idempotence, the pointer rule (also in the two setup procedures) and
