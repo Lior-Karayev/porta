@@ -67,7 +67,8 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('rate-limit-invalid', 'porta_private.rate_limit_ip_subject'),
     ('AI_DISABLED', 'public.ai_draft_authorize'),
     ('AI_QUOTA_USER', 'public.ai_draft_authorize'),
-    ('AI_QUOTA_GLOBAL', 'public.ai_draft_authorize')
+    ('AI_QUOTA_GLOBAL', 'public.ai_draft_authorize'),
+    ('invitation-not-owner', 'public.link_for')
   $$,
   'K11: raised codes and their functions equal test/fixtures/error_codes.json');
 

@@ -109,6 +109,23 @@
       "meaning": "The project used the global daily draft quota (200 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
+      "code": "invitation-not-owner",
+      "status": "raised",
+      "owner": "Avishag (P-F03, #94)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.link_for"
+      ],
+      "meaning": "The permission is not the caller's own in their active community, or does not exist. One answer for all of these, so its existence is not revealed (FR-15)."
+    },
+    {
+      "code": "invitation-unavailable",
+      "status": "client",
+      "owner": "Avishag (P-F03)",
+      "meaning": "The invitation link cannot be read right now: offline, timeout, an unknown server error, a removed link secret, or a missing or invalid PORTA_INVITE_BASE_URL. The user can try again."
+    },
+    {
       "code": "auth-invalid-credentials",
       "status": "client",
       "owner": "Lior (P-F01)",
@@ -167,11 +184,6 @@
       "prefix": "gate-",
       "owner": "Daniel (P-F04)",
       "note": "owner: Daniel, to be added with their schema (#85). The guest reason codes of P-F04 section 8.2 (GATE_INACTIVE, RATE_LIMITED, INVALID_LINK, ...) are upper-case decision results returned as data, not failures; they are registered by P-F04, not here."
-    },
-    {
-      "prefix": "invitation-",
-      "owner": "Avishag (P-F03)",
-      "note": "owner: Avishag, to be added with their schema (#92). Client codes already in the app: invitation-not-owner, invitation-unavailable."
     },
     {
       "prefix": "activity-",

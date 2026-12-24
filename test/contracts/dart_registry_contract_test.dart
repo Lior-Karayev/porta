@@ -16,6 +16,7 @@ import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
+import 'package:porta/features/invitations/domain/invitation_failure.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, dynamic> _load(String path) =>
@@ -84,6 +85,7 @@ void main() {
       'auth-recovery-link-expired': const AuthRecoveryLinkFailure(),
       'auth-rate-limited': const AuthRateLimitedFailure(),
       'draft-storage': const DraftStorageFailure(),
+      'invitation-unavailable': const InvitationUnavailableFailure(),
     };
 
     test('every client code in the fixture has a failure class here', () {
@@ -98,6 +100,15 @@ void main() {
       for (final entry in created.entries) {
         expect(entry.value.code, entry.key);
       }
+    });
+
+    test('invitation-not-owner, which link_for() raises, is the client code '
+        'too', () {
+      final raised = {
+        for (final c in codes.where((c) => c['status'] == 'raised'))
+          c['code'] as String,
+      };
+      expect(raised, contains(const InvitationNotOwnerFailure().code));
     });
 
     test('a failure keeps developer detail out of its code', () {
