@@ -289,11 +289,14 @@ class AppConfig {
   /// plain `http` only for [loopbackHosts] in a development build, and no
   /// loopback host at all in a production build.
   ///
-  /// `Uri.tryParse` repairs some bad input (a space becomes `%20`), but this
-  /// method returns the text as it was given. So the text itself must be
-  /// printable ASCII without spaces, `\`, `<` or `>`, and the host may not
-  /// contain `%`: a copied `https://<host>/i/` is refused instead of making a
-  /// broken link.
+  /// `Uri.tryParse` repairs some bad input (`{` in a host becomes `%7B`), but
+  /// this method returns the text as it was given. So the text itself must
+  /// match [_inviteUrlText]: a copied `https://<host>/i/` is refused instead
+  /// of making a broken link.
+  ///
+  /// A production build also refuses a reserved name such as the documented
+  /// placeholder `guest.example`: nobody can own it, so its links open
+  /// nothing.
   ///
   /// Unlike the Supabase values, a bad address does not stop the app: only
   /// sharing an invitation needs it, so S-05 shows its error state and
@@ -303,32 +306,36 @@ class AppConfig {
     BuildFlavor flavor = BuildFlavor.production,
   }) {
     final value = raw.trim();
-    if (!_plainUrlText.hasMatch(value)) return null;
+    if (!_inviteUrlText.hasMatch(value)) return null;
     final uri = Uri.tryParse(value);
     if (uri == null) return null;
     final isLoopbackHttp =
         uri.scheme == 'http' &&
         flavor == BuildFlavor.development &&
         loopbackHosts.contains(uri.host);
-    if ((uri.scheme != 'https' && !isLoopbackHttp) ||
-        uri.host.isEmpty ||
-        _percentInHost.hasMatch(value) ||
-        !uri.path.endsWith('/') ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        value.contains('@') ||
-        (flavor == BuildFlavor.production && _isLoopbackHost(uri.host))) {
+    if (uri.scheme != 'https' && !isLoopbackHttp) return null;
+    if (flavor == BuildFlavor.production &&
+        (_isLoopbackHost(uri.host) || _reservedHost.hasMatch(uri.host))) {
       return null;
     }
     return value;
   }
 
-  /// Printable ASCII except the space, `<`, `>` and the backslash.
-  static final RegExp _plainUrlText = RegExp(r'^[!-;=?-\[\]-~]+$');
+  /// The allowed text of an invitation address: scheme, host (a name, or an
+  /// IPv6 address in brackets), optional port, and a path that starts and
+  /// ends with `/`. In the path a `%` needs two hex digits after it. User
+  /// info, a query and a fragment do not match.
+  static final RegExp _inviteUrlText = RegExp(
+    r'^https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]+)?/'
+    r"(([a-z0-9._~!$&'()*+,;=:/-]|%[0-9a-f]{2})*/)?$",
+    caseSensitive: false,
+  );
 
-  /// A `%` between `//` and the next `/`. The text is checked, because
-  /// `Uri.host` is already decoded (`%2e` is a dot there).
-  static final RegExp _percentInHost = RegExp('^[^/]*//[^/]*%');
+  /// Names that are reserved and never belong to a real site (RFC 2606).
+  static final RegExp _reservedHost = RegExp(
+    r'(^|\.)(example|test|invalid)\.?$',
+    caseSensitive: false,
+  );
 
   /// Whether [host] is the machine itself, in any spelling (RQA-A-06); see
   /// [isLoopbackHost].

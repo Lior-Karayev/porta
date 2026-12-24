@@ -222,6 +222,28 @@ void main() {
     expect(enabled(tester, 'copy-link'), isTrue);
   });
 
+  testWidgets('AC-05.20 in a server build, Share, Copy and the QR code carry '
+      'one link: the address and the server token', (tester) async {
+    final (deps, view) = await withNoa(
+      invitations: SupabaseInvitationRepository(
+        port: CountingLinkPort(),
+        inviteBaseUrl: 'https://guest.example/i/',
+      ),
+    );
+    final link = 'https://guest.example/i/#${'A' * 43}';
+    await pumpAppWith(tester, deps, initialLocation: sharePath(view.id));
+
+    await tapOn(tester, find.byKey(const Key('share-invitation')));
+    expect(share.shared.single, contains(link));
+    await tapOn(tester, find.byKey(const Key('copy-link')));
+    expect(share.copied.single, link);
+    await tapOn(tester, find.byKey(const Key('show-qr')));
+    expect(
+      tester.widget<InvitationQrCode>(find.byType(InvitationQrCode)).data,
+      link,
+    );
+  });
+
   testWidgets('AC-05.21 a server build without a guest page address shows '
       'the error state and never asks for a token', (tester) async {
     final port = CountingLinkPort();
