@@ -157,12 +157,16 @@ class Asking(unittest.TestCase):
         result, calls, waits = self.ask(self.http(429, "PerMinute"), answer())
         self.assertEqual((result, len(calls), len(waits)), (("m1", []), 2, 1))
 
+    def test_a_slow_or_broken_model_is_not_waited_for(self):
+        result, calls, waits = self.ask(TimeoutError(), answer(), models=("m1", "m2"))
+        self.assertEqual((result, len(calls), waits), (("m2", []), 2, []))
+
     def test_gives_up_after_two_tries_per_model(self):
-        result, calls, _ = self.ask(answer(files=()), TimeoutError(), self.http(503), answer(finish="SAFETY"),
+        result, calls, waits = self.ask(answer(files=()), TimeoutError(), self.http(503), answer(finish="SAFETY"),
                                     models=("m1", "m2"))
         self.assertIsInstance(result, rg.Unavailable)
         self.assertFalse(result.stop)
-        self.assertEqual(len(calls), 4)
+        self.assertEqual((len(calls), len(waits)), (4, 1))
 
 
 class Reviewing(unittest.TestCase):
@@ -174,18 +178,18 @@ class Reviewing(unittest.TestCase):
     def test_low_and_medium_findings_pass(self):
         gh = FakeGitHub()
         self.run_review(gh, lambda *a: [scored(5, 2)])
-        self.assertEqual([x[:3] for x in gh.set], [(SHA, rg.REVIEWS, "success"), (SHA, rg.GEMINI, "success")])
+        self.assertEqual([x[:3] for x in gh.set], [(SHA, rg.GEMINI, "pending"), (SHA, rg.REVIEWS, "success"), (SHA, rg.GEMINI, "success")])
         self.assertIn("Medium 10", gh.posted[0][2])
 
     def test_auto_merge_on_reserved_content_is_stopped_before_gemini_turns_green(self):
         gh = FakeGitHub([changed("AGENTS.md")], [record("A")], auto_merge={"merge_method": "squash"})
         self.run_review(gh, lambda *a: [])
-        self.assertEqual([x[1:3] for x in gh.set], [(rg.REVIEWS, "failure"), (rg.GEMINI, "success")])
+        self.assertEqual([x[1:3] for x in gh.set], [(rg.GEMINI, "pending"), (rg.REVIEWS, "failure"), (rg.GEMINI, "success")])
 
     def test_high_finding_fails(self):
         gh = FakeGitHub()
         self.run_review(gh, lambda *a: [scored(1, 1), scored(5, 3)])
-        self.assertEqual(gh.set[0][2], "failure")
+        self.assertEqual(gh.set[-1][1:3], (rg.GEMINI, "failure"))
         self.assertIn("blocks the merge", gh.posted[0][2])
 
     def test_no_review_is_never_green(self):
@@ -194,7 +198,7 @@ class Reviewing(unittest.TestCase):
         for ask, key in ((broken, "KEY"), (lambda *a: [], "")):
             gh = FakeGitHub()
             self.assertFalse(self.run_review(gh, ask, key))
-            self.assertEqual([s[2] for s in gh.set], ["pending"])
+            self.assertEqual([s[2] for s in gh.set], ["pending", "pending"])
             self.assertIn("Not reviewed", gh.posted[0][2])
 
     def test_skips_without_touching_the_status(self):

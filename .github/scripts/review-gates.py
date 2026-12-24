@@ -210,14 +210,17 @@ class Gemini:
     def ask(self, group):
         """(model, findings) for one part of the change."""
         problem = Unavailable("the free daily Gemini quota is used up", stop=True)
-        for model in list(self.models):
-            try:
-                return model, self.ask_model(group, model)
-            except Unavailable as error:
-                print(f"{model}: {error}")
-                problem = error
-                if error.stop:
-                    self.models.remove(model)
+        for attempt in range(2):
+            if attempt and self.models:
+                self.sleep(65)  # the per-minute limits have reset by then
+            for model in list(self.models):
+                try:
+                    return model, self.ask_model(group, model)
+                except Unavailable as error:
+                    print(f"{model}: {error}", flush=True)
+                    problem = error
+                    if error.stop:
+                        self.models.remove(model)
         raise Unavailable(str(problem), stop=not self.models)
 
     def ask_model(self, group, model):
@@ -230,27 +233,22 @@ class Gemini:
             "contents": [{"role": "user", "parts": [{"text": text}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": SCHEMA,
                                  "maxOutputTokens": 32768}}).encode()
-        problem = "no answer"
-        for attempt in range(2):
-            if attempt:
-                print(f"{model}: {problem}; trying again.")
-                self.sleep(65)  # the per-minute limits have reset by then
-            request = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
-                method="POST", headers={"Content-Type": "application/json", "x-goog-api-key": self.key})
-            try:
-                with self.opener(request, timeout=300) as response:
-                    return parse_answer(json.loads(response.read()), names)
-            except urllib.error.HTTPError as error:
-                detail = error.read().decode("utf-8", "replace")
-                if error.code == 429 and re.search(r"per_?day", detail, re.I):
-                    raise Unavailable("the free daily Gemini quota is used up", stop=True) from None
-                if error.code in (400, 401, 403, 404):
-                    raise Unavailable(f"Gemini refused the request (HTTP {error.code}): check key and model",
-                                      stop=True) from None
-                problem = "Gemini rate limit" if error.code == 429 else f"Gemini error (HTTP {error.code})"
-            except (OSError, ValueError) as error:  # network, timeout, bad JSON, invalid answer
-                problem = str(error) if isinstance(error, InvalidAnswer) else "Gemini did not give a readable answer"
+        request = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
+            method="POST", headers={"Content-Type": "application/json", "x-goog-api-key": self.key})
+        try:
+            with self.opener(request, timeout=180) as response:
+                return parse_answer(json.loads(response.read()), names)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")
+            if error.code == 429 and re.search(r"per_?day", detail, re.I):
+                raise Unavailable("the free daily Gemini quota is used up", stop=True) from None
+            if error.code in (400, 401, 403, 404):
+                raise Unavailable(f"Gemini refused the request (HTTP {error.code}): check key and model",
+                                  stop=True) from None
+            problem = "Gemini rate limit" if error.code == 429 else f"Gemini error (HTTP {error.code})"
+        except (OSError, ValueError) as error:  # network, timeout, bad JSON, invalid answer
+            problem = str(error) if isinstance(error, InvalidAnswer) else "Gemini did not give a readable answer"
         raise Unavailable(problem)
 
 
@@ -346,6 +344,7 @@ def review_pull(gh, number, gemini, force=False, diffs=file_diffs, sleep=time.sl
         print(f"#{number}: skipped, {reason}.")
         return True
     sha = pr["head"]["sha"]
+    gh.set_status(sha, GEMINI, "pending", "Review in progress")
     try:
         if not gemini.key:
             raise Unavailable("the secret GEMINI_REVIEW_API_KEY is not set", stop=True)
