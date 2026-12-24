@@ -172,14 +172,17 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
 **What already exists on `develop`.** The Supabase backend is already in place, so do not add it a second time.
 `supabase_flutter` is a dependency (D-60, D-69). `BackendKind.supabase` exists, and
 `AppConfig.fromEnvironment` (`lib/core/config/app_config.dart`) reads `PORTA_BACKEND`,
-`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. To set them, copy `config/local.example.json` to the ignored
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `PORTA_INVITE_BASE_URL`. To set them, copy `config/local.example.json` to the ignored
 `config/local.json`. Never commit the values. No secret or `service_role` key ever goes into the
 app.
 
 **The hosted URL and key (repository variables).** The hosted project's URL and publishable key are
 the repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` of
 `Lior-Karayev/porta` (the key is public by design). With collaborator access, read them and type them
-into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
+into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase` and
+`PORTA_INVITE_BASE_URL`, the address of the guest page (`https://guest.example/i/` until Firebase
+Hosting exists; never a host the team does not control). Without it S-05 always shows "The link could
+not be prepared". A release build needs the same names:
 
 ```text
 gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
