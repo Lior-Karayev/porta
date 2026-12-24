@@ -18,6 +18,7 @@ The rest of the schema is not written yet.
 
 - **Naming:** `<UTC timestamp YYYYMMDDHHMMSS>_<snake_case_description>.sql`, created with
   `supabase migration new <description>` so the CLI generates the timestamp.
+- **Order (D-86):** the due week's migrations merge first; before merging a later week's migration, give it a timestamp later than every due one ([operating model §5.2](../../docs/team/ORCA_OPERATING_MODEL.md#52-release--main)).
 - **Ownership (D-57):** the feature owner writes their feature's migrations (Daniel: P-F02, P-F04;
   Avishag: P-F03, P-F05). Lior's team writes the shared schema (`profiles`, `communities`,
   `community_members`) once the schema proposal (LIO-85) is reviewed. AI agents never write P-F02 to

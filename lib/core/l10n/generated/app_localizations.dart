@@ -497,6 +497,30 @@ abstract class AppLocalizations {
   /// **'AI is unavailable right now. A basic offline draft was used. Please check every field.'**
   String get draftEditorFellBackBanner;
 
+  /// Reason line when the resident reached the daily AI cap (P-F06.3 AC-13.54).
+  ///
+  /// In en, this message translates to:
+  /// **'You used today\'s AI drafts. Try again tomorrow.'**
+  String get aiRefusedUserLimit;
+
+  /// Reason line when the project reached the daily AI cap (P-F06.3 AC-13.54).
+  ///
+  /// In en, this message translates to:
+  /// **'AI drafts are used up for today.'**
+  String get aiRefusedGlobalLimit;
+
+  /// Reason line when AI drafts are switched off (P-F06.3 AC-13.54).
+  ///
+  /// In en, this message translates to:
+  /// **'AI drafts are switched off right now.'**
+  String get aiRefusedSwitchedOff;
+
+  /// Screen-reader label of the icon on the AI reason line.
+  ///
+  /// In en, this message translates to:
+  /// **'AI drafts unavailable'**
+  String get aiUnavailableLabel;
+
   /// Banner for a blank draft.
   ///
   /// In en, this message translates to:

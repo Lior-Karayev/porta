@@ -278,6 +278,22 @@
   "@draftEditorFellBackBanner": {
     "description": "Banner after a fallback (AC-13.2)."
   },
+  "aiRefusedUserLimit": "You used today's AI drafts. Try again tomorrow.",
+  "@aiRefusedUserLimit": {
+    "description": "Reason line when the resident reached the daily AI cap (P-F06.3 AC-13.54)."
+  },
+  "aiRefusedGlobalLimit": "AI drafts are used up for today.",
+  "@aiRefusedGlobalLimit": {
+    "description": "Reason line when the project reached the daily AI cap (P-F06.3 AC-13.54)."
+  },
+  "aiRefusedSwitchedOff": "AI drafts are switched off right now.",
+  "@aiRefusedSwitchedOff": {
+    "description": "Reason line when AI drafts are switched off (P-F06.3 AC-13.54)."
+  },
+  "aiUnavailableLabel": "AI drafts unavailable",
+  "@aiUnavailableLabel": {
+    "description": "Screen-reader label of the icon on the AI reason line."
+  },
   "draftEditorBlankBanner": "Blank draft. Fill in the fields by hand.",
   "@draftEditorBlankBanner": {
     "description": "Banner for a blank draft."

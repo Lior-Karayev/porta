@@ -3,6 +3,8 @@
 > Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Access events are written **only by the server**, inside P-F04's gate-open transaction, and pushes are sent **only by the server** (FR-20, NFR-04, PD-F04-9, PD-F04-10). P-F05 owns the read side (S-06, `listMine`), the E-08 shape, the global notification switch and the device tokens. Any in-app event recorder is a local demo-only stand-in (D-53).
+>
+> **Writer rule (Lior, 21 Dec 2026, CONTRACTS §9.6).** Where this document says that P-F04's SQL writes E-08, read: Avishag's `porta_private` recording functions are the only writer, and P-F04's gate functions call them inside their own transaction. Details: `P-F05.2-server-activity-log.md`.
 
 | Field | Value |
 |---|---|

@@ -7,6 +7,7 @@ import '../../../core/time/clock.dart';
 import '../domain/draft.dart';
 import '../domain/draft_context.dart';
 import '../domain/draft_repository.dart';
+import '../domain/draft_result.dart';
 import '../domain/permission_draft.dart';
 import 'draft_editor_args.dart';
 
@@ -61,6 +62,7 @@ class DraftEditorController extends ChangeNotifier {
     required this._clock,
   }) : banner = args.banner,
        originalText = args.originalText,
+       fallbackReason = args.fallbackReason,
        _source = args.source,
        _savedId = null,
        _createdAt = null {
@@ -78,6 +80,7 @@ class DraftEditorController extends ChangeNotifier {
     required this._clock,
   }) : banner = null,
        originalText = '',
+       fallbackReason = null,
        _source = saved.source,
        _savedId = saved.id,
        _createdAt = saved.createdAt {
@@ -93,6 +96,9 @@ class DraftEditorController extends ChangeNotifier {
 
   /// What the resident typed on S-13 (empty for a saved draft).
   final String originalText;
+
+  /// Why the remote engine did not draft, for the reason line of the banner.
+  final AiUnavailableReason? fallbackReason;
 
   final DraftSource _source;
   String? _savedId;

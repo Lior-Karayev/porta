@@ -143,6 +143,7 @@ class DescribeController extends ChangeNotifier {
               source: result.source!,
               banner: _bannerFor(result),
               originalText: text,
+              fallbackReason: result.fallbackReason,
             ),
           );
         case DraftResultKind.notUnderstood:
