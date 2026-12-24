@@ -35,7 +35,7 @@ Identity statements are a coordination safeguard, not authentication. Agents nev
 | Checks | CI runs format, analysis, tests and the Android debug build (see [CI](#ci) in Section 6). Required checks must be green at the exact head SHA. **Validation evidence is mandatory and never waived** (`AGENTS.md` §4.3): evidence CI cannot produce yet (for example pgTAP before CI covers it, or device runs) is posted on the PR with the exact commands, the result and the head SHA. A check that was not run is `not run` with the reason, never counts as passed, and makes the PR ineligible. |
 | Review | Proportional, independent review (Section 5), after the merge into `develop` in the Project Director's quality assurance and before release (D-79); a contributor may also ask for one before merging. Findings and fixes are recorded as GitHub PR reviews and comments; `docs/reviews/REVIEW_LOG.md` is frozen history (D-72). **A review counts only for the head SHA it names:** every review records it (`Reviewed-SHA:`), and any later commit makes it stale, so the PR needs a fresh review (a clean `develop` merge into the branch needs only a delta check). |
 | Ready | The agent pushes, updates the Issue's `## Status` comment and the Project fields, reports the PR URL and, unless its contributor tells it to merge an eligible ordinary PR (`AGENTS.md` §4.2), sets `READY_FOR_HUMAN_REVIEW` and **stops**. |
-| Merge | Into `develop`: **squash merge**, by Lior, Daniel, Avishag or the Project Director (or the contributor's own interactive session when the contributor names the PR), once the ordinary PR's required checks are green at the head (`AGENTS.md` §4.2, operating model §5.1); merging your own PR is allowed. Into `main`: **merge commit** only, for release PRs (a selective `release/v*` branch, or `develop` when everything on it may be released) and hotfix PRs, by Lior or the Project Director after the comprehensive integration review (operating model §5.2–5.3). A PR with reserved content (`AGENTS.md` §4.4) is merged by Lior, or by the Project Director when it has no High score and its independent review is recorded first (D-86); a change to hosted deploy or write access also needs Lior's explicit approval first (`AGENTS.md` §4.4, D-77). Lior himself merges a PR with a destructive migration, a release or hotfix with a matrix-High change, any PR with a High score that the Project Director would otherwise merge, and any PR that widens the Project Director's own authority; an approval recorded by an agent never authorizes such a merge. Nobody enables auto-merge. The status becomes `MERGED` only when the merge has actually happened. |
+| Merge | Into `develop`: **squash merge**, by Lior, Daniel, Avishag or the Project Director (or the contributor's own interactive session when the contributor names the PR), once the ordinary PR's required checks are green at the head (`AGENTS.md` §4.2, operating model §5.1); merging your own PR is allowed. Into `main`: **merge commit** only, for release PRs (a selective `release/v*` branch, or `develop` when everything on it may be released) and hotfix PRs, by Lior or the Project Director after the comprehensive integration review (operating model §5.2–5.3). A PR with reserved content (`AGENTS.md` §4.4) is merged by Lior, or by the Project Director when it has no High score and its independent review is recorded first (D-86); a change to hosted deploy or write access also needs Lior's explicit approval first (`AGENTS.md` §4.4, D-77). Lior himself merges a PR with a destructive migration, a release or hotfix with a matrix-High change, reserved content with a High score, and any PR that widens the Project Director's own authority; an approval recorded by an agent never authorizes such a merge. Auto-merge is used only as `AGENTS.md` §4.2 allows (D-87). The status becomes `MERGED` only when the merge has actually happened. |
 
 **Merge rules in short** (the binding text is `AGENTS.md` §4; see [`ORCA_OPERATING_MODEL.md`](ORCA_OPERATING_MODEL.md) for details):
 
@@ -146,8 +146,9 @@ comment on GitHub or merge. Do not start subagents. Run only read-only commands.
 Requirements: <AC/FR ids, one line each>.
 Diff: run `gh pr diff <p> --repo Lior-Karayev/porta`.
 Direct dependencies you may read: <file paths or contract sections>.
-Report each finding as: id, file:line, what is wrong, severity (1-3) x likelihood (1-3) =
-class (Low 1-2, Medium 3-4, High 6-9), suggested fix. End with
+Report each finding as: id, file:line, what is wrong, severity (1-5) x likelihood (1-5) =
+class (Low 1-4, Medium 5-14, High 15-19, Critical 20-25; steps in
+docs/team/ORCA_OPERATING_MODEL.md §4.1), suggested fix. End with
 "Reviewed-SHA: <full SHA>" and "Verdict: APPROVE" or "Verdict: CHANGES_REQUESTED".
 ```
 
@@ -156,6 +157,22 @@ class (Low 1-2, Medium 3-4, High 6-9), suggested fix. End with
 **Evidence.** One consolidated review comment on the PR per head SHA (operating model §13 rule 3), with the head SHA, each reviewer's lens and verdict, the findings and their disposition. A later commit makes it stale (`AGENTS.md` §4.3).
 
 **Authority does not change.** Daniel and Avishag still merge their own ordinary PRs into `develop` once every required check is green and the internal review has no open High finding (D-79, D-85). Reserved content, the Orca roles and boundaries, the Project Director's merge authority and promotion to `main` are unchanged.
+
+### 5.2 Recording a review for the merge checks (D-87)
+
+The `Independent reviews` check counts PR comments in exactly this form, one comment per review:
+
+```text
+Independent review
+Reviewer: <name of the reviewer or worker, different for each review>
+Reviewed-SHA: <full 40-character head SHA>
+Verdict: APPROVE
+Highest-Finding: <highest score, 0 to 25>
+```
+
+The findings follow below. `Verdict` is `APPROVE` or `CHANGES_REQUESTED`. A review counts when it approves the current head and its highest finding is below 15. A finding of 15 or more blocks until the same reviewer posts a new record. The author's own account does not count, except Lior's account, which Lior's bots share: there the `Reviewer` line names the isolated reviewer. Text inside a code block or a quote is ignored.
+
+**Claude instead of Gemini.** Only when Lior asks for it, the Project Director has an isolated Claude reviewer do the review and posts the same form with the first line `Gemini substitute review`, plus a line that says when Lior asked. It does not count as one of the independent reviews.
 
 ## 6. Testing and Definition of Done
 
