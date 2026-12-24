@@ -2,6 +2,15 @@
 
 This guide is for the repository owner (Lior). Agents **must not** change repository settings and must never claim that a protection is active until it has been verified (`AGENTS.md` §4.1, §4.5). Ruleset, CODEOWNERS and protection changes are reserved for Lior (`AGENTS.md` §4.4).
 
+## Planned change for D-87 (not applied)
+
+Lior applies these after the PR that adds the review checks is merged and a small test PR has shown both of them, in this order:
+
+1. Ruleset `develop-integrity` → required status checks: add `Gemini review` and `Independent reviews`.
+2. Only then Settings → General → Pull Requests → **Allow auto-merge**. Without step 1, auto-merge would merge on CI alone.
+
+To stop automatic merging, switch **Allow auto-merge** off again. `docs/team/rulesets/develop-integrity.json` stays as it is until step 1 is done and verified. This replaces "keep auto-merge off" in the older sections below.
+
 ## Status (21 Dec 2026)
 
 Live state, verified on 21 Dec 2026 with read-only calls (`gh api repos/Lior-Karayev/porta/rulesets` and `.../rulesets/<id>`). Lior applied these rulesets on 21 Dec 2026; `develop` is the default branch.
