@@ -289,6 +289,12 @@ class AppConfig {
   /// plain `http` only for [loopbackHosts] in a development build, and no
   /// loopback host at all in a production build.
   ///
+  /// `Uri.tryParse` repairs some bad input (a space becomes `%20`), but this
+  /// method returns the text as it was given. So the text itself must be
+  /// printable ASCII without spaces, `\`, `<` or `>`, and the host may not
+  /// contain `%`: a copied `https://<host>/i/` is refused instead of making a
+  /// broken link.
+  ///
   /// Unlike the Supabase values, a bad address does not stop the app: only
   /// sharing an invitation needs it, so S-05 shows its error state and
   /// everything else keeps working (P-F03.2 AC-05.21).
@@ -297,6 +303,7 @@ class AppConfig {
     BuildFlavor flavor = BuildFlavor.production,
   }) {
     final value = raw.trim();
+    if (!_plainUrlText.hasMatch(value)) return null;
     final uri = Uri.tryParse(value);
     if (uri == null) return null;
     final isLoopbackHttp =
@@ -305,6 +312,7 @@ class AppConfig {
         loopbackHosts.contains(uri.host);
     if ((uri.scheme != 'https' && !isLoopbackHttp) ||
         uri.host.isEmpty ||
+        _percentInHost.hasMatch(value) ||
         !uri.path.endsWith('/') ||
         uri.hasQuery ||
         uri.hasFragment ||
@@ -314,6 +322,13 @@ class AppConfig {
     }
     return value;
   }
+
+  /// Printable ASCII except the space, `<`, `>` and the backslash.
+  static final RegExp _plainUrlText = RegExp(r'^[!-;=?-\[\]-~]+$');
+
+  /// A `%` between `//` and the next `/`. The text is checked, because
+  /// `Uri.host` is already decoded (`%2e` is a dot there).
+  static final RegExp _percentInHost = RegExp('^[^/]*//[^/]*%');
 
   /// Whether [host] is the machine itself, in any spelling (RQA-A-06); see
   /// [isLoopbackHost].

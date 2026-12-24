@@ -37,7 +37,7 @@ This file is an **index**, not a second specification: each row points to the on
 | C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper. **Rule fixed in §7.2 (#77):** the Dart name is the SQL value in lower case; the mapper is written with #82 | Lior | all |
 | C10 | K13 | `SystemClock.now()` device-local; one-time windows inclusive vs recurring exclusive; ISO weekday vs Postgres `dow` | Daniel | — |
 | C11 | K4/K3 | Local P-F03 creates invitations lazily on read; contract creates them in P-F02's create transaction | Daniel + Avishag | Avishag |
-| C12 | K4 | Plaintext owner link stored on device; D-65 requires Vault + owner-only `link_for` | Avishag | Avishag |
+| C12 | K4 | Plaintext owner link stored on device; D-65 requires Vault + owner-only `link_for`. **App side done (#95):** a Supabase build reads the link with `link_for` and never stores it on the device; only the local demo backend still stores it. The server side is #94 | Avishag | Avishag |
 | C13 | K10/K4 | Invite host hard-coded `https://porta.example/i/`; D-68 Firebase Hosting URL; no config name. **Decided (Lior, 21 Dec 2026):** the name is `PORTA_INVITE_BASE_URL` (a public app configuration value, listed in `config/SERVER_SECRETS.md` §1 and `config/local.example.json`); the host stays a placeholder until Firebase Hosting exists; the app reads it instead of the hard-coded host. **Resolved for the Supabase build in #95**; the local demo keeps its reserved example address | Lior | Avishag |
 | C14 | K6 | Local events never set `invitationId`; E-08 keys need it | Avishag | Avishag |
 | C15 | K5/K6 | P-F05 contains its own simplified gate decision duplicating P-F04's table | Daniel | Avishag |
@@ -188,7 +188,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | Server raise | `raise exception '<code>' using errcode = 'P0001'`; the message is exactly the code (SETUP_DECISIONS §4 item 5); no format arguments, no hint or detail the client must parse |
 | SQLSTATE | `P0001` for every registry failure |
 | HTTP surface (PostgREST) | status 400, body `{"code":"P0001","message":"<code>","details":null,"hint":null}`; the client reads `PostgrestException.code == 'P0001'` and `message` |
-| Anything else | a `P0001` message that is not in the registry, or any other SQLSTATE, is not a registry failure: the adapter maps it to its `<feature>-unavailable` failure and keeps the text in `AppFailure.detail` only |
+| Anything else | a `P0001` message that is not in the registry, or any other SQLSTATE, is not a registry failure: the adapter maps it to its `<feature>-unavailable` failure and keeps the text in `AppFailure.detail` only. **Exception:** a call that carries a secret (`link_for`) keeps only the type of the error, never the server's text |
 | Reason codes | the upper-case guest reason codes of P-F04 §8.2 (`GATE_INACTIVE`, `RATE_LIMITED`, `INVALID_LINK`, …) are decision results returned as data to the guest page, not failures; P-F04 (Daniel) registers them there, not here |
 
 | Code | Status | Raised by / created by | Meaning | Owner |

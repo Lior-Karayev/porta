@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/features/invitations/data/supabase/invitation_link_port.dart';
+import 'package:porta/features/invitations/data/supabase/supabase_invitation_repository.dart';
 import 'package:porta/features/invitations/domain/invitation_failure.dart';
 import 'package:porta/features/invitations/domain/invitation_repository.dart';
 import 'package:porta/features/invitations/domain/share_service.dart';
+import 'package:porta/features/invitations/presentation/invitation_qr_code.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_view.dart';
 
@@ -25,6 +28,17 @@ class FlakyInvitations implements InvitationRepository {
       throw const InvitationUnavailableFailure();
     }
     return link;
+  }
+}
+
+/// Answers with a well-formed token and counts how often it was asked.
+class CountingLinkPort implements InvitationLinkPort {
+  int calls = 0;
+
+  @override
+  Future<String?> tokenFor(String permissionId) async {
+    calls++;
+    return 'A' * 43;
   }
 }
 
@@ -208,6 +222,30 @@ void main() {
     expect(enabled(tester, 'copy-link'), isTrue);
   });
 
+  testWidgets('AC-05.21 a server build without a guest page address shows '
+      'the error state and never asks for a token', (tester) async {
+    final port = CountingLinkPort();
+    final (deps, view) = await withNoa(
+      invitations: SupabaseInvitationRepository(
+        port: port,
+        inviteBaseUrl: null,
+      ),
+    );
+    await pumpAppWith(tester, deps, initialLocation: sharePath(view.id));
+
+    expect(
+      find.text(
+        'The link could not be prepared. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('share-retry')), findsOneWidget);
+    for (final key in ['share-invitation', 'copy-link', 'show-qr']) {
+      expect(enabled(tester, key), isFalse, reason: key);
+    }
+    expect(port.calls, 0);
+  });
+
   testWidgets('AC-05.13 a permission cancelled meanwhile is not shared', (
     tester,
   ) async {
@@ -236,6 +274,11 @@ void main() {
     await tapOn(tester, find.byKey(const Key('show-qr')));
 
     expect(find.byKey(const Key('invitation-qr')), findsOneWidget);
+    // The code opens exactly the link that is shared and copied.
+    expect(
+      tester.widget<InvitationQrCode>(find.byType(InvitationQrCode)).data,
+      await deps.invitationRepository!.linkFor(view.id),
+    );
     expect(find.text('Invitation QR code'), findsOneWidget);
     expect(
       find.text('Scanning this code opens the invitation of Noa.'),
