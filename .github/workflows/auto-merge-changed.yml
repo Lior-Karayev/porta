@@ -1,0 +1,17 @@
+# Does nothing itself. Its run tells "Independent reviews" (workflow_run) that auto-merge was switched on or off, because that
+# check refuses auto-merge for reserved content (D-87). No permissions and no secrets: it runs the pull request's own copy.
+name: Auto-merge changed
+
+on:
+  pull_request:
+    types: [auto_merge_enabled, auto_merge_disabled]
+
+permissions: {}
+
+jobs:
+  signal:
+    name: Signal
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Auto-merge changed."

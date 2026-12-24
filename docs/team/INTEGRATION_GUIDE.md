@@ -400,7 +400,7 @@ The full rules are in [`WORKFLOW.md`](WORKFLOW.md) §3 and `AGENTS.md` §4. In s
 - Open the PR with `gh pr create --base develop`, copy the PR checklist from `WORKFLOW.md` §3, link
   the Issue, and write "Depends on #N" when the PR builds on another open PR.
 - An agent-written PR starts with `Agent: <role> (…)`.
-- Merging follows `AGENTS.md` §4 (D-72, D-73); agents never enable auto-merge, and nobody merges or approves another
+- Merging follows `AGENTS.md` §4 (D-72, D-73); auto-merge only as `AGENTS.md` §4.2 allows (D-87), and nobody merges or approves another
   contributor's PR on their behalf.
 
 ---
