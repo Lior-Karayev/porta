@@ -178,16 +178,20 @@ app.
 
 **The hosted URL and key (repository variables).** The hosted project's URL and publishable key are
 the repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` of
-`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them and type them
-into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase` and
-`PORTA_INVITE_BASE_URL`, the address of the guest page (`https://guest.example/i/` until Firebase
-Hosting exists; never a host the team does not control). Without it S-05 always shows "The link could
-not be prepared". A release build needs the same names:
+`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them with the commands
+below and type them into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
 
 ```text
 gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
 gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
 ```
+
+**The guest page address.** Type `PORTA_INVITE_BASE_URL` by hand; it is not a repository variable.
+It is `https`, its path ends in `/`, and it has no user info, query or `#` (full rule: P-F03.2 PRD
+§11). Use only a host the team controls. Until Firebase Hosting exists, use the placeholder
+`https://guest.example/i/`: its links open no guest page. With a missing or invalid value the app
+still runs, but S-05 shows "The link could not be prepared", and Retry cannot help. A release build
+needs all four names, and a release for real guests needs the real Hosting address.
 
 Never put the values in a tracked file, a pull request or a comment. **The hosted project has no seed
 users**: the local seed (and its test password) is never applied there. The demo community "Porta
@@ -211,7 +215,10 @@ The rest is not wired to Supabase yet:
   `list_active_gates()`. So `activeGateNames` is filled for the drafts (it is read in the
   background after sign-in, so the very first draft may still see an empty list).
   `UnavailableGateRepository` no longer exists.
-- `permissionRepository`, `invitationRepository`, `shareService`, `accessEventRepository`,
+- `invitationRepository` and `shareService` are wired (#95): `SupabaseInvitationRepository` over
+  `link_for()`. S-05 can be opened only once `permissionRepository` is wired too (#87), and
+  `link_for()` itself comes with #94.
+- `permissionRepository`, `accessEventRepository`,
   `notificationSettings`, `communityContext` and `draftConversionLauncher` come from
   `buildSupabaseFeatures` (`lib/app/supabase_features.dart`) and are null until their owner wires
   them. Their screens show the empty or placeholder state.
