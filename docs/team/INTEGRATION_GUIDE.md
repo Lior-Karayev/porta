@@ -187,11 +187,14 @@ gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
 ```
 
 **The guest page address.** Type `PORTA_INVITE_BASE_URL` by hand; it is not a repository variable.
-It is `https`, its path ends in `/`, and it has no user info, query or `#` (full rule: P-F03.2 PRD
-§11). Use only a host the team controls. Until Firebase Hosting exists, use the placeholder
-`https://guest.example/i/`: its links open no guest page. With a missing or invalid value the app
-still runs, but S-05 shows "The link could not be prepared", and Retry cannot help. A release build
-needs all four names, and a release for real guests needs the real Hosting address.
+It is `https`, its path ends in `/`, and it has no user info, query or `#` (full rule:
+[P-F03.2 PRD](../features/P-F03.2-server-issued-invitation-links.md) §11). Use only a host the team
+controls: whoever runs that page can read the token of every link opened there
+([`SERVER_SECRETS.md`](../../config/SERVER_SECRETS.md) §1). In development builds, until Firebase
+Hosting exists, use the placeholder `https://guest.example/i/`: its links open no guest page. With a
+missing or invalid value the app still runs, but S-05 shows "The link could not be prepared", and
+Retry cannot help. A release build needs the real Hosting address, next to `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY`.
 
 Never put the values in a tracked file, a pull request or a comment. **The hosted project has no seed
 users**: the local seed (and its test password) is never applied there. The demo community "Porta
@@ -209,7 +212,7 @@ In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dart` ca
   `SupabaseClientAuthPort(client)`;
 - P-F06: local drafts and the remote engine, `SupabaseAiDraftFunctionPort(client)`.
 
-The rest is not wired to Supabase yet:
+State of the other features:
 
 - The gate list is wired (#193, an early slice of P-F01.4): `SupabaseGateRepository` over
   `list_active_gates()`. So `activeGateNames` is filled for the drafts (it is read in the
