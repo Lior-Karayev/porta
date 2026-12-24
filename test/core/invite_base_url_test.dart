@@ -19,40 +19,57 @@ void main() {
   for (final flavor in [BuildFlavor.development, BuildFlavor.production]) {
     test('${flavor.name} accepts https with a path that ends in /', () {
       expect(
-        parse(' https://guest.example/i/ ', flavor),
-        'https://guest.example/i/',
+        parse(' https://guest.example.com/i/ ', flavor),
+        'https://guest.example.com/i/',
       );
-      expect(parse('https://guest.example/', flavor), 'https://guest.example/');
+      for (final raw in [
+        'https://guest.example.com/',
+        'https://guest.example.com:8443/a-b/%D7%90/',
+        'https://xn--4dbrk0ce.example.com/i/',
+        'https://[2001:db8::1]/i/',
+      ]) {
+        expect(parse(raw, flavor), raw);
+      }
     });
 
     for (final raw in [
       '',
       '   ',
-      'guest.example/i/',
+      'guest.example.com/i/',
       'https://',
       'https:///i/',
-      'https://guest.example',
-      'https://guest.example/i',
-      'https://guest.example/i/?a=1',
-      'https://guest.example/i/?',
-      'https://guest.example/i/#',
-      'https://guest.example/i/#x/',
-      'https://user@guest.example/i/',
-      'https://@guest.example/i/',
-      'http://guest.example/i/',
-      'ftp://guest.example/i/',
+      'https://guest.example.com',
+      'https://guest.example.com/i',
+      'https://guest.example.com/i/?a=1',
+      'https://guest.example.com/i/?',
+      'https://guest.example.com/i/#',
+      'https://guest.example.com/i/#x/',
+      'https://user@guest.example.com/i/',
+      'https://@guest.example.com/i/',
+      'http://guest.example.com/i/',
+      'ftp://guest.example.com/i/',
       'https://[bad/i/',
       // Uri.tryParse repairs these, so the text itself is checked.
       'https://<host>/i/',
-      'https://guest%2eexample/i/',
-      'https://guest%20x.example/i/',
-      'https://guest.example/a b/',
-      'https://guest.example/a\nb/',
-      'https://guest.example/a\tb/',
-      'https://guest.example/a\u0000b/',
-      r'https://guest.example\i/',
-      'https://guest.example/\u202Ei/',
-      'https://guest.example/<i>/',
+      'https://guest%2eexample.com/i/',
+      'https://guest%20x.example.com/i/',
+      'https://guest.example.com/a b/',
+      'https://guest.example.com/a\nb/',
+      'https://guest.example.com/a\tb/',
+      'https://guest.example.com/a\u0000b/',
+      r'https://guest.example.com\i/',
+      'https://guest.example.com/\u202Ei/',
+      'https://guest.example.com/<i>/',
+      'https://{host}/i/',
+      'https://a|b/i/',
+      'https://a"b/i/',
+      'https://a^b/i/',
+      'https://a`b/i/',
+      'https://guest.example.com/{i}/',
+      'https://guest.example.com/%zz/',
+      'https://guest.example.com/%2/',
+      'https://guest.example.com/i/..',
+      'https://guest.example.com:port/i/',
     ]) {
       test('${flavor.name} refuses ${jsonEncode(raw)}', () {
         expect(parse(raw, flavor), isNull);
@@ -66,6 +83,20 @@ void main() {
       expect(parse(raw, BuildFlavor.development), raw);
       expect(parse(raw, BuildFlavor.production), isNull);
     }
+  });
+
+  test('a reserved name is a placeholder: accepted in development only', () {
+    for (final host in ['guest.example', 'guest.test', 'guest.invalid']) {
+      final raw = 'https://$host/i/';
+      expect(parse(raw, BuildFlavor.development), raw);
+      expect(parse(raw, BuildFlavor.production), isNull);
+    }
+    expect(parse('https://GUEST.EXAMPLE./i/', BuildFlavor.production), isNull);
+    // Only the last part of the name counts.
+    expect(
+      parse('https://example.porta.app/i/', BuildFlavor.production),
+      'https://example.porta.app/i/',
+    );
   });
 
   test('a production build refuses a loopback host over https too', () {
