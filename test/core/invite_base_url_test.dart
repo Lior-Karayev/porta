@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
@@ -40,8 +42,19 @@ void main() {
       'http://guest.example/i/',
       'ftp://guest.example/i/',
       'https://[bad/i/',
+      // Uri.tryParse repairs these, so the text itself is checked.
+      'https://<host>/i/',
+      'https://guest%2eexample/i/',
+      'https://guest%20x.example/i/',
+      'https://guest.example/a b/',
+      'https://guest.example/a\nb/',
+      'https://guest.example/a\tb/',
+      'https://guest.example/a\u0000b/',
+      r'https://guest.example\i/',
+      'https://guest.example/\u202Ei/',
+      'https://guest.example/<i>/',
     ]) {
-      test('${flavor.name} refuses "$raw"', () {
+      test('${flavor.name} refuses ${jsonEncode(raw)}', () {
         expect(parse(raw, flavor), isNull);
       });
     }
