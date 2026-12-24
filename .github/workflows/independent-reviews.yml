@@ -8,7 +8,7 @@ on:
   # Not pull_request_target: GitHub blocks it on public repositories by default. Flutter CI starts on every new head, base
   # change and "ready for review", so its start and its end cover those events.
   workflow_run:
-    workflows: [Flutter CI]
+    workflows: [Flutter CI, Auto-merge changed]
     types: [requested, completed]
   issue_comment:
     types: [created, edited, deleted]
