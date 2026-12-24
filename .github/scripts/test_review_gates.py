@@ -174,8 +174,13 @@ class Reviewing(unittest.TestCase):
     def test_low_and_medium_findings_pass(self):
         gh = FakeGitHub()
         self.run_review(gh, lambda *a: [scored(5, 2)])
-        self.assertEqual(gh.set[0][:3], (SHA, "Gemini review", "success"))
+        self.assertEqual([x[:3] for x in gh.set], [(SHA, rg.REVIEWS, "success"), (SHA, rg.GEMINI, "success")])
         self.assertIn("Medium 10", gh.posted[0][2])
+
+    def test_auto_merge_on_reserved_content_is_stopped_before_gemini_turns_green(self):
+        gh = FakeGitHub([changed("AGENTS.md")], [record("A")], auto_merge={"merge_method": "squash"})
+        self.run_review(gh, lambda *a: [])
+        self.assertEqual([x[1:3] for x in gh.set], [(rg.REVIEWS, "failure"), (rg.GEMINI, "success")])
 
     def test_high_finding_fails(self):
         gh = FakeGitHub()
@@ -205,7 +210,7 @@ class Reviewing(unittest.TestCase):
         for state, force in (("success", True), ("pending", False)):
             gh = FakeGitHub(status={"Gemini review": {"state": state, "description": ""}})
             self.run_review(gh, lambda *a: [], force=force)
-            self.assertEqual(gh.set[0][2], "success")
+            self.assertEqual(gh.set[-1][1:3], (rg.GEMINI, "success"))
 
     def test_comment_is_updated_in_place(self):
         gh = FakeGitHub(comments=[{"id": 5, "user": {"login": "github-actions[bot]"}, "body": rg.MARKER + " old"}])
