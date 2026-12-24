@@ -67,6 +67,7 @@ class AppConfig {
     this.backendKind = BackendKind.local,
     this.supabaseUrl,
     this.supabasePublishableKey,
+    this.inviteBaseUrl,
     this.debugStartSignedIn = false,
     this.debugShortcutsEnabled = false,
   });
@@ -86,6 +87,10 @@ class AppConfig {
   ///   `config/local.json` and pass them with `--dart-define-from-file`. A
   ///   value that is not the publishable key (a secret or `service_role` key,
   ///   a token, a password) is rejected: it must never be in the client.
+  /// - `--dart-define=PORTA_INVITE_BASE_URL=https://<host>/i/` is the address
+  ///   of the guest page, which invitation links start with (C13). It is
+  ///   public, and it is read for the Supabase backend only. A missing or
+  ///   invalid value does **not** stop the app, see [parseInviteBaseUrl].
   /// - `--dart-define=PORTA_DEBUG_SIGNED_IN=true` starts the app signed in as
   ///   the demo resident, so screens behind the sign-in redirect can be tried
   ///   quickly. It is honoured only when the flavor allows the debug sign-in
@@ -103,6 +108,9 @@ class AppConfig {
       supabasePublishableKeyDefine: const String.fromEnvironment(
         'SUPABASE_PUBLISHABLE_KEY',
       ),
+      inviteBaseUrlDefine: const String.fromEnvironment(
+        'PORTA_INVITE_BASE_URL',
+      ),
       signedInDefine: const bool.fromEnvironment('PORTA_DEBUG_SIGNED_IN'),
     );
   }
@@ -113,26 +121,31 @@ class AppConfig {
   /// tests can try every flavor and define combination. [backendDefine] is
   /// the raw `PORTA_BACKEND` text (empty when the define is absent),
   /// [supabaseUrlDefine] and [supabasePublishableKeyDefine] are the raw
-  /// `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` text, and [signedInDefine]
-  /// is `PORTA_DEBUG_SIGNED_IN`.
+  /// `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` text,
+  /// [inviteBaseUrlDefine] is the raw `PORTA_INVITE_BASE_URL` text, and
+  /// [signedInDefine] is `PORTA_DEBUG_SIGNED_IN`.
   factory AppConfig.resolve({
     required BuildFlavor flavor,
     String backendDefine = '',
     String supabaseUrlDefine = '',
     String supabasePublishableKeyDefine = '',
+    String inviteBaseUrlDefine = '',
     bool signedInDefine = false,
   }) {
     final backend = resolveBackend(flavor: flavor, requested: backendDefine);
     String? url;
     String? key;
+    String? inviteBaseUrl;
     if (backend == BackendKind.supabase) {
       url = validateSupabaseUrl(supabaseUrlDefine, flavor: flavor);
       key = validatePublishableKey(supabasePublishableKeyDefine);
+      inviteBaseUrl = parseInviteBaseUrl(inviteBaseUrlDefine, flavor: flavor);
     }
     return AppConfig(
       backendKind: backend,
       supabaseUrl: url,
       supabasePublishableKey: key,
+      inviteBaseUrl: inviteBaseUrl,
       // The debug sign-in start is for the demo resident, who exists only in
       // the local backend, so it needs the local backend too (AC-14.17).
       debugStartSignedIn:
@@ -266,6 +279,42 @@ class AppConfig {
     return value;
   }
 
+  /// Checks the raw `PORTA_INVITE_BASE_URL` text and returns it trimmed, or
+  /// null when it is missing or not acceptable.
+  ///
+  /// It must be an absolute URL with a host and a path that ends in `/`
+  /// (for example `https://<host>/i/`), with no user info, query or fragment:
+  /// the link is this text followed by `#` and the token (FD-04.01). The
+  /// scheme and host rules are those of [validateSupabaseUrl]: `https`, with
+  /// plain `http` only for [loopbackHosts] in a development build, and no
+  /// loopback host at all in a production build.
+  ///
+  /// Unlike the Supabase values, a bad address does not stop the app: only
+  /// sharing an invitation needs it, so S-05 shows its error state and
+  /// everything else keeps working (P-F03.2 AC-05.21).
+  static String? parseInviteBaseUrl(
+    String raw, {
+    BuildFlavor flavor = BuildFlavor.production,
+  }) {
+    final value = raw.trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null) return null;
+    final isLoopbackHttp =
+        uri.scheme == 'http' &&
+        flavor == BuildFlavor.development &&
+        loopbackHosts.contains(uri.host);
+    if ((uri.scheme != 'https' && !isLoopbackHttp) ||
+        uri.host.isEmpty ||
+        !uri.path.endsWith('/') ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        value.contains('@') ||
+        (flavor == BuildFlavor.production && _isLoopbackHost(uri.host))) {
+      return null;
+    }
+    return value;
+  }
+
   /// Whether [host] is the machine itself, in any spelling (RQA-A-06); see
   /// [isLoopbackHost].
   static bool _isLoopbackHost(String host) => isLoopbackHost(host);
@@ -329,6 +378,11 @@ class AppConfig {
   /// The Supabase publishable key (never a secret key). Set only when
   /// [backendKind] is [BackendKind.supabase]; read by the composition root.
   final String? supabasePublishableKey;
+
+  /// The checked address of the guest page that invitation links start with,
+  /// or null when the build has none or it is invalid. Set only when
+  /// [backendKind] is [BackendKind.supabase]; the local demo has its own.
+  final String? inviteBaseUrl;
 
   /// Whether the app starts signed in as the demo resident (development
   /// shortcut only).
