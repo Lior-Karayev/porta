@@ -174,7 +174,9 @@ The body contains `Closes #<n>` (or `Refs #<n>` for partial work), the risk line
 - no **known** unresolved High finding: a High finding recorded on the PR or on a linked issue at merge time, not fixed and not accepted by Lior;
 - a `supabase/migrations/**` change has its destructive-operation check in the PR body as **pasted scan output** of the changed migrations, not only a statement (bash: `git diff --name-only origin/develop... -- supabase/migrations | xargs -r grep -niE 'drop |truncate|delete from|alter .* drop|alter .* type'`; PowerShell: `git diff --name-only origin/develop... -- supabase/migrations | ForEach-Object { Select-String -Path $_ -Pattern 'drop |truncate|delete from|alter .* drop|alter .* type' }`). Any hit is a candidate destructive operation: Lior decides and merges.
 
-Then `gh pr merge <p> --repo Lior-Karayev/porta --squash`. Never `--auto`, never `--admin`, never a release, a hotfix or someone else's PR. Otherwise stop at `READY_FOR_HUMAN_REVIEW`.
+Then `gh pr merge <p> --repo Lior-Karayev/porta --squash`. Never `--admin`, never a release, a hotfix or someone else's PR. Otherwise stop at `READY_FOR_HUMAN_REVIEW`.
+
+**Automatic merge (D-87, `AGENTS.md` §4.2).** Only while `Gemini review` and `Independent reviews` are both listed by `gh pr checks <p> --required`, any agent, engineer bots included, may run `gh pr merge <p> --repo Lior-Karayev/porta --squash --auto` on its **own** PR into `develop`. GitHub then merges when everything is green. Never on reserved content or a destructive migration. If either check is missing from that list, do not use `--auto`: it would merge on CI alone.
 
 ## 8. Integrated, Released, Submission
 
