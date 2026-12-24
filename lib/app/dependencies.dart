@@ -296,7 +296,16 @@ class AppDependencies {
     // The one place where feature owners wire their Supabase adapter from the
     // one shared client (INTEGRATION_GUIDE §4.1a).
     final features = buildSupabaseFeatures(
-      SupabaseFeatureContext(client: client, session: session, clock: clock),
+      SupabaseFeatureContext(
+        client: client,
+        session: session,
+        clock: clock,
+        // Checked again for [flavor], like the two values above.
+        inviteBaseUrl: AppConfig.parseInviteBaseUrl(
+          config.inviteBaseUrl ?? '',
+          flavor: flavor,
+        ),
+      ),
     );
     // The names of the gates for the drafts: read in the background after
     // sign-in, so the synchronous draft context can use them (P-F06.2).
