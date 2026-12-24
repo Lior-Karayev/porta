@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_REVIEW_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_REVIEW_MODEL }}
+          GEMINI_MODELS: ${{ vars.GEMINI_REVIEW_MODELS }}   # optional; the default order is in the script
           EVENT_NAME: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
