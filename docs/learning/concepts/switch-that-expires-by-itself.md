@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| File | `supabase/migrations/20261224110000_ai_provider_pause.sql`, `supabase/tests/database/98_ai_provider_pause_test.sql` |
+| File | `supabase/migrations/20270118090000_ai_provider_pause.sql`, `supabase/tests/database/98_ai_provider_pause_test.sql` |
 | Class / method | `public.ai_note_provider_exhausted()`, `porta_private.consume_ai_quota()` |
 | Explanation | Instead of a boolean "off" that someone must remember to turn back on, the row holds the instant the switch ends. Every request compares it with the server clock, so it ends with no scheduled job. |
 | Why it is used here | When Gemini's daily quota is used up, AI drafts must stop until the provider resets it, and start again without anyone acting. |
