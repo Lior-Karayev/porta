@@ -212,11 +212,10 @@ Future<AppDependencies> buildDependencies({
     connectivity: connectivity,
     recoveryLinks: recoveryLinks,
     membershipRepository: membershipRepository,
-    accessEventRepository: accessEventRepository ?? activity,
-    activityReader: activityCache == null
+    activityHistory: activity == null
         ? null
         : ActivityReader(
-            events: accessEventRepository ?? activity!,
+            events: accessEventRepository ?? activity,
             currentUser: () => session.session?.user,
             clock: effectiveClock,
             cache: activityCache,

@@ -9,7 +9,6 @@ import '../../../core/l10n/l10n.dart';
 import '../../permissions/domain/permission_view.dart';
 import '../../permissions/presentation/permission_labels.dart';
 import '../../permissions/presentation/permissions_controller.dart';
-import '../data/activity_reader.dart';
 import '../domain/access_event.dart';
 import 'activity_controller.dart';
 import 'activity_labels.dart';
@@ -45,13 +44,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       widget.controller ?? _build(context.read<AppDependencies>());
 
   static ActivityController _build(AppDependencies deps) => ActivityController(
-    reader:
-        deps.activityReader ??
-        ActivityReader(
-          events: deps.accessEventRepository!,
-          currentUser: () => deps.session.session?.user,
-          clock: deps.clock,
-        ),
+    history: deps.activityHistory!,
     demoRecorder: deps.isDemoMode ? deps.demoAccessEventRecorder : null,
     notificationSettings: deps.notificationSettings,
   );

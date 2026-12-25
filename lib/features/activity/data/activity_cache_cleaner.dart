@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import '../../auth/domain/app_user.dart';
 import '../../auth/domain/pre_sign_out_hooks.dart';
-import '../../auth/presentation/session_controller.dart';
 import 'local/activity_cache.dart';
 
 /// Deletes saved activity that does not belong to the signed-in user
@@ -9,20 +9,21 @@ import 'local/activity_cache.dart';
 ///
 /// Three moments are covered, because none of them is enough alone:
 /// - **sign-out**, through [PreSignOutHooks], also without a connection;
-/// - **every change of the user**, by listening to the [SessionController].
-///   This also covers a session that the server ended, for which no hook
-///   runs (AC-06.66);
+/// - **every change of the user or of their community**, through
+///   [onSessionChanged]. This also covers a session that the server ended,
+///   for which no hook runs (AC-06.66), and a removed resident;
 /// - **app start**, through [onSessionRestored]. It must run after the saved
 ///   session was restored: before that nobody seems to be signed in, and an
 ///   offline start would lose the very copy it needs.
 class ActivityCacheCleaner {
-  /// Creates the cleaner and starts following the session and the hooks.
+  /// Creates the cleaner and registers its sign-out hook.
   ///
-  /// [hookUserId] tells who is signing out. It must not read [session]: while
-  /// a hook runs, the session may already be empty (see [PreSignOutHooks]).
+  /// [currentUser] returns the signed-in user, or null. [hookUserId] tells who
+  /// is signing out. It must not read the session: while a hook runs, the
+  /// session may already be empty (see [PreSignOutHooks]).
   ActivityCacheCleaner({
     required this._cache,
-    required this._session,
+    required this._currentUser,
     required PreSignOutHooks hooks,
     required String? Function() hookUserId,
   }) {
@@ -30,25 +31,31 @@ class ActivityCacheCleaner {
       final userId = hookUserId();
       if (userId != null) await _cache.clear(userId);
     });
-    _userId = _session.session?.userId;
-    _session.addListener(_onSessionChanged);
+    _user = _currentUser();
   }
 
   final ActivityCache _cache;
-  final SessionController _session;
-  String? _userId;
+  final AppUser? Function() _currentUser;
+  AppUser? _user;
 
-  /// Call once at app start, after `SessionController.restore()`.
-  Future<void> onSessionRestored() =>
-      _cache.clearOthers(_session.session?.userId);
+  /// Call once at app start, after the saved session was restored.
+  Future<void> onSessionRestored() => _clearOthers(_currentUser());
 
-  void _onSessionChanged() {
-    final userId = _session.session?.userId;
-    if (userId == _userId) return;
-    _userId = userId;
-    unawaited(_cache.clearOthers(userId));
+  /// Call whenever the session may have changed. It does nothing while the
+  /// user and their community stay the same.
+  void onSessionChanged() {
+    final before = _user;
+    final user = _currentUser();
+    if (user?.id == before?.id && user?.communityId == before?.communityId) {
+      return;
+    }
+    _user = user;
+    final movedCommunity = user != null && user.id == before?.id;
+    unawaited(movedCommunity ? _cache.clearOthers(null) : _clearOthers(user));
   }
 
-  /// Stops following the session.
-  void dispose() => _session.removeListener(_onSessionChanged);
+  /// Keeps only the copy of [user]. A user without a community has no history
+  /// to show, so nothing is kept for them.
+  Future<void> _clearOthers(AppUser? user) =>
+      _cache.clearOthers(user?.communityId == null ? null : user?.id);
 }
