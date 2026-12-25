@@ -315,6 +315,38 @@ void main() {
       await expectLater(load, throwsA(isA<AccessEventsUnavailableFailure>()));
     });
 
+    test('offline without a community, the copy is deleted and not shown '
+        '(PR256-F2)', () async {
+      await save('a', [event(1)]);
+      signedIn = user('a', community: null);
+      server.failure = const AccessEventsUnavailableFailure();
+      await expectLater(
+        reader.load(),
+        throwsA(isA<AccessEventsUnavailableFailure>()),
+      );
+      expect(storage.containsKey(keyA), isFalse);
+    });
+
+    test(
+      'an empty filtered answer says whether there is any history',
+      () async {
+        expect(
+          (await reader.load(result: AccessResult.denied)).historyIsEmpty,
+          isTrue,
+        );
+        server.events = [event(1)];
+        final online = await reader.load(result: AccessResult.denied);
+        expect(online.events, isEmpty);
+        expect(online.historyIsEmpty, isFalse);
+
+        server.failure = const AccessEventsUnavailableFailure();
+        final offline = await reader.load(result: AccessResult.denied);
+        expect(offline.events, isEmpty);
+        expect(offline.historyIsEmpty, isFalse);
+        expect(offline.savedAt, isNotNull);
+      },
+    );
+
     test('without a cache (the demo) it only passes the calls on', () async {
       final plain = ActivityReader(
         events: server,
@@ -339,8 +371,11 @@ void main() {
     late ActivityCacheCleaner cleaner;
     String? clientUser;
 
-    AuthSession sessionOf(String id) =>
-        AuthSession(user: user(id), lastAuthenticatedAt: clock.now());
+    AuthSession sessionOf(String id, {String? community = 'community-1'}) =>
+        AuthSession(
+          user: user(id, community: community),
+          lastAuthenticatedAt: clock.now(),
+        );
 
     setUp(() async {
       await save('a', [event(1)]);
@@ -350,16 +385,14 @@ void main() {
       clientUser = null;
       cleaner = ActivityCacheCleaner(
         cache: cache,
-        session: session,
+        currentUser: () => session.session?.user,
         hooks: hooks,
         hookUserId: () => clientUser,
       );
+      session.addListener(cleaner.onSessionChanged);
     });
 
-    tearDown(() {
-      cleaner.dispose();
-      session.dispose();
-    });
+    tearDown(() => session.dispose());
 
     test('nothing is deleted before the session is restored, and a restored '
         'user keeps the copy', () async {
@@ -390,6 +423,26 @@ void main() {
       expect(storage.containsKey(keyA), isTrue);
       auth.emit(null);
       await pumpEventQueue();
+      expect(storage.containsKey(keyA), isFalse);
+    });
+
+    for (final community in [null, 'community-2']) {
+      test('a user whose community becomes $community loses the copy '
+          '(PR256-F2)', () async {
+        auth.emit(sessionOf('a'));
+        await pumpEventQueue();
+        expect(storage.containsKey(keyA), isTrue);
+        auth.emit(sessionOf('a', community: community));
+        await pumpEventQueue();
+        expect(storage.containsKey(keyA), isFalse);
+      });
+    }
+
+    test('app start of a user without a community deletes the copy '
+        '(PR256-F2)', () async {
+      auth.saved = sessionOf('a', community: null);
+      await session.restore();
+      await cleaner.onSessionRestored();
       expect(storage.containsKey(keyA), isFalse);
     });
 
