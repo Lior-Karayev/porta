@@ -1,0 +1,134 @@
+{
+  "rows": [
+    {
+      "signature": "public.get_my_session()",
+      "kind": "client-rpc",
+      "owner": "INF.1",
+      "helper": "none-by-design",
+      "callers": ["no-membership", "pending", "rejected", "removed", "resident", "admin"],
+      "refusal": null
+    },
+    {
+      "signature": "public.get_community_context()",
+      "kind": "client-rpc",
+      "owner": "INF.1",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.list_active_gates()",
+      "kind": "client-rpc",
+      "owner": "P-F01.4",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.ai_draft_authorize()",
+      "kind": "client-rpc",
+      "owner": "P-F06.1",
+      "helper": "require_approved_member",
+      "delegates-to": "porta_private.consume_ai_quota()",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.join_community(text)",
+      "kind": "client-rpc",
+      "owner": "P-F01.3",
+      "helper": "none-by-design",
+      "callers": ["no-membership", "pending", "rejected", "resident", "admin"],
+      "refusal": "community-membership-removed"
+    },
+    {
+      "signature": "public.cancel_join()",
+      "kind": "client-rpc",
+      "owner": "P-F01.3",
+      "helper": "none-by-design",
+      "callers": ["pending"],
+      "refusal": "community-not-pending"
+    },
+    {
+      "signature": "public.list_pending_members()",
+      "kind": "client-rpc",
+      "owner": "P-F01.3",
+      "helper": "require_admin",
+      "callers": ["admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.decide_member(uuid,text)",
+      "kind": "client-rpc",
+      "owner": "P-F01.3",
+      "helper": "require_admin",
+      "callers": ["admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "ai-draft",
+      "kind": "edge-route",
+      "owner": "P-F06.1",
+      "helper": "require_approved_member",
+      "delegates-to": "public.ai_draft_authorize()",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "porta_setup.create_community(text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.4",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.add_gate(text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.4",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.rename_gate(text,text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.4",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.set_gate_active(text,text,boolean)",
+      "kind": "setup-operation",
+      "owner": "P-F01.4",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.make_administrator(text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.4",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.remove_member(text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.3",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "porta_setup.reinstate_member(text,text)",
+      "kind": "setup-operation",
+      "owner": "P-F01.3",
+      "helper": "none-by-design",
+      "callers": [],
+      "refusal": "no-execute"
+    }
+  ]
+}
