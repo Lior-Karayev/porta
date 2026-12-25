@@ -1,6 +1,12 @@
-// The two database calls of ai-draft, over PostgREST with the CALLER's JWT and the project's publishable key
+// The database calls of ai-draft, over PostgREST with the CALLER's JWT and the project's publishable key
 // (CONTRACTS.md section 12). Never the service-role key, never a porta_private object.
-import { type Code, type Deps, RPC_CODES, RPC_TIMEOUT_MS } from "./types.ts";
+import {
+  type Code,
+  type Deps,
+  REPORT_TIMEOUT_MS,
+  RPC_CODES,
+  RPC_TIMEOUT_MS,
+} from "./types.ts";
 
 export class RpcFailure extends Error {}
 
@@ -8,6 +14,7 @@ async function rpc(
   deps: Pick<Deps, "env" | "fetch">,
   name: string,
   authorization: string,
+  timeoutMs = RPC_TIMEOUT_MS,
 ): Promise<Response> {
   const url = deps.env("SUPABASE_URL");
   const key = deps.env("SUPABASE_ANON_KEY") ??
@@ -22,7 +29,7 @@ async function rpc(
         authorization,
       },
       body: "{}",
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new RpcFailure("network");
@@ -85,4 +92,26 @@ export async function listGateNames(
     ) names.push(n.trim());
   }
   return names.slice(0, 50);
+}
+
+/**
+ * ai_note_provider_exhausted() (CONTRACTS.md section 11.5): tells the database that the provider's daily quota is used
+ * up. True when the call was answered 2xx. It never throws: the resident's answer does not depend on it.
+ */
+export async function reportProviderExhausted(
+  deps: Pick<Deps, "env" | "fetch">,
+  authorization: string,
+): Promise<boolean> {
+  try {
+    const res = await rpc(
+      deps,
+      "ai_note_provider_exhausted",
+      authorization,
+      REPORT_TIMEOUT_MS,
+    );
+    await res.body?.cancel();
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
