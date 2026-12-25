@@ -1864,6 +1864,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This request was already handled.'**
   String get adminAlreadyHandled;
+
+  /// No description provided for @membershipTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get membershipTryAgain;
 }
 
 class _AppLocalizationsDelegate

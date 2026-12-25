@@ -105,7 +105,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               key: const ValueKey('admin-try-again'),
               style: FilledButton.styleFrom(minimumSize: membershipButtonSize),
               onPressed: _controller.load,
-              child: Text(l10n.retry),
+              child: Text(l10n.membershipTryAgain),
             ),
           ),
         if (requests != null && requests.isEmpty)

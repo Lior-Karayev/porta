@@ -294,5 +294,6 @@
   "adminApproveQuestion": "לאשר את {name} כדייר/ת בקהילה {community}?",
   "adminApproveQuestionNoName": "לאשר את {name} כדייר/ת?",
   "adminRejectQuestion": "לדחות את הבקשה של {name}?",
-  "adminAlreadyHandled": "הבקשה כבר טופלה."
+  "adminAlreadyHandled": "הבקשה כבר טופלה.",
+  "membershipTryAgain": "נסו שוב"
 }

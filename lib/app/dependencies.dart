@@ -10,6 +10,7 @@ import '../core/config/build_flavor.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
+import '../features/activity/data/activity_reader.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/access_event_repository.dart';
@@ -94,6 +95,7 @@ class AppDependencies {
     this.invitationRepository,
     this.shareService,
     this.accessEventRepository,
+    this.activityReader,
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
@@ -446,6 +448,11 @@ class AppDependencies {
   /// Reads the activity history (P-F05), or null when the app is built
   /// without P-F05; the Activity tab then stays a placeholder.
   final AccessEventRepository? accessEventRepository;
+
+  /// Reads the history with its saved copy for offline use (P-F05.5). Null
+  /// when the build keeps no copy: S-06 then reads [accessEventRepository]
+  /// directly.
+  final ActivityReader? activityReader;
 
   /// **Demo only.** Simulates gate requests until P-F04 exists (D-53).
   /// Null in any build without the local backend.

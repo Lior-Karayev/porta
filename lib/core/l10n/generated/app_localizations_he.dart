@@ -997,4 +997,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get adminAlreadyHandled => 'הבקשה כבר טופלה.';
+
+  @override
+  String get membershipTryAgain => 'נסו שוב';
 }

@@ -1009,4 +1009,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAlreadyHandled => 'This request was already handled.';
+
+  @override
+  String get membershipTryAgain => 'Try again';
 }
