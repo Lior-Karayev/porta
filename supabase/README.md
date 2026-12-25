@@ -176,8 +176,9 @@ deleted. Turning `ai_enabled` on does not clear the switch-off.
 An approved resident who has just used a draft can also set the switch-off by calling the database directly, again and
 again up to their daily limit. To tell the two apart, look in the function log around `updated_at`:
 
-- a `provider_exhausted` line: the function reported it, after Gemini answered that the day's quota is used up;
-- no such line, while the log of that time is still kept: it was set by a direct call. That is abuse.
+- a `provider_exhausted` or `report_failed` line: the function reported it, after Gemini answered that the day's quota is
+  used up. A report logged `report_failed` may still have been stored, for example after the function's 1.5 s timeout;
+- neither line, while the log of that time is still kept: it was set by a direct call. That is abuse.
 
 In case of abuse, remove that member with a privileged setup run of `porta_setup.remove_member` (CONTRACTS.md section 13);
 a removed member's reports do nothing. **Warning:** that setup run is a file in this repository and carries the member's
@@ -185,7 +186,8 @@ e-mail address, and the repository is public. Do not put a real resident's addre
 
 **Which cause is it?** The function log shows `refused:AI_QUOTA_USER`, `refused:AI_QUOTA_GLOBAL` or `refused:AI_DISABLED`.
 The last one is either the kill switch or the provider switch-off: the `ai_settings` row above tells which. The report itself
-is logged `provider_exhausted`, or `report_failed` when the database did not accept it.
+is logged `provider_exhausted`, or `report_failed` when no successful answer came back in time; the database may still
+have stored it.
 
 ## Migration naming
 

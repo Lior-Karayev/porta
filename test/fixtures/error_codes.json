@@ -123,7 +123,7 @@
       "raisedBy": [
         "public.ai_draft_authorize"
       ],
-      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled), or a provider switch-off reported through public.ai_note_provider_exhausted() is in force (provider_paused_until, CONTRACTS.md section 11.5); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
       "code": "AI_QUOTA_USER",
