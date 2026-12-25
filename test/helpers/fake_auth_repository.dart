@@ -50,6 +50,28 @@ class FakeBackendAuthRepository implements AuthRepository {
   AuthSession? _current;
 
   /// How many times [signIn] was called.
+  /// Changes what the server says about [email]: the next sign-in or session
+  /// re-read sees this membership.
+  void setMembership(
+    String email, {
+    required MembershipStatus status,
+    UserRole? role,
+  }) {
+    final entry = _users[email]!;
+    final user = entry.user;
+    _users[email] = (
+      user: AppUser(
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        role: role ?? user.role,
+        membershipStatus: status,
+        communityId: status == MembershipStatus.none ? null : 'c-1',
+      ),
+      password: entry.password,
+    );
+  }
+
   int signInCalls = 0;
 
   /// How many times [signUp] was called.

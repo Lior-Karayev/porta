@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show Listenable, ListenableBuilder;
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n.dart';
@@ -249,9 +249,12 @@ GoRouter createRouter({
         path: AppRoutes.adminPath,
         builder: (context, state) => membershipRepository == null
             ? PlaceholderScreen(title: context.l10n.adminTitle)
-            : AdminRequestsScreen(
-                repository: membershipRepository,
-                onSessionChanged: session.refresh,
+            : _AdminOnly(
+                session: session,
+                child: AdminRequestsScreen(
+                  repository: membershipRepository,
+                  onSessionChanged: session.refresh,
+                ),
               ),
       ),
       ShellRoute(
@@ -324,6 +327,31 @@ GoRouter createRouter({
         ),
       ),
     ],
+  );
+}
+
+/// Closes S-08 when the signed-in user stops being an approved administrator.
+///
+/// [redirectForSession] cannot do this alone: Settings opens S-08 on top of
+/// its own page, and on a session change the router checks that page, not the
+/// one opened over it.
+class _AdminOnly extends StatelessWidget {
+  const _AdminOnly({required this.session, required this.child});
+
+  final SessionController session;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      if (session.isApprovedAdmin) return child;
+      // Navigation is not allowed while building, so it waits one frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.goNamed(AppRoutes.home);
+      });
+      return const SizedBox.shrink();
+    },
   );
 }
 
