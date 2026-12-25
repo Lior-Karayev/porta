@@ -7,10 +7,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:porta/app/router.dart';
+import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 
 import '../helpers/accessibility.dart';
+import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_clock.dart';
+import '../helpers/fake_membership_repository.dart';
 import '../helpers/pump_app.dart';
 
 void main() {
@@ -46,6 +50,69 @@ void main() {
       initialLocation: pathFor(view.id),
     );
   }
+
+  // P-F01.3 runs with a backend, so these screens use the backend fakes.
+  Future<void> openAsMember(
+    WidgetTester tester,
+    Locale locale, {
+    required String email,
+    MembershipStatus status = MembershipStatus.approved,
+    String initialLocation = AppRoutes.homePath,
+  }) async {
+    final auth = FakeBackendAuthRepository()
+      ..latency = null
+      ..setMembership(email, status: status);
+    await auth.signIn(
+      email: email,
+      password: FakeBackendAuthRepository.password,
+    );
+    await pumpPortaApp(
+      tester,
+      signedIn: false,
+      authRepository: auth,
+      membershipRepository: FakeMembershipRepository()
+        ..pending = [pendingMember('applicant')],
+      locale: locale,
+      initialLocation: initialLocation,
+    );
+  }
+
+  // S-01: the four states without an approved membership (P-F01.3).
+  for (final (status, actions) in [
+    (MembershipStatus.none, ['membership-join']),
+    (MembershipStatus.pending, ['membership-check-again', 'membership-cancel']),
+    (MembershipStatus.rejected, ['membership-join']),
+    (MembershipStatus.removed, <String>[]),
+  ]) {
+    registerScreenAccessibilityTests(
+      'S-01 membership ${status.name}',
+      pump: (tester, locale) => openAsMember(
+        tester,
+        locale,
+        email: FakeBackendAuthRepository.residentEmail,
+        status: status,
+      ),
+      actions: [
+        for (final action in [...actions, 'membership-sign-out'])
+          find.byKey(ValueKey(action)),
+      ],
+    );
+  }
+
+  // S-08: the administrator's pending requests (P-F01.3).
+  registerScreenAccessibilityTests(
+    'S-08 pending requests',
+    pump: (tester, locale) => openAsMember(
+      tester,
+      locale,
+      email: FakeBackendAuthRepository.adminEmail,
+      initialLocation: AppRoutes.adminPath,
+    ),
+    actions: [
+      find.byKey(const ValueKey('admin-approve-applicant')),
+      find.byKey(const ValueKey('admin-reject-applicant')),
+    ],
+  );
 
   // S-01: sign in and sign up (sub-states of the same screen).
   registerScreenAccessibilityTests(

@@ -159,6 +159,48 @@ void main() {
     // A late event from the repository must not throw.
     await device.openApp().signIn(email: residentEmail, password: demoPassword);
   });
+
+  group('refresh (P-F01.3)', () {
+    late FakeBackendAuthRepository backend;
+    late SessionController signedIn;
+
+    setUp(() async {
+      backend = FakeBackendAuthRepository()..latency = null;
+      signedIn = SessionController(authRepository: backend);
+      addTearDown(signedIn.dispose);
+      await signedIn.signIn(
+        email: FakeBackendAuthRepository.adminEmail,
+        password: FakeBackendAuthRepository.password,
+      );
+    });
+
+    test('takes the new role and membership', () async {
+      expect(signedIn.isApprovedAdmin, isTrue);
+      backend.setMembership(
+        FakeBackendAuthRepository.adminEmail,
+        status: MembershipStatus.removed,
+      );
+
+      expect(await signedIn.refresh(), isTrue);
+
+      expect(signedIn.isApprovedAdmin, isFalse);
+      expect(signedIn.membershipStatus, MembershipStatus.removed);
+    });
+
+    test('a failed read is reported and changes nothing', () async {
+      backend.refreshError = const AuthUnavailableFailure();
+
+      expect(await signedIn.refresh(), isFalse);
+
+      expect(signedIn.isSignedIn, isTrue);
+      expect(signedIn.isApprovedAdmin, isTrue);
+    });
+
+    test('signed out: there is nothing to read', () async {
+      expect(await controller.refresh(), isTrue);
+      expect(controller.isSignedIn, isFalse);
+    });
+  });
 }
 
 class _ThrowingRepository extends FakeBackendAuthRepository {
