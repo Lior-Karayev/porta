@@ -106,8 +106,11 @@ select is(pg_temp.report('27'), '', 'a removed member with a unit this instant g
 select is(pg_temp.paused_until(), null, 'and changes nothing');
 select is(pg_temp.report('99') || coalesce(pg_temp.paused_until()::text, 'none'), 'none',
   'a signed-in user without a profile gets the empty answer and changes nothing');
--- Control: the same unit counts once its owner is approved.
-update public.community_members set status = 'APPROVED' where user_id = pg_temp.u('27');
+-- Control: the same unit counts once its owner is approved. A removed member goes back through PENDING, and an
+-- approval names who decided (the membership guard, CONTRACTS 14.6).
+update public.community_members set status = 'PENDING', decided_at = null where user_id = pg_temp.u('27');
+update public.community_members set status = 'APPROVED', decided_by = pg_temp.u('21'), decided_at = now()
+ where user_id = pg_temp.u('27');
 select pg_temp.report('27');
 select is(pg_temp.paused_by(), pg_temp.u('27'), 'the same unit is taken once its owner is an approved member');
 select pg_temp.clear();
