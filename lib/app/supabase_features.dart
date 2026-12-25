@@ -8,6 +8,9 @@ import '../features/community/data/supabase/supabase_gate_list_port.dart';
 import '../features/community/data/supabase/supabase_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
+import '../features/invitations/data/platform_share_service.dart';
+import '../features/invitations/data/supabase/supabase_invitation_link_port.dart';
+import '../features/invitations/data/supabase/supabase_invitation_repository.dart';
 import '../features/invitations/domain/invitation_repository.dart';
 import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/domain/permission_repository.dart';
@@ -24,6 +27,7 @@ class SupabaseFeatureContext {
     required this.client,
     required this.session,
     required this.clock,
+    this.inviteBaseUrl,
   });
 
   /// The app's one Supabase client.
@@ -34,6 +38,10 @@ class SupabaseFeatureContext {
 
   /// Tells the time.
   final Clock clock;
+
+  /// The checked address of the guest page (`PORTA_INVITE_BASE_URL`), or null
+  /// when the build has none.
+  final String? inviteBaseUrl;
 }
 
 /// The repositories that the Supabase backend wires, one field per feature
@@ -99,7 +107,12 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
     ),
     // P-F02 (Daniel): permissionRepository, communityContext,
     // draftConversionLauncher.
-    // P-F03 (Avishag): invitationRepository, shareService.
+    // P-F03 (Avishag). S-05 needs both fields, so they are set together.
+    invitationRepository: SupabaseInvitationRepository(
+      port: SupabaseInvitationLinkPort(context.client),
+      inviteBaseUrl: context.inviteBaseUrl,
+    ),
+    shareService: const PlatformShareService(),
     // P-F05 (Avishag): accessEventRepository, notificationSettings.
   );
 }
