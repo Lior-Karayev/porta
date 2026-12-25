@@ -50,6 +50,13 @@ class SessionController extends ChangeNotifier {
   /// The signed-in user's membership status, or null when signed out.
   MembershipStatus? get membershipStatus => _session?.membershipStatus;
 
+  /// Whether the server has confirmed an approved administrator, the only one
+  /// who may decide join requests (FR-03).
+  bool get isApprovedAdmin =>
+      isVerified &&
+      role == UserRole.admin &&
+      membershipStatus == MembershipStatus.approved;
+
   /// Whether a sign-in or sign-up request is running. Screens disable their
   /// button while this is true, so one tap makes one request (AC-14.11).
   bool get isBusy => _isBusy;
@@ -64,6 +71,18 @@ class SessionController extends ChangeNotifier {
   }
 
   /// Signs in. Returns true on success; on failure [lastFailure] is set.
+  /// Reads role and membership status from the server again. Returns false
+  /// when the server could not be asked; the session is then unchanged.
+  Future<bool> refresh() async {
+    if (!isSignedIn) return true;
+    try {
+      _apply(await _auth.refreshSession());
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<bool> signIn({required String email, required String password}) =>
       _run(() => _auth.signIn(email: email, password: password));
 

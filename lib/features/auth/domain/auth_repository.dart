@@ -85,4 +85,13 @@ abstract interface class AuthRepository {
 
   /// Drops the recovery session without changing the password. Never throws.
   Future<void> cancelPasswordReset();
+
+  /// Reads the signed-in user's role and membership from the server again and
+  /// publishes the new session on [sessionChanges] (P-F01.3, F013-6).
+  ///
+  /// Returns the current session, or null when nobody is signed in or the
+  /// server no longer accepts the session. Throws `AuthUnavailableFailure`
+  /// when the server cannot be asked; the session then stays as it was, so
+  /// being offline never signs anybody out.
+  Future<AuthSession?> refreshSession();
 }

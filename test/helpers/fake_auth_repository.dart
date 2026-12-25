@@ -122,6 +122,23 @@ class FakeBackendAuthRepository implements AuthRepository {
   @override
   Future<AuthSession?> currentSession() async => _current;
 
+  /// Thrown by [refreshSession] while set, as when the server is unreachable.
+  Object? refreshError;
+
+  @override
+  Future<AuthSession?> refreshSession() async {
+    final error = refreshError;
+    if (error != null) throw error;
+    final current = _current;
+    if (current == null) return null;
+    final session = AuthSession(
+      user: _users[current.user.email]!.user,
+      lastAuthenticatedAt: current.lastAuthenticatedAt,
+    );
+    _set(session);
+    return session;
+  }
+
   @override
   Stream<AuthSession?> sessionChanges() => Stream<AuthSession?>.multi((out) {
     out.add(_current);
@@ -238,6 +255,9 @@ class SpyAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => inner.signOut();
+
+  @override
+  Future<AuthSession?> refreshSession() => inner.refreshSession();
 
   @override
   Future<AuthSession?> currentSession() => inner.currentSession();

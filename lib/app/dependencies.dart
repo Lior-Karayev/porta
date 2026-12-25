@@ -42,6 +42,10 @@ import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/domain/pre_sign_out_hooks.dart';
 import '../features/auth/domain/recovery_link.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/local/local_membership_repository.dart';
+import '../features/community/data/supabase/supabase_membership_port.dart';
+import '../features/community/data/supabase/supabase_membership_repository.dart';
+import '../features/community/domain/membership_repository.dart';
 import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
 import '../features/community/domain/active_gate_names.dart';
@@ -95,6 +99,7 @@ class AppDependencies {
     this.serverStatus,
     this.connectivity,
     this.recoveryLinks,
+    this.membershipRepository,
     this.isDemoMode = false,
     this.debugCredentials,
     this.onDispose,
@@ -192,6 +197,7 @@ class AppDependencies {
               : null,
           authRepository: auth,
           gateRepository: gateRepository,
+          membershipRepository: LocalMembershipRepository(seed: seed),
           session: session,
           clock: clock,
           // No remote engine: the local parser drafts and no network call is
@@ -322,6 +328,10 @@ class AppDependencies {
       authRepository: auth,
       preSignOutHooks: hooks,
       gateRepository: features.gateRepository,
+      // P-F01.3 (Lior). Leaving this out removes the feature from a build.
+      membershipRepository: SupabaseMembershipRepository(
+        port: SupabaseMembershipPort(client),
+      ),
       session: session,
       clock: clock,
       // The remote engine exists only with the Supabase backend (F062-7,
@@ -381,6 +391,10 @@ class AppDependencies {
 
   /// Reads the gates of a community.
   final GateRepository gateRepository;
+
+  /// Join, cancel and approval (P-F01.3). Null when the build leaves the
+  /// feature out: the app then keeps the landing state of P-F01.2.
+  final MembershipRepository? membershipRepository;
 
   /// Who is signed in; the router's redirect listens to it.
   final SessionController session;

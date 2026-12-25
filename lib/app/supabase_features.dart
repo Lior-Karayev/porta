@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/time/clock.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
+import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/community/data/supabase/supabase_gate_list_port.dart';
 import '../features/community/data/supabase/supabase_gate_repository.dart';
@@ -104,6 +107,13 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
     gateRepository: SupabaseGateRepository(
       port: SupabaseGateListPort(context.client),
       currentCommunityId: () => context.session.session?.user.communityId,
+      // The app believed the user approved and the server disagrees: read the
+      // session again (CONTRACTS §15.4). A pending user is refused as expected.
+      onRefused: () {
+        if (context.session.membershipStatus == MembershipStatus.approved) {
+          unawaited(context.session.refresh());
+        }
+      },
     ),
     // P-F02 (Daniel): permissionRepository, communityContext,
     // draftConversionLauncher.
