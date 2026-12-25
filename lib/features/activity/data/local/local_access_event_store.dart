@@ -10,6 +10,7 @@ import '../../domain/access_event.dart';
 import '../../domain/access_event_failure.dart';
 import '../../domain/access_event_repository.dart';
 import '../../domain/activity_rules.dart';
+import 'access_event_json.dart';
 import 'demo_gate_decision.dart';
 
 /// Writes simulated events in the local demo (D-53). **Not part of the app
@@ -152,7 +153,10 @@ class LocalAccessEventStore
       return [];
     }
     if (decoded is! List) return [];
-    return [for (final item in decoded) ?_decode(item)];
+    return [
+      for (final item in decoded)
+        ?decodeAccessEvent(item, version: schemaVersion),
+    ];
   }
 
   Future<void> _append(String ownerUserId, AccessEvent event) async {
@@ -161,7 +165,10 @@ class LocalAccessEventStore
     try {
       saved = await _storage.setString(
         _key(ownerUserId),
-        jsonEncode([for (final item in events) _encode(item)]),
+        jsonEncode([
+          for (final item in events)
+            encodeAccessEvent(item, version: schemaVersion),
+        ]),
       );
     } on Object catch (e) {
       throw AccessEventsUnavailableFailure(detail: e.runtimeType.toString());
@@ -170,66 +177,4 @@ class LocalAccessEventStore
       throw const AccessEventsUnavailableFailure(detail: 'setString false');
     }
   }
-
-  static Map<String, Object?> _encode(AccessEvent event) => {
-    'v': schemaVersion,
-    'id': event.id,
-    'kind': event.kind.name,
-    'occurredAt': event.occurredAt.toIso8601String(),
-    'channel': event.channel.name,
-    'result': event.result.name,
-    'reasonCode': event.reason?.code,
-    'communityId': event.communityId,
-    'permissionId': event.permissionId,
-    'requestedGateId': event.requestedGateId,
-    'invitationId': event.invitationId,
-    'requestId': event.requestId,
-    'guestNameSnapshot': event.guestNameSnapshot,
-    'remainingAfter': event.remainingAfter,
-    'attemptCount': event.attemptCount,
-  };
-
-  static AccessEvent? _decode(Object? item) {
-    if (item is! Map || item['v'] != schemaVersion) return null;
-    final id = item['id'];
-    final occurredAt = DateTime.tryParse('${item['occurredAt']}');
-    final kind = _byName(AccessEventKind.values, item['kind']);
-    final channel = _byName(AccessChannel.values, item['channel']);
-    final result = _byName(AccessResult.values, item['result']);
-    if (id is! String ||
-        occurredAt == null ||
-        kind == null ||
-        channel == null ||
-        result == null) {
-      return null;
-    }
-    final reasonCode = item['reasonCode'];
-    return AccessEvent(
-      id: id,
-      kind: kind,
-      occurredAt: occurredAt,
-      channel: channel,
-      result: result,
-      reason: AccessReason.fromCode(reasonCode is String ? reasonCode : null),
-      communityId: _string(item['communityId']),
-      permissionId: _string(item['permissionId']),
-      requestedGateId: _string(item['requestedGateId']),
-      invitationId: _string(item['invitationId']),
-      requestId: _string(item['requestId']),
-      guestNameSnapshot: _string(item['guestNameSnapshot']),
-      remainingAfter: _int(item['remainingAfter']),
-      attemptCount: _int(item['attemptCount']),
-    );
-  }
-
-  static T? _byName<T extends Enum>(List<T> values, Object? name) {
-    for (final value in values) {
-      if (value.name == name) return value;
-    }
-    return null;
-  }
-
-  static String? _string(Object? value) => value is String ? value : null;
-
-  static int? _int(Object? value) => value is int ? value : null;
 }

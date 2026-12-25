@@ -9,15 +9,18 @@ import '../../../core/l10n/l10n.dart';
 import '../../permissions/domain/permission_view.dart';
 import '../../permissions/presentation/permission_labels.dart';
 import '../../permissions/presentation/permissions_controller.dart';
+import '../data/activity_reader.dart';
 import '../domain/access_event.dart';
 import 'activity_controller.dart';
 import 'activity_labels.dart';
+import 'saved_activity_mark.dart';
 
 /// S-06 Activity: who entered with the resident's permissions, and when
 /// (FR-27, P-F05 §10).
 ///
 /// Newest first, with filters by permission and by result. It shows a
-/// loading indicator, an error with Retry (AC-06.14), an empty state
+/// loading indicator, an error with Retry (AC-06.14), a saved list with the
+/// time it was loaded when there is no connection (NFR-14), an empty state
 /// (AC-06.3) and a "nothing matches" state with "Clear filters"
 /// (AC-06.15). Tapping a row opens that permission (S-04).
 ///
@@ -42,7 +45,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
       widget.controller ?? _build(context.read<AppDependencies>());
 
   static ActivityController _build(AppDependencies deps) => ActivityController(
-    events: deps.accessEventRepository!,
+    reader:
+        deps.activityReader ??
+        ActivityReader(
+          events: deps.accessEventRepository!,
+          currentUser: () => deps.session.session?.user,
+          clock: deps.clock,
+        ),
     demoRecorder: deps.isDemoMode ? deps.demoAccessEventRecorder : null,
     notificationSettings: deps.notificationSettings,
   );
@@ -154,6 +163,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
               children: [
                 _Filters(controller: c, list: list),
                 const SizedBox(height: 8),
+                if (c.savedAt case final savedAt?)
+                  SavedActivityMark(
+                    savedAt: savedAt,
+                    now: context.read<AppDependencies>().clock.now(),
+                    location: list.location,
+                    onRetry: c.load,
+                  ),
                 ..._body(context, c, list),
               ],
             ),
