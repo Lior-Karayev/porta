@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(91);
 
 -- Structure -----------------------------------------------------------------------------------------
 select has_table('public', 'profiles', 'public.profiles exists');
@@ -110,8 +110,9 @@ select is(
 select is(
   (select array_agg(f.signature order by f.signature) from app_functions f
     where f.schema_name = 'public' and has_function_privilege('authenticated', f.oid, 'EXECUTE')),
-  array['ai_draft_authorize()', 'get_community_context()', 'get_my_session()', 'list_active_gates()']::text[],
-  'catch-all: authenticated can execute exactly the three shared read RPCs and ai_draft_authorize() in public');
+  array['ai_draft_authorize()', 'cancel_join()', 'decide_member(uuid,text)', 'get_community_context()', 'get_my_session()',
+        'join_community(text)', 'list_active_gates()', 'list_pending_members()']::text[],
+  'catch-all: authenticated can execute exactly the shared read RPCs, the membership RPCs and ai_draft_authorize() in public');
 
 select function_privs_are('public', 'get_my_session', array[]::text[], 'anon', array[]::text[], 'anon cannot execute get_my_session()');
 select function_privs_are('public', 'get_my_session', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_my_session()');
@@ -119,6 +120,18 @@ select function_privs_are('public', 'get_community_context', array[]::text[], 'a
 select function_privs_are('public', 'get_community_context', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_community_context()');
 select function_privs_are('public', 'list_active_gates', array[]::text[], 'anon', array[]::text[], 'anon cannot execute list_active_gates()');
 select function_privs_are('public', 'list_active_gates', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute list_active_gates()');
+select function_privs_are('public', 'join_community', array['text'], 'anon', array[]::text[], 'anon cannot execute join_community(text)');
+select function_privs_are('public', 'join_community', array['text'], 'authenticated', array['EXECUTE'], 'authenticated can execute join_community(text)');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'anon', array[]::text[], 'anon cannot execute cancel_join()');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute cancel_join()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'anon', array[]::text[], 'anon cannot execute list_pending_members()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute list_pending_members()');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'anon', array[]::text[], 'anon cannot execute decide_member(uuid, text)');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'authenticated', array['EXECUTE'], 'authenticated can execute decide_member(uuid, text)');
+select function_privs_are('public', 'join_community', array['text'], 'service_role', array[]::text[], 'service_role cannot execute join_community(text)');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute cancel_join()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute list_pending_members()');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'service_role', array[]::text[], 'service_role cannot execute decide_member(uuid, text)');
 select function_privs_are('porta_private', 'require_approved_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_approved_member()');
 select function_privs_are('porta_private', 'require_admin', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_admin()');
 select function_privs_are('porta_private', 'current_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute current_member()');
@@ -127,6 +140,10 @@ select function_privs_are('porta_private', 'current_member', array[]::text[], 'a
 select is_definer('public', 'get_my_session', array[]::text[], 'get_my_session() is SECURITY DEFINER');
 select is_definer('public', 'get_community_context', array[]::text[], 'get_community_context() is SECURITY DEFINER');
 select is_definer('public', 'list_active_gates', array[]::text[], 'list_active_gates() is SECURITY DEFINER');
+select is_definer('public', 'join_community', array['text'], 'join_community(text) is SECURITY DEFINER');
+select is_definer('public', 'cancel_join', array[]::text[], 'cancel_join() is SECURITY DEFINER');
+select is_definer('public', 'list_pending_members', array[]::text[], 'list_pending_members() is SECURITY DEFINER');
+select is_definer('public', 'decide_member', array['uuid', 'text'], 'decide_member(uuid, text) is SECURITY DEFINER');
 select is_definer('porta_private', 'current_member', array[]::text[], 'current_member() is SECURITY DEFINER');
 select is_definer('porta_private', 'require_approved_member', array[]::text[], 'require_approved_member() is SECURITY DEFINER');
 select is_definer('porta_private', 'require_admin', array[]::text[], 'require_admin() is SECURITY DEFINER');

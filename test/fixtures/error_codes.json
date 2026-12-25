@@ -25,7 +25,11 @@
       "httpStatus": 400,
       "raisedBy": [
         "porta_private.require_approved_member",
-        "porta_private.require_admin"
+        "porta_private.require_admin",
+        "porta_private.community_members_transition",
+        "public.join_community",
+        "public.cancel_join",
+        "public.decide_member"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
     },
@@ -74,6 +78,40 @@
         "porta_private.rate_limit_ip_subject"
       ],
       "meaning": "A rate-limit scope, subject, limit, window or IP digest outside CONTRACTS.md section 9: a programming or Edge Function error, never user input and never shown; an adapter maps it to its '<feature>-unavailable'."
+    },
+    {
+      "code": "community-membership-removed",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.join_community"
+      ],
+      "meaning": "join_community: this community removed the caller, so its code no longer works for them (CONTRACTS.md section 14)."
+    },
+    {
+      "code": "community-not-pending",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.cancel_join",
+        "public.decide_member"
+      ],
+      "meaning": "Nothing pending to cancel or decide: the caller reads the session again or the administrator refreshes the list (CONTRACTS.md section 14)."
+    },
+    {
+      "code": "community-invalid-decision",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.decide_member"
+      ],
+      "meaning": "decide_member got a decision other than APPROVED or REJECTED. The app never sends one (CONTRACTS.md section 14)."
     },
     {
       "code": "AI_DISABLED",
@@ -186,7 +224,7 @@
     {
       "prefix": "community-",
       "owner": "Lior (P-F01.3)",
-      "note": "reserved for join, cancel and decide (SB-23); rows are added with that task."
+      "note": "join, cancel and decide (SB-23); the server codes are registered above (#56), the client codes come with the app."
     },
     {
       "prefix": "rate-",

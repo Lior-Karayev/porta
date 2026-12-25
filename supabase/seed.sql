@@ -60,6 +60,19 @@ where u.id in ('5eed0003-0000-4000-8000-000000000001', '5eed0003-0000-4000-8000-
                '5eed0003-0000-4000-8000-000000000003', '5eed0003-0000-4000-8000-000000000004')
 on conflict (provider_id, provider) do nothing;
 
+-- A demo membership that a local session changed is deleted before it is seeded again: the transition trigger
+-- (#56) refuses some changes back, such as APPROVED to PENDING, for every writer. Only the three demo members
+-- of the demo community, and only when role or status differ; the pointer is set again below.
+delete from public.community_members m
+ using (values
+   ('5eed0003-0000-4000-8000-000000000001'::uuid, 'RESIDENT', 'APPROVED'),
+   ('5eed0003-0000-4000-8000-000000000002'::uuid, 'ADMIN', 'APPROVED'),
+   ('5eed0003-0000-4000-8000-000000000003'::uuid, 'RESIDENT', 'PENDING')
+ ) as seeded (user_id, role, status)
+ where m.community_id = '5eed0001-0000-4000-8000-000000000001'
+   and m.user_id = seeded.user_id
+   and (m.role, m.status) is distinct from (seeded.role, seeded.status);
+
 -- Memberships: administrator first (the resident's decided_by points at them) -------------------------
 -- The administrator's decided_at is kept across runs; a PENDING row never carries decided_at or decided_by.
 insert into public.community_members (community_id, user_id, role, status, decided_by, decided_at)
@@ -79,8 +92,8 @@ on conflict (community_id, user_id) do update
 
 -- The newcomer has NO membership by design (CONTRACTS.md 5.8). A local session may have joined a community with
 -- this account, so a re-run takes the pointer and any membership of the newcomer away again (INF #168, RQA-B-10).
--- Memberships of the three members above are reset to the seeded state by the upsert above: a PENDING row that was
--- approved by hand goes back to PENDING. Rows of other accounts are never touched.
+-- Memberships of the three members above are reset to the seeded state by the delete and upsert above: a PENDING
+-- row that was approved by hand goes back to PENDING. Rows of other accounts are never touched.
 update public.profiles set active_community_id = null where id = '5eed0003-0000-4000-8000-000000000004';
 delete from public.community_members where user_id = '5eed0003-0000-4000-8000-000000000004';
 
