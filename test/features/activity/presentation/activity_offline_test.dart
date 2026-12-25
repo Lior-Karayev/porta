@@ -90,7 +90,7 @@ void main() {
       accessEventRepository: server,
       activityCache: cache,
     );
-    if (loadedBefore) await deps.activityReader!.load();
+    if (loadedBefore) await deps.activityHistory!.load();
     return deps;
   }
 
@@ -152,7 +152,11 @@ void main() {
     expect(find.text('Noa · Old gate'), findsOneWidget);
     expect(mark, findsOneWidget);
 
+    // Offline, the copy already tells that there is a history, so the server
+    // is asked once per load (PR256-F4).
+    final before = server.calls;
     await tap(tester, 'activity-result-denied');
+    expect(server.calls, before + 1);
     expect(find.text('Noa · Old gate'), findsNothing);
     expect(mark, findsOneWidget);
     await tap(tester, 'activity-clear-filters');
@@ -191,7 +195,7 @@ void main() {
     () async {
       final slow = ManualServer();
       final controller = ActivityController(
-        reader: ActivityReader(
+        history: ActivityReader(
           events: slow,
           currentUser: () => null,
           clock: clock,

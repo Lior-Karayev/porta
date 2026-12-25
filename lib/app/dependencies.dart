@@ -10,10 +10,12 @@ import '../core/config/build_flavor.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
+import '../features/activity/data/activity_cache_cleaner.dart';
 import '../features/activity/data/activity_reader.dart';
+import '../features/activity/data/local/activity_cache.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
-import '../features/activity/domain/access_event_repository.dart';
+import '../features/activity/domain/activity_history.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
@@ -90,8 +92,7 @@ class AppDependencies {
     this.draftConversionLauncher,
     this.invitationRepository,
     this.shareService,
-    this.accessEventRepository,
-    this.activityReader,
+    this.activityHistory,
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
@@ -99,6 +100,7 @@ class AppDependencies {
     this.recoveryLinks,
     this.isDemoMode = false,
     this.debugCredentials,
+    this.onSessionRestored,
     this.onDispose,
     PreSignOutHooks? preSignOutHooks,
   }) : preSignOutHooks = preSignOutHooks ?? PreSignOutHooks();
@@ -217,7 +219,12 @@ class AppDependencies {
             permissions: permissions,
           ),
           shareService: const PlatformShareService(),
-          accessEventRepository: activity,
+          // No saved copy: the demo history is on this device already.
+          activityHistory: ActivityReader(
+            events: activity,
+            currentUser: () => session.session?.user,
+            clock: clock,
+          ),
           demoAccessEventRecorder: activity,
           notificationSettings: LocalNotificationSettings(
             storage: preferences,
@@ -295,6 +302,16 @@ class AppDependencies {
       final userId = aiUserId();
       if (userId != null) await aiMemory.forget(userId);
     });
+    // The saved activity history (P-F05.5) is deleted when its owner signs
+    // out, leaves the community, or is not the one who uses the app now.
+    final activityCache = ActivityCache(storage: preferences, clock: clock);
+    final activityCleaner = ActivityCacheCleaner(
+      cache: activityCache,
+      currentUser: () => session.session?.user,
+      hooks: hooks,
+      hookUserId: () => client.auth.currentSession?.user.id,
+    );
+    session.addListener(activityCleaner.onSessionChanged);
     // The one place where feature owners wire their Supabase adapter from the
     // one shared client (INTEGRATION_GUIDE §4.1a).
     final features = buildSupabaseFeatures(
@@ -359,7 +376,15 @@ class AppDependencies {
       draftConversionLauncher: features.draftConversionLauncher,
       invitationRepository: features.invitationRepository,
       shareService: features.shareService,
-      accessEventRepository: features.accessEventRepository,
+      activityHistory: switch (features.accessEventRepository) {
+        null => null,
+        final events => ActivityReader(
+          events: events,
+          currentUser: () => session.session?.user,
+          clock: clock,
+          cache: activityCache,
+        ),
+      },
       notificationSettings: features.notificationSettings,
       connectivity: connectivity,
       recoveryLinks: recoveryLinks,
@@ -368,8 +393,11 @@ class AppDependencies {
         url: url,
         publishableKey: key,
       ),
+      onSessionRestored: activityCleaner.onSessionRestored,
       onDispose: () {
-        session.removeListener(warmGateNames);
+        session
+          ..removeListener(warmGateNames)
+          ..removeListener(activityCleaner.onSessionChanged);
         unawaited(auth.dispose());
       },
     );
@@ -433,12 +461,7 @@ class AppDependencies {
 
   /// Reads the activity history (P-F05), or null when the app is built
   /// without P-F05; the Activity tab then stays a placeholder.
-  final AccessEventRepository? accessEventRepository;
-
-  /// Reads the history with its saved copy for offline use (P-F05.5). Null
-  /// when the build keeps no copy: S-06 then reads [accessEventRepository]
-  /// directly.
-  final ActivityReader? activityReader;
+  final ActivityHistory? activityHistory;
 
   /// **Demo only.** Simulates gate requests until P-F04 exists (D-53).
   /// Null in any build without the local backend.
@@ -473,6 +496,12 @@ class AppDependencies {
   /// removing the device push token. Only the Supabase adapter runs it: the
   /// demo-only local backend has no server session to protect.
   final PreSignOutHooks preSignOutHooks;
+
+  /// Work that must run once at app start, after the saved session was
+  /// restored and before the first screen, or null when there is none.
+  /// `main` awaits it. Today: deleting saved activity that does not belong to
+  /// the restored user (P-F05.5, AC-06.66).
+  final Future<void> Function()? onSessionRestored;
 
   /// Releases implementation resources, or null when there are none.
   final void Function()? onDispose;

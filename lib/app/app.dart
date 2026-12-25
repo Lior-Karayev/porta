@@ -62,7 +62,7 @@ class _PortaAppState extends State<PortaApp> {
     initialLocation: widget.initialLocation,
     withPermissions: widget.dependencies.permissionRepository != null,
     withInvitations: widget.dependencies.invitationRepository != null,
-    withActivity: widget.dependencies.accessEventRepository != null,
+    withActivity: widget.dependencies.activityHistory != null,
   );
 
   @override

@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../../permissions/domain/permission_view.dart';
-import '../data/activity_reader.dart';
 import '../data/local/local_access_event_store.dart';
 import '../domain/access_event.dart';
+import '../domain/activity_history.dart';
 import '../domain/activity_rules.dart';
 import '../domain/notification_settings.dart';
 
@@ -28,21 +28,21 @@ enum ActivityViewState {
 
 /// The state and actions of S-06 Activity (FR-27, P-F05 §10).
 ///
-/// It reads the history through [ActivityReader] with the selected filters
-/// (permission, result) and tells an empty history apart from filters that
-/// match nothing. Without a connection the reader may answer with a saved
-/// copy; [savedAt] is then set and the screen marks the list. In the demo build it can also simulate a
-/// guest's entry through [DemoAccessEventRecorder], because the gate
-/// (P-F04) does not exist yet.
+/// It reads the [ActivityHistory] with the selected filters (permission,
+/// result) and tells an empty history apart from filters that match nothing.
+/// Without a connection the history may answer with a saved copy; [savedAt]
+/// is then set and the screen marks the list. In the demo build it can also
+/// simulate a guest's entry through [DemoAccessEventRecorder], because the
+/// gate (P-F04) does not exist yet.
 class ActivityController extends ChangeNotifier {
   /// Creates the controller. Call [load] to start.
   ActivityController({
-    required this._reader,
+    required this._history,
     this._demoRecorder,
     this._notificationSettings,
   });
 
-  final ActivityReader _reader;
+  final ActivityHistory _history;
   final DemoAccessEventRecorder? _demoRecorder;
   final NotificationSettings? _notificationSettings;
 
@@ -89,18 +89,19 @@ class ActivityController extends ChangeNotifier {
     DateTime? savedAt;
     ActivityViewState state;
     try {
-      final result = await _reader.load(
+      final result = await _history.load(
         permissionId: _permissionFilter,
         result: _resultFilter,
       );
       visible = result.events;
       savedAt = result.savedAt;
+      // Tell "nothing yet" (AC-06.3) from "nothing matches" (AC-06.15).
       if (visible.isNotEmpty) {
         state = ActivityViewState.list;
       } else {
-        // Tell "nothing yet" (AC-06.3) from "nothing matches" (AC-06.15).
-        final any = hasFilters && (await _reader.load()).events.isNotEmpty;
-        state = any ? ActivityViewState.noResults : ActivityViewState.empty;
+        state = result.historyIsEmpty
+            ? ActivityViewState.empty
+            : ActivityViewState.noResults;
       }
     } on Object {
       // No stale list is presented as current (AC-06.14).
