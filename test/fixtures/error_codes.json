@@ -194,6 +194,12 @@
       "status": "client",
       "owner": "Lior (P-F06)",
       "meaning": "The device could not store or read an AI draft."
+    },
+    {
+      "code": "gates-unavailable",
+      "status": "client",
+      "owner": "Lior (P-F01.4, #66)",
+      "meaning": "The app could not read the list of active gates."
     }
   ],
   "reservedNamespaces": [

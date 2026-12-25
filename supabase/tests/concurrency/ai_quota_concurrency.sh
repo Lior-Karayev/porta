@@ -6,7 +6,7 @@
 #
 # LOCAL STACK ONLY (it changes ai_settings and the usage tables and puts them back): the script refuses any
 # database host but 127.0.0.1 or localhost. Needs the seed (demo accounts) and the Postgres of
-# `supabase db start`; not part of `supabase test db` and not run by CI today (a workflow change is reserved).
+# `supabase db start`; not part of `supabase test db`. CI runs it after that (.github/workflows/flutter-ci.yml).
 #
 #   usage: supabase/tests/concurrency/ai_quota_concurrency.sh        (from the repository root)
 #   env:   DB_URL (default postgresql://postgres:postgres@127.0.0.1:54322/postgres), SESSIONS (default 40)
@@ -86,10 +86,11 @@ q "create table porta_private.zz_pause_writes (n int);
 call_as "$RESIDENT" "$T/d-resident.out"
 call_as "$ADMIN" "$T/d-admin.out"
 report_as() { # <user id> <out file>
-  psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 <<SQL > "$2" 2>&1
+  local user="$1" out="$2"
+  psql "$DB_URL" -Atq -v ON_ERROR_STOP=1 <<SQL > "$out" 2>&1
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', '$1', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claims', json_build_object('sub', '$user', 'role', 'authenticated')::text, true);
 select public.ai_note_provider_exhausted();
 commit;
 SQL

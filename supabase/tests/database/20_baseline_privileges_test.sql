@@ -3,14 +3,14 @@
 --
 -- What this file proves: the four shared tables exist with RLS enabled and NO policy, no client role
 -- holds any privilege on them or on any relation/sequence in public or porta_private, no function is
--- executable by PUBLIC or anon, only the three read RPCs are executable by authenticated, the helpers
--- are not, and the default-privilege baseline holds for objects created later. Client writes are
+-- executable by PUBLIC or anon, the helpers are not executable by authenticated (which RPCs are is proven
+-- by 97_), and the default-privilege baseline holds for objects created later. Client writes are
 -- refused by privilege (42501), and with a grant added by mistake RLS still returns no rows.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(91);
+select plan(90);
 
 -- Structure -----------------------------------------------------------------------------------------
 select has_table('public', 'profiles', 'public.profiles exists');
@@ -104,15 +104,8 @@ select is(
     where f.schema_name = 'porta_private'
       and (has_function_privilege('anon', f.oid, 'EXECUTE') or has_function_privilege('authenticated', f.oid, 'EXECUTE'))),
   0, 'catch-all: no function in porta_private is executable by anon or authenticated');
--- Registering a new client RPC: every migration that grants EXECUTE on a function in public to
--- authenticated must add that signature to the list below in the same PR (this is the tripwire that makes
--- a new RPC visible), together with its own is_definer, function_privs_are and caller-state rows.
-select is(
-  (select array_agg(f.signature order by f.signature) from app_functions f
-    where f.schema_name = 'public' and has_function_privilege('authenticated', f.oid, 'EXECUTE')),
-  array['ai_draft_authorize()', 'ai_note_provider_exhausted()', 'cancel_join()', 'decide_member(uuid,text)', 'get_community_context()',
-        'get_my_session()', 'join_community(text)', 'list_active_gates()', 'list_pending_members()']::text[],
-  'catch-all: authenticated can execute exactly the shared read RPCs, the membership RPCs and the two AI RPCs in public');
+-- Which functions a client role or service_role may execute is the role matrix: 97_role_matrix_contract_test.sql
+-- (CONTRACTS.md section 15). A new client RPC adds its row there and in test/fixtures/role_matrix.json.
 
 select function_privs_are('public', 'get_my_session', array[]::text[], 'anon', array[]::text[], 'anon cannot execute get_my_session()');
 select function_privs_are('public', 'get_my_session', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_my_session()');
