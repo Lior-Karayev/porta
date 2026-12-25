@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(158);
+select plan(171);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -21,6 +21,7 @@ insert into matrix values
   ('public.get_community_context()', 'client-rpc', 'INF.1', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.list_active_gates()', 'client-rpc', 'P-F01.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.ai_draft_authorize()', 'client-rpc', 'P-F06.1', 'require_approved_member', 'porta_private.consume_ai_quota()', '{resident,admin}', 'permission-not-allowed'),
+  ('public.ai_note_provider_exhausted()', 'client-rpc', 'P-F06', 'none-by-design', null, '{no-membership,pending,rejected,removed,resident,admin}', null),
   ('public.join_community(text)', 'client-rpc', 'P-F01.3', 'none-by-design', null, '{no-membership,pending,rejected,resident,admin}', 'community-membership-removed'),
   ('public.cancel_join()', 'client-rpc', 'P-F01.3', 'none-by-design', null, '{pending}', 'community-not-pending'),
   ('public.list_pending_members()', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
@@ -213,8 +214,8 @@ select is_empty(
 
 select is(
   (select array_agg(signature order by signature) from matrix where kind = 'client-rpc' and helper = 'none-by-design'),
-  array['public.cancel_join()', 'public.get_my_session()', 'public.join_community(text)'],
-  'only the three named client RPCs run without a role helper');
+  array['public.ai_note_provider_exhausted()', 'public.cancel_join()', 'public.get_my_session()', 'public.join_community(text)'],
+  'only the four named client RPCs run without a role helper');
 
 select is_empty('select signature from bad_routes',
   'an edge route names the row it delegates to; for a client RPC the callers and refusal are the same');
@@ -425,6 +426,7 @@ insert into calls values
   ('public.ai_draft_authorize()',      $q$select 'OK' from public.ai_draft_authorize()$q$),
   ('public.join_community(text)',
      $q$select case result when 'JOINED' then 'OK' else result end from public.join_community('AAAAAAAA97')$q$),
+  ('public.ai_note_provider_exhausted()', $q$select 'OK' from public.ai_note_provider_exhausted()$q$),
   ('public.cancel_join()',             $q$select 'OK' from public.cancel_join()$q$),
   ('public.list_pending_members()',    $q$select 'OK' from public.list_pending_members() limit 1$q$),
   ('public.decide_member(uuid,text)',
@@ -465,7 +467,10 @@ select ok(p.outcome like 'permission denied for %', c.signature || ' as anon: no
  order by c.signature;
 
 select is(p.outcome || case when p.wrote then ' WROTE' else '' end,
-          case when c.signature = 'public.get_my_session()' then 'NO_ROW' else 'permission-not-allowed' end,
+          case c.signature when 'public.get_my_session()' then 'NO_ROW'
+                           -- returns normally in every state; with no member nothing is written (section 11.5)
+                           when 'public.ai_note_provider_exhausted()' then 'OK'
+                           else 'permission-not-allowed' end,
           c.signature || ' as authenticated with ' || u.label)
   from calls c
   cross join (values (null::integer, 'no user'), (99, 'a user without a profile')) as u(n, label)

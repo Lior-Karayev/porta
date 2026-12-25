@@ -145,7 +145,7 @@ Option A relies on the **P-F06 AC-13.15 re-scope that D-60 approved** (today the
 
   | Helper (all in `porta_private`, executable by no client role) | No membership | `PENDING`, `REJECTED`, `REMOVED` | `APPROVED` | Called by |
   |---|---|---|---|---|
-  | `current_member()` | **zero rows**, never raises | the row, with its status, never raises | the row | **only** `get_my_session()` (so the app can show the matching state screen) and the two helpers below. **Never** used as an authorisation check |
+  | `current_member()` | **zero rows**, never raises | the row, with its status, never raises | the row | **only** `get_my_session()` (so the app can show the matching state screen), the two helpers below, and, for one use that guards no data, `ai_note_provider_exhausted()` (whether a report counts, CONTRACTS.md section 11.5). **Never** used as an authorisation check |
   | `require_approved_member()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row | **every feature RPC starts with it**, and every shared RPC for approved members (`get_community_context()`, `list_active_gates()`) |
   | `require_admin()` | raises `permission-not-allowed` | raises `permission-not-allowed` | the row if `role = 'ADMIN'`, otherwise raises `permission-not-allowed` | every administrator RPC (`list_pending_members()`, `decide_member()`) |
 
@@ -175,7 +175,7 @@ Option A relies on the **P-F06 AC-13.15 re-scope that D-60 approved** (today the
 
 1. `SECURITY DEFINER`, owned by `postgres`, with `SET search_path = ''`. Every name inside is schema-qualified (`public.permissions`, `porta_private.porta_now()`, `extensions.gen_random_bytes(...)`). `pg_catalog` is still searched implicitly.
 2. `REVOKE EXECUTE ON FUNCTION … FROM PUBLIC, anon, authenticated;` then `GRANT EXECUTE … TO authenticated` (client RPCs) or `TO service_role` (server-only RPCs). A client RPC has no `service_role` grant (CONTRACTS.md §15.2, #66).
-3. The owner and the community come from `porta_private.require_approved_member()` (or `require_admin()` for administrator RPCs), called as the function's first statement, never from a parameter. `current_member()` does not raise and is not an authorisation check: only `get_my_session()` calls it directly (§4, SB-07).
+3. The owner and the community come from `porta_private.require_approved_member()` (or `require_admin()` for administrator RPCs), called as the function's first statement, never from a parameter. `current_member()` does not raise and is not an authorisation check: only `get_my_session()` calls it directly (§4, SB-07). The one exception to this rule is `ai_note_provider_exhausted()` (P-F06.3, CONTRACTS.md section 11.5): it takes no argument, returns nothing, and reads `current_member()` only to decide whether the caller's report counts.
 4. Every table in `public` has RLS **enabled**, even where no grant exists. With no policy, RLS denies everything, which is a second line of defence if a grant is ever added by mistake.
 5. Default privileges are revoked once in the baseline migration, with **two kinds of statement**, because a schema-scoped revoke cannot remove a global default (PostgreSQL adds the per-schema defaults to the global ones; the QA review reproduced this on PostgreSQL 17):
    - **Global, no `in schema`:** `alter default privileges for role postgres revoke execute on functions from public;`. This is the statement that removes the built-in `EXECUTE` for `PUBLIC`, and it covers `porta_private` as well as `public`.

@@ -1,13 +1,19 @@
 // The request handler of ai-draft (CONTRACTS.md section 12, K14; D-75; P-F06.2 F062-1 to F062-7).
 // Order: check the request, ai_draft_authorize() with the caller's JWT, the caller's gate names, the provider
-// (6 s, no retry), the shared schema, the answer. Everything outside is in Deps, so the tests need no network.
-import { authorize, listGateNames } from "./postgrest.ts";
+// (6 s, no retry), the shared schema, the answer. A used-up daily quota of the provider is also reported to the
+// database (1.5 s, section 11.5). Everything outside is in Deps, so the tests need no network.
+import {
+  authorize,
+  listGateNames,
+  reportProviderExhausted,
+} from "./postgrest.ts";
 import { buildPrompt } from "./prompt.ts";
 import { chooseProvider } from "./providers.ts";
 import { MAX_BODY_BYTES, parseRequest } from "./request.ts";
 import { isValidDraft } from "./schema.ts";
 import {
   type Code,
+  DAILY_QUOTA,
   type Deps,
   PROVIDER_TIMEOUT_MS,
   ProviderError,
@@ -81,12 +87,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   try {
     answer = await chooseProvider(deps)(prompt, AbortSignal.timeout(timeoutMs));
   } catch (e) {
-    return done(
-      e instanceof ProviderError && e.kind === "no_key"
-        ? "no_key"
-        : "provider_failed",
-      refusal("AI_UNAVAILABLE"),
-    );
+    const kind = e instanceof ProviderError ? e.kind : "";
+    let outcome = kind === "no_key" ? "no_key" : "provider_failed";
+    if (kind === DAILY_QUOTA) {
+      outcome = await reportProviderExhausted(deps, authorization)
+        ? "provider_exhausted"
+        : "report_failed";
+    }
+    return done(outcome, refusal("AI_UNAVAILABLE"));
   }
 
   let draft: unknown;

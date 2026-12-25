@@ -34,6 +34,14 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.ai_note_provider_exhausted()",
+      "kind": "client-rpc",
+      "owner": "P-F06",
+      "helper": "none-by-design",
+      "callers": ["no-membership", "pending", "rejected", "removed", "resident", "admin"],
+      "refusal": null
+    },
+    {
       "signature": "public.join_community(text)",
       "kind": "client-rpc",
       "owner": "P-F01.3",

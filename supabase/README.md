@@ -136,6 +136,57 @@ ids and never count whole tables, because the seed rows are present.
 Password recovery: `config.toml` allows the redirect `il.ac.kinneret.porta://recovery-callback/` (with and
 without the trailing slash) for the local Auth service. The hosted allow-list is set on the dashboard by Lior.
 
+## AI drafts: operating the limits (runbook, Lior)
+
+Run these in the SQL editor of the project concerned (CONTRACTS.md sections 11.3 and 11.5). No agent runs them on the hosted
+project. Each change takes effect on the next request, with no deploy.
+
+```sql
+-- State: kill switch, provider switch-off and limits
+select ai_enabled, provider_paused_until, provider_paused_by, provider_reset_zone, user_daily_limit, global_daily_limit, updated_at
+  from porta_private.ai_settings;
+
+-- Usage: the last 7 days, then per user on the latest day
+select usage_day, used from porta_private.ai_usage_global order by usage_day desc limit 7;
+select user_id, used, last_used_at from porta_private.ai_usage_daily
+ where usage_day = (select max(usage_day) from porta_private.ai_usage_global) order by used desc;
+
+-- Kill switch off, and on again
+update porta_private.ai_settings set ai_enabled = false, updated_at = porta_private.porta_now();
+update porta_private.ai_settings set ai_enabled = true, updated_at = porta_private.porta_now();
+
+-- Change the limits (D-75: not lowered without a decision)
+update porta_private.ai_settings set user_daily_limit = 20, global_daily_limit = 200, updated_at = porta_private.porta_now();
+```
+
+**Provider switch-off.** When Gemini answers that the day's quota is used up, AI answers "switched off" until the provider
+resets it (midnight in `provider_reset_zone`). It ends by itself. To end it early, first read who reported it, then clear it:
+
+```sql
+select u.email, s.provider_paused_until, s.updated_at
+  from porta_private.ai_settings s left join auth.users u on u.id = s.provider_paused_by;
+
+update porta_private.ai_settings set provider_paused_until = null, updated_at = porta_private.porta_now();
+```
+
+`updated_at` is when the switch-off was set, until somebody changes a setting. `email` is empty when that account was
+deleted. Turning `ai_enabled` on does not clear the switch-off.
+
+**The recorded member is normally innocent:** when the quota really is used up, whoever's draft met it first is recorded.
+An approved resident who has just used a draft can also set the switch-off by calling the database directly, again and
+again up to their daily limit. To tell the two apart, look in the function log around `updated_at`:
+
+- a `provider_exhausted` line: the function reported it, after Gemini answered that the day's quota is used up;
+- no such line, while the log of that time is still kept: it was set by a direct call. That is abuse.
+
+In case of abuse, remove that member with a privileged setup run of `porta_setup.remove_member` (CONTRACTS.md section 13);
+a removed member's reports do nothing. **Warning:** that setup run is a file in this repository and carries the member's
+e-mail address, and the repository is public. Do not put a real resident's address in it without Lior's decision.
+
+**Which cause is it?** The function log shows `refused:AI_QUOTA_USER`, `refused:AI_QUOTA_GLOBAL` or `refused:AI_DISABLED`.
+The last one is either the kill switch or the provider switch-off: the `ai_settings` row above tells which. The report itself
+is logged `provider_exhausted`, or `report_failed` when the database did not accept it.
+
 ## Migration naming
 
 `<UTC timestamp YYYYMMDDHHMMSS>_<snake_case_description>.sql`, generated with

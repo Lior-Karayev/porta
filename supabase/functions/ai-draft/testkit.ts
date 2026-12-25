@@ -27,12 +27,13 @@ export interface Rig {
   logs: string[];
 }
 
-/** A fetch that answers the two PostgREST calls (and Gemini, when asked); every call is recorded. */
+/** A fetch that answers the PostgREST calls (and Gemini, when asked); every call is recorded. */
 export function rig(opts: {
   env?: Record<string, string | undefined>;
   authorize?: () => Response;
   gates?: () => Response;
   gemini?: () => Response | Promise<Response>;
+  report?: (signal?: AbortSignal | null) => Response | Promise<Response>;
   provider?: Provider;
   providerTimeoutMs?: number;
 } = {}): Rig {
@@ -66,6 +67,13 @@ export function rig(opts: {
               community_id: "c",
               name: "Garage",
             }])))(),
+      );
+    }
+    if (url.endsWith("/rpc/ai_note_provider_exhausted")) {
+      return Promise.resolve(
+        (opts.report ?? (() => new Response(null, { status: 204 })))(
+          init?.signal,
+        ),
       );
     }
     if (url.includes("generativelanguage.googleapis.com")) {
@@ -119,4 +127,24 @@ export function geminiOk(draftJson: string): Response {
       content: { parts: [{ text: draftJson }] },
     }],
   });
+}
+
+/**
+ * A 429 of the Gemini API that carries a quota violation. ASSUMED shape (google.rpc.QuotaFailure): Google does not
+ * document the body of generateContent's 429; confirm it against a real answer with the hosted key (#111).
+ */
+export function gemini429(
+  quotaId = "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+  type = "type.googleapis.com/google.rpc.QuotaFailure",
+): Response {
+  return Response.json({
+    error: {
+      code: 429,
+      status: "RESOURCE_EXHAUSTED",
+      details: [
+        { "@type": "type.googleapis.com/google.rpc.Help" },
+        { "@type": type, violations: [{ quotaId }] },
+      ],
+    },
+  }, { status: 429 });
 }
