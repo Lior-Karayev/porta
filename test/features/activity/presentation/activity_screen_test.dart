@@ -198,6 +198,41 @@ void main() {
     expect(find.textContaining('· Granted'), findsOneWidget);
   });
 
+  testWidgets('AC-06.24, AC-06.63 a row shows the gate name that came with the '
+      'event, and never a gate ID', (tester) async {
+    AccessEvent event(String id, String guest, String gate, String? name) =>
+        AccessEvent(
+          id: id,
+          kind: AccessEventKind.receipt,
+          occurredAt: clock.now(),
+          channel: AccessChannel.web,
+          result: AccessResult.denied,
+          reason: AccessReason.gateNotAllowed,
+          requestedGateId: gate,
+          requestedGateName: name,
+          guestNameSnapshot: guest,
+        );
+    final deps = await buildDependencies(
+      signedIn: true,
+      withActivity: true,
+      clock: clock,
+      accessEventRepository: FlakyEvents(
+        failures: 0,
+        events: [
+          event('1', 'Noa', 'gate-closed', 'Old gate'),
+          event('2', 'Dan', 'gate-crafted', null),
+          event('3', 'Gil', 'gate-main', null),
+        ],
+      ),
+    );
+    await pumpAppWith(tester, deps, initialLocation: '/activity');
+
+    expect(row('Noa · Old gate'), findsOneWidget);
+    expect(row('Dan'), findsOneWidget);
+    expect(row('Gil · Main'), findsOneWidget);
+    expect(find.textContaining('gate-'), findsNothing);
+  });
+
   testWidgets('tapping an entry opens its permission (S-04)', (tester) async {
     final (deps, noa, _) = await withGuests();
     await deps.demoAccessEventRecorder!.recordEntryAttempt(noa);

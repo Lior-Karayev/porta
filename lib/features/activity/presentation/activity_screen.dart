@@ -282,6 +282,18 @@ class _EventTile extends StatelessWidget {
   final AccessEvent event;
   final PermissionsController list;
 
+  /// The gate's name: the one that came with the event, or else the name of
+  /// an active gate. Null when there is none, so a row never shows an ID
+  /// (AC-06.24, AC-06.63).
+  String? _gateName() {
+    final id = event.requestedGateId;
+    if (event.requestedGateName != null || id == null) {
+      return event.requestedGateName;
+    }
+    final name = list.gateName(id);
+    return name == id ? null : name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -291,8 +303,8 @@ class _EventTile extends StatelessWidget {
         ? DateFormat('dd/MM HH:mm', localeName).format(event.occurredAt)
         : formatPermissionTime(event.occurredAt, location, localeName);
     final guest = event.guestNameSnapshot ?? l10n.activityUnknownGuest;
-    final gateId = event.requestedGateId;
-    final title = gateId == null ? guest : '$guest · ${list.gateName(gateId)}';
+    final gate = _gateName();
+    final title = gate == null ? guest : '$guest · $gate';
     final granted = event.result == AccessResult.granted;
     final permissionId = event.permissionId;
     return ListTile(

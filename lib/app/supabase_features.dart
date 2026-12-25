@@ -114,5 +114,8 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
     ),
     shareService: const PlatformShareService(),
     // P-F05 (Avishag): accessEventRepository, notificationSettings.
+    // SupabaseAccessEventRepository exists (#63) and is wired together with
+    // the server function list_my_access_events(): before that, the Activity
+    // screen could only show an error.
   );
 }

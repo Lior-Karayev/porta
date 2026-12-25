@@ -96,6 +96,7 @@ class AccessEvent {
     this.communityId,
     this.permissionId,
     this.requestedGateId,
+    this.requestedGateName,
     this.invitationId,
     this.requestId,
     this.guestNameSnapshot,
@@ -129,6 +130,11 @@ class AccessEvent {
 
   /// The gate the guest asked to open.
   final String? requestedGateId;
+
+  /// The name of that gate as the server returned it, also when the gate is
+  /// no longer active. Null when the gate is unknown or in another community
+  /// (P-F05.2 §11), and in the local demo.
+  final String? requestedGateName;
 
   /// The invitation that was used.
   final String? invitationId;
