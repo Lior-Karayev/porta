@@ -16,6 +16,7 @@ import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
+import 'package:porta/features/community/domain/membership_failure.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, dynamic> _load(String path) =>
@@ -87,6 +88,8 @@ void main() {
       // The gate adapter creates the base class with this code;
       // supabase_gate_repository_test.dart checks that it does.
       'gates-unavailable': const AppFailure('gates-unavailable'),
+      'community-join-blocked': const JoinBlockedFailure(),
+      'community-unavailable': const CommunityUnavailableFailure(),
     };
 
     test('every client code in the fixture has a failure class here', () {

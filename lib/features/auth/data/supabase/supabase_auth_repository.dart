@@ -101,6 +101,9 @@ class SupabaseAuthRepository implements AuthRepository {
   final PreSignOutHooks _hooks;
   final Duration _requestTimeout;
   final Duration _restoreTimeout;
+
+  /// How long [refreshSession] waits for the server.
+  static const Duration _refreshTimeout = Duration(seconds: 8);
   final Duration _hookTimeout;
   final Duration _signOutTimeout;
   final Duration _revalidateInterval;
@@ -440,6 +443,26 @@ class SupabaseAuthRepository implements AuthRepository {
     if (_disposed) return;
     final shown = _current;
     if (shown == null || !_unverified) return;
+    try {
+      await _readAgain(shown);
+    } on AuthUnavailableFailure {
+      // The server still cannot be asked: the timer tries again.
+    }
+  }
+
+  @override
+  Future<AuthSession?> refreshSession() => _serialized(() async {
+    final shown = _current;
+    if (!_disposed && !_recovery && shown != null) {
+      await _readAgain(shown, timeout: _refreshTimeout);
+    }
+    return _current;
+  });
+
+  /// Reads the session of [shown] from the server and publishes the answer. A
+  /// session the server or the SDK no longer accepts is ended; when the server
+  /// cannot be asked, nothing changes and [AuthUnavailableFailure] is thrown.
+  Future<void> _readAgain(AuthSession shown, {Duration? timeout}) async {
     final authUser = _port.currentUser;
     if (authUser == null) {
       // The SDK has no session any more: nothing to show (RQA-B-01).
@@ -448,7 +471,8 @@ class SupabaseAuthRepository implements AuthRepository {
     }
     final now = _clock.now();
     try {
-      final user = await _readFromServer(authUser, fallback: shown.user);
+      final read = _readFromServer(authUser, fallback: shown.user);
+      final user = await (timeout == null ? read : read.timeout(timeout));
       if (!_sdkHolds(authUser.id)) throw const _SessionLost();
       await _saveConfirmed(user, now);
       if (!_sdkHolds(authUser.id)) throw const _SessionLost();
@@ -458,8 +482,9 @@ class SupabaseAuthRepository implements AuthRepository {
           _verdict(error) == SessionVerdict.rejected ||
           !_sdkHolds(authUser.id)) {
         await _endSession(runHooks: false);
+      } else {
+        throw AuthUnavailableFailure(detail: '${error.runtimeType}');
       }
-      // Otherwise the server still cannot be asked: the timer tries again.
     }
   }
 

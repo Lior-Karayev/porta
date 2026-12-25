@@ -28,6 +28,7 @@ import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/community/domain/membership_repository.dart';
 import 'package:porta/features/invitations/data/local/local_invitation_repository.dart';
 import 'package:porta/features/invitations/domain/invitation_repository.dart';
 import 'package:porta/features/invitations/domain/share_service.dart';
@@ -131,6 +132,7 @@ Future<AppDependencies> buildDependencies({
   ServerStatusService? serverStatus,
   ConnectivityMonitor? connectivity,
   RecoveryLinkSource? recoveryLinks,
+  MembershipRepository? membershipRepository,
 }) async {
   final repository = authRepository ?? (device ?? TestDevice()).openApp();
   if (signedIn) {
@@ -209,6 +211,7 @@ Future<AppDependencies> buildDependencies({
     serverStatus: serverStatus,
     connectivity: connectivity,
     recoveryLinks: recoveryLinks,
+    membershipRepository: membershipRepository,
     activityHistory: activity == null
         ? null
         : ActivityReader(
@@ -272,6 +275,7 @@ Future<AppDependencies> pumpPortaApp(
   ServerStatusService? serverStatus,
   ConnectivityMonitor? connectivity,
   RecoveryLinkSource? recoveryLinks,
+  MembershipRepository? membershipRepository,
   Locale locale = const Locale('en'),
   String initialLocation = AppRoutes.homePath,
 }) async {
@@ -297,6 +301,7 @@ Future<AppDependencies> pumpPortaApp(
     serverStatus: serverStatus,
     connectivity: connectivity,
     recoveryLinks: recoveryLinks,
+    membershipRepository: membershipRepository,
   );
   await pumpAppWith(
     tester,

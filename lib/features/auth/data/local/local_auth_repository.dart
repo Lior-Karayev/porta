@@ -188,6 +188,14 @@ class LocalAuthRepository implements AuthRepository {
   });
 
   @override
+  Future<AuthSession?> refreshSession() async {
+    // The local store is the authority in Demo Mode, so reading it again is
+    // the whole refresh.
+    if (_current == null) return null;
+    return currentSession();
+  }
+
+  @override
   Stream<AuthSession?> sessionChanges() => Stream<AuthSession?>.multi((out) {
     out.add(_current);
     final subscription = _changes.stream.listen(

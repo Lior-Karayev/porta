@@ -1696,6 +1696,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Too many attempts. Please try again later.'**
   String get errorRateLimited;
+
+  /// S-01: title for a user with no community (P-F01.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Join your community'**
+  String get membershipJoinTitle;
+
+  /// S-01: label of the join code field.
+  ///
+  /// In en, this message translates to:
+  /// **'Community code'**
+  String get membershipCodeLabel;
+
+  /// S-01: button that sends the join code.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get membershipJoin;
+
+  /// S-01: the code field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code'**
+  String get membershipCodeEmpty;
+
+  /// S-01: no community has the code.
+  ///
+  /// In en, this message translates to:
+  /// **'Community code not found'**
+  String get membershipCodeNotFound;
+
+  /// S-01: joining is blocked for a while; no limit or time is disclosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again later.'**
+  String get membershipTooManyAttempts;
+
+  /// S-01 and S-08: the server could not be asked.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the server'**
+  String get membershipUnreachable;
+
+  /// S-01 and S-08: the server refused the action.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t do this right now.'**
+  String get membershipRefused;
+
+  /// S-01: the join request is pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get membershipPendingTitle;
+
+  /// S-01: reads the membership status again.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get membershipCheckAgain;
+
+  /// S-01: withdraws the pending join request.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get membershipCancelRequest;
+
+  /// S-01: confirmation before cancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel your request to join?'**
+  String get membershipCancelQuestion;
+
+  /// S-01: closes the confirmation without cancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep request'**
+  String get membershipKeepRequest;
+
+  /// S-01: the join request was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request to join was not approved'**
+  String get membershipRejectedTitle;
+
+  /// S-01: heading of the Join form after a rejection.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter another code'**
+  String get membershipEnterAnotherCode;
+
+  /// S-01: the user was removed from the community.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership removed'**
+  String get membershipRemovedTitle;
+
+  /// S-01: what a removed user can do.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your community administrator.'**
+  String get membershipRemovedBody;
+
+  /// S-08: screen-reader label of the progress indicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading requests'**
+  String get adminLoading;
+
+  /// S-08: the list is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending requests'**
+  String get adminNoRequests;
+
+  /// S-08: when the request was made (community time).
+  ///
+  /// In en, this message translates to:
+  /// **'Requested {date}'**
+  String adminRequestedAt(String date);
+
+  /// S-08: approves a request.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get adminApprove;
+
+  /// S-08: rejects a request.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get adminReject;
+
+  /// S-08: screen-reader label of Approve.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {name}'**
+  String adminApproveFor(String name);
+
+  /// S-08: screen-reader label of Reject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {name}'**
+  String adminRejectFor(String name);
+
+  /// S-08: confirmation before approving.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {name} as a resident of {community}?'**
+  String adminApproveQuestion(String name, String community);
+
+  /// S-08: the same question when the community name cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {name} as a resident?'**
+  String adminApproveQuestionNoName(String name);
+
+  /// S-08: confirmation before rejecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {name}\'s request?'**
+  String adminRejectQuestion(String name);
+
+  /// S-08: somebody else decided or cancelled it first.
+  ///
+  /// In en, this message translates to:
+  /// **'This request was already handled.'**
+  String get adminAlreadyHandled;
+
+  /// No description provided for @membershipTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get membershipTryAgain;
 }
 
 class _AppLocalizationsDelegate

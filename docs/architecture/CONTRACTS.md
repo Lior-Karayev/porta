@@ -206,6 +206,8 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `community-membership-removed` | raised | `public.join_community` | this community removed the caller (§14.3) | Lior (P-F01.3) |
 | `community-not-pending` | raised | `public.cancel_join`, `public.decide_member` | nothing pending to cancel or decide (§14.4) | Lior (P-F01.3) |
 | `community-invalid-decision` | raised | `public.decide_member` | a decision other than `APPROVED` or `REJECTED`; the app never sends one (§14.4) | Lior (P-F01.3) |
+| `community-join-blocked` | client | the P-F01.3 adapter (`SupabaseMembershipRepository`), from `rate-limited` | the join limit is reached: "Too many attempts. Try again later." (§14.5) | Lior (P-F01.3) |
+| `community-unavailable` | client | the P-F01.3 adapter | a join, cancel, decision or pending-list call failed without a registry answer (network, timeout, server error) (§14.5) | Lior (P-F01.3) |
 | `AI_DISABLED` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the AI kill switch is off (§11), or a provider switch-off set through `public.ai_note_provider_exhausted()` is in force (§11.5); no quota is consumed | Lior (P-F06, #112) |
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |

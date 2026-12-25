@@ -200,6 +200,18 @@
       "status": "client",
       "owner": "Lior (P-F01.4, #66)",
       "meaning": "The app could not read the list of active gates."
+    },
+    {
+      "code": "community-join-blocked",
+      "status": "client",
+      "owner": "Lior (P-F01.3, #56)",
+      "meaning": "The join limit is reached (server rate-limited); the app says to try again later."
+    },
+    {
+      "code": "community-unavailable",
+      "status": "client",
+      "owner": "Lior (P-F01.3, #56)",
+      "meaning": "A join, cancel, decision or pending-list call failed without a registry answer."
     }
   ],
   "reservedNamespaces": [
@@ -231,7 +243,7 @@
     {
       "prefix": "community-",
       "owner": "Lior (P-F01.3)",
-      "note": "join, cancel and decide (SB-23); the server codes are registered above (#56), the client codes come with the app."
+      "note": "join, cancel and decide (SB-23); the server and client codes are registered above (#56)."
     },
     {
       "prefix": "rate-",

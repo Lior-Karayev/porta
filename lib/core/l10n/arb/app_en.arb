@@ -1200,5 +1200,151 @@
   "errorRateLimited": "Too many attempts. Please try again later.",
   "@errorRateLimited": {
     "description": "Shown when the server limits password-recovery requests (AC-14.38); never the server's own text."
-  }
+  },
+  "membershipJoinTitle": "Join your community",
+  "@membershipJoinTitle": {
+    "description": "S-01: title for a user with no community (P-F01.3)."
+  },
+  "membershipCodeLabel": "Community code",
+  "@membershipCodeLabel": {
+    "description": "S-01: label of the join code field."
+  },
+  "membershipJoin": "Join",
+  "@membershipJoin": {
+    "description": "S-01: button that sends the join code."
+  },
+  "membershipCodeEmpty": "Enter the code",
+  "@membershipCodeEmpty": {
+    "description": "S-01: the code field is empty."
+  },
+  "membershipCodeNotFound": "Community code not found",
+  "@membershipCodeNotFound": {
+    "description": "S-01: no community has the code."
+  },
+  "membershipTooManyAttempts": "Too many attempts. Try again later.",
+  "@membershipTooManyAttempts": {
+    "description": "S-01: joining is blocked for a while; no limit or time is disclosed."
+  },
+  "membershipUnreachable": "Can't reach the server",
+  "@membershipUnreachable": {
+    "description": "S-01 and S-08: the server could not be asked."
+  },
+  "membershipRefused": "You can't do this right now.",
+  "@membershipRefused": {
+    "description": "S-01 and S-08: the server refused the action."
+  },
+  "membershipPendingTitle": "Waiting for approval",
+  "@membershipPendingTitle": {
+    "description": "S-01: the join request is pending."
+  },
+  "membershipCheckAgain": "Check again",
+  "@membershipCheckAgain": {
+    "description": "S-01: reads the membership status again."
+  },
+  "membershipCancelRequest": "Cancel request",
+  "@membershipCancelRequest": {
+    "description": "S-01: withdraws the pending join request."
+  },
+  "membershipCancelQuestion": "Cancel your request to join?",
+  "@membershipCancelQuestion": {
+    "description": "S-01: confirmation before cancelling."
+  },
+  "membershipKeepRequest": "Keep request",
+  "@membershipKeepRequest": {
+    "description": "S-01: closes the confirmation without cancelling."
+  },
+  "membershipRejectedTitle": "Your request to join was not approved",
+  "@membershipRejectedTitle": {
+    "description": "S-01: the join request was rejected."
+  },
+  "membershipEnterAnotherCode": "Enter another code",
+  "@membershipEnterAnotherCode": {
+    "description": "S-01: heading of the Join form after a rejection."
+  },
+  "membershipRemovedTitle": "Membership removed",
+  "@membershipRemovedTitle": {
+    "description": "S-01: the user was removed from the community."
+  },
+  "membershipRemovedBody": "Ask your community administrator.",
+  "@membershipRemovedBody": {
+    "description": "S-01: what a removed user can do."
+  },
+  "adminLoading": "Loading requests",
+  "@adminLoading": {
+    "description": "S-08: screen-reader label of the progress indicator."
+  },
+  "adminNoRequests": "No pending requests",
+  "@adminNoRequests": {
+    "description": "S-08: the list is empty."
+  },
+  "adminRequestedAt": "Requested {date}",
+  "@adminRequestedAt": {
+    "description": "S-08: when the request was made (community time).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adminApprove": "Approve",
+  "@adminApprove": {
+    "description": "S-08: approves a request."
+  },
+  "adminReject": "Reject",
+  "@adminReject": {
+    "description": "S-08: rejects a request."
+  },
+  "adminApproveFor": "Approve {name}",
+  "@adminApproveFor": {
+    "description": "S-08: screen-reader label of Approve.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminRejectFor": "Reject {name}",
+  "@adminRejectFor": {
+    "description": "S-08: screen-reader label of Reject.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminApproveQuestion": "Approve {name} as a resident of {community}?",
+  "@adminApproveQuestion": {
+    "description": "S-08: confirmation before approving.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "community": {
+        "type": "String"
+      }
+    }
+  },
+  "adminApproveQuestionNoName": "Approve {name} as a resident?",
+  "@adminApproveQuestionNoName": {
+    "description": "S-08: the same question when the community name cannot be read.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminRejectQuestion": "Reject {name}'s request?",
+  "@adminRejectQuestion": {
+    "description": "S-08: confirmation before rejecting.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAlreadyHandled": "This request was already handled.",
+  "@adminAlreadyHandled": {
+    "description": "S-08: somebody else decided or cancelled it first."
+  },
+  "membershipTryAgain": "Try again"
 }

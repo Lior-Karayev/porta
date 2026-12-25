@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -63,17 +65,29 @@ class _PortaAppState extends State<PortaApp> {
     withPermissions: widget.dependencies.permissionRepository != null,
     withInvitations: widget.dependencies.invitationRepository != null,
     withActivity: widget.dependencies.activityHistory != null,
+    membershipRepository: widget.dependencies.membershipRepository,
   );
+
+  /// Reads the session again when the app returns to the foreground, so an
+  /// approval or removal shows without a restart (P-F01.3, AC-10.20). Only
+  /// with P-F01.3; nothing polls.
+  AppLifecycleListener? _resume;
 
   @override
   void initState() {
     super.initState();
     // Checks start with the first frame; the monitor reports, never blocks.
     widget.dependencies.connectivity?.start();
+    if (widget.dependencies.membershipRepository != null) {
+      _resume = AppLifecycleListener(
+        onResume: () => unawaited(widget.dependencies.session.refresh()),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _resume?.dispose();
     _router.dispose();
     _recovery.dispose();
     super.dispose();

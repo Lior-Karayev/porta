@@ -144,6 +144,35 @@ void main() {
     }
   });
 
+  group('a refused list asks for one session read (AC-10.34)', () {
+    test('once, until a read succeeds again, so a refusal that stays does '
+        'not loop', () async {
+      var refuse = true;
+      var reports = 0;
+      final repository = SupabaseGateRepository(
+        port: _FakePort(() async {
+          if (refuse) throw const GateListRefused();
+          return const [];
+        }),
+        currentCommunityId: () => _community,
+        onRefused: () => reports++,
+        log: logs.add,
+      );
+      Future<void> read() =>
+          repository.listActiveGates(communityId: _community);
+
+      await read();
+      await read();
+      expect(reports, 1);
+
+      refuse = false;
+      await read();
+      refuse = true;
+      await read();
+      expect(reports, 2);
+    });
+  });
+
   group('SupabaseGateListPort over a fake call', () {
     test('reads the rows', () async {
       final port = SupabaseGateListPort.withCall(

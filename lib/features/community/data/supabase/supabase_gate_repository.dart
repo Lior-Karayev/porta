@@ -21,12 +21,20 @@ class SupabaseGateRepository implements GateRepository {
   SupabaseGateRepository({
     required this._port,
     required this._currentCommunityId,
+    this._onRefused,
     void Function(String message)? log,
   }) : _log = log ?? _defaultLog;
 
   final GateListPort _port;
   final String? Function() _currentCommunityId;
   final void Function(String message) _log;
+
+  /// Told that the server refused the list, so the membership the app holds
+  /// may be out of date (AC-10.34). Called once until a read succeeds again:
+  /// reading the session may itself lead to another gate read, and that must
+  /// not loop.
+  final void Function()? _onRefused;
+  bool _refusalReported = false;
 
   static void _defaultLog(String message) =>
       developer.log(message, name: 'porta.gates');
@@ -44,6 +52,10 @@ class SupabaseGateRepository implements GateRepository {
     } on GateListRefused {
       // Removed, no longer approved or not a member: nothing to choose from,
       // and nothing is kept as authority (AC-10.34).
+      if (!_refusalReported) {
+        _refusalReported = true;
+        _onRefused?.call();
+      }
       return const [];
     } on Object catch (error) {
       throw AppFailure(
@@ -51,6 +63,7 @@ class SupabaseGateRepository implements GateRepository {
         detail: error.runtimeType.toString(),
       );
     }
+    _refusalReported = false;
     return [
       for (final row in rows)
         // Defence in depth: a row of another community is never returned.
