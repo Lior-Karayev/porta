@@ -44,10 +44,14 @@ void main() {
     return SupabaseMembershipRepository(port: SupabaseMembershipPort(client));
   }
 
-  test('a member who sends the code again is still joined (AC-10.7)', () async {
-    final repository = await repositoryAs('resident@demo.porta.test');
-    expect(await repository.join(' demojoin001 '), JoinOutcome.joined);
-  }, skip: skip);
+  test(
+    'a member who sends the code again is still joined (AC-10.7a)',
+    () async {
+      final repository = await repositoryAs('resident@demo.porta.test');
+      expect(await repository.join(' demojoin001 '), JoinOutcome.joined);
+    },
+    skip: skip,
+  );
 
   test('the community name is the caller\'s own', () async {
     final repository = await repositoryAs('resident@demo.porta.test');
@@ -64,7 +68,7 @@ void main() {
     );
   }, skip: skip);
 
-  test('the administrator sees the seeded request (AC-10.11)', () async {
+  test('the administrator sees the seeded request (AC-10.14)', () async {
     final repository = await repositoryAs('admin@demo.porta.test');
     final pending = await repository.listPending();
     expect(
@@ -73,7 +77,7 @@ void main() {
     );
   }, skip: skip);
 
-  test('a resident can neither list nor decide (AC-10.14)', () async {
+  test('a resident can neither list nor decide (AC-10.16)', () async {
     final repository = await repositoryAs('resident@demo.porta.test');
     await expectLater(
       repository.listPending(),

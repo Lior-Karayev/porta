@@ -66,7 +66,7 @@ void main() {
     Future<void> openNone(WidgetTester tester) =>
         open(tester, status: MembershipStatus.none);
 
-    testWidgets('a right code leads to Pending (AC-10.1)', (tester) async {
+    testWidgets('a right code leads to Pending (AC-10.7)', (tester) async {
       membership.onJoined = () => serverSays(MembershipStatus.pending);
       await openNone(tester);
 
@@ -99,7 +99,7 @@ void main() {
 
     for (final (name, failure, message) in [
       (
-        'the rate limit (AC-10.5)',
+        'the rate limit (AC-10.9)',
         const JoinBlockedFailure(),
         'Too many attempts. Try again later.',
       ),
@@ -181,7 +181,7 @@ void main() {
     Future<void> openPending(WidgetTester tester) =>
         open(tester, status: MembershipStatus.pending);
 
-    testWidgets('check again follows the decision (AC-10.8)', (tester) async {
+    testWidgets('check again follows the decision (AC-10.20)', (tester) async {
       await openPending(tester);
       serverSays(MembershipStatus.approved);
 
@@ -191,7 +191,7 @@ void main() {
     });
 
     testWidgets('a rejection shows the Rejected state with the code field '
-        '(AC-10.9)', (tester) async {
+        '(AC-10.5)', (tester) async {
       await openPending(tester);
       serverSays(MembershipStatus.rejected);
 
@@ -214,7 +214,7 @@ void main() {
       expect(key('membership-title-pending'), findsOneWidget);
     });
 
-    testWidgets('cancel asks first (AC-10.7)', (tester) async {
+    testWidgets('cancel asks first (AC-10.11)', (tester) async {
       await openPending(tester);
 
       await tap(tester, 'membership-cancel');
@@ -235,7 +235,7 @@ void main() {
       expect(key('membership-title-none'), findsOneWidget);
     });
 
-    testWidgets('a cancel that lost the race shows the decision (AC-10.7a)', (
+    testWidgets('a cancel that lost the race shows the decision (AC-10.17)', (
       tester,
     ) async {
       membership.cancelError = const MembershipNotPendingFailure();
@@ -314,7 +314,7 @@ void main() {
       locale: locale,
     );
 
-    testWidgets('lists requests with the community time (AC-10.10)', (
+    testWidgets('lists requests with the community time (AC-10.14)', (
       tester,
     ) async {
       membership.pending = [pendingMember('u-1', fullName: 'Noa Levi')];
@@ -334,7 +334,7 @@ void main() {
     });
 
     testWidgets('approve asks with the name and community, then removes '
-        'the request (AC-10.11)', (tester) async {
+        'the request (AC-10.15)', (tester) async {
       membership.pending = [pendingMember('u-1', fullName: 'Noa Levi')];
       await openAdmin(tester);
 
@@ -361,7 +361,7 @@ void main() {
       expect(find.text('Approve Noa Levi as a resident?'), findsOneWidget);
     });
 
-    testWidgets('reject removes only that request (AC-10.12)', (tester) async {
+    testWidgets('reject removes only that request (AC-10.15)', (tester) async {
       membership.pending = [pendingMember('u-1'), pendingMember('u-2')];
       await openAdmin(tester);
 
@@ -385,7 +385,7 @@ void main() {
     });
 
     testWidgets('a request another admin handled is reported and the list is '
-        'read again (AC-10.14)', (tester) async {
+        'read again (AC-10.17)', (tester) async {
       membership.pending = [pendingMember('u-1')];
       await openAdmin(tester);
       membership

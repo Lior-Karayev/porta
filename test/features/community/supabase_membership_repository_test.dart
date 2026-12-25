@@ -39,7 +39,7 @@ void main() {
       _Rpc(() async => throw PostgrestException(message: code));
 
   group('join', () {
-    test('sends the code trimmed and upper case (AC-10.1)', () async {
+    test('sends the code trimmed and upper case (AC-10.7)', () async {
       final rpc = answering([
         {'result': 'JOINED'},
       ]);
