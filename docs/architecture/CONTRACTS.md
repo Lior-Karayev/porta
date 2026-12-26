@@ -214,7 +214,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
-Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
 
 The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
@@ -691,7 +691,8 @@ The fixture writes one row for each signature, with the schema, also where this 
 
 1. It does not carry `97_role_matrix_contract_test.sql`, `test/fixtures/role_matrix.json` or `test/contracts/role_matrix_contract_test.dart`, which need the week-4 migrations. A conflict on these files in a cherry-pick is resolved by leaving them out.
 2. `main`'s `20_baseline_privileges_test.sql` and `22_default_execute_baseline_test.sql` still hold the exact list of functions that `authenticated` may execute. Add every client RPC that the release adds to both lists, in the cherry-pick that brings the RPC, or in a separate commit listed under Backports in the release PR body.
-3. Nothing on such a release branch tests `service_role` grants. The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
+3. `91_error_enum_registry_contract_test.sql`, `test/fixtures/error_codes.json` and `test/contracts/dart_registry_contract_test.dart` list the codes and functions of every migration on `develop`. Keep only the rows whose migrations and app code the release carries.
+4. Nothing on such a release branch tests `service_role` grants. The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
 
 The release that later carries `20270111100000` takes `develop`'s version of `20_`, `22_`, `97_`, the fixture and the Dart test, without the rows of any migration it still leaves out.
 
@@ -771,9 +772,9 @@ No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` 
 
 ## 17. Invitations (P-F03.2, #94, K4)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
+Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql` and `20261228110000_p_f03_invitations_rpc_only.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
 
-`public.invitations` (E-07): RLS on, no policy, no privilege for `anon` or `authenticated`; `service_role` can only `select`.
+`public.invitations` (E-07): RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role` (`20261228110000`). Only functions read or write it.
 
 | Column | Type | Rule |
 |---|---|---|
@@ -788,4 +789,4 @@ Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invit
 | `porta_private.create_invitation(p_permission_id uuid) returns void` | a P-F02 create RPC, in the transaction that inserts the permission; no client role and not `service_role` | nothing; a repeat for the same permission changes nothing | any error rolls the whole create back |
 | `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
 
-No token appears in a table, an error text or a log line.
+No query, error text or log line shows a token to anybody but its owner; whoever may read `vault.decrypted_secrets` (`postgres`, `service_role`) can read them all (O-8). **Limit:** `vault.create_secret` (0.3.2) writes the value first and encrypts it in the same call, so a plain copy can stay in the database files and in the write-ahead log until PostgreSQL cleans them up. A logical dump does not contain it; a physical copy of the disk may.
