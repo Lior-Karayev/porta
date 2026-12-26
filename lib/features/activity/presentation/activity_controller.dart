@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/errors/app_failure.dart';
 import '../../permissions/domain/permission_view.dart';
 import '../domain/access_event.dart';
 import '../domain/activity_history.dart';
@@ -142,7 +143,14 @@ class ActivityController extends ChangeNotifier {
     PermissionView view,
   ) async {
     final event = await _demoRecorder!.recordEntryAttempt(view);
-    final allOn = await _notificationSettings?.allEntriesOn() ?? true;
+    bool allOn;
+    try {
+      allOn = await _notificationSettings?.allEntriesOn() ?? true;
+    } on AppFailure {
+      // The entry is recorded and listed, only without the demo message
+      // (P-F05.4 §11).
+      allOn = false;
+    }
     await load();
     return (
       event: event,

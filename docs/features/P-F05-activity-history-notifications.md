@@ -62,7 +62,7 @@ Gate systems log openings for the operator, not for the resident who invited the
 | S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | **Done in the local slice** (brought forward from S3-04) |
 | Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); written by P-F04 later |
 | Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | Sprint 3 |
-| S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (stored on the device for now, PD-F05-4); device tokens wait for push (S3-05) |
+| S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (on the server in the Supabase build, P-F05.4; on the device in the demo build); device tokens wait for push (S3-05) |
 | Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | S3-05, **blocked by Q-09** |
 | Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | **Done:** "Simulate entry" on S-06 in demo builds (PD-F05-5) |
 

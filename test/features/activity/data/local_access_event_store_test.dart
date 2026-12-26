@@ -3,6 +3,7 @@ import 'package:porta/features/activity/data/local/local_access_event_store.dart
 import 'package:porta/features/activity/data/local/local_notification_settings.dart';
 import 'package:porta/features/activity/domain/access_event.dart';
 import 'package:porta/features/activity/domain/access_event_failure.dart';
+import 'package:porta/features/activity/domain/notification_settings_failure.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_status.dart';
@@ -11,12 +12,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/fake_clock.dart';
 
-AppUser user(String id, {UserRole role = UserRole.resident}) => AppUser(
+AppUser user(
+  String id, {
+  UserRole role = UserRole.resident,
+  MembershipStatus status = MembershipStatus.approved,
+}) => AppUser(
   id: id,
   fullName: id,
   email: '$id@porta.local',
   role: role,
-  membershipStatus: MembershipStatus.approved,
+  membershipStatus: status,
   communityId: 'community-demo',
 );
 
@@ -181,6 +186,21 @@ void main() {
       expect(await settings.allEntriesOn(), isFalse);
       signedIn = user('resident-b');
       expect(await settings.allEntriesOn(), isTrue);
+    });
+
+    test('without an approved membership there is no switch, as on the server '
+        '(P-F05.4 rule 6, AC-06.71)', () async {
+      final notAllowed = throwsA(isA<NotificationSettingsNotAllowedFailure>());
+      for (final caller in [
+        null,
+        user('pending', status: MembershipStatus.pending),
+        user('removed', status: MembershipStatus.removed),
+      ]) {
+        signedIn = caller;
+        await expectLater(settings.allEntriesOn(), notAllowed);
+        await expectLater(settings.setAllEntries(false), notAllowed);
+      }
+      expect(storage.getKeys(), isEmpty);
     });
   });
 }

@@ -201,6 +201,29 @@
       "meaning": "The history cannot be read right now: offline, timeout, an unknown server error or a row the app does not understand. The user can try again."
     },
     {
+      "code": "notification-setting-invalid",
+      "status": "raised",
+      "owner": "Avishag (P-F05, #71)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.set_entry_notifications"
+      ],
+      "meaning": "An empty value for the entry-notification switch. The app never sends one."
+    },
+    {
+      "code": "notification-settings-not-allowed",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The server refused the switch with permission-not-allowed: the caller is not an approved member."
+    },
+    {
+      "code": "notification-settings-unavailable",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The switch cannot be read or saved right now: offline, timeout, an unknown server error or an answer that is not a boolean. The user can try again."
+    },
+    {
       "code": "auth-invalid-credentials",
       "status": "client",
       "owner": "Lior (P-F01)",
@@ -277,11 +300,6 @@
       "prefix": "gate-",
       "owner": "Daniel (P-F04)",
       "note": "owner: Daniel, to be added with their schema (#85). The guest reason codes of P-F04 section 8.2 (GATE_INACTIVE, RATE_LIMITED, INVALID_LINK, ...) are upper-case decision results returned as data, not failures; they are registered by P-F04, not here."
-    },
-    {
-      "prefix": "notification-",
-      "owner": "Avishag (P-F05)",
-      "note": "owner: Avishag, to be added with P-F05.3 and P-F05.4 (#65, #71)."
     },
     {
       "prefix": "community-",

@@ -846,6 +846,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'When off, no entry notification is sent for any permission. Activity still records every entry.';
 
   @override
+  String get notificationsLoadFailed => 'Could not load this setting.';
+
+  @override
+  String get notificationsNotAllowed =>
+      'Available after your membership is approved.';
+
+  @override
   String get notificationsSaveFailed => 'The setting was not saved. Try again.';
 
   @override

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:porta/features/activity/domain/notification_settings.dart';
+import 'package:porta/features/activity/domain/notification_settings_failure.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/features/activity/domain/access_event.dart';
 import 'package:porta/features/activity/domain/access_event_failure.dart';
@@ -46,6 +48,17 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// A switch whose value cannot be read (offline).
+class _UnreadableSettings implements NotificationSettings {
+  @override
+  Future<bool> allEntriesOn() async =>
+      throw const NotificationSettingsUnavailableFailure();
+
+  @override
+  Future<void> setAllEntries(bool on) async =>
+      throw const NotificationSettingsUnavailableFailure();
+}
+
 void main() {
   late FakeClock clock;
 
@@ -53,10 +66,13 @@ void main() {
 
   /// Builds the app with P-F05 and two permissions: Noa (active now) and
   /// Dan (cancelled).
-  Future<(AppDependencies, PermissionView, PermissionView)> withGuests() async {
+  Future<(AppDependencies, PermissionView, PermissionView)> withGuests({
+    NotificationSettings? notificationSettings,
+  }) async {
     final deps = await buildDependencies(
       signedIn: true,
       withActivity: true,
+      notificationSettings: notificationSettings,
       clock: clock,
     );
     final permissions = deps.permissionRepository!;
@@ -272,6 +288,21 @@ void main() {
     await tapOn(tester, find.byKey(const Key('simulate-entry')));
 
     expect(find.textContaining('Demo notification'), findsNothing);
+    expect(row('Noa · Main'), findsOneWidget);
+  });
+
+  testWidgets('demo: when the switch cannot be read, the entry is recorded and '
+      'listed without a demo message (P-F05.4 §11)', (tester) async {
+    final (deps, noa, _) = await withGuests(
+      notificationSettings: _UnreadableSettings(),
+    );
+    await pumpAppWith(tester, deps, initialLocation: '/activity');
+
+    await tapOn(tester, find.byKey(const Key('activity-simulate')));
+    await tapOn(tester, find.byKey(Key('simulate-permission-${noa.id}')));
+    await tapOn(tester, find.byKey(const Key('simulate-entry')));
+
+    expect(find.byType(SnackBar), findsNothing);
     expect(row('Noa · Main'), findsOneWidget);
   });
 

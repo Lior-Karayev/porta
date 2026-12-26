@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:porta/features/activity/data/local/local_notification_settings.dart';
+import 'package:porta/features/activity/data/supabase/supabase_notification_settings.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
@@ -235,7 +237,19 @@ void main() {
       expect(deps.permissionRepository, isNull);
       expect(deps.communityContext, isNull);
       expect(deps.draftConversionLauncher, isNull);
-      expect(deps.notificationSettings, isNull);
+    });
+
+    test('the switch for entry notifications is on the server in the Supabase '
+        'build and on the device in the local build (P-F05.4)', () async {
+      final remote = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(remote.dispose);
+      expect(remote.notificationSettings, isA<SupabaseNotificationSettings>());
+      final local = await _create(BuildFlavor.development);
+      addTearDown(local.dispose);
+      expect(local.notificationSettings, isA<LocalNotificationSettings>());
     });
 
     test('saved activity is deleted at app start when nobody is signed in '

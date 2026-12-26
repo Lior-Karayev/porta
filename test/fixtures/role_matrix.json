@@ -90,6 +90,22 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.get_entry_notifications()",
+      "kind": "client-rpc",
+      "owner": "P-F05.4",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.set_entry_notifications(boolean)",
+      "kind": "client-rpc",
+      "owner": "P-F05.4",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "ai-draft",
       "kind": "edge-route",
       "owner": "P-F06.1",

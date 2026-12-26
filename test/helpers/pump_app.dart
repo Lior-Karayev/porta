@@ -14,6 +14,7 @@ import 'package:porta/features/activity/data/local/activity_cache.dart';
 import 'package:porta/features/activity/data/local/local_access_event_store.dart';
 import 'package:porta/features/activity/data/local/local_notification_settings.dart';
 import 'package:porta/features/activity/domain/access_event_repository.dart';
+import 'package:porta/features/activity/domain/notification_settings.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/ai_availability.dart';
@@ -108,7 +109,8 @@ const demoPassword = LocalSeed.demoPassword;
 /// [withActivity] adds P-F05 (a `LocalAccessEventStore` as history and demo
 /// recorder, and `LocalNotificationSettings`); pass [accessEventRepository]
 /// to read the history from a fake instead, and [activityCache] to keep a
-/// saved copy of it (P-F05.5). Both also add P-F02.
+/// saved copy of it (P-F05.5). [notificationSettings] replaces the switch of
+/// S-12. Both also add P-F02.
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -129,6 +131,7 @@ Future<AppDependencies> buildDependencies({
   bool withActivity = false,
   AccessEventRepository? accessEventRepository,
   ActivityCache? activityCache,
+  NotificationSettings? notificationSettings,
   ServerStatusService? serverStatus,
   ConnectivityMonitor? connectivity,
   RecoveryLinkSource? recoveryLinks,
@@ -223,10 +226,11 @@ Future<AppDependencies> buildDependencies({
     demoAccessEventRecorder: activity,
     notificationSettings: activity == null
         ? null
-        : LocalNotificationSettings(
-            storage: preferences,
-            currentUser: () => session.session?.user,
-          ),
+        : notificationSettings ??
+              LocalNotificationSettings(
+                storage: preferences,
+                currentUser: () => session.session?.user,
+              ),
   );
 }
 
