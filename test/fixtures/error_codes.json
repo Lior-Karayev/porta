@@ -165,6 +165,42 @@
       "meaning": "The invitation link cannot be read right now: offline, timeout, an unknown server error, a removed link secret, or a missing or invalid PORTA_INVITE_BASE_URL. The user can try again."
     },
     {
+      "code": "activity-event-invalid",
+      "status": "raised",
+      "owner": "Avishag (P-F05, #92)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "porta_private.access_events_guard",
+        "porta_private.record_gate_receipt",
+        "porta_private.record_rate_limit_summary"
+      ],
+      "meaning": "An event that cannot exist, an unknown invitation, or a forbidden change of the append-only activity log. A programming error of server code; it never reaches a client."
+    },
+    {
+      "code": "activity-filter-invalid",
+      "status": "raised",
+      "owner": "Avishag (P-F05, #92)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.list_my_access_events"
+      ],
+      "meaning": "A result filter other than GRANTED or DENIED. The app never sends one."
+    },
+    {
+      "code": "activity-not-allowed",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The server refused the history with permission-not-allowed: the caller is not an approved member."
+    },
+    {
+      "code": "activity-unavailable",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The history cannot be read right now: offline, timeout, an unknown server error or a row the app does not understand. The user can try again."
+    },
+    {
       "code": "auth-invalid-credentials",
       "status": "client",
       "owner": "Lior (P-F01)",
@@ -243,14 +279,9 @@
       "note": "owner: Daniel, to be added with their schema (#85). The guest reason codes of P-F04 section 8.2 (GATE_INACTIVE, RATE_LIMITED, INVALID_LINK, ...) are upper-case decision results returned as data, not failures; they are registered by P-F04, not here."
     },
     {
-      "prefix": "activity-",
-      "owner": "Avishag (P-F05)",
-      "note": "owner: Avishag, to be added with their schema (#92). Client codes already in the app: activity-not-allowed, activity-unavailable."
-    },
-    {
       "prefix": "notification-",
       "owner": "Avishag (P-F05)",
-      "note": "owner: Avishag, to be added with their schema (#92)."
+      "note": "owner: Avishag, to be added with P-F05.3 and P-F05.4 (#65, #71)."
     },
     {
       "prefix": "community-",

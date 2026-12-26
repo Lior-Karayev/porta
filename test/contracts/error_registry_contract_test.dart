@@ -120,6 +120,8 @@ void main() {
       expect(literals.map(parsed).toList(), [
         sqlValues('membership_role'),
         sqlValues('membership_status'),
+        sqlValues('access_event_channel'),
+        sqlValues('access_event_result'),
       ]);
     });
 

@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(189);
+select plan(207);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -27,6 +27,7 @@ insert into matrix values
   ('public.list_pending_members()', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
   ('public.decide_member(uuid,text)', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
   ('public.link_for(uuid)', 'client-rpc', 'P-F03.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.list_my_access_events(uuid,text)', 'client-rpc', 'P-F05.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('ai-draft', 'edge-route', 'P-F06.1', 'require_approved_member', 'public.ai_draft_authorize()', '{resident,admin}', 'permission-not-allowed'),
   ('porta_setup.create_community(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.add_gate(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
@@ -383,6 +384,8 @@ create function pg_temp.snapshot() returns text language sql as $$
     (select string_agg(t::text, ',' order by t::text) from porta_private.ai_settings t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.ai_usage_daily t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.ai_usage_global t),
+    (select string_agg(t::text, ',' order by t::text) from public.access_events t),
+    (select string_agg(t::text, ',' order by t::text) from public.device_tokens t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.setup_runs t));
 $$;
 create function pg_temp.memberships() returns jsonb language sql as $$
@@ -449,7 +452,9 @@ insert into calls values
      $q$select 'OK' from public.decide_member('97000000-0000-4000-8000-000000000012', 'APPROVED')$q$),
   -- The token itself is never the outcome, so it cannot reach a test log.
   ('public.link_for(uuid)',
-     $q$select case when public.link_for(auth.uid()) ~ '^[A-Za-z0-9_-]{43}$' then 'OK' else 'NO_LINK' end$q$);
+     $q$select case when public.link_for(auth.uid()) ~ '^[A-Za-z0-9_-]{43}$' then 'OK' else 'NO_LINK' end$q$),
+  -- count(*): an empty history is a success too.
+  ('public.list_my_access_events(uuid,text)', $q$select 'OK' from (select count(*) from public.list_my_access_events()) c$q$);
 
 -- 4. Every client RPC in every caller state (AC-10.21, 10.24) -------------------------------------------------
 select is_empty(
@@ -512,6 +517,9 @@ select is((pg_temp.probe(11, $q$select community_id::text from public.get_my_ses
   '97000000-0000-4000-8000-00000000c0b1', 'a resident of B gets a session in B');
 select is((pg_temp.probe(11, $q$select case when public.link_for('97000000-0000-4000-8000-000000000005') is null then 'EMPTY' else 'LINK' end$q$)).outcome,
   'invitation-not-owner', 'a resident of B gets no link of a permission of A');
+select is((pg_temp.probe(11, $q$select count(*)::text from public.list_my_access_events('97000000-0000-4000-8000-000000000005')$q$, 'authenticated',
+    $q$select porta_private.record_rate_limit_summary(i.id, 'WEB', date_trunc('minute', now())) from public.invitations i where i.permission_id = pg_temp.uid(5)$q$)).outcome,
+  '0', 'a resident of B reads no event of a permission of A');
 select is(p.outcome || case when p.wrote and c.signature <> 'public.ai_draft_authorize()' then ' WROTE' else '' end,
           case c.signature when 'public.ai_draft_authorize()' then 'OK'
                            when 'public.join_community(text)' then 'ALREADY_MEMBER'
