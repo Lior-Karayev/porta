@@ -12,12 +12,14 @@ import '../../permissions/presentation/permissions_controller.dart';
 import '../domain/access_event.dart';
 import 'activity_controller.dart';
 import 'activity_labels.dart';
+import 'saved_activity_mark.dart';
 
 /// S-06 Activity: who entered with the resident's permissions, and when
 /// (FR-27, P-F05 §10).
 ///
 /// Newest first, with filters by permission and by result. It shows a
-/// loading indicator, an error with Retry (AC-06.14), an empty state
+/// loading indicator, an error with Retry (AC-06.14), a saved list with the
+/// time it was loaded when there is no connection (NFR-14), an empty state
 /// (AC-06.3) and a "nothing matches" state with "Clear filters"
 /// (AC-06.15). Tapping a row opens that permission (S-04).
 ///
@@ -42,7 +44,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       widget.controller ?? _build(context.read<AppDependencies>());
 
   static ActivityController _build(AppDependencies deps) => ActivityController(
-    events: deps.accessEventRepository!,
+    history: deps.activityHistory!,
     demoRecorder: deps.isDemoMode ? deps.demoAccessEventRecorder : null,
     notificationSettings: deps.notificationSettings,
   );
@@ -154,6 +156,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
               children: [
                 _Filters(controller: c, list: list),
                 const SizedBox(height: 8),
+                if (c.savedAt case final savedAt?)
+                  SavedActivityMark(
+                    savedAt: savedAt,
+                    now: context.read<AppDependencies>().clock.now(),
+                    location: list.location,
+                    onRetry: c.load,
+                  ),
                 ..._body(context, c, list),
               ],
             ),
@@ -282,6 +291,18 @@ class _EventTile extends StatelessWidget {
   final AccessEvent event;
   final PermissionsController list;
 
+  /// The gate's name: the one that came with the event, or else the name of
+  /// an active gate. Null when there is none, so a row never shows an ID
+  /// (AC-06.24, AC-06.63).
+  String? _gateName() {
+    final id = event.requestedGateId;
+    if (event.requestedGateName != null || id == null) {
+      return event.requestedGateName;
+    }
+    final name = list.gateName(id);
+    return name == id ? null : name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -291,8 +312,8 @@ class _EventTile extends StatelessWidget {
         ? DateFormat('dd/MM HH:mm', localeName).format(event.occurredAt)
         : formatPermissionTime(event.occurredAt, location, localeName);
     final guest = event.guestNameSnapshot ?? l10n.activityUnknownGuest;
-    final gateId = event.requestedGateId;
-    final title = gateId == null ? guest : '$guest · ${list.gateName(gateId)}';
+    final gate = _gateName();
+    final title = gate == null ? guest : '$guest · $gate';
     final granted = event.result == AccessResult.granted;
     final permissionId = event.permissionId;
     return ListTile(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/app/dependencies.dart';
@@ -10,10 +11,14 @@ import 'package:porta/features/ai_draft/domain/draft_result.dart';
 import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
+import 'package:porta/features/auth/data/supabase/session_record_store.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/data/supabase/supabase_gate_repository.dart';
+import 'package:porta/features/invitations/data/platform_share_service.dart';
+import 'package:porta/features/invitations/data/supabase/supabase_invitation_repository.dart';
+import 'package:porta/features/invitations/domain/invitation_failure.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -230,10 +235,146 @@ void main() {
       expect(deps.permissionRepository, isNull);
       expect(deps.communityContext, isNull);
       expect(deps.draftConversionLauncher, isNull);
-      expect(deps.invitationRepository, isNull);
-      expect(deps.shareService, isNull);
-      expect(deps.accessEventRepository, isNull);
+      expect(deps.activityHistory, isNull);
       expect(deps.notificationSettings, isNull);
+    });
+
+    test('saved activity is deleted at app start when nobody is signed in '
+        '(AC-06.66, PR256-F1)', () async {
+      const copy = 'porta.activityCache.user-1';
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      final storage = await SharedPreferences.getInstance();
+      await storage.setString(copy, '{}');
+
+      await deps.session.restore(); // what main() does before runApp
+      expect(storage.containsKey(copy), isTrue);
+      await deps.onSessionRestored!();
+      expect(storage.containsKey(copy), isFalse);
+    });
+
+    test("when a user's session starts, somebody else's saved activity is "
+        'deleted; at sign-out also their own (AC-06.32, PR256-F1)', () async {
+      const own = 'porta.activityCache.user-1';
+      const other = 'porta.activityCache.user-2';
+      final saved = InMemoryStringStorage();
+      await SessionRecordStore(saved).write(
+        SessionRecord(
+          user: const AppUser(
+            id: 'user-1',
+            fullName: 'User One',
+            email: 'one@example.com',
+            role: UserRole.resident,
+            membershipStatus: MembershipStatus.approved,
+            communityId: 'community-1',
+          ),
+          lastAuthenticatedAt: FakeClock().now(),
+        ),
+      );
+      late SupabaseClient client;
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+        session: saved,
+        factory: ({required url, required publishableKey}) async =>
+            client = SupabaseClient(url, publishableKey),
+      );
+      addTearDown(deps.dispose);
+      await client.auth.recoverSession(_sessionJson('user-1'));
+      final storage = await SharedPreferences.getInstance();
+      await storage.setString(own, '{}');
+      await storage.setString(other, '{}');
+
+      await deps.session.restore();
+      expect(deps.session.session?.user.id, 'user-1');
+      await pumpEventQueue();
+      expect(storage.containsKey(own), isTrue);
+      expect(storage.containsKey(other), isFalse);
+
+      await deps.preSignOutHooks.runAll(timeout: const Duration(seconds: 5));
+      expect(storage.containsKey(own), isFalse);
+    });
+
+    test('the Supabase build reads the invitation link from the server and '
+        'wires the share sheet with it (AC-05.23)', () async {
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+      );
+      addTearDown(deps.dispose);
+      expect(deps.invitationRepository, isA<SupabaseInvitationRepository>());
+      expect(deps.shareService, isA<PlatformShareService>());
+      // This build has no PORTA_INVITE_BASE_URL: an error, never a made-up
+      // link, and no request (AC-05.21).
+      await expectLater(
+        deps.invitationRepository!.linkFor('p1'),
+        throwsA(isA<InvitationUnavailableFailure>()),
+      );
+    });
+
+    test('the link is asked from link_for() with the permission only, and '
+        'starts with the configured address (AC-05.20)', () async {
+      const token = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+      // A small server on this machine stands in for Supabase, so the real
+      // client and the real wiring are used. The test binding blocks HTTP by
+      // default; the override is put back afterwards.
+      final overrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = overrides);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final asked = <String>[];
+      server.listen((request) async {
+        final body = await utf8.decodeStream(request);
+        asked.add('${request.method} ${request.uri} $body');
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(token));
+        await request.response.close();
+      });
+
+      final deps = await _create(
+        BuildFlavor.development,
+        config: AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          supabasePublishableKey: _publishableKey,
+          inviteBaseUrl: 'https://guest.example/i/',
+        ),
+      );
+      addTearDown(deps.dispose);
+
+      expect(
+        await deps.invitationRepository!.linkFor('p1'),
+        'https://guest.example/i/#$token',
+      );
+      expect(asked, ['POST /rest/v1/rpc/link_for {"p_permission_id":"p1"}']);
+    });
+
+    test('an invitation address of another flavor is checked again and not '
+        'used (AC-05.21)', () async {
+      final deps = await _create(
+        BuildFlavor.production,
+        config: AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'https://example.supabase.test',
+          supabasePublishableKey: _publishableKey,
+          inviteBaseUrl: 'http://127.0.0.1:5000/i/',
+        ),
+      );
+      addTearDown(deps.dispose);
+      await expectLater(
+        deps.invitationRepository!.linkFor('p1'),
+        throwsA(
+          isA<InvitationUnavailableFailure>().having(
+            (e) => e.detail,
+            'detail',
+            contains('PORTA_INVITE_BASE_URL'),
+          ),
+        ),
+      );
     });
 
     test('the remote engine exists only with Supabase: its notice store is '

@@ -25,7 +25,11 @@
       "httpStatus": 400,
       "raisedBy": [
         "porta_private.require_approved_member",
-        "porta_private.require_admin"
+        "porta_private.require_admin",
+        "porta_private.community_members_transition",
+        "public.join_community",
+        "public.cancel_join",
+        "public.decide_member"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
     },
@@ -47,9 +51,10 @@
       "sqlstate": "P0001",
       "httpStatus": 400,
       "raisedBy": [
-        "porta_private.communities_validate_time_zone"
+        "porta_private.communities_validate_time_zone",
+        "porta_private.ai_settings_validate_reset_zone"
       ],
-      "meaning": "A community time zone is not a valid IANA name. Raised only on the setup-script path; it never reaches a client."
+      "meaning": "A time zone is not a valid IANA name: a community's, or the AI provider's reset zone. Raised only on the setup-script and operator paths; it never reaches a client."
     },
     {
       "code": "rate-limited",
@@ -76,6 +81,40 @@
       "meaning": "A rate-limit scope, subject, limit, window or IP digest outside CONTRACTS.md section 9: a programming or Edge Function error, never user input and never shown; an adapter maps it to its '<feature>-unavailable'."
     },
     {
+      "code": "community-membership-removed",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.join_community"
+      ],
+      "meaning": "join_community: this community removed the caller, so its code no longer works for them (CONTRACTS.md section 14)."
+    },
+    {
+      "code": "community-not-pending",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.cancel_join",
+        "public.decide_member"
+      ],
+      "meaning": "Nothing pending to cancel or decide: the caller reads the session again or the administrator refreshes the list (CONTRACTS.md section 14)."
+    },
+    {
+      "code": "community-invalid-decision",
+      "status": "raised",
+      "owner": "Lior (P-F01.3, #56)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.decide_member"
+      ],
+      "meaning": "decide_member got a decision other than APPROVED or REJECTED. The app never sends one (CONTRACTS.md section 14)."
+    },
+    {
       "code": "AI_DISABLED",
       "status": "raised",
       "owner": "Lior (P-F06, #112)",
@@ -84,7 +123,7 @@
       "raisedBy": [
         "public.ai_draft_authorize"
       ],
-      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+      "meaning": "The AI kill switch is off (porta_private.ai_settings.ai_enabled), or a provider switch-off reported through public.ai_note_provider_exhausted() is in force (provider_paused_until, CONTRACTS.md section 11.5); nothing is consumed. The app falls back to manual entry. Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
     },
     {
       "code": "AI_QUOTA_USER",
@@ -172,6 +211,24 @@
       "status": "client",
       "owner": "Lior (P-F06)",
       "meaning": "The device could not store or read an AI draft."
+    },
+    {
+      "code": "gates-unavailable",
+      "status": "client",
+      "owner": "Lior (P-F01.4, #66)",
+      "meaning": "The app could not read the list of active gates."
+    },
+    {
+      "code": "community-join-blocked",
+      "status": "client",
+      "owner": "Lior (P-F01.3, #56)",
+      "meaning": "The join limit is reached (server rate-limited); the app says to try again later."
+    },
+    {
+      "code": "community-unavailable",
+      "status": "client",
+      "owner": "Lior (P-F01.3, #56)",
+      "meaning": "A join, cancel, decision or pending-list call failed without a registry answer."
     }
   ],
   "reservedNamespaces": [
@@ -198,7 +255,7 @@
     {
       "prefix": "community-",
       "owner": "Lior (P-F01.3)",
-      "note": "reserved for join, cancel and decide (SB-23); rows are added with that task."
+      "note": "join, cancel and decide (SB-23); the server and client codes are registered above (#56)."
     },
     {
       "prefix": "rate-",

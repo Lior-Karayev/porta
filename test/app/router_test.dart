@@ -323,4 +323,38 @@ void main() {
       expect(find.text('Community admin'), findsWidgets);
     });
   });
+
+  group('redirectForSession with P-F01.3 (AC-10.6, AC-10.14)', () {
+    String? redirect(MembershipStatus status, String location) =>
+        redirectForSession(
+          isSignedIn: true,
+          location: location,
+          role: UserRole.resident,
+          membershipStatus: status,
+          withMembership: true,
+        );
+
+    for (final status in MembershipStatus.values.where(
+      (status) => status != MembershipStatus.approved,
+    )) {
+      test('${status.name} is held on the landing page', () {
+        for (final path in [
+          AppRoutes.homePath,
+          AppRoutes.adminPath,
+          AppRoutes.activityPath,
+          AppRoutes.signInPath,
+        ]) {
+          expect(redirect(status, path), AppRoutes.noCommunityPath);
+        }
+        expect(redirect(status, AppRoutes.noCommunityPath), isNull);
+      });
+    }
+
+    test('an approved member is moved off the landing page', () {
+      expect(
+        redirect(MembershipStatus.approved, AppRoutes.noCommunityPath),
+        AppRoutes.homePath,
+      );
+    });
+  });
 }

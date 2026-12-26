@@ -1,7 +1,9 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/dependencies.dart';
+import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../activity/presentation/entry_notifications_tile.dart';
 import '../../auth/presentation/session_controller.dart';
@@ -47,6 +49,15 @@ class SettingsScreen extends StatelessWidget {
             EntryNotificationsTile(
               key: ValueKey('entry-notifications-${user.id}'),
               settings: notificationSettings,
+            ),
+          // S-08 (P-F01.3): the server checks every decision again.
+          if (dependencies.membershipRepository != null &&
+              session.isApprovedAdmin)
+            ListTile(
+              key: const ValueKey('settings-community-admin'),
+              leading: const Icon(Icons.group_add_outlined),
+              title: Text(l10n.adminTitle),
+              onTap: () => context.pushNamed(AppRoutes.admin),
             ),
           ListTile(
             leading: const Icon(Icons.logout),

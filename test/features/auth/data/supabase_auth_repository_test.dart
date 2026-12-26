@@ -1370,6 +1370,48 @@ void main() {
       expect((await auth.currentSession())!.user.id, session.user.id);
     });
   });
+
+  group('refreshSession (AC-10.34, AC-10.6)', () {
+    test('reads the changed membership again and publishes it', () async {
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      final seen = <MembershipStatus?>[];
+      final subscription = auth.sessionChanges().listen(
+        (session) => seen.add(session?.user.membershipStatus),
+      );
+      addTearDown(subscription.cancel);
+      device.port.accounts[_residentEmail]!.status = 'REMOVED';
+
+      final session = await auth.refreshSession();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(session!.user.membershipStatus, MembershipStatus.removed);
+      expect(seen.last, MembershipStatus.removed);
+    });
+
+    test('no network fails and keeps the session', () async {
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      device.port.offline = true;
+
+      final failure = await _failureOf(auth.refreshSession);
+
+      expect(failure, isA<AuthUnavailableFailure>());
+      expect(device.port.hasSession, isTrue);
+      expect(device.record, isNotNull);
+    });
+
+    test('a dropped SDK session ends signed out', () async {
+      await auth.signIn(email: _residentEmail, password: _residentPassword);
+      device.port.dropSession();
+
+      expect(await auth.refreshSession(), isNull);
+      expect(device.record, isNull);
+    });
+
+    test('signed out: nothing is read', () async {
+      expect(await auth.refreshSession(), isNull);
+      expect(device.port.calls, isNot(contains('fetchMySession')));
+    });
+  });
 }
 
 MySessionRow _row({required String? role, required String? status}) =>

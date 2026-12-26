@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../permissions/domain/permission_view.dart';
 import '../data/local/local_access_event_store.dart';
 import '../domain/access_event.dart';
-import '../domain/access_event_repository.dart';
+import '../domain/activity_history.dart';
 import '../domain/activity_rules.dart';
 import '../domain/notification_settings.dart';
 
@@ -12,7 +12,8 @@ enum ActivityViewState {
   /// The history is loading (AC-06.14).
   loading,
 
-  /// Loading failed: an error with Retry, and no old list (AC-06.14).
+  /// Loading failed and there is no saved copy: an error with Retry
+  /// (AC-06.14, AC-06.30).
   failed,
 
   /// There are no events at all (AC-06.3).
@@ -27,20 +28,21 @@ enum ActivityViewState {
 
 /// The state and actions of S-06 Activity (FR-27, P-F05 §10).
 ///
-/// It reads the history through [AccessEventRepository] with the selected
-/// filters (permission, result) and tells an empty history apart from
-/// filters that match nothing. In the demo build it can also simulate a
-/// guest's entry through [DemoAccessEventRecorder], because the gate
-/// (P-F04) does not exist yet.
+/// It reads the [ActivityHistory] with the selected filters (permission,
+/// result) and tells an empty history apart from filters that match nothing.
+/// Without a connection the history may answer with a saved copy; [savedAt]
+/// is then set and the screen marks the list. In the demo build it can also
+/// simulate a guest's entry through [DemoAccessEventRecorder], because the
+/// gate (P-F04) does not exist yet.
 class ActivityController extends ChangeNotifier {
   /// Creates the controller. Call [load] to start.
   ActivityController({
-    required this._events,
+    required this._history,
     this._demoRecorder,
     this._notificationSettings,
   });
 
-  final AccessEventRepository _events;
+  final ActivityHistory _history;
   final DemoAccessEventRecorder? _demoRecorder;
   final NotificationSettings? _notificationSettings;
 
@@ -48,6 +50,8 @@ class ActivityController extends ChangeNotifier {
   List<AccessEvent> _visible = const [];
   String? _permissionFilter;
   AccessResult? _resultFilter;
+  DateTime? _savedAt;
+  int _loads = 0;
   bool _disposed = false;
 
   /// What the screen shows.
@@ -55,6 +59,10 @@ class ActivityController extends ChangeNotifier {
 
   /// The events that match the filters, newest first.
   List<AccessEvent> get visible => _visible;
+
+  /// When the shown list was loaded, if it is a saved copy and not current;
+  /// null for a current list (P-F05.5 §8 rule 2).
+  DateTime? get savedAt => _savedAt;
 
   /// The selected permission, or null for all permissions.
   String? get permissionFilter => _permissionFilter;
@@ -69,30 +77,43 @@ class ActivityController extends ChangeNotifier {
   bool get canSimulate => _demoRecorder != null;
 
   /// Reads the history with the current filters.
+  ///
+  /// When another load starts before this one ends (the user changed a
+  /// filter), the answer of this one is dropped: it is for the old filters.
   Future<void> load() async {
+    final load = ++_loads;
     _state = ActivityViewState.loading;
+    _savedAt = null;
     _notify();
+    var visible = const <AccessEvent>[];
+    DateTime? savedAt;
+    ActivityViewState state;
     try {
-      final events = await _events.listMine(
+      final result = await _history.load(
         permissionId: _permissionFilter,
         result: _resultFilter,
       );
-      if (events.isNotEmpty) {
-        _visible = events;
-        _state = ActivityViewState.list;
+      visible = result.events;
+      savedAt = result.savedAt;
+      // Tell "nothing yet" (AC-06.3) from "nothing matches" (AC-06.15).
+      if (visible.isNotEmpty) {
+        state = ActivityViewState.list;
       } else {
-        _visible = const [];
-        // Tell "nothing yet" (AC-06.3) from "nothing matches" (AC-06.15).
-        final any = hasFilters && (await _events.listMine()).isNotEmpty;
-        _state = any ? ActivityViewState.noResults : ActivityViewState.empty;
+        state = result.historyIsEmpty
+            ? ActivityViewState.empty
+            : ActivityViewState.noResults;
       }
     } on Object {
       // No stale list is presented as current (AC-06.14).
-      _visible = const [];
-      _state = ActivityViewState.failed;
-    } finally {
-      _notify();
+      visible = const [];
+      savedAt = null;
+      state = ActivityViewState.failed;
     }
+    if (load != _loads) return;
+    _visible = visible;
+    _savedAt = savedAt;
+    _state = state;
+    _notify();
   }
 
   /// Shows only the events of [permissionId] (null: all permissions).

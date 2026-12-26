@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { handle } from "./handler.ts";
 import {
   ENV,
+  gemini429,
   geminiOk,
   GOOD_BODY,
   post,
@@ -227,8 +228,70 @@ Deno.test("provider failures (429, 5xx, timeout, network, blocked) are AI_UNAVAI
     assert.equal(res.status, 502);
     assert.deepEqual(await body(res), { error: { code: "AI_UNAVAILABLE" } });
     assert.equal(r.calls.filter((c) => c.url.includes("googleapis")).length, 1);
+    assert.ok(!r.calls.some((c) => c.url.includes("provider_exhausted")));
     assert.equal(JSON.parse(r.logs[0]).ai_draft.outcome, "provider_failed");
   }
+});
+
+Deno.test("a used-up daily quota is reported once with the caller's headers and is still AI_UNAVAILABLE 502", async () => {
+  const r = rig({ gemini: () => gemini429() });
+  const res = await handle(post(GOOD_BODY), r.deps);
+  assert.equal(res.status, 502);
+  assert.deepEqual(await body(res), { error: { code: "AI_UNAVAILABLE" } });
+  assert.equal(r.calls.length, 4);
+  const report = r.calls[3];
+  assert.equal(
+    report.url,
+    "http://127.0.0.1:54321/rest/v1/rpc/ai_note_provider_exhausted",
+  );
+  assert.equal(report.method, "POST");
+  assert.equal(report.body, "{}");
+  assert.deepEqual(report.headers, r.calls[0].headers);
+  assert.equal(JSON.parse(r.logs[0]).ai_draft.outcome, "provider_exhausted");
+});
+
+Deno.test("a report that is refused or cannot be sent changes nothing in the answer and is logged report_failed", async () => {
+  const failures: (() => Response | Promise<Response>)[] = [
+    () => new Response("{}", { status: 401 }),
+    () => new Response("{}", { status: 404 }),
+    () => new Response("{}", { status: 500 }),
+    () => Promise.reject(new TypeError("net")),
+  ];
+  for (const report of failures) {
+    const r = rig({ gemini: () => gemini429(), report });
+    const res = await handle(post(GOOD_BODY), r.deps);
+    assert.equal(res.status, 502);
+    assert.deepEqual(await body(res), { error: { code: "AI_UNAVAILABLE" } });
+    assert.equal(r.logs.length, 1);
+    assert.equal(JSON.parse(r.logs[0]).ai_draft.outcome, "report_failed");
+  }
+});
+
+Deno.test("a report that never answers is cut at 1.5 s", async () => {
+  const r = rig({
+    gemini: () => gemini429(),
+    report: (signal) =>
+      new Promise((_res, rej) =>
+        signal?.addEventListener("abort", () => rej(signal.reason))
+      ),
+  });
+  const started = performance.now();
+  const res = await handle(post(GOOD_BODY), r.deps);
+  const took = performance.now() - started;
+  assert.equal(res.status, 502);
+  assert.ok(took >= 1400 && took < 2900, `${took} ms`);
+  assert.equal(JSON.parse(r.logs[0]).ai_draft.outcome, "report_failed");
+});
+
+Deno.test("with AI_DRAFT_PROVIDER=fake, !exhausted takes the report path without any provider call", async () => {
+  const r = rig({
+    env: { AI_DRAFT_PROVIDER: "fake", GEMINI_API_KEY: undefined },
+  });
+  const res = await handle(post({ ...GOOD_BODY, text: "!exhausted" }), r.deps);
+  assert.equal(res.status, 502);
+  assert.equal(r.calls.length, 3);
+  assert.ok(r.calls[2].url.endsWith("/rpc/ai_note_provider_exhausted"));
+  assert.equal(JSON.parse(r.logs[0]).ai_draft.outcome, "provider_exhausted");
 });
 
 Deno.test("a provider that never answers is cut at the timeout and the answer is AI_UNAVAILABLE", async () => {

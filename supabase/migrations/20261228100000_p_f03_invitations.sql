@@ -4,7 +4,7 @@
 --   docs/architecture/SUPABASE_SETUP_DECISIONS.md sections 5 (privileges) and 6 (Vault, option B).
 -- Depends on: 20260101000000 (token helpers), 20261221034247 (membership helpers), and the
 --   public.permissions table of P-F02 (#85, Daniel), which must sort before this file.
--- Rollback: forward-only. A corrective migration would drop the two functions and the table; the Vault
+-- Rollback: forward-only. A corrective migration would remove the two functions and the table; the Vault
 --   secrets named 'invitation:<id>' would then be removed as well (reviewed, not applied).
 --
 -- What this migration contains

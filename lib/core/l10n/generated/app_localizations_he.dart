@@ -900,4 +900,104 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get errorRateLimited => 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.';
+
+  @override
+  String get membershipJoinTitle => 'הצטרפות לקהילה';
+
+  @override
+  String get membershipCodeLabel => 'קוד קהילה';
+
+  @override
+  String get membershipJoin => 'הצטרפות';
+
+  @override
+  String get membershipCodeEmpty => 'יש להזין את הקוד';
+
+  @override
+  String get membershipCodeNotFound => 'קוד הקהילה לא נמצא';
+
+  @override
+  String get membershipTooManyAttempts =>
+      'יותר מדי ניסיונות. נסו שוב מאוחר יותר.';
+
+  @override
+  String get membershipUnreachable => 'אין אפשרות להגיע לשרת';
+
+  @override
+  String get membershipRefused => 'לא ניתן לבצע את הפעולה כעת.';
+
+  @override
+  String get membershipPendingTitle => 'ממתינים לאישור';
+
+  @override
+  String get membershipCheckAgain => 'בדיקה חוזרת';
+
+  @override
+  String get membershipCancelRequest => 'ביטול הבקשה';
+
+  @override
+  String get membershipCancelQuestion => 'לבטל את בקשת ההצטרפות?';
+
+  @override
+  String get membershipKeepRequest => 'השארת הבקשה';
+
+  @override
+  String get membershipRejectedTitle => 'בקשת ההצטרפות לא אושרה';
+
+  @override
+  String get membershipEnterAnotherCode => 'אפשר להזין קוד אחר';
+
+  @override
+  String get membershipRemovedTitle => 'החברות בקהילה הוסרה';
+
+  @override
+  String get membershipRemovedBody => 'יש לפנות למנהל הקהילה.';
+
+  @override
+  String get adminLoading => 'טוען בקשות';
+
+  @override
+  String get adminNoRequests => 'אין בקשות ממתינות';
+
+  @override
+  String adminRequestedAt(String date) {
+    return 'הוגשה בתאריך $date';
+  }
+
+  @override
+  String get adminApprove => 'אישור';
+
+  @override
+  String get adminReject => 'דחייה';
+
+  @override
+  String adminApproveFor(String name) {
+    return 'אישור $name';
+  }
+
+  @override
+  String adminRejectFor(String name) {
+    return 'דחיית $name';
+  }
+
+  @override
+  String adminApproveQuestion(String name, String community) {
+    return 'לאשר את $name כדייר/ת בקהילה $community?';
+  }
+
+  @override
+  String adminApproveQuestionNoName(String name) {
+    return 'לאשר את $name כדייר/ת?';
+  }
+
+  @override
+  String adminRejectQuestion(String name) {
+    return 'לדחות את הבקשה של $name?';
+  }
+
+  @override
+  String get adminAlreadyHandled => 'הבקשה כבר טופלה.';
+
+  @override
+  String get membershipTryAgain => 'נסו שוב';
 }

@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/time/clock.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
+import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/community/data/supabase/supabase_gate_list_port.dart';
 import '../features/community/data/supabase/supabase_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
+import '../features/invitations/data/platform_share_service.dart';
+import '../features/invitations/data/supabase/supabase_invitation_link_port.dart';
+import '../features/invitations/data/supabase/supabase_invitation_repository.dart';
 import '../features/invitations/domain/invitation_repository.dart';
 import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/domain/permission_repository.dart';
@@ -24,6 +30,7 @@ class SupabaseFeatureContext {
     required this.client,
     required this.session,
     required this.clock,
+    this.inviteBaseUrl,
   });
 
   /// The app's one Supabase client.
@@ -34,6 +41,10 @@ class SupabaseFeatureContext {
 
   /// Tells the time.
   final Clock clock;
+
+  /// The checked address of the guest page (`PORTA_INVITE_BASE_URL`), or null
+  /// when the build has none.
+  final String? inviteBaseUrl;
 }
 
 /// The repositories that the Supabase backend wires, one field per feature
@@ -96,10 +107,25 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
     gateRepository: SupabaseGateRepository(
       port: SupabaseGateListPort(context.client),
       currentCommunityId: () => context.session.session?.user.communityId,
+      // The app believed the user approved and the server disagrees: read the
+      // session again (CONTRACTS §15.4). A pending user is refused as expected.
+      onRefused: () {
+        if (context.session.membershipStatus == MembershipStatus.approved) {
+          unawaited(context.session.refresh());
+        }
+      },
     ),
     // P-F02 (Daniel): permissionRepository, communityContext,
     // draftConversionLauncher.
-    // P-F03 (Avishag): invitationRepository, shareService.
+    // P-F03 (Avishag). S-05 needs both fields, so they are set together.
+    invitationRepository: SupabaseInvitationRepository(
+      port: SupabaseInvitationLinkPort(context.client),
+      inviteBaseUrl: context.inviteBaseUrl,
+    ),
+    shareService: const PlatformShareService(),
     // P-F05 (Avishag): accessEventRepository, notificationSettings.
+    // SupabaseAccessEventRepository exists (#63) and is wired together with
+    // the server function list_my_access_events(): before that, the Activity
+    // screen could only show an error.
   );
 }

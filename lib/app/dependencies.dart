@@ -10,9 +10,12 @@ import '../core/config/build_flavor.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/local_seed/local_seed.dart';
 import '../core/time/clock.dart';
+import '../features/activity/data/activity_cache_cleaner.dart';
+import '../features/activity/data/activity_reader.dart';
+import '../features/activity/data/local/activity_cache.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
-import '../features/activity/domain/access_event_repository.dart';
+import '../features/activity/domain/activity_history.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
@@ -42,6 +45,10 @@ import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/domain/pre_sign_out_hooks.dart';
 import '../features/auth/domain/recovery_link.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/local/local_membership_repository.dart';
+import '../features/community/data/supabase/supabase_membership_port.dart';
+import '../features/community/data/supabase/supabase_membership_repository.dart';
+import '../features/community/domain/membership_repository.dart';
 import '../features/community/data/local/local_community_context.dart';
 import '../features/community/data/local/local_gate_repository.dart';
 import '../features/community/domain/active_gate_names.dart';
@@ -89,14 +96,16 @@ class AppDependencies {
     this.draftConversionLauncher,
     this.invitationRepository,
     this.shareService,
-    this.accessEventRepository,
+    this.activityHistory,
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.serverStatus,
     this.connectivity,
     this.recoveryLinks,
+    this.membershipRepository,
     this.isDemoMode = false,
     this.debugCredentials,
+    this.onSessionRestored,
     this.onDispose,
     PreSignOutHooks? preSignOutHooks,
   }) : preSignOutHooks = preSignOutHooks ?? PreSignOutHooks();
@@ -192,6 +201,7 @@ class AppDependencies {
               : null,
           authRepository: auth,
           gateRepository: gateRepository,
+          membershipRepository: LocalMembershipRepository(seed: seed),
           session: session,
           clock: clock,
           // No remote engine: the local parser drafts and no network call is
@@ -215,7 +225,12 @@ class AppDependencies {
             permissions: permissions,
           ),
           shareService: const PlatformShareService(),
-          accessEventRepository: activity,
+          // No saved copy: the demo history is on this device already.
+          activityHistory: ActivityReader(
+            events: activity,
+            currentUser: () => session.session?.user,
+            clock: clock,
+          ),
           demoAccessEventRecorder: activity,
           notificationSettings: LocalNotificationSettings(
             storage: preferences,
@@ -293,10 +308,29 @@ class AppDependencies {
       final userId = aiUserId();
       if (userId != null) await aiMemory.forget(userId);
     });
+    // The saved activity history (P-F05.5) is deleted when its owner signs
+    // out, leaves the community, or is not the one who uses the app now.
+    final activityCache = ActivityCache(storage: preferences, clock: clock);
+    final activityCleaner = ActivityCacheCleaner(
+      cache: activityCache,
+      currentUser: () => session.session?.user,
+      hooks: hooks,
+      hookUserId: () => client.auth.currentSession?.user.id,
+    );
+    session.addListener(activityCleaner.onSessionChanged);
     // The one place where feature owners wire their Supabase adapter from the
     // one shared client (INTEGRATION_GUIDE §4.1a).
     final features = buildSupabaseFeatures(
-      SupabaseFeatureContext(client: client, session: session, clock: clock),
+      SupabaseFeatureContext(
+        client: client,
+        session: session,
+        clock: clock,
+        // Checked again for [flavor], like the two values above.
+        inviteBaseUrl: AppConfig.parseInviteBaseUrl(
+          config.inviteBaseUrl ?? '',
+          flavor: flavor,
+        ),
+      ),
     );
     // The names of the gates for the drafts: read in the background after
     // sign-in, so the synchronous draft context can use them (P-F06.2).
@@ -313,6 +347,10 @@ class AppDependencies {
       authRepository: auth,
       preSignOutHooks: hooks,
       gateRepository: features.gateRepository,
+      // P-F01.3 (Lior). Leaving this out removes the feature from a build.
+      membershipRepository: SupabaseMembershipRepository(
+        port: SupabaseMembershipPort(client),
+      ),
       session: session,
       clock: clock,
       // The remote engine exists only with the Supabase backend (F062-7,
@@ -348,7 +386,15 @@ class AppDependencies {
       draftConversionLauncher: features.draftConversionLauncher,
       invitationRepository: features.invitationRepository,
       shareService: features.shareService,
-      accessEventRepository: features.accessEventRepository,
+      activityHistory: switch (features.accessEventRepository) {
+        null => null,
+        final events => ActivityReader(
+          events: events,
+          currentUser: () => session.session?.user,
+          clock: clock,
+          cache: activityCache,
+        ),
+      },
       notificationSettings: features.notificationSettings,
       connectivity: connectivity,
       recoveryLinks: recoveryLinks,
@@ -357,8 +403,11 @@ class AppDependencies {
         url: url,
         publishableKey: key,
       ),
+      onSessionRestored: activityCleaner.onSessionRestored,
       onDispose: () {
-        session.removeListener(warmGateNames);
+        session
+          ..removeListener(warmGateNames)
+          ..removeListener(activityCleaner.onSessionChanged);
         unawaited(auth.dispose());
       },
     );
@@ -372,6 +421,10 @@ class AppDependencies {
 
   /// Reads the gates of a community.
   final GateRepository gateRepository;
+
+  /// Join, cancel and approval (P-F01.3). Null when the build leaves the
+  /// feature out: the app then keeps the landing state of P-F01.2.
+  final MembershipRepository? membershipRepository;
 
   /// Who is signed in; the router's redirect listens to it.
   final SessionController session;
@@ -422,7 +475,7 @@ class AppDependencies {
 
   /// Reads the activity history (P-F05), or null when the app is built
   /// without P-F05; the Activity tab then stays a placeholder.
-  final AccessEventRepository? accessEventRepository;
+  final ActivityHistory? activityHistory;
 
   /// **Demo only.** Simulates gate requests until P-F04 exists (D-53).
   /// Null in any build without the local backend.
@@ -457,6 +510,12 @@ class AppDependencies {
   /// removing the device push token. Only the Supabase adapter runs it: the
   /// demo-only local backend has no server session to protect.
   final PreSignOutHooks preSignOutHooks;
+
+  /// Work that must run once at app start, after the saved session was
+  /// restored and before the first screen, or null when there is none.
+  /// `main` awaits it. Today: deleting saved activity that does not belong to
+  /// the restored user (P-F05.5, AC-06.66).
+  final Future<void> Function()? onSessionRestored;
 
   /// Releases implementation resources, or null when there are none.
   final void Function()? onDispose;

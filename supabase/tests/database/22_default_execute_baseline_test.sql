@@ -10,13 +10,13 @@
 --   2. a fresh login role with no grants (the porta_plan situation) can execute no application function;
 --   3. the same holds for every schema, not only public and porta_private (a probe schema, then a catch-all
 --      over every function owned by the migration owner outside the system schemas);
---   4. anon and authenticated keep exactly the contract's three read RPCs (the allow-list lives in
---      20_baseline_privileges_test.sql; here the fresh role must NOT inherit them through PUBLIC).
+--   4. the fresh role does NOT inherit the authenticated-only RPCs through PUBLIC (which functions each client
+--      role may execute is proven by 97_role_matrix_contract_test.sql).
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(12);
 
 -- 1. Default privileges ------------------------------------------------------------------------------
 -- defaclobjtype 'f' = functions, defaclnamespace 0 = not schema-scoped. A row whose ACL no longer lists
@@ -89,14 +89,6 @@ select is(
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
       and a.grantee = 0 and a.privilege_type = 'EXECUTE'),
   0, 'catch-all: PUBLIC has EXECUTE on no function owned by postgres in any schema outside extensions');
-
--- 4. Client roles keep exactly the contract ---------------------------------------------------------
-select is(
-  (select array_agg(f.signature order by f.signature) from app_functions f
-    where has_function_privilege('authenticated', f.oid, 'EXECUTE')
-      and f.schema_name in ('public', 'porta_private')),
-  array['ai_draft_authorize()', 'get_community_context()', 'get_my_session()', 'link_for(uuid)', 'list_active_gates()']::text[],
-  'authenticated can execute exactly the three shared read RPCs, ai_draft_authorize() and link_for(), and no function in porta_private');
 
 select * from finish();
 

@@ -1,7 +1,7 @@
 -- P-F03.2 #94: invitations, create_invitation() and link_for()
 -- (migration 20261228100000_p_f03_invitations.sql; PRD P-F03.2 section 9).
 --
--- Covers AC-05.5 (one after the other; two sessions at once are in tests/concurrency), AC-05.6, AC-05.7,
+-- Covers AC-05.5 (one after the other; two sessions at once come with the create RPC, #86), AC-05.6, AC-05.7,
 -- AC-05.15 to AC-05.19, AC-05.24 and AC-05.25, and check O-8 on the local stack. Fixed UUIDs, no real
 -- data, everything rolls back. No test prints a token: comparisons are done with ok(), not with is().
 begin;
@@ -32,7 +32,10 @@ end;
 $$;
 -- The one place that knows the columns of P-F02's table.
 create function pg_temp.add_permission(p_id uuid, p_owner uuid, p_community uuid) returns void language sql as $$
-  insert into public.permissions (id, resident_id, community_id) values (p_id, p_owner, p_community);
+  insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, valid_from, valid_until,
+                                  max_openings, created_notify_on_entry, create_request_id)
+  values (p_id, p_owner, p_community, '00000000-0000-4000-8000-0000000040d0', 'Test Guest', 'ONE_TIME',
+          '2026-12-28 10:00:00+00', '2026-12-28 12:00:00+00', 1, true, replace(p_id::text, '-', ''));
 $$;
 
 -- Fixtures ---------------------------------------------------------------------------------------------
@@ -45,6 +48,8 @@ select ('00000000-0000-4000-8000-0000000040' || lpad(n::text, 2, '0'))::uuid,
 insert into public.communities (id, name, time_zone, join_code) values
   ('00000000-0000-4000-8000-0000000040a0', 'Community A', 'Asia/Jerusalem', 'INVITETESTA'),
   ('00000000-0000-4000-8000-0000000040b0', 'Community B', 'UTC',            'INVITETESTB');
+insert into public.gates (id, community_id, name) values
+  ('00000000-0000-4000-8000-0000000040d0', '00000000-0000-4000-8000-0000000040a0', 'North');
 insert into public.community_members (community_id, user_id, role, status, decided_at)
 select '00000000-0000-4000-8000-0000000040a0', ('00000000-0000-4000-8000-0000000040' || u)::uuid, r, s,
        case when s = 'PENDING' then null else now() end

@@ -7,7 +7,7 @@ import {
   geminiProvider,
 } from "./providers.ts";
 import { isValidDraft } from "./schema.ts";
-import { ENV, geminiOk, rig } from "./testkit.ts";
+import { ENV, gemini429, geminiOk, rig } from "./testkit.ts";
 import { ProviderError } from "./types.ts";
 
 const prompt = buildPrompt({
@@ -135,6 +135,56 @@ Deno.test("Gemini: 429, 5xx and 4xx, a network error, a timeout, a blocked, cut,
   );
 });
 
+Deno.test("Gemini: only a 429 with a PerDay quota violation is a used-up daily quota", async () => {
+  const kindOf = (gemini: () => Response) =>
+    kind(geminiProvider(rig({ gemini }).deps)(prompt, signal()));
+  assert.equal(await kindOf(() => gemini429()), "provider_daily_quota");
+  const status = { status: 429 };
+  const others: (() => Response)[] = [
+    () => gemini429("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"),
+    () => gemini429(undefined, "type.googleapis.com/google.rpc.ErrorInfo"),
+    () => new Response(null, status),
+    () => new Response("<html>PerDay</html>", status),
+    () => Response.json(null, status),
+    () => Response.json({ error: { details: "PerDay" } }, status),
+    () => Response.json({ error: { details: [null] } }, status),
+    () =>
+      Response.json({
+        error: {
+          details: [{
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+          }],
+        },
+      }, status),
+    // longer than 16 KB: not read to the end, so not believed
+    () => gemini429("PerDay" + "x".repeat(17 * 1024)),
+  ];
+  for (const gemini of others) {
+    assert.equal(await kindOf(gemini), "provider_429");
+  }
+});
+
+Deno.test("Gemini: a 429 whose body stalls ends with the request's timeout and is not a daily quota", async () => {
+  const r = rig();
+  // As the real fetch does: aborting the request's signal errors the body stream that is still open.
+  r.deps.fetch = (_url, init) =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            const abort = init?.signal;
+            abort?.addEventListener("abort", () => {
+              controller.error(abort.reason);
+            });
+          },
+        }),
+        { status: 429 },
+      ),
+    );
+  const out = geminiProvider(r.deps)(prompt, AbortSignal.timeout(50));
+  assert.equal(await kind(out), "provider_429");
+});
+
 Deno.test("the fake provider answers a valid draft for the day after the local date, with no network", async () => {
   const out = JSON.parse(await fakeProvider()(prompt, signal()));
   assert.equal(isValidDraft(out), true);
@@ -142,7 +192,7 @@ Deno.test("the fake provider answers a valid draft for the day after the local d
   assert.equal(out.validUntil, "2026-12-14T18:00");
 });
 
-Deno.test("the fake provider has two switches for the tests of the caller: !understood and !invalid", async () => {
+Deno.test("the fake provider has three switches for the tests of the caller: !understood, !invalid and !exhausted", async () => {
   const p = (text: string) =>
     buildPrompt({
       text,
@@ -156,6 +206,10 @@ Deno.test("the fake provider has two switches for the tests of the caller: !unde
   assert.equal(
     isValidDraft(JSON.parse(await fakeProvider()(p("!invalid"), signal()))),
     false,
+  );
+  assert.equal(
+    await kind(fakeProvider()(p("!exhausted"), signal())),
+    "provider_daily_quota",
   );
 });
 

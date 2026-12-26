@@ -172,19 +172,29 @@ your repository, say so in the PR description, and tag Lior (AGENTS.md §2).
 **What already exists on `develop`.** The Supabase backend is already in place, so do not add it a second time.
 `supabase_flutter` is a dependency (D-60, D-69). `BackendKind.supabase` exists, and
 `AppConfig.fromEnvironment` (`lib/core/config/app_config.dart`) reads `PORTA_BACKEND`,
-`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. To set them, copy `config/local.example.json` to the ignored
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `PORTA_INVITE_BASE_URL`. To set them, copy `config/local.example.json` to the ignored
 `config/local.json`. Never commit the values. No secret or `service_role` key ever goes into the
 app.
 
 **The hosted URL and key (repository variables).** The hosted project's URL and publishable key are
 the repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` of
-`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them and type them
-into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
+`Lior-Karayev/porta` (the key is public by design). With collaborator access, read them with the commands
+below and type them into your ignored `config/local.json` together with `PORTA_BACKEND` = `supabase`:
 
 ```text
 gh variable get PORTA_SUPABASE_URL -R Lior-Karayev/porta
 gh variable get PORTA_SUPABASE_PUBLISHABLE_KEY -R Lior-Karayev/porta
 ```
+
+**The guest page address.** Type `PORTA_INVITE_BASE_URL` by hand; it is not a repository variable.
+It is `https`, its path ends in `/`, and it has no user info, query or `#` (full rule:
+[P-F03.2 PRD](../features/P-F03.2-server-issued-invitation-links.md) §11). Use only a host the team
+controls: whoever runs that page can read the token of every link opened there
+([`SERVER_SECRETS.md`](../../config/SERVER_SECRETS.md) §1). In development builds, until Firebase
+Hosting exists, use the placeholder `https://guest.example/i/`: its links open no guest page. With a
+missing or invalid value the app still runs, but S-05 shows "The link could not be prepared", and
+Retry cannot help. A release build needs the real Hosting address, next to `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY`.
 
 Never put the values in a tracked file, a pull request or a comment. **The hosted project has no seed
 users**: the local seed (and its test password) is never applied there. The demo community "Porta
@@ -202,13 +212,16 @@ In the Supabase case, `AppDependencies.create` in `lib/app/dependencies.dart` ca
   `SupabaseClientAuthPort(client)`;
 - P-F06: local drafts and the remote engine, `SupabaseAiDraftFunctionPort(client)`.
 
-The rest is not wired to Supabase yet:
+State of the other features:
 
 - The gate list is wired (#193, an early slice of P-F01.4): `SupabaseGateRepository` over
   `list_active_gates()`. So `activeGateNames` is filled for the drafts (it is read in the
   background after sign-in, so the very first draft may still see an empty list).
   `UnavailableGateRepository` no longer exists.
-- `permissionRepository`, `invitationRepository`, `shareService`, `accessEventRepository`,
+- `invitationRepository` and `shareService` are wired (#95): `SupabaseInvitationRepository` over
+  `link_for()`. S-05 can be opened only once `permissionRepository` is wired too (#87), and
+  `link_for()` itself comes with #94.
+- `permissionRepository`, `accessEventRepository`,
   `notificationSettings`, `communityContext` and `draftConversionLauncher` come from
   `buildSupabaseFeatures` (`lib/app/supabase_features.dart`) and are null until their owner wires
   them. Their screens show the empty or placeholder state.
@@ -400,7 +413,7 @@ The full rules are in [`WORKFLOW.md`](WORKFLOW.md) §3 and `AGENTS.md` §4. In s
 - Open the PR with `gh pr create --base develop`, copy the PR checklist from `WORKFLOW.md` §3, link
   the Issue, and write "Depends on #N" when the PR builds on another open PR.
 - An agent-written PR starts with `Agent: <role> (…)`.
-- Merging follows `AGENTS.md` §4 (D-72, D-73); agents never enable auto-merge, and nobody merges or approves another
+- Merging follows `AGENTS.md` §4 (D-72, D-73); auto-merge only as `AGENTS.md` §4.2 allows (D-87), and nobody merges or approves another
   contributor's PR on their behalf.
 
 ---

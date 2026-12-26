@@ -1,0 +1,63 @@
+# Sets the commit status "Independent reviews" on pull requests into develop (D-87): success at once for an ordinary change,
+# otherwise only when the independent reviews its paths need are recorded as comments for the current head. It also records a
+# Claude review in place of Gemini when Lior asked for one. The comment format is in docs/team/WORKFLOW.md 5.2.
+# Runs from the default branch, never runs code of the pull request, holds no secret and cannot merge or push.
+name: Independent reviews
+
+on:
+  # Not pull_request_target: GitHub blocks it on public repositories by default. Flutter CI starts on every new head, base
+  # change and "ready for review", so its start and its end cover those events.
+  workflow_run:
+    workflows: [Flutter CI, Auto-merge changed]
+    types: [requested, completed]
+  issue_comment:
+    types: [created, edited, deleted]
+  schedule:
+    - cron: '53 8 * * *'   # daily, for pull requests whose event was missed
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  # Every run computes the result from the current state, so a waiting run may be replaced by a newer one.
+  group: independent-reviews-${{ github.event.workflow_run.head_sha || github.event.issue.number || inputs.pr || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  reviews:
+    name: Check recorded reviews
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request) ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Evaluate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.issue.number || inputs.pr }}
+        run: |
+          case "$EVENT_NAME" in
+            workflow_run) set -- --head "$HEAD_SHA" ;;
+            schedule) set -- --sweep ;;
+            *) set -- --pr "$PR" ;;
+          esac
+          python3 -I .github/scripts/review-gates.py reviews "$@"

@@ -34,7 +34,7 @@ seed
 [ "$before" = "1/3/3/4" ] && ok "the seeded state is 1 community, 3 gates, 3 memberships, 4 accounts" || bad "unexpected seeded state $before"
 
 # Local changes: approve the pending account, give the newcomer a membership and an active community, add a stranger.
-q "update public.community_members set status = 'APPROVED', decided_at = now() where user_id = '$PEND'" >/dev/null
+q "update public.community_members set status = 'APPROVED', decided_at = now(), decided_by = '5eed0003-0000-4000-8000-000000000002' where user_id = '$PEND'" >/dev/null
 q "insert into public.community_members (community_id, user_id, role, status, decided_at) values ('$COMM', '$NEW', 'RESIDENT', 'APPROVED', now())" >/dev/null
 q "update public.profiles set active_community_id = '$COMM' where id = '$NEW'" >/dev/null
 seed

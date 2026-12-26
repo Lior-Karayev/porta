@@ -913,4 +913,103 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorRateLimited => 'Too many attempts. Please try again later.';
+
+  @override
+  String get membershipJoinTitle => 'Join your community';
+
+  @override
+  String get membershipCodeLabel => 'Community code';
+
+  @override
+  String get membershipJoin => 'Join';
+
+  @override
+  String get membershipCodeEmpty => 'Enter the code';
+
+  @override
+  String get membershipCodeNotFound => 'Community code not found';
+
+  @override
+  String get membershipTooManyAttempts => 'Too many attempts. Try again later.';
+
+  @override
+  String get membershipUnreachable => 'Can\'t reach the server';
+
+  @override
+  String get membershipRefused => 'You can\'t do this right now.';
+
+  @override
+  String get membershipPendingTitle => 'Waiting for approval';
+
+  @override
+  String get membershipCheckAgain => 'Check again';
+
+  @override
+  String get membershipCancelRequest => 'Cancel request';
+
+  @override
+  String get membershipCancelQuestion => 'Cancel your request to join?';
+
+  @override
+  String get membershipKeepRequest => 'Keep request';
+
+  @override
+  String get membershipRejectedTitle => 'Your request to join was not approved';
+
+  @override
+  String get membershipEnterAnotherCode => 'Enter another code';
+
+  @override
+  String get membershipRemovedTitle => 'Membership removed';
+
+  @override
+  String get membershipRemovedBody => 'Ask your community administrator.';
+
+  @override
+  String get adminLoading => 'Loading requests';
+
+  @override
+  String get adminNoRequests => 'No pending requests';
+
+  @override
+  String adminRequestedAt(String date) {
+    return 'Requested $date';
+  }
+
+  @override
+  String get adminApprove => 'Approve';
+
+  @override
+  String get adminReject => 'Reject';
+
+  @override
+  String adminApproveFor(String name) {
+    return 'Approve $name';
+  }
+
+  @override
+  String adminRejectFor(String name) {
+    return 'Reject $name';
+  }
+
+  @override
+  String adminApproveQuestion(String name, String community) {
+    return 'Approve $name as a resident of $community?';
+  }
+
+  @override
+  String adminApproveQuestionNoName(String name) {
+    return 'Approve $name as a resident?';
+  }
+
+  @override
+  String adminRejectQuestion(String name) {
+    return 'Reject $name\'s request?';
+  }
+
+  @override
+  String get adminAlreadyHandled => 'This request was already handled.';
+
+  @override
+  String get membershipTryAgain => 'Try again';
 }

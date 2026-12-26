@@ -16,6 +16,7 @@ import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
+import 'package:porta/features/community/domain/membership_failure.dart';
 import 'package:porta/features/invitations/domain/invitation_failure.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -74,8 +75,8 @@ void main() {
   });
 
   group('error_codes.json against the client failures', () {
-    // Every client-status code is created by one failure class; the code the
-    // class carries must be the registered string, exactly.
+    // Every client-status code is created with one failure class; the code the
+    // failure carries must be the registered string, exactly.
     final created = <String, AppFailure>{
       'auth-invalid-credentials': const InvalidCredentialsFailure(),
       'auth-email-already-used': const EmailAlreadyUsedFailure(),
@@ -85,6 +86,11 @@ void main() {
       'auth-recovery-link-expired': const AuthRecoveryLinkFailure(),
       'auth-rate-limited': const AuthRateLimitedFailure(),
       'draft-storage': const DraftStorageFailure(),
+      // The gate adapter creates the base class with this code;
+      // supabase_gate_repository_test.dart checks that it does.
+      'gates-unavailable': const AppFailure('gates-unavailable'),
+      'community-join-blocked': const JoinBlockedFailure(),
+      'community-unavailable': const CommunityUnavailableFailure(),
       'invitation-unavailable': const InvitationUnavailableFailure(),
     };
 

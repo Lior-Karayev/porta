@@ -3,14 +3,14 @@
 --
 -- What this file proves: the four shared tables exist with RLS enabled and NO policy, no client role
 -- holds any privilege on them or on any relation/sequence in public or porta_private, no function is
--- executable by PUBLIC or anon, only the three read RPCs are executable by authenticated, the helpers
--- are not, and the default-privilege baseline holds for objects created later. Client writes are
+-- executable by PUBLIC or anon, the helpers are not executable by authenticated (which RPCs are is proven
+-- by 97_), and the default-privilege baseline holds for objects created later. Client writes are
 -- refused by privilege (42501), and with a grant added by mistake RLS still returns no rows.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(90);
 
 -- Structure -----------------------------------------------------------------------------------------
 select has_table('public', 'profiles', 'public.profiles exists');
@@ -104,14 +104,8 @@ select is(
     where f.schema_name = 'porta_private'
       and (has_function_privilege('anon', f.oid, 'EXECUTE') or has_function_privilege('authenticated', f.oid, 'EXECUTE'))),
   0, 'catch-all: no function in porta_private is executable by anon or authenticated');
--- Registering a new client RPC: every migration that grants EXECUTE on a function in public to
--- authenticated must add that signature to the list below in the same PR (this is the tripwire that makes
--- a new RPC visible), together with its own is_definer, function_privs_are and caller-state rows.
-select is(
-  (select array_agg(f.signature order by f.signature) from app_functions f
-    where f.schema_name = 'public' and has_function_privilege('authenticated', f.oid, 'EXECUTE')),
-  array['ai_draft_authorize()', 'get_community_context()', 'get_my_session()', 'link_for(uuid)', 'list_active_gates()']::text[],
-  'catch-all: authenticated can execute exactly the three shared read RPCs, ai_draft_authorize() and link_for() in public');
+-- Which functions a client role or service_role may execute is the role matrix: 97_role_matrix_contract_test.sql
+-- (CONTRACTS.md section 15). A new client RPC adds its row there and in test/fixtures/role_matrix.json.
 
 select function_privs_are('public', 'get_my_session', array[]::text[], 'anon', array[]::text[], 'anon cannot execute get_my_session()');
 select function_privs_are('public', 'get_my_session', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_my_session()');
@@ -119,6 +113,18 @@ select function_privs_are('public', 'get_community_context', array[]::text[], 'a
 select function_privs_are('public', 'get_community_context', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_community_context()');
 select function_privs_are('public', 'list_active_gates', array[]::text[], 'anon', array[]::text[], 'anon cannot execute list_active_gates()');
 select function_privs_are('public', 'list_active_gates', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute list_active_gates()');
+select function_privs_are('public', 'join_community', array['text'], 'anon', array[]::text[], 'anon cannot execute join_community(text)');
+select function_privs_are('public', 'join_community', array['text'], 'authenticated', array['EXECUTE'], 'authenticated can execute join_community(text)');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'anon', array[]::text[], 'anon cannot execute cancel_join()');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute cancel_join()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'anon', array[]::text[], 'anon cannot execute list_pending_members()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute list_pending_members()');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'anon', array[]::text[], 'anon cannot execute decide_member(uuid, text)');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'authenticated', array['EXECUTE'], 'authenticated can execute decide_member(uuid, text)');
+select function_privs_are('public', 'join_community', array['text'], 'service_role', array[]::text[], 'service_role cannot execute join_community(text)');
+select function_privs_are('public', 'cancel_join', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute cancel_join()');
+select function_privs_are('public', 'list_pending_members', array[]::text[], 'service_role', array[]::text[], 'service_role cannot execute list_pending_members()');
+select function_privs_are('public', 'decide_member', array['uuid', 'text'], 'service_role', array[]::text[], 'service_role cannot execute decide_member(uuid, text)');
 select function_privs_are('porta_private', 'require_approved_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_approved_member()');
 select function_privs_are('porta_private', 'require_admin', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute require_admin()');
 select function_privs_are('porta_private', 'current_member', array[]::text[], 'authenticated', array[]::text[], 'authenticated cannot execute current_member()');
@@ -127,6 +133,10 @@ select function_privs_are('porta_private', 'current_member', array[]::text[], 'a
 select is_definer('public', 'get_my_session', array[]::text[], 'get_my_session() is SECURITY DEFINER');
 select is_definer('public', 'get_community_context', array[]::text[], 'get_community_context() is SECURITY DEFINER');
 select is_definer('public', 'list_active_gates', array[]::text[], 'list_active_gates() is SECURITY DEFINER');
+select is_definer('public', 'join_community', array['text'], 'join_community(text) is SECURITY DEFINER');
+select is_definer('public', 'cancel_join', array[]::text[], 'cancel_join() is SECURITY DEFINER');
+select is_definer('public', 'list_pending_members', array[]::text[], 'list_pending_members() is SECURITY DEFINER');
+select is_definer('public', 'decide_member', array['uuid', 'text'], 'decide_member(uuid, text) is SECURITY DEFINER');
 select is_definer('porta_private', 'current_member', array[]::text[], 'current_member() is SECURITY DEFINER');
 select is_definer('porta_private', 'require_approved_member', array[]::text[], 'require_approved_member() is SECURITY DEFINER');
 select is_definer('porta_private', 'require_admin', array[]::text[], 'require_admin() is SECURITY DEFINER');

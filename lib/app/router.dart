@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n.dart';
@@ -12,6 +12,9 @@ import '../features/auth/presentation/session_controller.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/auth/presentation/sign_up_screen.dart';
+import '../features/community/domain/membership_repository.dart';
+import '../features/community/presentation/admin_requests_screen.dart';
+import '../features/community/presentation/membership_screen.dart';
 import '../features/activity/presentation/activity_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/invitations/presentation/share_invitation_screen.dart';
@@ -121,6 +124,9 @@ abstract final class AppRoutes {
 /// - a signed-in user whose membership status is `none` is sent to the
 ///   landing state `/no-community` from every page (AC-14.40), and nobody else
 ///   may stay there;
+/// - with [withMembership] (P-F01.3), every signed-in user whose status is not
+///   `approved` (`none`, `pending`, `rejected`, `removed`) is kept on the
+///   landing state, where the screen for that status is shown;
 /// - only an **approved administrator** may open the admin page (AC-14.9): the
 ///   role grants nothing unless the status is `approved`, so a removed or
 ///   rejected administrator is sent to `/home`. After an offline start the
@@ -138,6 +144,7 @@ String? redirectForSession({
   MembershipStatus? membershipStatus,
   bool recoveryActive = false,
   bool isVerified = true,
+  bool withMembership = false,
 }) {
   final onAuthPage =
       location == AppRoutes.signInPath || location == AppRoutes.signUpPath;
@@ -148,7 +155,11 @@ String? redirectForSession({
     return onAuthPage ? null : AppRoutes.signInPath;
   }
   final onLanding = location == AppRoutes.noCommunityPath;
-  if (membershipStatus == MembershipStatus.none) {
+  final held = withMembership
+      ? membershipStatus != null &&
+            membershipStatus != MembershipStatus.approved
+      : membershipStatus == MembershipStatus.none;
+  if (held) {
     return onLanding ? null : AppRoutes.noCommunityPath;
   }
   if (onLanding || onAuthPage) return AppRoutes.homePath;
@@ -178,6 +189,11 @@ String? redirectForSession({
 /// [withInvitations] adds S-05 Share invitation (P-F03) and
 /// [withActivity] replaces the Activity placeholder with S-06 (P-F05). Both
 /// need [withPermissions].
+///
+/// [membershipRepository] adds P-F01.3: the Join, Pending, Rejected and
+/// Removed states of S-01 and the real S-08. Without it the app keeps the
+/// landing state and the S-08 placeholder, so a release can leave the feature
+/// out.
 GoRouter createRouter({
   required SessionController session,
   PasswordRecoveryController? recovery,
@@ -185,6 +201,7 @@ GoRouter createRouter({
   bool withPermissions = false,
   bool withInvitations = false,
   bool withActivity = false,
+  MembershipRepository? membershipRepository,
 }) {
   return GoRouter(
     initialLocation: initialLocation,
@@ -198,6 +215,7 @@ GoRouter createRouter({
       membershipStatus: session.membershipStatus,
       isVerified: session.isVerified,
       location: state.matchedLocation,
+      withMembership: membershipRepository != null,
     ),
     routes: [
       GoRoute(
@@ -213,13 +231,31 @@ GoRouter createRouter({
       GoRoute(
         name: AppRoutes.noCommunity,
         path: AppRoutes.noCommunityPath,
-        builder: (context, state) => const NoCommunityScreen(),
+        builder: (context, state) => membershipRepository == null
+            ? const NoCommunityScreen()
+            // The sub-state follows the session while the page stays open.
+            : ListenableBuilder(
+                listenable: session,
+                builder: (context, _) => MembershipScreen(
+                  repository: membershipRepository,
+                  view: _membershipView(session.membershipStatus),
+                  onRefresh: session.refresh,
+                  onSignOut: session.signOut,
+                ),
+              ),
       ),
       GoRoute(
         name: AppRoutes.admin,
         path: AppRoutes.adminPath,
-        builder: (context, state) =>
-            PlaceholderScreen(title: context.l10n.adminTitle),
+        builder: (context, state) => membershipRepository == null
+            ? PlaceholderScreen(title: context.l10n.adminTitle)
+            : _AdminOnly(
+                session: session,
+                child: AdminRequestsScreen(
+                  repository: membershipRepository,
+                  onSessionChanged: session.refresh,
+                ),
+              ),
       ),
       ShellRoute(
         builder: (context, state, child) =>
@@ -293,3 +329,39 @@ GoRouter createRouter({
     ],
   );
 }
+
+/// Closes S-08 when the signed-in user stops being an approved administrator.
+///
+/// [redirectForSession] cannot do this alone: Settings opens S-08 on top of
+/// its own page, and on a session change the router checks that page, not the
+/// one opened over it.
+class _AdminOnly extends StatelessWidget {
+  const _AdminOnly({required this.session, required this.child});
+
+  final SessionController session;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      if (session.isApprovedAdmin) return child;
+      // Navigation is not allowed while building, so it waits one frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.goNamed(AppRoutes.home);
+      });
+      return const SizedBox.shrink();
+    },
+  );
+}
+
+/// The sub-state of S-01 for [status]. `approved` is redirected away before
+/// the screen is built, so it shares the Join form with `none`.
+MembershipView _membershipView(MembershipStatus? status) => switch (status) {
+  MembershipStatus.pending => MembershipView.pending,
+  MembershipStatus.rejected => MembershipView.rejected,
+  MembershipStatus.removed => MembershipView.removed,
+  MembershipStatus.none ||
+  MembershipStatus.approved ||
+  null => MembershipView.none,
+};
