@@ -56,9 +56,14 @@ class SupabaseNotificationSettings implements NotificationSettings {
       if (error.code == 'P0001' && error.message == 'permission-not-allowed') {
         throw const NotificationSettingsNotAllowedFailure();
       }
-      throw NotificationSettingsUnavailableFailure(detail: '$error');
+      throw NotificationSettingsUnavailableFailure(
+        detail: 'PostgrestException ${error.code}',
+      );
     } on Object catch (error) {
-      throw NotificationSettingsUnavailableFailure(detail: '$error');
+      // Only the type: an error text can repeat data of the profile.
+      throw NotificationSettingsUnavailableFailure(
+        detail: '${error.runtimeType}',
+      );
     }
   }
 }

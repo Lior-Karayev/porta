@@ -54,6 +54,23 @@ void main() {
     await expectLater(settings().setAllEntries(true), notAllowed);
   });
 
+  test('the failure keeps the kind of the error, not its text', () async {
+    answer = () => throw const PostgrestException(
+      message: 'Failing row contains (Noa Levi)',
+      code: '23514',
+    );
+    await expectLater(
+      settings().allEntriesOn(),
+      throwsA(
+        isA<NotificationSettingsUnavailableFailure>().having(
+          (f) => f.detail,
+          'detail',
+          'PostgrestException 23514',
+        ),
+      ),
+    );
+  });
+
   final failures = <String, FutureOr<dynamic> Function()>{
     'offline': () => throw const SocketException('offline'),
     'another server error': () => throw const PostgrestException(

@@ -78,32 +78,29 @@ class _EntryNotificationsTileState extends State<EntryNotificationsTile> {
   }
 
   Future<void> _set(bool on) async {
-    final before = _on;
     setState(() {
       _on = on;
       _saving = true;
       _saveFailed = false;
     });
     var known = _Known.value;
-    var stored = on;
+    bool? stored = on;
     try {
       await widget.settings.setAllEntries(on);
     } on NotificationSettingsNotAllowedFailure {
       known = _Known.notAllowed;
     } on Object {
       // The change may have reached the server although the answer did not
-      // come back, so the value is read again. Without an answer the last
-      // confirmed value returns (AC-06.57).
-      final (again, value) = await _read();
-      if (again == _Known.notAllowed) known = again;
-      stored = value ?? before;
+      // come back, so the value is read again. Without an answer nobody knows
+      // the value, and the row offers Retry instead of a position (AC-06.57).
+      (known, stored) = await _read();
     }
     if (!mounted) return;
     setState(() {
       _known = known;
-      _on = stored;
+      _on = stored ?? _on;
       _saving = false;
-      _saveFailed = stored != on;
+      _saveFailed = known == _Known.value && stored != on;
     });
   }
 

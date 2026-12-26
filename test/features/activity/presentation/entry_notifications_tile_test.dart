@@ -99,7 +99,7 @@ void main() {
 
   testWidgets('a failed save returns to the confirmed value with the message '
       '(AC-06.57)', (tester) async {
-    settings.reads.addAll([() => true, () => throw offline]);
+    settings.reads.addAll([() => true, () => true]);
     settings.saves.add(() => throw offline);
     await open(tester);
     await tester.tap(switchTile);
@@ -107,6 +107,33 @@ void main() {
     expect(position(tester), isTrue);
     expect(enabled(tester), isTrue);
     expect(find.text('The setting was not saved. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('when neither the save nor the new read is answered, there is '
+      'no position, only Retry (AC-06.57)', (tester) async {
+    settings.reads.addAll([() => true, () => throw offline, () => false]);
+    settings.saves.add(() => throw offline);
+    await open(tester);
+    await tester.tap(switchTile);
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('Could not load this setting.'), findsOneWidget);
+
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(position(tester), isFalse);
+    expect(find.text('The setting was not saved. Try again.'), findsNothing);
+  });
+
+  testWidgets('a failed save whose new read is refused takes the switch away '
+      '(AC-06.71)', (tester) async {
+    settings.reads.addAll([() => true, () => throw refused]);
+    settings.saves.add(() => throw offline);
+    await open(tester);
+    await tester.tap(switchTile);
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(retry, findsNothing);
   });
 
   testWidgets('a save whose answer was lost shows what the server has, '
@@ -160,6 +187,19 @@ void main() {
     await open(tester);
     await tester.pumpWidget(const SizedBox());
     read.complete(true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('and so is closing it during a save', (tester) async {
+    final save = Completer<void>();
+    settings.reads.add(() => true);
+    settings.saves.add(() => save.future);
+    await open(tester);
+    await tester.tap(switchTile);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    save.complete();
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
