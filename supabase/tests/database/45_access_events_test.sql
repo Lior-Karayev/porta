@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(101);
+select plan(103);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.as_user(p_user text) returns void language sql as $$
@@ -173,21 +173,25 @@ select results_eq(
       from public.access_events where kind = 'RATE_LIMIT_SUMMARY' and invitation_id is null order by occurred_at$$,
   $$values (0, 3), (0, 1)$$, 'invalid links share one row a minute that points at nothing (AC-06.7)');
 select throws_ok(q, 'P0001', 'activity-event-invalid', 'refused: ' || q)
-  from unnest(array[$$select porta_private.record_rate_limit_summary(pg_temp.id('ff'), 'WEB', now())$$,
-                    $$select porta_private.record_rate_limit_summary(null, 'SMS', now())$$,
-                    $$select porta_private.record_rate_limit_summary(null, null, now())$$,
-                    $$select porta_private.record_rate_limit_summary(null, 'WEB', null)$$]) q;
+  from unnest(array[$$select porta_private.record_rate_limit_summary(pg_temp.id('ff'), 'WEB', '2027-01-04 10:20+00')$$,
+                    $$select porta_private.record_rate_limit_summary(null, 'SMS', '2027-01-04 10:20+00')$$,
+                    $$select porta_private.record_rate_limit_summary(null, null, '2027-01-04 10:20+00')$$,
+                    $$select porta_private.record_rate_limit_summary(null, 'WEB', null)$$,
+                    $$select porta_private.record_rate_limit_summary(null, 'WEB', '2027-01-04 10:20:01+00')$$,
+                    $$select porta_private.record_rate_limit_summary(pg_temp.invitation('c2'), 'WEB', '2027-01-04 10:20:00.5+00')$$]) q;
 
 -- The three row shapes, also for the table owner ---------------------------------------------------------
 select throws_ok(q, '23514', null, 'the table refuses: ' || q)
   from unnest(array[
     $$insert into public.access_events (kind, occurred_at, channel, result) values ('RECEIPT', now(), 'WEB', 'GRANTED')$$,
-    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code) values ('RATE_LIMIT_SUMMARY', now(), 'WEB', 'DENIED', 'RATE_LIMITED')$$,
-    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code, attempt_count) values ('RATE_LIMIT_SUMMARY', now(), 'WEB', 'DENIED', null, 1)$$,
-    $$insert into public.access_events (kind, permission_id, occurred_at, channel, result, reason_code, attempt_count) values ('RATE_LIMIT_SUMMARY', pg_temp.id('c1'), now(), 'WEB', 'DENIED', 'RATE_LIMITED', 1)$$,
-    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code, attempt_count, guest_name_snapshot) values ('RATE_LIMIT_SUMMARY', now(), 'WEB', 'DENIED', 'RATE_LIMITED', 1, 'Dana')$$]) q;
+    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code) values ('RATE_LIMIT_SUMMARY', date_trunc('minute', now()), 'WEB', 'DENIED', 'RATE_LIMITED')$$,
+    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code, attempt_count) values ('RATE_LIMIT_SUMMARY', date_trunc('minute', now()), 'WEB', 'DENIED', null, 1)$$,
+    $$insert into public.access_events (kind, permission_id, occurred_at, channel, result, reason_code, attempt_count) values ('RATE_LIMIT_SUMMARY', pg_temp.id('c1'), date_trunc('minute', now()), 'WEB', 'DENIED', 'RATE_LIMITED', 1)$$,
+    $$insert into public.access_events (kind, occurred_at, channel, result, reason_code, attempt_count, guest_name_snapshot) values ('RATE_LIMIT_SUMMARY', date_trunc('minute', now()), 'WEB', 'DENIED', 'RATE_LIMITED', 1, 'Dana')$$]) q;
 
 -- Append-only, tested as the table owner (AC-06.21, AC-06.61) --------------------------------------------
+-- A row of today, so that the plain delete below is refused in every year.
+select pg_temp.receipt('c7', 'today', porta_private.porta_now());
 select throws_ok(q, 'P0001', 'activity-event-invalid', 'the log refuses: ' || q)
   from unnest(array[
     $$update public.access_events set attempt_count = attempt_count + 2 where kind = 'RATE_LIMIT_SUMMARY'$$,
@@ -208,9 +212,9 @@ select lives_ok($$update public.access_events set guest_name_snapshot = 'deleted
 rollback to savepoint changes;
 
 select pg_temp.receipt('c1', 'old', porta_private.porta_now() - interval '12 months');
-select pg_temp.receipt('c1', 'almost old', porta_private.porta_now() - interval '12 months' + interval '1 second');
+select pg_temp.receipt('c1', 'almost old', porta_private.porta_now() - interval '12 months' + interval '1 minute');
 select throws_ok($$delete from public.access_events where request_id = md5('almost old')$$, 'P0001', 'activity-event-invalid',
-  'an event one second younger than 12 months stays');
+  'an event one minute younger than 12 months stays');
 select lives_ok($$delete from public.access_events where request_id = md5('old')$$, 'an event of exactly 12 months can be removed');
 select is((select count(*) from public.access_events where request_id = md5('old')), 0::bigint, 'and it is gone');
 select throws_ok($$delete from public.permissions where id = pg_temp.id('c1')$$, '23503', null,
@@ -281,7 +285,7 @@ values (pg_temp.id('08'), 'authenticated', 'authenticated', 'activity8@example.t
 insert into public.device_tokens (user_id, platform, push_token) values (pg_temp.id('08'), 'ANDROID', 'fid-48');
 delete from auth.users where id = pg_temp.id('08');
 select is((select count(*) from public.device_tokens where push_token = 'fid-48'), 0::bigint,
-  'deleting an account deletes its phones (Q-32)');
+  'deleting an account without permissions deletes its phones; the others are deleted by #151 (Q-32)');
 
 select * from finish();
 rollback;

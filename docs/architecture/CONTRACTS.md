@@ -697,7 +697,8 @@ The fixture writes one row for each signature, with the schema, also where this 
 
 1. It does not carry `97_role_matrix_contract_test.sql`, `test/fixtures/role_matrix.json` or `test/contracts/role_matrix_contract_test.dart`, which need the week-4 migrations. A conflict on these files in a cherry-pick is resolved by leaving them out.
 2. `main`'s `20_baseline_privileges_test.sql` and `22_default_execute_baseline_test.sql` still hold the exact list of functions that `authenticated` may execute. Add every client RPC that the release adds to both lists, in the cherry-pick that brings the RPC, or in a separate commit listed under Backports in the release PR body.
-3. Nothing on such a release branch tests `service_role` grants. The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
+3. `91_error_enum_registry_contract_test.sql`, `test/fixtures/error_codes.json` and `test/contracts/dart_registry_contract_test.dart` list the codes and functions of every migration on `develop`. Keep only the rows whose migrations and app code the release carries.
+4. Nothing on such a release branch tests `service_role` grants. The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
 
 The release that later carries `20270111100000` takes `develop`'s version of `20_`, `22_`, `97_`, the fixture and the Dart test, without the rows of any migration it still leaves out.
 
@@ -777,9 +778,9 @@ No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` 
 
 ## 17. Invitations (P-F03.2, #94, K4)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
+Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql` and `20261228110000_p_f03_invitations_rpc_only.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
 
-`public.invitations` (E-07): RLS on, no policy, no privilege for `anon` or `authenticated`; `service_role` can only `select`.
+`public.invitations` (E-07): RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role` (`20261228110000`). Only functions read or write it.
 
 | Column | Type | Rule |
 |---|---|---|
@@ -794,7 +795,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invit
 | `porta_private.create_invitation(p_permission_id uuid) returns void` | a P-F02 create RPC, in the transaction that inserts the permission; no client role and not `service_role` | nothing; a repeat for the same permission changes nothing | any error rolls the whole create back |
 | `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
 
-No token appears in a table, an error text or a log line.
+No query, error text or log line shows a token to anybody but its owner; whoever may read `vault.decrypted_secrets` (`postgres`, `service_role`) can read them all (O-8). **Limit:** `vault.create_secret` (0.3.2) writes the value first and encrypts it in the same call, so a plain copy can stay in the database files and in the write-ahead log until PostgreSQL cleans them up. A logical dump does not contain it; a physical copy of the disk may.
 
 ## 18. Activity log and device tokens (P-F05.2, #92, #93, K6)
 
@@ -812,7 +813,7 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 | `invitation_id`, `permission_id`, `community_id` | set | set | null |
 | `requested_gate_id` (no foreign key) | what the guest asked for, also an unknown gate | the permission's gate | null |
 | `request_id` (32 lower-case hex), `guest_name_snapshot` | set | null | null |
-| `occurred_at` | the decision instant t | window start | window start |
+| `occurred_at` | the decision instant t | start of a clock minute (UTC) | start of a clock minute (UTC) |
 | `channel` | `WEB`, `APP` | the first denial's | the first denial's |
 | `result`, `reason_code` | `GRANTED` and null, or `DENIED` and one of the eight reasons of §18.2 | `DENIED`, `RATE_LIMITED` | `DENIED`, `RATE_LIMITED` |
 | `remaining_after` | when known | null | null |
@@ -820,9 +821,11 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 
 Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurred_at`) for summaries; `occurred_at` for summaries of invalid links. No foreign key has a cascade, so a permission or an invitation with a history cannot be deleted.
 
-**Append-only, for the table owner too.** A trigger refuses every change with `activity-event-invalid`, except: `attempt_count` of a summary + 1; `guest_name_snapshot` of a receipt to `deleted` (account deletion, NFR-10); the deletion of an event at least 12 months old (the purge). `TRUNCATE` is always refused.
+**Append-only.** A trigger refuses every `update`, `delete` and `truncate`, also from code that runs as the table owner, but not a direct `insert` by the owner or a change of the table itself. It answers `activity-event-invalid`, except for: `attempt_count` of a summary + 1; `guest_name_snapshot` of a receipt to `deleted` (account deletion, NFR-10); the deletion of an event at least 12 months old (the purge). `TRUNCATE` is always refused.
 
-`public.device_tokens` (E-09, table only until #65): `id`, `user_id` (references `profiles`, deleted with it, Q-32), `platform` (`ANDROID`), `push_token` (unique), `updated_at`.
+**Account deletion (#151)** renames the guest on the permission **first** and then on its events, in one transaction: every new receipt copies the name from the permission, and a cancelled link can still be tried.
+
+`public.device_tokens` (E-09, table only until #65): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
 
 ### 18.2 `porta_private.record_gate_receipt`
 
@@ -835,7 +838,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 
 ### 18.3 `porta_private.record_rate_limit_summary`
 
-`record_rate_limit_summary(p_invitation_id uuid, p_channel text, p_window_start timestamptz) returns void`. `p_invitation_id` is null for an invalid link; `p_window_start` is the `window_start` of `rate_limit_check`. The first call of a window inserts the row, every further one adds 1 in the same atomic statement (§9.6).
+`record_rate_limit_summary(p_invitation_id uuid, p_channel text, p_window_start timestamptz) returns void`. `p_invitation_id` is null for an invalid link; `p_window_start` is the `window_start` of `rate_limit_check`, or `rate_limit_window_start(t, 60)` when the caller counts receipts instead (§9.2). A value that is not the start of a minute is refused, because every denial would become its own row. The first call of a window inserts the row, every further one adds 1 in the same atomic statement (§9.6).
 
 ### 18.4 Errors, transaction and access of both
 
@@ -845,7 +848,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 | `activity-event-invalid` | unknown invitation, or an impossible combination of values | does not catch it: the transaction rolls back and the guest gets the fail-closed answer |
 | `invalid-request-key` | malformed request id | should not happen: the Edge Function already answers 400 |
 
-They run in the caller's transaction, never commit and never retry; a rollback takes the event back with the opening. Order on a grant: receipt, `used_openings + 1`, `sim_open_until`. READ COMMITTED. The caller already holds the invitation and permission locks; the summary row of invalid links is taken after the per-IP bucket row. A rate-limited answer is returned as data, not raised (§9.3).
+They run in the caller's transaction, never commit and never retry; a rollback takes the event back with the opening. Order on a grant: receipt, `used_openings + 1`, `sim_open_until`. READ COMMITTED. The caller already holds the invitation and permission locks. The foreign key also takes a key-share lock on the `communities` row, which the setup procedures lock `for update`; a deadlock with them (`40P01`) is covered by the caller's retry. The summary row of invalid links is taken after the per-IP bucket row. A rate-limited answer is returned as data, not raised (§9.3).
 
 `SECURITY DEFINER`; `EXECUTE` for no client role and not for `service_role`. P-F04's functions can call them because they are `SECURITY DEFINER` with the same owner. They may read `access_events` directly (stored answer, quota of the minute, last events of S-10) and never write it.
 

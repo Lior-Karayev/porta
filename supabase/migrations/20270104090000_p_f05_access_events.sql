@@ -58,6 +58,8 @@ create table public.access_events (
     or (num_nulls(invitation_id, permission_id, community_id, requested_gate_id) in (0, 4)
         and num_nonnulls(request_id, guest_name_snapshot, remaining_after) = 0
         and attempt_count is not null
+        -- Only the start of a clock minute: any other instant would make a row of every denial.
+        and mod(extract(epoch from occurred_at), 60) = 0
         and result = 'DENIED'
         and reason_code is not null and reason_code = 'RATE_LIMITED')
   )
@@ -278,12 +280,13 @@ comment on function public.list_my_access_events(uuid, text) is
   'Client RPC (authenticated, approved members). The events of the caller''s own permissions in their active community, newest first, at most 500. Else permission-not-allowed or activity-filter-invalid.';
 
 -- 6. device_tokens -------------------------------------------------------------------------------------
--- cascade: the phones of a deleted account get no more messages (Q-32).
+-- cascade: for an account that is really deleted. A resident who has permissions is anonymised instead, so
+-- the script of #151 deletes these rows itself (Q-32).
 create table public.device_tokens (
   id         uuid        primary key default gen_random_uuid(),
   user_id    uuid        not null references public.profiles (id) on delete cascade,
   platform   text        not null check (platform = 'ANDROID'),
-  push_token text        not null unique check (char_length(push_token) between 1 and 4096),
+  push_token text        not null unique check (char_length(push_token) between 1 and 2048),
   updated_at timestamptz not null default porta_private.porta_now()
 );
 create index device_tokens_user_idx on public.device_tokens (user_id);

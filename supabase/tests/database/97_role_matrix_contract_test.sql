@@ -377,6 +377,9 @@ create function pg_temp.snapshot() returns text language sql as $$
   select concat_ws('|', pg_temp.static_rows(),
     (select string_agg(t::text, ',' order by t::text) from public.profiles t),
     (select string_agg(t::text, ',' order by t::text) from public.community_members t),
+    (select string_agg(t::text, ',' order by t::text) from public.permissions t),
+    (select string_agg(t::text, ',' order by t::text) from public.recurrence_rules t),
+    (select string_agg(t::text, ',' order by t::text) from public.invitations t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.rate_limit_buckets t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.ai_settings t),
     (select string_agg(t::text, ',' order by t::text) from porta_private.ai_usage_daily t),
@@ -515,7 +518,7 @@ select is((pg_temp.probe(11, $q$select community_id::text from public.get_my_ses
 select is((pg_temp.probe(11, $q$select case when public.link_for('97000000-0000-4000-8000-000000000005') is null then 'EMPTY' else 'LINK' end$q$)).outcome,
   'invitation-not-owner', 'a resident of B gets no link of a permission of A');
 select is((pg_temp.probe(11, $q$select count(*)::text from public.list_my_access_events('97000000-0000-4000-8000-000000000005')$q$, 'authenticated',
-    $q$select porta_private.record_rate_limit_summary(i.id, 'WEB', now()) from public.invitations i where i.permission_id = pg_temp.uid(5)$q$)).outcome,
+    $q$select porta_private.record_rate_limit_summary(i.id, 'WEB', date_trunc('minute', now())) from public.invitations i where i.permission_id = pg_temp.uid(5)$q$)).outcome,
   '0', 'a resident of B reads no event of a permission of A');
 select is(p.outcome || case when p.wrote and c.signature <> 'public.ai_draft_authorize()' then ' WROTE' else '' end,
           case c.signature when 'public.ai_draft_authorize()' then 'OK'
