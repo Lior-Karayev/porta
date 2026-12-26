@@ -27,6 +27,8 @@ void main() {
         'https://guest.example.com:8443/a-b/%D7%90/',
         'https://xn--4dbrk0ce.example.com/i/',
         'https://[2001:db8::1]/i/',
+        'https://a--b.example.com:65535/i/',
+        'https://${'a' * 63}.example.com/i/',
       ]) {
         expect(parse(raw, flavor), raw);
       }
@@ -70,6 +72,13 @@ void main() {
       'https://guest.example.com/%2/',
       'https://guest.example.com/i/..',
       'https://guest.example.com:port/i/',
+      'https://guest.example.com:0/i/',
+      'https://guest.example.com:65536/i/',
+      'https://guest..example.com/i/',
+      'https://.example.com/i/',
+      'https://-guest.example.com/i/',
+      'https://guest-.example.com/i/',
+      'https://${'a' * 64}.example.com/i/',
     ]) {
       test('${flavor.name} refuses ${jsonEncode(raw)}', () {
         expect(parse(raw, flavor), isNull);
@@ -119,6 +128,18 @@ void main() {
         resolve('supabase', 'https://guest.example/i/').inviteBaseUrl,
         'https://guest.example/i/',
       );
+    });
+
+    test('a production build drops the placeholder and still starts', () {
+      final config = AppConfig.resolve(
+        flavor: BuildFlavor.production,
+        backendDefine: '',
+        supabaseUrlDefine: 'https://porta.supabase.co',
+        supabasePublishableKeyDefine: _key,
+        inviteBaseUrlDefine: 'https://guest.example/i/',
+      );
+      expect(config.backendKind, BackendKind.supabase);
+      expect(config.inviteBaseUrl, isNull);
     });
 
     test('an invalid address does not stop the app', () {
