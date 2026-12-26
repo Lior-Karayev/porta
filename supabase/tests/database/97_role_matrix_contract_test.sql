@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(241);
+select plan(271);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -30,6 +30,10 @@ insert into matrix values
   ('public.list_my_access_events(uuid,text)', 'client-rpc', 'P-F05.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.get_entry_notifications()', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.set_entry_notifications(boolean)', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.register_device(text,text)', 'client-rpc', 'P-F05.3', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.unregister_device(text)', 'client-rpc', 'P-F05.3', 'none-by-design', null, '{no-membership,pending,rejected,removed,resident,admin}', null),
+  ('public.entry_push_targets(uuid)', 'server-function', 'P-F05.3', 'service-role', null, '{}', 'no-execute'),
+  ('public.drop_device(text)', 'server-function', 'P-F05.3', 'service-role', null, '{}', 'no-execute'),
   ('ai-draft', 'edge-route', 'P-F06.1', 'require_approved_member', 'public.ai_draft_authorize()', '{resident,admin}', 'permission-not-allowed'),
   ('porta_setup.create_community(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.add_gate(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
@@ -218,8 +222,9 @@ select is_empty(
 
 select is(
   (select array_agg(signature order by signature) from matrix where kind = 'client-rpc' and helper = 'none-by-design'),
-  array['public.ai_note_provider_exhausted()', 'public.cancel_join()', 'public.get_my_session()', 'public.join_community(text)'],
-  'only the four named client RPCs run without a role helper');
+  array['public.ai_note_provider_exhausted()', 'public.cancel_join()', 'public.get_my_session()', 'public.join_community(text)',
+        'public.unregister_device(text)'],
+  'only the five named client RPCs run without a role helper');
 
 select is_empty('select signature from bad_routes',
   'an edge route names the row it delegates to; for a client RPC the callers and refusal are the same');
@@ -458,7 +463,9 @@ insert into calls values
   -- count(*): an empty history is a success too.
   ('public.list_my_access_events(uuid,text)', $q$select 'OK' from (select count(*) from public.list_my_access_events()) c$q$),
   ('public.get_entry_notifications()', $q$select case when public.get_entry_notifications() then 'OK' else 'OFF' end$q$),
-  ('public.set_entry_notifications(boolean)', $q$select case when public.set_entry_notifications(false) then 'ON' else 'OK' end$q$);
+  ('public.set_entry_notifications(boolean)', $q$select case when public.set_entry_notifications(false) then 'ON' else 'OK' end$q$),
+  ('public.register_device(text,text)', $q$select 'OK' from public.register_device('fid-97', 'ANDROID')$q$),
+  ('public.unregister_device(text)', $q$select 'OK' from public.unregister_device('fid-97')$q$);
 
 -- 4. Every client RPC in every caller state (AC-10.21, 10.24) -------------------------------------------------
 select is_empty(
