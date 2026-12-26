@@ -17,7 +17,7 @@ declare
   v_now        constant timestamptz := porta_private.porta_now();
   v_invitation uuid;
 begin
-  if not exists (select 1 from public.profiles where id = c_resident) then
+  if not exists (select 1 from auth.users where id = c_resident and email = 'resident@demo.porta.test') then
     raise exception 'the local seed is missing: this file is for the local stack only';
   end if;
 
