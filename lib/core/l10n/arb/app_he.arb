@@ -247,6 +247,8 @@
   "activityDemoNotification": "התראת הדגמה: {text}",
   "notificationsAllTitle": "התראות כניסה",
   "notificationsAllSubtitle": "כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.",
+  "notificationsLoadFailed": "לא ניתן לטעון את ההגדרה.",
+  "notificationsNotAllowed": "ההגדרה תהיה זמינה אחרי אישור החברות שלכם בקהילה.",
   "notificationsSaveFailed": "ההגדרה לא נשמרה. נסו שוב.",
   "noCommunityTitle": "החשבון נוצר",
   "noCommunityBody": "ברוכים הבאים, {name}. החשבון שלכם קיים. ההצטרפות לקהילה תגיע בהמשך, ולכן אין עוד מה לעשות כאן כרגע.",

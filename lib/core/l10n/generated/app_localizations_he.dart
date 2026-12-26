@@ -834,6 +834,13 @@ class AppLocalizationsHe extends AppLocalizations {
       'כשהמתג כבוי, לא נשלחת התראת כניסה לאף הרשאה. הפעילות עדיין רושמת כל כניסה.';
 
   @override
+  String get notificationsLoadFailed => 'לא ניתן לטעון את ההגדרה.';
+
+  @override
+  String get notificationsNotAllowed =>
+      'ההגדרה תהיה זמינה אחרי אישור החברות שלכם בקהילה.';
+
+  @override
   String get notificationsSaveFailed => 'ההגדרה לא נשמרה. נסו שוב.';
 
   @override
