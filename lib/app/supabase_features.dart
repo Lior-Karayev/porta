@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/time/clock.dart';
+import '../features/activity/data/supabase/supabase_access_event_list_port.dart';
+import '../features/activity/data/supabase/supabase_access_event_repository.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/auth/domain/app_user.dart';
@@ -123,9 +125,10 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
       inviteBaseUrl: context.inviteBaseUrl,
     ),
     shareService: const PlatformShareService(),
-    // P-F05 (Avishag): accessEventRepository, notificationSettings.
-    // SupabaseAccessEventRepository exists (#63) and is wired together with
-    // the server function list_my_access_events(): before that, the Activity
-    // screen could only show an error.
+    // P-F05 (Avishag): notificationSettings comes with P-F05.4 (#71). The
+    // Activity tab opens S-06 once permissionRepository is set too (#87).
+    accessEventRepository: SupabaseAccessEventRepository(
+      port: SupabaseAccessEventListPort(context.client),
+    ),
   );
 }

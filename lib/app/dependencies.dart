@@ -16,6 +16,7 @@ import '../features/activity/data/local/activity_cache.dart';
 import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/activity_history.dart';
+import '../features/activity/domain/demo_access_event_recorder.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';

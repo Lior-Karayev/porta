@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../../permissions/domain/permission_view.dart';
-import '../data/local/local_access_event_store.dart';
 import '../domain/access_event.dart';
 import '../domain/activity_history.dart';
 import '../domain/activity_rules.dart';
+import '../domain/demo_access_event_recorder.dart';
 import '../domain/notification_settings.dart';
 
 /// What S-06 shows besides the list.
