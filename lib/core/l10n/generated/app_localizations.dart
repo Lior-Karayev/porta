@@ -1577,6 +1577,18 @@ abstract class AppLocalizations {
   /// **'When off, no entry notification is sent for any permission. Activity still records every entry.'**
   String get notificationsAllSubtitle;
 
+  /// S-12: the value of the entry-notification switch is not known (P-F05.4).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this setting.'**
+  String get notificationsLoadFailed;
+
+  /// S-12: shown instead of the switch to a user without an approved membership (P-F05.4).
+  ///
+  /// In en, this message translates to:
+  /// **'Available after your membership is approved.'**
+  String get notificationsNotAllowed;
+
   /// S-12: saving the switch failed.
   ///
   /// In en, this message translates to:

@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(207);
+select plan(241);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -28,6 +28,8 @@ insert into matrix values
   ('public.decide_member(uuid,text)', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
   ('public.link_for(uuid)', 'client-rpc', 'P-F03.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.list_my_access_events(uuid,text)', 'client-rpc', 'P-F05.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.get_entry_notifications()', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.set_entry_notifications(boolean)', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('ai-draft', 'edge-route', 'P-F06.1', 'require_approved_member', 'public.ai_draft_authorize()', '{resident,admin}', 'permission-not-allowed'),
   ('porta_setup.create_community(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.add_gate(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
@@ -454,7 +456,9 @@ insert into calls values
   ('public.link_for(uuid)',
      $q$select case when public.link_for(auth.uid()) ~ '^[A-Za-z0-9_-]{43}$' then 'OK' else 'NO_LINK' end$q$),
   -- count(*): an empty history is a success too.
-  ('public.list_my_access_events(uuid,text)', $q$select 'OK' from (select count(*) from public.list_my_access_events()) c$q$);
+  ('public.list_my_access_events(uuid,text)', $q$select 'OK' from (select count(*) from public.list_my_access_events()) c$q$),
+  ('public.get_entry_notifications()', $q$select case when public.get_entry_notifications() then 'OK' else 'OFF' end$q$),
+  ('public.set_entry_notifications(boolean)', $q$select case when public.set_entry_notifications(false) then 'ON' else 'OK' end$q$);
 
 -- 4. Every client RPC in every caller state (AC-10.21, 10.24) -------------------------------------------------
 select is_empty(
@@ -480,9 +484,10 @@ select is(
 select is(
   (select array_agg((pg_temp.probe(w.n, c.sql)).wrote order by w.n)
      from (values (1, 'public.join_community(text)'), (2, 'public.cancel_join()'),
-                  (5, 'public.ai_draft_authorize()'), (6, 'public.decide_member(uuid,text)')) as w(n, signature)
+                  (5, 'public.ai_draft_authorize()'), (6, 'public.decide_member(uuid,text)'),
+                  (11, 'public.set_entry_notifications(boolean)')) as w(n, signature)
      join calls c using (signature)),
-  array[true, true, true, true],
+  array[true, true, true, true, true],
   'positive control: the probe sees what the writing calls write');
 
 -- 5. No signed-in user ---------------------------------------------------------------------------------------

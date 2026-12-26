@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/time/clock.dart';
 import '../features/activity/data/supabase/supabase_access_event_list_port.dart';
 import '../features/activity/data/supabase/supabase_access_event_repository.dart';
+import '../features/activity/data/supabase/supabase_notification_settings.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/auth/domain/app_user.dart';
@@ -125,10 +126,11 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
       inviteBaseUrl: context.inviteBaseUrl,
     ),
     shareService: const PlatformShareService(),
-    // P-F05 (Avishag): notificationSettings comes with P-F05.4 (#71). The
-    // Activity tab opens S-06 once permissionRepository is set too (#87).
+    // P-F05 (Avishag). The Activity tab opens S-06 once permissionRepository
+    // is set too (#87); the switch on S-12 (P-F05.4) needs nothing else.
     accessEventRepository: SupabaseAccessEventRepository(
       port: SupabaseAccessEventListPort(context.client),
     ),
+    notificationSettings: SupabaseNotificationSettings(context.client),
   );
 }

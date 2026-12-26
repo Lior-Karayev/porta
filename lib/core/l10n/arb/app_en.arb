@@ -1106,6 +1106,14 @@
   "@notificationsAllSubtitle": {
     "description": "S-12: explains the switch (AC-06.11)."
   },
+  "notificationsLoadFailed": "Could not load this setting.",
+  "@notificationsLoadFailed": {
+    "description": "S-12: the value of the entry-notification switch is not known (P-F05.4)."
+  },
+  "notificationsNotAllowed": "Available after your membership is approved.",
+  "@notificationsNotAllowed": {
+    "description": "S-12: shown instead of the switch to a user without an approved membership (P-F05.4)."
+  },
   "notificationsSaveFailed": "The setting was not saved. Try again.",
   "@notificationsSaveFailed": {
     "description": "S-12: saving the switch failed."
