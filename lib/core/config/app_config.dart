@@ -308,7 +308,7 @@ class AppConfig {
     final value = raw.trim();
     if (!_inviteUrlText.hasMatch(value)) return null;
     final uri = Uri.tryParse(value);
-    if (uri == null) return null;
+    if (uri == null || uri.port < 1 || uri.port > 65535) return null;
     final isLoopbackHttp =
         uri.scheme == 'http' &&
         flavor == BuildFlavor.development &&
@@ -323,15 +323,19 @@ class AppConfig {
 
   /// The allowed text of an invitation address: scheme, host (a name, or an
   /// IPv6 address in brackets), optional port, and a path that starts and
-  /// ends with `/`. In the path a `%` needs two hex digits after it. User
-  /// info, a query and a fragment do not match.
+  /// ends with `/`. Each part of the name has 1 to 63 characters and does not
+  /// start or end with `-`. In the path a `%` needs two hex digits after it.
+  /// User info, a query and a fragment do not match.
   static final RegExp _inviteUrlText = RegExp(
-    r'^https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]+)?/'
+    r'^https?://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+    r'(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.?|\[[0-9a-f:.]+\])(:[0-9]+)?/'
     r"(([a-z0-9._~!$&'()*+,;=:/-]|%[0-9a-f]{2})*/)?$",
     caseSensitive: false,
   );
 
-  /// Names that are reserved and never belong to a real site (RFC 2606).
+  /// Top-level names that are reserved and never belong to a real site
+  /// (RFC 2606). `example.com`, `.net` and `.org` are reserved too, but they
+  /// do answer, so a link to them fails visibly; they are not listed here.
   static final RegExp _reservedHost = RegExp(
     r'(^|\.)(example|test|invalid)\.?$',
     caseSensitive: false,
