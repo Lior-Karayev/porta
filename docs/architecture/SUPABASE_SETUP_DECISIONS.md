@@ -341,7 +341,7 @@ Add three more cases, with values computed by the Dart functions: **31 bytes** (
    - the identifiers `generateInvitationToken` or `LocalInvitationRepository` appear outside those same files.
    Tests (`test/`) are not scanned. The failure message names the file and line.
 4. **It runs in the existing `flutter test` step** of `.github/workflows/flutter-ci.yml`. No workflow file changes, so it is not a reserved CI change under `AGENTS.md` §4.3A.
-5. **Known violation today:** `lib/features/activity/presentation/activity_controller.dart:4` imports `../data/local/local_access_event_store.dart` (PR #21 follow-up B7). B7 is fixed first (move the `DemoAccessEventRecorder` interface to `activity/domain/`), or the test starts with that one file on an allow-list that names B7 and is removed when B7 is fixed.
+5. **Known violation, fixed 26 Dec 2026 (#63):** `activity_controller.dart` imported `data/local/` for the `DemoAccessEventRecorder` interface (PR #21 follow-up B7). The interface is now in `activity/domain/`, so the test needs no allow-list for it.
 
 ---
 

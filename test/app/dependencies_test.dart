@@ -235,7 +235,6 @@ void main() {
       expect(deps.permissionRepository, isNull);
       expect(deps.communityContext, isNull);
       expect(deps.draftConversionLauncher, isNull);
-      expect(deps.activityHistory, isNull);
       expect(deps.notificationSettings, isNull);
     });
 
@@ -313,6 +312,90 @@ void main() {
         deps.invitationRepository!.linkFor('p1'),
         throwsA(isA<InvitationUnavailableFailure>()),
       );
+    });
+
+    test('the Supabase build reads the activity history from the server and '
+        'keeps a copy for the time without a connection; "Simulate entry" is '
+        'not offered (AC-06.27, AC-06.28, PR258-F1)', () async {
+      final overrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = overrides);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final asked = <String>[];
+      server.listen((request) async {
+        final body = await utf8.decodeStream(request);
+        if (request.uri.path.endsWith('/list_my_access_events')) {
+          asked.add('${request.method} ${request.uri} $body');
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(
+            jsonEncode([
+              {
+                'id': 'event-1',
+                'kind': 'RECEIPT',
+                'community_id': 'community-1',
+                'permission_id': 'permission-1',
+                'requested_gate_id': 'gate-1',
+                'requested_gate_name': 'Main gate',
+                'guest_name_snapshot': 'Dana',
+                'occurred_at': '2026-12-26T10:00:00+00:00',
+                'channel': 'WEB',
+                'result': 'GRANTED',
+                'reason_code': null,
+                'remaining_after': 4,
+                'attempt_count': null,
+              },
+            ]),
+          );
+        } else {
+          request.response.statusCode = HttpStatus.serviceUnavailable;
+        }
+        await request.response.close();
+      });
+      final saved = InMemoryStringStorage();
+      await SessionRecordStore(saved).write(
+        SessionRecord(
+          user: const AppUser(
+            id: 'user-1',
+            fullName: 'User One',
+            email: 'one@example.com',
+            role: UserRole.resident,
+            membershipStatus: MembershipStatus.approved,
+            communityId: 'community-1',
+          ),
+          lastAuthenticatedAt: FakeClock().now(),
+        ),
+      );
+      late SupabaseClient client;
+      final deps = await _create(
+        BuildFlavor.development,
+        config: AppConfig(
+          backendKind: BackendKind.supabase,
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          supabasePublishableKey: _publishableKey,
+        ),
+        session: saved,
+        factory: ({required url, required publishableKey}) async =>
+            client = SupabaseClient(url, publishableKey),
+      );
+      addTearDown(deps.dispose);
+      await client.auth.recoverSession(_sessionJson('user-1'));
+      await deps.session.restore();
+      expect(deps.session.session?.user.communityId, 'community-1');
+
+      expect(deps.demoAccessEventRecorder, isNull);
+      final current = await deps.activityHistory!.load();
+      expect(current.events.single.requestedGateName, 'Main gate');
+      expect(current.savedAt, isNull);
+      expect(asked, [
+        'POST /rest/v1/rpc/list_my_access_events '
+            '{"p_permission_id":null,"p_result":null}',
+      ]);
+
+      await server.close(force: true);
+      final offline = await deps.activityHistory!.load();
+      expect(offline.events.single.id, 'event-1');
+      expect(offline.savedAt, isNotNull);
     });
 
     test('the link is asked from link_for() with the permission only, and '

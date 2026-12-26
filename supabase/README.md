@@ -27,6 +27,7 @@ Supabase CLI layout, migrations and database tests. It contains no project ref, 
 | `migrations/` | SQL migrations (see its `README.md`) |
 | `tests/database/` | pgTAP tests, run by `supabase test db` |
 | `seed.sql` | Idempotent demo seed for the local stack: fixed UUIDs, four demo accounts (see Seed) |
+| `demo/` | SQL that fills the local stack for a demo, run by hand (see Demo data). Never a migration |
 | `.temp/`, `.branches/`, `functions/**/.env` | CLI state and local secrets, ignored by Git |
 
 ## CLI version
@@ -135,6 +136,19 @@ ids and never count whole tables, because the seed rows are present.
 
 Password recovery: `config.toml` allows the redirect `il.ac.kinneret.porta://recovery-callback/` (with and
 without the trailing slash) for the local Auth service. The hosted allow-list is set on the dashboard by Lior.
+
+## Demo data
+
+`demo/p_f05_2_events.sql` (P-F05.2) gives `resident@demo.porta.test` one permission and, on every run, a granted entry, a
+denied entry and a burst of 30 refused attempts. It uses the same recording functions as the gate. Local stack only,
+after the seed; the events go away only with `supabase db reset`, because the log is append-only.
+
+```bash
+docker cp supabase/demo/p_f05_2_events.sql supabase_db_porta-local:/tmp/events.sql
+docker exec supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f /tmp/events.sql
+```
+
+These two lines also work in PowerShell. `test/integration/supabase_activity_test.dart` reads these events through the app's client.
 
 ## AI drafts: operating the limits (runbook, Lior)
 
