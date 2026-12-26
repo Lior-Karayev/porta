@@ -8,7 +8,7 @@ This file is an **index**, not a second specification: each row points to the on
 |---|---|---|---|---|---|---|
 | K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods (additive, §8.4) with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack tests `test/integration/supabase_auth_test.dart`, `supabase_recovery_test.dart` (full stack with the mail inbox) |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join, cancel and decide RPCs and the transition trigger: contract in §14, implementation with #56 | pgTAP `20_`, `21_` (#127) |
-| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
+| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85); RPCs with #86 | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet); pgTAP `35_` |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | Docs only | none |
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (table, read side and the `porta_private` recording function that is the only writer of E-08, §9.6), Daniel (his P-F04 gate RPCs call that function inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local; the app's Supabase adapter for `list_my_access_events()` exists but is not wired (#63); server schema missing | none |
@@ -721,3 +721,47 @@ It never raises for a state and does not depend on who asks. It takes no lock, s
 - P-F02 to P-F05 owners add a row for each operation they add; the tripwire names a missing one.
 - The server part needs the P-F01.3 RPCs, so it lands after #231.
 - Change class (§3): High (authorization), forward-only; no table or data change.
+
+## 16. Permission tables (P-F02, #85, K3)
+
+Owner: Daniel. Source of truth: `supabase/migrations/20261227090000_p_f02_permissions.sql`. Consumers: `invitations` and `link_for` (#94), `access_events` (#92), the permission RPCs (#86, #60, #67), the gate transaction (P-F04.3).
+
+Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role`. Only `SECURITY DEFINER` functions owned by the table owner read or write them.
+
+### 16.1 `public.permissions` (E-04)
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | `uuid`, primary key | generated |
+| `resident_id`, `community_id`, `gate_id` | `uuid`, not null | reference `profiles`, `communities`, `gates`; all `on delete restrict` |
+| `guest_name` | `text`, not null | trimmed as Dart's `trim()` does (D-71), 1 to 60 code points |
+| `type` | `text`, not null | `ONE_TIME`, `RECURRING` |
+| `valid_from`, `valid_until` | `timestamptz` | set for `ONE_TIME` only; the end is after the start, at most 168 hours later |
+| `start_date`, `end_date` | `date` | set for `RECURRING` only; 1 to 365 dates, both ends included |
+| `max_openings` | `integer`, not null | 1 to 20 for `ONE_TIME`, 1 to 500 for `RECURRING` |
+| `used_openings` | `integer`, default 0 | 0 to `max_openings`; increased only by P-F04 |
+| `stored_status` | `text`, default `ACTIVE` | `ACTIVE`, `SUSPENDED`, `CANCELLED`; every other status is derived |
+| `notify_on_entry` | `boolean`, default true | the resident can change it later |
+| `created_notify_on_entry` | `boolean`, not null, no default | the value of the create request, never changed; server only (D-66) |
+| `created_via` | `text`, default `FORM` | `FORM`, `AI_DRAFT` |
+| `create_request_id` | `text`, not null | 32 lower-case hex; unique per `resident_id` |
+| `created_at`, `updated_at` | `timestamptz` | `porta_now()` |
+
+### 16.2 `public.recurrence_rules` (E-06)
+
+| Column | Type | Rule |
+|---|---|---|
+| `permission_id` | `uuid`, primary key | a `RECURRING` permission; deleted with it |
+| `permission_type` | `text`, default `RECURRING` | constant; the foreign key uses it to refuse a rule for a one-time permission |
+| `days_of_week` | `smallint[]`, not null | ISO weekdays, 1 (Monday) to 7 (Sunday) |
+| `start_time`, `end_time` | `time`, not null | local time, whole minutes, start inclusive, end exclusive; the end may be `24:00` |
+
+### 16.3 What the tables do not check
+
+The create RPCs do: the gate is active and in the community of the permission; the end is in the future; the weekdays are sorted and without repeats; a recurring permission has its rule and at least one window. They also call `create_invitation` in the same transaction (C11).
+
+No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` or changing `created_notify_on_entry`; the functions that update the table (#60, P-F04.3) test this.
+
+**Account deletion (#151):** a resident who has permissions, cancelled ones included, cannot be deleted from `profiles` or `auth.users`. The script cancels the permissions and anonymises the account instead (NFR-10).
+
+`ONE_TIME` and `AI_DRAFT` are `oneTime` and `aiDraft` in Dart, which the "lower case" rule of §7.2 does not cover. The three enums are therefore not in `test/fixtures/enums.json` yet; Lior decides the rule for names of two words before the adapter (#87) maps them.
