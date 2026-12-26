@@ -13,6 +13,8 @@ import 'package:porta/core/errors/app_failure.dart';
 import 'package:porta/features/auth/data/supabase/auth_error_mapper.dart';
 import 'package:porta/features/auth/data/supabase/recovery_error_mapper.dart';
 import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
+import 'package:porta/features/activity/domain/access_event.dart';
+import 'package:porta/features/activity/domain/access_event_failure.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
@@ -65,6 +67,17 @@ void main() {
       );
     });
 
+    test('AccessChannel and AccessResult have exactly the stored values', () {
+      expect(
+        AccessChannel.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'access_event_channel'),
+      );
+      expect(
+        AccessResult.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'access_event_result'),
+      );
+    });
+
     test('the Dart name of every value is the SQL value in lower case', () {
       for (final e in (enums['enums'] as List).cast<Map<String, dynamic>>()) {
         for (final v in (e['values'] as List).cast<Map<String, dynamic>>()) {
@@ -92,6 +105,8 @@ void main() {
       'community-join-blocked': const JoinBlockedFailure(),
       'community-unavailable': const CommunityUnavailableFailure(),
       'invitation-unavailable': const InvitationUnavailableFailure(),
+      'activity-not-allowed': const AccessEventsNotAllowedFailure(),
+      'activity-unavailable': const AccessEventsUnavailableFailure(),
     };
 
     test('every client code in the fixture has a failure class here', () {

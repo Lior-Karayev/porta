@@ -82,6 +82,14 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.list_my_access_events(uuid,text)",
+      "kind": "client-rpc",
+      "owner": "P-F05.2",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "ai-draft",
       "kind": "edge-route",
       "owner": "P-F06.1",

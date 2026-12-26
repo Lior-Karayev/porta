@@ -11,7 +11,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85); RPCs with #86 | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet); pgTAP `35_` |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `…_p_f03_invitations.sql` (E-07 `invitations`, `create_invitation`, `link_for`; §17); `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36; `40_invitations_test.sql` |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | Docs only | none |
-| K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (table, read side and the `porta_private` recording function that is the only writer of E-08, §9.6), Daniel (his P-F04 gate RPCs call that function inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local; the app's Supabase adapter for `list_my_access_events()` exists but is not wired (#63); server schema missing | none |
+| K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (tables, read side and the two `porta_private` recording functions that are the only writers of E-08, §9.6, §18), Daniel (his P-F04 gate RPCs call them inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local; server tables, recording functions and `list_my_access_events()` in §18 (#92); the app's Supabase adapter exists but is not wired (#63); the functions of E-09 come with #65 | pgTAP `45_`; `supabase/tests/concurrency/access_events_concurrency.sh` |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine and, with the Supabase backend only, the remote engine `ProxyAiDraftService` (#114), which calls K14 with the user's session through `AiDraftFunctionPort`; the data-use acknowledgement is device-local, per signed-in user, with the notice version (`dataUseNoticeVersion`, key `porta.ai_draft.data_use.<userId>`, never on a server); the draft schema and the evaluation set are in §10 (#110) | fakes; `test/features/ai_draft/domain/ai_draft_schema_contract_test.dart`, `ai_draft_eval_test.dart` |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `22_`, `30_`, `90_`, `91_`, `92_` |
@@ -198,6 +198,9 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `invalid-time-zone` | raised | `communities` time-zone trigger, `ai_settings` reset-zone trigger | invalid IANA zone; setup-script and operator paths only, never reaches a client | Lior |
 | `invitation-not-owner` | raised | `public.link_for()` | the permission is not the caller's own in their active community, or does not exist; one answer for all of these (FR-15) | Avishag (P-F03, #94) |
 | `invitation-unavailable` | client | created in the P-F03 adapter | the link cannot be read right now (offline, timeout, unknown error, removed secret, invalid base URL) | Avishag (P-F03) |
+| `activity-event-invalid` | raised | `porta_private.record_gate_receipt`, `record_rate_limit_summary` and the append-only trigger of `access_events` (§18) | an event that cannot exist, an unknown invitation, or a forbidden change of the log; a programming error of server code, never shown | Avishag (P-F05, #92) |
+| `activity-filter-invalid` | raised | `public.list_my_access_events()` | a result filter other than `GRANTED` or `DENIED`; the app never sends one | Avishag (P-F05, #92) |
+| `activity-not-allowed`, `activity-unavailable` | client | the P-F05 adapter | the history was refused with `permission-not-allowed`; or it cannot be read right now | Avishag (P-F05) |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
 | `auth-signup-confirmation-pending` | client | created in the P-F01.2 adapter when a sign-up is accepted but returns no session ("Confirm email" is on, #210) | an outcome, not an error: the screen says to confirm the email and sign in; given for a new or a not yet confirmed address; an existing confirmed address keeps `auth-email-already-used` (§8.2) | Lior (P-F01) |
 | `auth-recovery-link-expired`, `auth-rate-limited` | client | created in the P-F01.2 recovery path from Supabase Auth answers (`mapRecoveryError`, §8.4) | password recovery: the reset link cannot be used (expired, used, another install, ended session); the Auth server limits requests | Lior (P-F01) |
@@ -214,7 +217,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
-Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `notification-` (Avishag; #65, #71), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
 
 The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
@@ -227,8 +230,10 @@ A new server code needs, in the same PR: its row here and in `error_codes.json`,
 | role | `community_members.role` | `RESIDENT` → `resident`, `ADMIN` → `admin` (`UserRole`) |
 | membership status (stored) | `community_members.status` | `PENDING` → `pending`, `APPROVED` → `approved`, `REJECTED` → `rejected`, `REMOVED` → `removed` |
 | membership status (session) | `get_my_session().membership_status` | the four above plus `NONE` → `none` (no active membership; never stored) (`MembershipStatus`) |
+| event channel | `access_events.channel` | `WEB` → `web`, `APP` → `app` (`AccessChannel`) |
+| event result | `access_events.result` | `GRANTED` → `granted`, `DENIED` → `denied` (`AccessResult`) |
 
-Rule: the Dart name is the SQL value in lower case; an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). Enums of P-F02..P-F05 are added with their schema.
+Rule: the Dart name is the SQL value in lower case; an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). Enums of P-F02..P-F05 are added with their schema; `access_events.kind` and `reason_code` have names of two words and wait for the rule asked for in §16.3.
 
 ### 7.3 Tests
 
@@ -649,7 +654,7 @@ The file is one object with the single key `rows`. An optional key that does not
 
 **Caller states.** A state is the signed-in user's membership row that the active community points at. `no-membership`: a profile and no such row, also when the user has rows and the pointer is null (`join_community` then still answers by the row of the code's community). `pending`, `rejected`, `removed`: a row in that status, whatever its role. `resident` and `admin`: an `APPROVED` row with that role. `anonymous` is never in `callers`: it is tested as database role `anon` (`no-execute`) and as `authenticated` without a user (the helper refuses, or for `get_my_session` no row). "Approved member of another community" is a test case of each row, not a value: it succeeds for its own community only and must not read or change anything in the other one (§14.4).
 
-**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F03.2 and P-F06.
+**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F03.2, P-F05.2 and P-F06.
 
 | `signature` | `kind` | `owner` | `helper` | `callers` | `refusal` |
 |---|---|---|---|---|---|
@@ -663,6 +668,7 @@ The file is one object with the single key `rows`. An optional key that does not
 | `public.list_pending_members()` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.decide_member(uuid,text)` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.link_for(uuid)` (§17) | `client-rpc` | `P-F03.2` | `require_approved_member` | `resident`, `admin`, each for their own permission | `permission-not-allowed` |
+| `public.list_my_access_events(uuid,text)` (§18) | `client-rpc` | `P-F05.2` | `require_approved_member` | `resident`, `admin`, each for their own permissions | `permission-not-allowed` |
 | `ai-draft` (`delegates-to` `public.ai_draft_authorize()`) | `edge-route` | `P-F06.1` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
 | `porta_setup.create_community(text,text)`, `add_gate(text,text)`, `rename_gate(text,text,text)`, `set_gate_active(text,text,boolean)`, `make_administrator(text,text)` | `setup-operation` | `P-F01.4` | `none-by-design` | none | `no-execute` |
 | `porta_setup.remove_member(text,text)`, `reinstate_member(text,text)` | `setup-operation` | `P-F01.3` | `none-by-design` | none | `no-execute` |
@@ -789,3 +795,64 @@ Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invit
 | `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
 
 No token appears in a table, an error text or a log line.
+
+## 18. Activity log and device tokens (P-F05.2, #92, #93, K6)
+
+Owner: Avishag. Source of truth: `supabase/migrations/20270104090000_p_f05_access_events.sql`. Consumers: the gate transaction (P-F04.3), the rate limiter (P-F04.5) and S-10 (P-F04.4), all Daniel's; the app's `SupabaseAccessEventRepository` (#63); the push functions (P-F05.3); the purge and account deletion (#151). Sections 18.2 to 18.4 are the contract that Daniel confirmed on #93 on 26 Dec 2026, all six points.
+
+### 18.1 Tables
+
+Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role`.
+
+`public.access_events` (E-08) has three row shapes, each checked by the table:
+
+| Column | Receipt | Summary, known link | Summary, invalid links |
+|---|---|---|---|
+| `kind` | `RECEIPT` | `RATE_LIMIT_SUMMARY` | `RATE_LIMIT_SUMMARY` |
+| `invitation_id`, `permission_id`, `community_id` | set | set | null |
+| `requested_gate_id` (no foreign key) | what the guest asked for, also an unknown gate | the permission's gate | null |
+| `request_id` (32 lower-case hex), `guest_name_snapshot` | set | null | null |
+| `occurred_at` | the decision instant t | window start | window start |
+| `channel` | `WEB`, `APP` | the first denial's | the first denial's |
+| `result`, `reason_code` | `GRANTED` and null, or `DENIED` and one of the eight reasons of §18.2 | `DENIED`, `RATE_LIMITED` | `DENIED`, `RATE_LIMITED` |
+| `remaining_after` | when known | null | null |
+| `attempt_count` | null | 1 or more | 1 or more |
+
+Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurred_at`) for summaries; `occurred_at` for summaries of invalid links. No foreign key has a cascade, so a permission or an invitation with a history cannot be deleted.
+
+**Append-only, for the table owner too.** A trigger refuses every change with `activity-event-invalid`, except: `attempt_count` of a summary + 1; `guest_name_snapshot` of a receipt to `deleted` (account deletion, NFR-10); the deletion of an event at least 12 months old (the purge). `TRUNCATE` is always refused.
+
+`public.device_tokens` (E-09, table only until #65): `id`, `user_id` (references `profiles`, deleted with it, Q-32), `platform` (`ANDROID`), `push_token` (unique), `updated_at`.
+
+### 18.2 `porta_private.record_gate_receipt`
+
+`record_gate_receipt(p_invitation_id uuid, p_requested_gate_id uuid, p_request_id text, p_channel text, p_result text, p_reason_code text, p_remaining_after integer, p_occurred_at timestamptz) returns uuid` (the event id).
+
+- It reads the community, the permission and the guest name from the invitation; the caller does not pass them. It normalises the request id (§5.4), so a caller that looks a receipt up normalises it first.
+- Reasons of a denial: `NOT_STARTED`, `OUTSIDE_HOURS`, `SUSPENDED`, `GATE_INACTIVE`, `CANCELLED`, `EXPIRED`, `EXHAUSTED`, `GATE_NOT_ALLOWED`. Null for a grant.
+- Not called for a replay, `DUPLICATE_REQUEST`, `RATE_LIMITED` or `INVALID_LINK`.
+- `p_remaining_after` is the value **after** the opening, null when not known.
+
+### 18.3 `porta_private.record_rate_limit_summary`
+
+`record_rate_limit_summary(p_invitation_id uuid, p_channel text, p_window_start timestamptz) returns void`. `p_invitation_id` is null for an invalid link; `p_window_start` is the `window_start` of `rate_limit_check`. The first call of a window inserts the row, every further one adds 1 in the same atomic statement (§9.6).
+
+### 18.4 Errors, transaction and access of both
+
+| Error | When | The caller |
+|---|---|---|
+| SQLSTATE `23505`, passed on unchanged | the invitation and request id already have a receipt | catches `unique_violation`, reads the stored receipt and answers it as a replay (P-F04 §8.3 step 9) |
+| `activity-event-invalid` | unknown invitation, or an impossible combination of values | does not catch it: the transaction rolls back and the guest gets the fail-closed answer |
+| `invalid-request-key` | malformed request id | should not happen: the Edge Function already answers 400 |
+
+They run in the caller's transaction, never commit and never retry; a rollback takes the event back with the opening. Order on a grant: receipt, `used_openings + 1`, `sim_open_until`. READ COMMITTED. The caller already holds the invitation and permission locks; the summary row of invalid links is taken after the per-IP bucket row. A rate-limited answer is returned as data, not raised (§9.3).
+
+`SECURITY DEFINER`; `EXECUTE` for no client role and not for `service_role`. P-F04's functions can call them because they are `SECURITY DEFINER` with the same owner. They may read `access_events` directly (stored answer, quota of the minute, last events of S-10) and never write it.
+
+### 18.5 `public.list_my_access_events`
+
+`list_my_access_events(p_permission_id uuid default null, p_result text default null)`, for `authenticated` only. The events of the caller's own permissions in their active community, newest first, then by id, at most 500.
+
+Columns: `id`, `kind`, `community_id`, `permission_id`, `requested_gate_id`, `requested_gate_name`, `guest_name_snapshot`, `occurred_at`, `channel`, `result`, `reason_code`, `remaining_after`, `attempt_count`. `requested_gate_name` is the name of a gate of the permission's community, active or not, else null.
+
+Refusals: `permission-not-allowed`, `activity-filter-invalid`. Another resident's permission and an unknown one give the same empty list.

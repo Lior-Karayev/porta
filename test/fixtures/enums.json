@@ -48,10 +48,36 @@
       ],
       "owner": "Lior",
       "note": "NONE means no active membership and is never stored in community_members."
+    },
+    {
+      "name": "access_event_channel",
+      "sql": {
+        "column": "public.access_events.channel",
+        "storage": "text with CHECK"
+      },
+      "dart": "AccessChannel",
+      "values": [
+        { "sql": "WEB", "dart": "web" },
+        { "sql": "APP", "dart": "app" }
+      ],
+      "owner": "Avishag"
+    },
+    {
+      "name": "access_event_result",
+      "sql": {
+        "column": "public.access_events.result",
+        "storage": "text with CHECK"
+      },
+      "dart": "AccessResult",
+      "values": [
+        { "sql": "GRANTED", "dart": "granted" },
+        { "sql": "DENIED", "dart": "denied" }
+      ],
+      "owner": "Avishag"
     }
   ],
   "notLists": [
     "gates.is_active is a boolean: there is no gate-state enum in the shared schema (D-67).",
-    "P-F02..P-F05 enums (permission status, event kinds, notification kinds) are owned by Daniel and Avishag and are added with their schema (#85, #92)."
+    "P-F02..P-F05 enums (permission status, event kinds and reasons, notification kinds) are owned by Daniel and Avishag. Names of two words (ONE_TIME, RATE_LIMIT_SUMMARY, NOT_STARTED) wait for Lior's rule on their Dart form (CONTRACTS.md section 16.3)."
   ]
 }

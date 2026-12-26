@@ -11,14 +11,15 @@
 --      `raise exception '<code>' using errcode = 'P0001'` (no format arguments, no other SQLSTATE).
 --   2. The set of (code, function) pairs the functions raise equals the fixture rows of status "raised":
 --      a new code that is not registered, and a registered code that is no longer raised, both fail.
---   3. The stored CHECK values of community_members.role and .status equal enums.json, and
+--   3. The stored CHECK values of community_members.role and .status and of access_events.channel and
+--      .result equal enums.json, and
 --      get_my_session() can answer NONE.
 --   4. The raised codes reach the client as SQLSTATE P0001 with the code as the message.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(11);
 
 -- Scanner (pg_temp, gone at rollback). Comments are removed first so a word in a comment is not a raise.
 create function pg_temp.raise_sites() returns table (fn text, code text)
@@ -77,7 +78,11 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('AI_DISABLED', 'public.ai_draft_authorize'),
     ('AI_QUOTA_USER', 'public.ai_draft_authorize'),
     ('AI_QUOTA_GLOBAL', 'public.ai_draft_authorize'),
-    ('invitation-not-owner', 'public.link_for')
+    ('invitation-not-owner', 'public.link_for'),
+    ('activity-event-invalid', 'porta_private.access_events_guard'),
+    ('activity-event-invalid', 'porta_private.record_gate_receipt'),
+    ('activity-event-invalid', 'porta_private.record_rate_limit_summary'),
+    ('activity-filter-invalid', 'public.list_my_access_events')
   $$,
   'K11: raised codes and their functions equal test/fixtures/error_codes.json');
 
@@ -107,6 +112,19 @@ select set_eq(
        and pg_get_constraintdef(c.oid) ~ '\mstatus\M'$$,
   $$values ('PENDING'), ('APPROVED'), ('REJECTED'), ('REMOVED')$$,
   'K9: community_members.status values equal test/fixtures/enums.json (membership_status)');
+
+select set_eq(
+  $$select m[1] from pg_constraint c
+      cross join lateral regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') as m
+     where c.conrelid = 'public.access_events'::regclass and c.conname = 'access_events_channel_check'$$,
+  $$values ('WEB'), ('APP')$$,
+  'K9: access_events.channel values equal test/fixtures/enums.json (access_event_channel)');
+select set_eq(
+  $$select m[1] from pg_constraint c
+      cross join lateral regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') as m
+     where c.conrelid = 'public.access_events'::regclass and c.conname = 'access_events_result_check'$$,
+  $$values ('GRANTED'), ('DENIED')$$,
+  'K9: access_events.result values equal test/fixtures/enums.json (access_event_result)');
 
 -- 7. the session-only value NONE (enums.json session_membership_status)
 select ok((select position('''NONE''' in prosrc) > 0 from pg_proc
