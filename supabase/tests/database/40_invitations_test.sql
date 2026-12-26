@@ -1,5 +1,6 @@
 -- P-F03.2 #94: invitations, create_invitation() and link_for()
--- (migration 20261228100000_p_f03_invitations.sql; PRD P-F03.2 section 9).
+-- (migrations 20261228100000_p_f03_invitations.sql and 20261228110000_p_f03_invitations_rpc_only.sql; PRD P-F03.2
+-- section 9).
 --
 -- Covers AC-05.5 (one after the other; two sessions at once come with the create RPC, #86), AC-05.6, AC-05.7,
 -- AC-05.15 to AC-05.19, AC-05.24 and AC-05.25, and check O-8 on the local stack. Fixed UUIDs, no real
@@ -8,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(50);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.as_user(p_user uuid) returns void language sql as $$
@@ -69,7 +70,7 @@ select has_table('public', 'invitations', 'public.invitations exists');
 select ok((select relrowsecurity from pg_class where oid = 'public.invitations'::regclass), 'RLS is on');
 select table_privs_are('public', 'invitations', 'anon', array[]::text[], 'anon: no privilege on invitations');
 select table_privs_are('public', 'invitations', 'authenticated', array[]::text[], 'authenticated: no privilege on invitations');
-select table_privs_are('public', 'invitations', 'service_role', array['SELECT'], 'service_role can only read invitations: no insert, update, delete or truncate');
+select table_privs_are('public', 'invitations', 'service_role', array[]::text[], 'service_role: no privilege on invitations');
 select is_definer('public', 'link_for', array['uuid'], 'link_for(uuid) is SECURITY DEFINER');
 select function_privs_are('public', 'link_for', array['uuid'], 'authenticated', array['EXECUTE'], 'authenticated can execute link_for(uuid)');
 select function_privs_are('public', 'link_for', array['uuid'], 'anon', array[]::text[], 'anon cannot execute link_for(uuid)');
@@ -127,6 +128,16 @@ select is(pg_temp.answer('00000000-0000-4000-8000-000000004006', '00000000-0000-
 select is(pg_temp.answer('00000000-0000-4000-8000-000000004007', '00000000-0000-4000-8000-0000000040c7'), 'P0001 permission-not-allowed', 'an owner with no membership row is refused (CONTRACTS 14.8)');
 select is(pg_temp.answer(null, '00000000-0000-4000-8000-0000000040c1'), 'P0001 permission-not-allowed', 'no signed-in user is refused');
 
+-- The permission is suspended or cancelled (AC-05.19, Q-F032-2) -------------------------------------------------
+update public.permissions set stored_status = 'SUSPENDED' where id = '00000000-0000-4000-8000-0000000040c1';
+select is(pg_temp.answer('00000000-0000-4000-8000-000000004001', '00000000-0000-4000-8000-0000000040c1'), 'LINK', 'the owner of a suspended permission still reads its link');
+update public.permissions set stored_status = 'CANCELLED' where id = '00000000-0000-4000-8000-0000000040c1';
+select results_eq(
+  $$select id, token_digest, secret_id from public.invitations where permission_id = '00000000-0000-4000-8000-0000000040c1'$$,
+  $$select id, token_digest, secret_id from first_create$$, 'a cancel leaves the invitation and its digest unchanged (AC-05.19)');
+select is(pg_temp.answer('00000000-0000-4000-8000-000000004001', '00000000-0000-4000-8000-0000000040c1'), 'LINK', 'link_for() does not look at the status (Q-F032-2)');
+update public.permissions set stored_status = 'ACTIVE' where id = '00000000-0000-4000-8000-0000000040c1';
+
 -- The owner moves to another community (AC-05.24) -------------------------------------------------------------
 insert into public.community_members (community_id, user_id, role, status, decided_at)
 values ('00000000-0000-4000-8000-0000000040b0', '00000000-0000-4000-8000-000000004001', 'RESIDENT', 'APPROVED', now());
@@ -148,6 +159,8 @@ select throws_ok('select * from vault.decrypted_secrets', '42501', null, 'authen
 set local role anon;
 select throws_ok($$select public.link_for('00000000-0000-4000-8000-0000000040c1')$$, '42501', null, 'anon cannot call link_for()');
 select throws_ok('select * from vault.decrypted_secrets', '42501', null, 'anon cannot read Vault (O-8)');
+set local role service_role;
+select throws_ok('select * from public.invitations', '42501', null, 'service_role cannot read invitations');
 reset role;
 
 -- The secret was removed by an account deletion (AC-05.25, Q-F032-3) ------------------------------------------------

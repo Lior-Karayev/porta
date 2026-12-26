@@ -16,6 +16,8 @@ This folder holds three migrations so far. The first must stay the earliest:
 
 - `20261228100000_p_f03_invitations.sql` (P-F03.2 #94; CONTRACTS.md section 17): the table `public.invitations` (RLS on, no policy, no client privilege), `porta_private.create_invitation(uuid)`, which the create RPCs of P-F02 call in their own transaction, and the client RPC `public.link_for(uuid)`. The token is kept in Supabase Vault only (D-65). Its test is `40_invitations_test.sql`. The create RPCs (#86) and the activity log (#92) use it, so their timestamps must be later.
 
+- `20261228110000_p_f03_invitations_rpc_only.sql` (P-F03.2 #94): takes the last right on `public.invitations` from `service_role`, so the table is reached through functions only.
+
 **Rules for every new function** (the baseline revokes the PostgreSQL and Supabase defaults, so nothing is implicit): each function needs an explicit `grant execute` to the role that calls it (`authenticated` for client RPCs, `service_role` for server-only RPCs) and nothing for `public` or `anon` unless a contract names it; a function in `porta_private` gets no grant at all and is called only from definer functions; `SECURITY DEFINER` functions pin `set search_path = ''`. A new client RPC also adds its signature to the allow-list in `20_baseline_privileges_test.sql` and its caller-state rows (SETUP_DECISIONS section 5). A trigger default that calls a function (for example `porta_now()`) needs EXECUTE for the role that inserts, so a direct `service_role` insert that omits `created_at` fails until a grant exists. Extensions that `postgres` installs later get no PUBLIC EXECUTE either; check their grants.
 
 The rest of the schema is not written yet.
