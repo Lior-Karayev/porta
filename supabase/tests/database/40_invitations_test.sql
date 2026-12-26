@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(51);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.as_user(p_user uuid) returns void language sql as $$
@@ -71,6 +71,15 @@ select ok((select relrowsecurity from pg_class where oid = 'public.invitations':
 select table_privs_are('public', 'invitations', 'anon', array[]::text[], 'anon: no privilege on invitations');
 select table_privs_are('public', 'invitations', 'authenticated', array[]::text[], 'authenticated: no privilege on invitations');
 select table_privs_are('public', 'invitations', 'service_role', array[]::text[], 'service_role: no privilege on invitations');
+-- table_privs_are does not know MAINTAIN and does not look at columns, so the stored grants are read too.
+select is_empty(
+  $$select a.privilege_type, coalesce(a.grantee::regrole::text, 'public')
+      from (select relacl as acl from pg_class where oid = 'public.invitations'::regclass
+            union all
+            select attacl from pg_attribute where attrelid = 'public.invitations'::regclass) g
+      cross join lateral aclexplode(g.acl) a
+     where a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)$$,
+  'no grant of any kind, on the table or on a column, for an API role or for everybody');
 select is_definer('public', 'link_for', array['uuid'], 'link_for(uuid) is SECURITY DEFINER');
 select function_privs_are('public', 'link_for', array['uuid'], 'authenticated', array['EXECUTE'], 'authenticated can execute link_for(uuid)');
 select function_privs_are('public', 'link_for', array['uuid'], 'anon', array[]::text[], 'anon cannot execute link_for(uuid)');

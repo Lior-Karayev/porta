@@ -234,7 +234,9 @@ void main() {
     await pumpAppWith(tester, deps, initialLocation: sharePath(view.id));
 
     await tapOn(tester, find.byKey(const Key('share-invitation')));
-    expect(share.shared.single, contains(link));
+    // The link as a guest's phone would find it in the message.
+    final sent = RegExp(r'https?://\S+').allMatches(share.shared.single);
+    expect(sent.map((match) => match[0]), [link]);
     await tapOn(tester, find.byKey(const Key('copy-link')));
     expect(share.copied.single, link);
     await tapOn(tester, find.byKey(const Key('show-qr')));
