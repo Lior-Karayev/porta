@@ -773,7 +773,7 @@ No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` 
 
 Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
 
-`public.invitations` (E-07): RLS on, no policy, no privilege for `anon` or `authenticated`; `service_role` cannot insert, update, delete or truncate.
+`public.invitations` (E-07): RLS on, no policy, no privilege for `anon` or `authenticated`; `service_role` can only `select`.
 
 | Column | Type | Rule |
 |---|---|---|

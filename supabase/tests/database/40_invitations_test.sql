@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(46);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.as_user(p_user uuid) returns void language sql as $$
@@ -69,10 +69,7 @@ select has_table('public', 'invitations', 'public.invitations exists');
 select ok((select relrowsecurity from pg_class where oid = 'public.invitations'::regclass), 'RLS is on');
 select table_privs_are('public', 'invitations', 'anon', array[]::text[], 'anon: no privilege on invitations');
 select table_privs_are('public', 'invitations', 'authenticated', array[]::text[], 'authenticated: no privilege on invitations');
-select ok(not has_table_privilege('service_role', 'public.invitations', 'INSERT'), 'service_role cannot insert an invitation');
-select ok(not has_table_privilege('service_role', 'public.invitations', 'UPDATE'), 'service_role cannot update an invitation');
-select ok(not has_table_privilege('service_role', 'public.invitations', 'DELETE'), 'service_role cannot delete an invitation');
-select ok(not has_table_privilege('service_role', 'public.invitations', 'TRUNCATE'), 'service_role cannot truncate invitations');
+select table_privs_are('public', 'invitations', 'service_role', array['SELECT'], 'service_role can only read invitations: no insert, update, delete or truncate');
 select is_definer('public', 'link_for', array['uuid'], 'link_for(uuid) is SECURITY DEFINER');
 select function_privs_are('public', 'link_for', array['uuid'], 'authenticated', array['EXECUTE'], 'authenticated can execute link_for(uuid)');
 select function_privs_are('public', 'link_for', array['uuid'], 'anon', array[]::text[], 'anon cannot execute link_for(uuid)');

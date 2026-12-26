@@ -28,10 +28,10 @@ create table public.invitations (
   created_at    timestamptz not null default porta_private.porta_now()
 );
 alter table public.invitations enable row level security;
-revoke all on table public.invitations from public, anon, authenticated;
--- Supabase grants service_role everything on a new table. The Edge Functions may look a digest up, but
--- only create_invitation() writes.
-revoke insert, update, delete, truncate on table public.invitations from service_role;
+-- service_role too: Supabase grants it everything on a new table. The Edge Functions may look a digest up,
+-- but only create_invitation() writes.
+revoke all on table public.invitations from public, anon, authenticated, service_role;
+grant select on table public.invitations to service_role;
 
 comment on table public.invitations is
   'P-F03 E-07: the invitation of a permission, kept after a cancel so that the guest page can say so. No client privilege, no policy. Written only by porta_private.create_invitation().';
