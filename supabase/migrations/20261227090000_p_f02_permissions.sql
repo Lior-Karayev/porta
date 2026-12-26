@@ -17,9 +17,9 @@
 -- (FD-02.18, C11).
 --
 -- The CHECKs below are the last line of defence. A client gets readable errors from the RPCs; these rules
--- only make sure that no server code can store an impossible permission. Two rules cannot be a CHECK and
--- stay with the create RPC: the gate is active and in the same community (another table), and the end is
--- still in the future (depends on the clock).
+-- stop server code from storing a badly formed permission. They do not check everything: the gate's state
+-- and community, "not in the past", the order of the weekdays and "every recurring permission has a rule"
+-- stay with the create RPC (CONTRACTS section 16.3).
 
 begin;
 
@@ -31,9 +31,14 @@ create table public.permissions (
   resident_id       uuid        not null references public.profiles (id)    on delete restrict,
   community_id      uuid        not null references public.communities (id) on delete restrict,
   gate_id           uuid        not null references public.gates (id)       on delete restrict,
-  -- char_length counts Unicode code points, as Dart's runes.length does (PD-F02-22).
+  -- char_length counts Unicode code points, as Dart's runes.length does (PD-F02-22). The list is exactly
+  -- what Dart's String.trim() removes (D-71, Q-7).
   guest_name        text        not null
-                    check (char_length(guest_name) between 1 and 60 and guest_name = btrim(guest_name)),
+                    check (char_length(guest_name) between 1 and 60
+                           and guest_name = btrim(guest_name,
+                             E'\u0009\u000A\u000B\u000C\u000D\u0020\u0085\u00A0\u1680'
+                             '\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A'
+                             '\u2028\u2029\u202F\u205F\u3000\uFEFF')),
   type              text        not null check (type in ('ONE_TIME', 'RECURRING')),
   -- ONE_TIME: two instants, the end inclusive (PD-F02-6).
   valid_from        timestamptz null,
@@ -47,8 +52,9 @@ create table public.permissions (
                     check (stored_status in ('ACTIVE', 'SUSPENDED', 'CANCELLED')),
   notify_on_entry   boolean     not null default true,
   -- The value sent with the create request; it never changes. notify_on_entry can change later, so a
-  -- repeated create request is compared with this column instead (D-66).
-  created_notify_on_entry boolean not null default true,
+  -- repeated create request is compared with this column instead (D-66). No default: a create that forgets
+  -- it must fail, not store a wrong value.
+  created_notify_on_entry boolean not null,
   created_via       text        not null default 'FORM' check (created_via in ('FORM', 'AI_DRAFT')),
   create_request_id text        not null check (create_request_id ~ '^[0-9a-f]{32}$'),
   created_at        timestamptz not null default porta_private.porta_now(),
@@ -111,7 +117,7 @@ create table public.recurrence_rules (
   permission_id   uuid       primary key,
   permission_type text       not null default 'RECURRING' check (permission_type = 'RECURRING'),
   -- ISO weekdays, Monday = 1 to Sunday = 7: compare with isodow, never with dow (FD-02.05).
-  -- The create RPC stores them sorted and without repeats.
+  -- The create RPC sorts them and removes repeats; this CHECK does not.
   days_of_week    smallint[] not null
                   check (cardinality(days_of_week) between 1 and 7
                          and array_position(days_of_week, null) is null
@@ -131,6 +137,6 @@ revoke all on table public.recurrence_rules from public, anon, authenticated, se
 comment on table public.recurrence_rules is
   'P-F02 E-06: weekdays and daily window of a RECURRING permission, in the community''s local time. No client privilege, no policy.';
 comment on column public.recurrence_rules.days_of_week is
-  'ISO weekdays 1 (Monday) to 7 (Sunday), sorted and without repeats.';
+  'ISO weekdays 1 (Monday) to 7 (Sunday). The create RPC stores them sorted and without repeats.';
 
 commit;

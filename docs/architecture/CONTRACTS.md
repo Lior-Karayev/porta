@@ -734,7 +734,7 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 |---|---|---|
 | `id` | `uuid`, primary key | generated |
 | `resident_id`, `community_id`, `gate_id` | `uuid`, not null | reference `profiles`, `communities`, `gates`; all `on delete restrict` |
-| `guest_name` | `text`, not null | trimmed, 1 to 60 code points |
+| `guest_name` | `text`, not null | trimmed as Dart's `trim()` does (D-71), 1 to 60 code points |
 | `type` | `text`, not null | `ONE_TIME`, `RECURRING` |
 | `valid_from`, `valid_until` | `timestamptz` | set for `ONE_TIME` only; the end is after the start, at most 168 hours later |
 | `start_date`, `end_date` | `date` | set for `RECURRING` only; 1 to 365 dates, both ends included |
@@ -742,7 +742,7 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 | `used_openings` | `integer`, default 0 | 0 to `max_openings`; increased only by P-F04 |
 | `stored_status` | `text`, default `ACTIVE` | `ACTIVE`, `SUSPENDED`, `CANCELLED`; every other status is derived |
 | `notify_on_entry` | `boolean`, default true | the resident can change it later |
-| `created_notify_on_entry` | `boolean`, default true | the value of the create request, never changed; server only (D-66) |
+| `created_notify_on_entry` | `boolean`, not null, no default | the value of the create request, never changed; server only (D-66) |
 | `created_via` | `text`, default `FORM` | `FORM`, `AI_DRAFT` |
 | `create_request_id` | `text`, not null | 32 lower-case hex; unique per `resident_id` |
 | `created_at`, `updated_at` | `timestamptz` | `porta_now()` |
@@ -759,5 +759,9 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 ### 16.3 What the tables do not check
 
 The create RPCs do: the gate is active and in the community of the permission; the end is in the future; the weekdays are sorted and without repeats; a recurring permission has its rule and at least one window. They also call `create_invitation` in the same transaction (C11).
+
+No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` or changing `created_notify_on_entry`; the functions that update the table (#60, P-F04.3) test this.
+
+**Account deletion (#151):** a resident who has permissions, cancelled ones included, cannot be deleted from `profiles` or `auth.users`. The script cancels the permissions and anonymises the account instead (NFR-10).
 
 `ONE_TIME` and `AI_DRAFT` are `oneTime` and `aiDraft` in Dart, which the "lower case" rule of §7.2 does not cover. The three enums are therefore not in `test/fixtures/enums.json` yet; Lior decides the rule for names of two words before the adapter (#87) maps them.
