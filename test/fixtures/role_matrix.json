@@ -74,6 +74,14 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.link_for(uuid)",
+      "kind": "client-rpc",
+      "owner": "P-F03.2",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "ai-draft",
       "kind": "edge-route",
       "owner": "P-F06.1",

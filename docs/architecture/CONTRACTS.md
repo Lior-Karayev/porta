@@ -9,7 +9,7 @@ This file is an **index**, not a second specification: each row points to the on
 | K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods (additive, §8.4) with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack tests `test/integration/supabase_auth_test.dart`, `supabase_recovery_test.dart` (full stack with the mail inbox) |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join, cancel and decide RPCs and the transition trigger: contract in §14, implementation with #56 | pgTAP `20_`, `21_` (#127) |
 | K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85); RPCs with #86 | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet); pgTAP `35_` |
-| K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
+| K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `…_p_f03_invitations.sql` (E-07 `invitations`, `create_invitation`, `link_for`; §17); `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36; `40_invitations_test.sql` |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | Docs only | none |
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (table, read side and the `porta_private` recording function that is the only writer of E-08, §9.6), Daniel (his P-F04 gate RPCs call that function inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local; the app's Supabase adapter for `list_my_access_events()` exists but is not wired (#63); server schema missing | none |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine and, with the Supabase backend only, the remote engine `ProxyAiDraftService` (#114), which calls K14 with the user's session through `AiDraftFunctionPort`; the data-use acknowledgement is device-local, per signed-in user, with the notice version (`dataUseNoticeVersion`, key `porta.ai_draft.data_use.<userId>`, never on a server); the draft schema and the evaluation set are in §10 (#110) | fakes; `test/features/ai_draft/domain/ai_draft_schema_contract_test.dart`, `ai_draft_eval_test.dart` |
@@ -196,6 +196,8 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join`, `decide_member` and the membership transition trigger (§14) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger, `ai_settings` reset-zone trigger | invalid IANA zone; setup-script and operator paths only, never reaches a client | Lior |
+| `invitation-not-owner` | raised | `public.link_for()` | the permission is not the caller's own in their active community, or does not exist; one answer for all of these (FR-15) | Avishag (P-F03, #94) |
+| `invitation-unavailable` | client | created in the P-F03 adapter | the link cannot be read right now (offline, timeout, unknown error, removed secret, invalid base URL) | Avishag (P-F03) |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
 | `auth-signup-confirmation-pending` | client | created in the P-F01.2 adapter when a sign-up is accepted but returns no session ("Confirm email" is on, #210) | an outcome, not an error: the screen says to confirm the email and sign in; given for a new or a not yet confirmed address; an existing confirmed address keeps `auth-email-already-used` (§8.2) | Lior (P-F01) |
 | `auth-recovery-link-expired`, `auth-rate-limited` | client | created in the P-F01.2 recovery path from Supabase Auth answers (`mapRecoveryError`, §8.4) | password recovery: the reset link cannot be used (expired, used, another install, ended session); the Auth server limits requests | Lior (P-F01) |
@@ -212,7 +214,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
-Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `invitation-`, `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
 
 The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
@@ -647,7 +649,7 @@ The file is one object with the single key `rows`. An optional key that does not
 
 **Caller states.** A state is the signed-in user's membership row that the active community points at. `no-membership`: a profile and no such row, also when the user has rows and the pointer is null (`join_community` then still answers by the row of the code's community). `pending`, `rejected`, `removed`: a row in that status, whatever its role. `resident` and `admin`: an `APPROVED` row with that role. `anonymous` is never in `callers`: it is tested as database role `anon` (`no-execute`) and as `authenticated` without a user (the helper refuses, or for `get_my_session` no row). "Approved member of another community" is a test case of each row, not a value: it succeeds for its own community only and must not read or change anything in the other one (§14.4).
 
-**First rows.** The operations of the baseline, P-F01.3, P-F01.4 and P-F06.
+**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F03.2 and P-F06.
 
 | `signature` | `kind` | `owner` | `helper` | `callers` | `refusal` |
 |---|---|---|---|---|---|
@@ -660,6 +662,7 @@ The file is one object with the single key `rows`. An optional key that does not
 | `public.cancel_join()` | `client-rpc` | `P-F01.3` | `none-by-design` | `pending` | `community-not-pending` |
 | `public.list_pending_members()` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.decide_member(uuid,text)` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
+| `public.link_for(uuid)` (§17) | `client-rpc` | `P-F03.2` | `require_approved_member` | `resident`, `admin`, each for their own permission | `permission-not-allowed` |
 | `ai-draft` (`delegates-to` `public.ai_draft_authorize()`) | `edge-route` | `P-F06.1` | `require_approved_member` | `resident`, `admin` | `permission-not-allowed` |
 | `porta_setup.create_community(text,text)`, `add_gate(text,text)`, `rename_gate(text,text,text)`, `set_gate_active(text,text,boolean)`, `make_administrator(text,text)` | `setup-operation` | `P-F01.4` | `none-by-design` | none | `no-execute` |
 | `porta_setup.remove_member(text,text)`, `reinstate_member(text,text)` | `setup-operation` | `P-F01.3` | `none-by-design` | none | `no-execute` |
@@ -765,3 +768,24 @@ No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` 
 **Account deletion (#151):** a resident who has permissions, cancelled ones included, cannot be deleted from `profiles` or `auth.users`. The script cancels the permissions and anonymises the account instead (NFR-10).
 
 `ONE_TIME` and `AI_DRAFT` are `oneTime` and `aiDraft` in Dart, which the "lower case" rule of §7.2 does not cover. The three enums are therefore not in `test/fixtures/enums.json` yet; Lior decides the rule for names of two words before the adapter (#87) maps them.
+
+## 17. Invitations (P-F03.2, #94, K4)
+
+Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
+
+`public.invitations` (E-07): RLS on, no policy, no privilege for `anon` or `authenticated`; `service_role` can only `select`.
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | `uuid`, primary key | generated |
+| `permission_id` | `uuid`, not null, unique | references `permissions`, no cascade |
+| `token_digest` | `text`, not null, unique | D-64 digest, 64 lower-case hex; the guest functions find the invitation by it |
+| `secret_id` | `uuid` | the Vault secret that holds the token (D-65); never returned to a client; null only after an account deletion |
+| `created_at` | `timestamptz` | `porta_now()` |
+
+| Function | Caller | Answer | Refusals |
+|---|---|---|---|
+| `porta_private.create_invitation(p_permission_id uuid) returns void` | a P-F02 create RPC, in the transaction that inserts the permission; no client role and not `service_role` | nothing; a repeat for the same permission changes nothing | any error rolls the whole create back |
+| `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
+
+No token appears in a table, an error text or a log line.

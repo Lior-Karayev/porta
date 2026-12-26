@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(171);
+select plan(189);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -26,6 +26,7 @@ insert into matrix values
   ('public.cancel_join()', 'client-rpc', 'P-F01.3', 'none-by-design', null, '{pending}', 'community-not-pending'),
   ('public.list_pending_members()', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
   ('public.decide_member(uuid,text)', 'client-rpc', 'P-F01.3', 'require_admin', null, '{admin}', 'permission-not-allowed'),
+  ('public.link_for(uuid)', 'client-rpc', 'P-F03.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('ai-draft', 'edge-route', 'P-F06.1', 'require_approved_member', 'public.ai_draft_authorize()', '{resident,admin}', 'permission-not-allowed'),
   ('porta_setup.create_community(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.add_gate(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
@@ -353,6 +354,18 @@ update public.profiles p set active_community_id = m.community_id
 
 update porta_private.ai_settings set ai_enabled = true;
 
+-- link_for() answers for the caller's own permission only, so every user but 11 (community B) owns one in community A,
+-- with the user's own id as the permission id. A caller can then name it without knowing who is calling.
+insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, valid_from, valid_until,
+                                max_openings, created_notify_on_entry, create_request_id)
+select pg_temp.uid(n), pg_temp.uid(n), '97000000-0000-4000-8000-00000000c0a1', '97000000-0000-4000-8000-00000000a001',
+       'Test Guest', 'ONE_TIME', '2026-02-01 10:00:00+00', '2026-02-01 12:00:00+00', 1, true,
+       replace(pg_temp.uid(n)::text, '-', '')
+  from generate_series(1, 15) n where n <> 11;
+do $$ begin
+  perform porta_private.create_invitation(p.id) from public.permissions p where p.id::text like '97000000-%';
+end $$;
+
 -- One call, then everything it did is taken back --------------------------------------------------------------
 create function pg_temp.static_rows() returns text language sql as $$
   select concat_ws('|',
@@ -430,7 +443,10 @@ insert into calls values
   ('public.cancel_join()',             $q$select 'OK' from public.cancel_join()$q$),
   ('public.list_pending_members()',    $q$select 'OK' from public.list_pending_members() limit 1$q$),
   ('public.decide_member(uuid,text)',
-     $q$select 'OK' from public.decide_member('97000000-0000-4000-8000-000000000012', 'APPROVED')$q$);
+     $q$select 'OK' from public.decide_member('97000000-0000-4000-8000-000000000012', 'APPROVED')$q$),
+  -- The token itself is never the outcome, so it cannot reach a test log.
+  ('public.link_for(uuid)',
+     $q$select case when public.link_for(auth.uid()) ~ '^[A-Za-z0-9_-]{43}$' then 'OK' else 'NO_LINK' end$q$);
 
 -- 4. Every client RPC in every caller state (AC-10.21, 10.24) -------------------------------------------------
 select is_empty(
@@ -491,6 +507,8 @@ select is((pg_temp.probe(11, $q$select string_agg(name, ',') from public.list_ac
   'Harbor', 'a resident of B reads the active gates of B only');
 select is((pg_temp.probe(11, $q$select community_id::text from public.get_my_session()$q$)).outcome,
   '97000000-0000-4000-8000-00000000c0b1', 'a resident of B gets a session in B');
+select is((pg_temp.probe(11, $q$select case when public.link_for('97000000-0000-4000-8000-000000000005') is null then 'EMPTY' else 'LINK' end$q$)).outcome,
+  'invitation-not-owner', 'a resident of B gets no link of a permission of A');
 select is(p.outcome || case when p.wrote and c.signature <> 'public.ai_draft_authorize()' then ' WROTE' else '' end,
           case c.signature when 'public.ai_draft_authorize()' then 'OK'
                            when 'public.join_community(text)' then 'ALREADY_MEMBER'
