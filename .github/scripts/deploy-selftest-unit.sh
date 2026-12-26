@@ -294,6 +294,24 @@ scan_case flag  'PR144-02 EXECUTE of a dollar-quoted drop between quote comments
 scan_case flag  'PR144-02 EXECUTE of a dollar-quoted truncate between quote line comments' "do \$\$ begin execute \$sql\$ -- \"\n truncate public.t;\n -- \"\n\$sql\$; end \$\$;\n" 'truncate'
 scan_case flag  'PR144-02 a quoted identifier before a dollar-quoted drop' "do \$\$ begin execute 'select 1'; execute \$a\$ select \"x\"; drop table public.t; select \"y\" \$a\$; end \$\$;\n" 'drop'
 scan_case clean 'PR144-02 a dollar-quoted body with a quoted identifier is still a body' "create function public.f() returns void language plpgsql as \$b\$ begin delete from \"t\"; end \$b\$;\n"
+# #271: TRUNCATE as the event of a CREATE TRIGGER removes nothing; a TRUNCATE statement stays flagged.
+TG='create trigger g before truncate on public.t for each statement execute function f();\n'
+scan_case clean '#271 before truncate trigger'                             "$TG"
+scan_case clean '#271 the trigger of the activity log, over lines'          'create trigger access_events_guard_table\n  before truncate on public.access_events\n  for each statement execute function porta_private.access_events_guard();\n'
+scan_case clean '#271 or replace, after, several events'                    'create or replace trigger g after insert or update of a, "b" or delete or truncate on public.t for each statement execute function f();\n'
+scan_case clean '#271 quoted trigger name, comment before the event'        'CREATE TRIGGER "Guard" BEFORE /* x */ TRUNCATE ON public.t EXECUTE FUNCTION f();\n'
+scan_case flag  '#271 truncate statement'                                   'truncate table public.t;\n' 'truncate'
+scan_case flag  '#271 truncate after the trigger'                           "${TG}truncate public.t;\n" 'm.sql:2: truncate'
+scan_case flag  '#271 truncate before the trigger'                          "truncate public.t;\n$TG" 'm.sql:1: truncate'
+scan_case flag  '#271 truncate on the same line as the trigger'             'create trigger g before truncate on t execute function f(); truncate t;\n' 'truncate'
+scan_case flag  '#271 truncate elsewhere in the trigger statement'          'create trigger g before truncate on t execute function f() truncate t;\n' 'truncate'
+scan_case flag  '#271 drop in the trigger statement is still found'         'create trigger g before truncate on t execute function f() drop table t;\n' 'drop'
+scan_case flag  '#271 truncate as a column name, not an event'              'create trigger g before update of truncate on public.t execute function f();\n' 'truncate'
+scan_case flag  '#271 not a trigger statement'                              'create rule r as on insert to public.t do also truncate public.u;\n' 'truncate'
+scan_case flag  '#271 trigger inside a DO block stays flagged'              "do \$\$ begin null; $TG end \$\$;\n" 'truncate'
+scan_case flag  '#271 trigger text run by EXECUTE stays flagged'            "do \$\$ begin execute 'create trigger g before truncate on t execute function f()'; end \$\$;\n" 'truncate'
+scan_case flag  '#271 truncate in a DO block next to a trigger'             "${TG}do \$\$ begin truncate public.t; end \$\$;\n" 'm.sql:2: truncate'
+
 # PR144-05: the trigger regex must not backtrack exponentially on many quoted identifiers.
 python3_big() { "$PY" -c "print('create trigger trg ' + '\"\"\"\" ' * 3000 + 'zzz')"; }
 python3_big > "$T/big.sql"

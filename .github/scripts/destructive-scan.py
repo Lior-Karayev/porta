@@ -19,6 +19,11 @@ DELETE, ALTER [COLUMN] c [SET DATA] TYPE, disable row level security, no force r
 ALTER TABLE ... DISABLE TRIGGER / RULE (PR122-R6-06). Patterns are matched with "quoted identifiers"
 masked, so a table called "Drop Log" is not a drop (PR122-R6-07).
 
+Not flagged (#271, approved by Lior 26 Dec 2026): TRUNCATE as an event of a top-level CREATE
+TRIGGER, e.g. a BEFORE TRUNCATE trigger that refuses emptying a table. Only that event word is
+skipped: the rest of the statement and every other statement are matched as usual, so a TRUNCATE
+statement stays flagged. Inside a DO body nothing is skipped.
+
 Not flagged (D-78, proposed): DROP POLICY / TRIGGER / FUNCTION IF EXISTS (no CASCADE) that the
 same migration re-creates later in the file, the idempotent redefinition pattern. The match is
 exact: policy and trigger by schema-qualified table and name, function by schema-qualified name
@@ -218,6 +223,13 @@ DROP_FN = re.compile(r'^drop function if exists ' + QUAL + r' ?\(')
 CREATE_POLICY = re.compile(r'^create (policy) ' + NAME + r' on ' + QUAL)
 CREATE_TRIGGER = re.compile(r'^create (?:or replace )?(?:constraint )?(trigger) ' + NAME + r' (?:"(?:[^"]|"")*"(?!")|[^"])*? on ' + QUAL)
 CREATE_FN = re.compile(r'^create (?:or replace )?function ' + QUAL + r' ?\(')
+
+# The head of CREATE TRIGGER up to ON, matched on the masked, lower-cased statement (a quoted identifier is "q").
+# Group 1 is everything before the events, group 2 the event list.
+COLUMN = r'(?:"q"|[a-z_][a-z0-9_$]*)'
+EVENT = r'(?:insert|delete|truncate|update(?: of ' + COLUMN + r'(?: ?, ?' + COLUMN + r')*)?)'
+TRIGGER_HEAD = re.compile(r'^(create (?:or replace )?(?:constraint )?trigger ' + COLUMN + r' (?:before|after|instead of) )'
+                          r'(' + EVENT + r'(?: or ' + EVENT + r')*)(?= on )')
 
 ALIASES = {
     'int': 'integer', 'int4': 'integer', 'int2': 'smallint', 'int8': 'bigint', 'bool': 'boolean',
@@ -533,8 +545,17 @@ def no_exemption_reason(stmts):
     return transaction_reason(stmts)
 
 
-def check(stmts, use_raw, path, findings, no_exempt=None):
-    """no_exempt: why no drop is exempted here (a reason string) or None."""
+def without_truncate_event(low):
+    """`low` with the TRUNCATE event of a CREATE TRIGGER masked; any other statement unchanged (#271)."""
+    m = TRIGGER_HEAD.match(low)
+    if not m:
+        return low
+    events = ' or '.join('"q"' if e == 'truncate' else e for e in m.group(2).split(' or '))
+    return m.group(1) + events + low[m.end():]
+
+
+def check(stmts, use_raw, path, findings, no_exempt=None, in_do=False):
+    """no_exempt: why no drop is exempted here (a reason string) or None. in_do: these are statements of a DO body."""
     created = {}  # key -> index of the last statement that creates it
     for idx, s in enumerate(stmts):
         k = create_key(norm(s['blank']))
@@ -547,7 +568,7 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
             if s['bodies']:
                 for body_line, body in s['bodies']:
                     # What runs in a DO body depends on its control flow: nothing is exempted there.
-                    check(split_statements(body, body_line), True, path, findings, 'inside a DO block')
+                    check(split_statements(body, body_line), True, path, findings, 'inside a DO block', in_do=True)
                 continue
             src = s['raw']  # DO 'string body': the literal is the code
             text = norm(src)
@@ -559,8 +580,9 @@ def check(stmts, use_raw, path, findings, no_exempt=None):
                                 % (path, s['line'], '; '.join(gaps), text[:100]))
             continue
         low = norm(mask_quoted(src)).lower()  # keywords are matched on fully lower-cased text with "quoted identifiers" masked
+        matched = low if in_do else without_truncate_event(low)
         for reason, pattern in PATTERNS:
-            if pattern.search(low):
+            if pattern.search(matched):
                 if reason == 'drop' and no_exempt:
                     reason += ' (no exemption: %s)' % no_exempt
                 findings.append('%s:%d: %s: %s' % (path, s['line'], reason, low[:100]))
