@@ -29,7 +29,8 @@
         "porta_private.community_members_transition",
         "public.join_community",
         "public.cancel_join",
-        "public.decide_member"
+        "public.decide_member",
+        "public.unregister_device"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
     },
@@ -210,6 +211,18 @@
         "public.set_entry_notifications"
       ],
       "meaning": "An empty value for the entry-notification switch. The app never sends one."
+    },
+    {
+      "code": "notification-device-invalid",
+      "status": "raised",
+      "owner": "Avishag (P-F05, #65)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": [
+        "public.register_device",
+        "public.unregister_device"
+      ],
+      "meaning": "An empty phone ID, one over 2048 bytes, or a platform other than ANDROID. The app never sends one."
     },
     {
       "code": "notification-settings-not-allowed",

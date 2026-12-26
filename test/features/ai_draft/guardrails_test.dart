@@ -214,14 +214,26 @@ class A {
     ];
     expect(functionSources, isNotEmpty);
 
-    // Every external host the deployed function source names.
+    // Every external host the deployed function source names. The push sender
+    // (P-F05.3, D-34) names Firebase Cloud Messaging and Google's sign-in for
+    // it, and no other file does.
+    const pushSender = 'supabase/functions/_shared/entry_push.ts';
     final url = RegExp(r'https?://([A-Za-z0-9.-]+)');
-    final hosts = {
-      for (final file in functionSources)
+    Set<String> hostsOf(Iterable<File> files) => {
+      for (final file in files)
         for (final match in url.allMatches(file.readAsStringSync()))
           match.group(1)!,
     }..removeAll(['localhost', '127.0.0.1']);
-    expect(hosts, {'generativelanguage.googleapis.com'});
+    bool isPushSender(File file) =>
+        file.path.replaceAll('\\', '/') == pushSender;
+    expect(hostsOf(functionSources.where((f) => !isPushSender(f))), {
+      'generativelanguage.googleapis.com',
+    });
+    expect(hostsOf(functionSources.where(isPushSender)), {
+      'fcm.googleapis.com',
+      'oauth2.googleapis.com',
+      'www.googleapis.com',
+    });
 
     final otherProvider = RegExp(
       r'openai|anthropic|openrouter|mistral|cohere|groq|vertexai|aiplatform',

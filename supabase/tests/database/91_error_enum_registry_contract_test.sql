@@ -83,7 +83,10 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('activity-event-invalid', 'porta_private.record_gate_receipt'),
     ('activity-event-invalid', 'porta_private.record_rate_limit_summary'),
     ('activity-filter-invalid', 'public.list_my_access_events'),
-    ('notification-setting-invalid', 'public.set_entry_notifications')
+    ('notification-setting-invalid', 'public.set_entry_notifications'),
+    ('permission-not-allowed', 'public.unregister_device'),
+    ('notification-device-invalid', 'public.register_device'),
+    ('notification-device-invalid', 'public.unregister_device')
   $$,
   'K11: raised codes and their functions equal test/fixtures/error_codes.json');
 
