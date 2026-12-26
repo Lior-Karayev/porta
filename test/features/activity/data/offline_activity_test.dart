@@ -446,6 +446,45 @@ void main() {
       expect(storage.containsKey(keyA), isFalse);
     });
 
+    test('a removed resident, who keeps the community id, loses the copy, '
+        'while the app runs and at app start (PR273-S1)', () async {
+      AuthSession removed() => AuthSession(
+        user: AppUser(
+          id: 'a',
+          fullName: 'User a',
+          email: 'a@example.com',
+          role: UserRole.resident,
+          membershipStatus: MembershipStatus.removed,
+          communityId: 'community-1',
+        ),
+        lastAuthenticatedAt: clock.now(),
+      );
+      auth.emit(sessionOf('a'));
+      await pumpEventQueue();
+      expect(storage.containsKey(keyA), isTrue);
+      auth.emit(removed());
+      await pumpEventQueue();
+      expect(storage.containsKey(keyA), isFalse);
+
+      await save('a', [event(1)]);
+      auth.saved = removed();
+      await session.restore();
+      await cleaner.onSessionRestored();
+      expect(storage.containsKey(keyA), isFalse);
+    });
+
+    test('app start deletes the own copy once it is older than 30 days, also '
+        'when Activity is never opened (PR273-S2)', () async {
+      auth.saved = sessionOf('a');
+      await session.restore();
+      clock.advance(ActivityCache.maxAge);
+      await cleaner.onSessionRestored();
+      expect(storage.containsKey(keyA), isTrue);
+      clock.advance(const Duration(seconds: 1));
+      await cleaner.onSessionRestored();
+      expect(storage.containsKey(keyA), isFalse);
+    });
+
     test('the sign-out hook deletes the copy of the client user, also when '
         'the session is already empty (AC-06.32)', () async {
       clientUser = 'a';
