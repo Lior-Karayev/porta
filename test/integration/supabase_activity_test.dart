@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:porta/core/config/loopback_host.dart';
 import 'package:porta/features/activity/data/supabase/supabase_access_event_list_port.dart';
 import 'package:porta/features/activity/data/supabase/supabase_access_event_repository.dart';
 import 'package:porta/features/activity/domain/access_event.dart';
@@ -35,6 +36,14 @@ void main() {
       ? null
       : 'local stack not configured (set PORTA_IT_SUPABASE_URL and '
             'PORTA_IT_PUBLISHABLE_KEY; P-F05.2)';
+
+  // The seed password and the write attempts below must never reach another
+  // project.
+  setUpAll(() {
+    if (configured && !isLoopbackHost(Uri.parse(url).host)) {
+      throw StateError('PORTA_IT_SUPABASE_URL must be the local stack');
+    }
+  });
 
   /// Signs in as [email] on a new client, as on a new device.
   Future<SupabaseAccessEventRepository> deviceOf(String email) async {
@@ -107,8 +116,8 @@ void main() {
     }
   }, skip: skip);
 
-  test('the client can neither read nor write the table itself, nor call a '
-      'recording function (AC-06.9)', () async {
+  test('the client can neither read nor write the table itself, and the API '
+      'does not expose the recording functions (AC-06.9)', () async {
     final client = SupabaseClient(url!, key!);
     addTearDown(client.dispose);
     await client.auth.signInWithPassword(
@@ -122,12 +131,25 @@ void main() {
     await expectLater(table.select(), denied);
     await expectLater(table.insert({'kind': 'RECEIPT'}), denied);
     await expectLater(
+      table.update({'attempt_count': 1}).eq('kind', 'RATE_LIMIT_SUMMARY'),
+      denied,
+    );
+    await expectLater(
       table.delete().eq('permission_id', _demoPermissionId),
       denied,
     );
     await expectLater(
-      client.rpc<dynamic>('record_rate_limit_summary'),
-      throwsA(isA<PostgrestException>()),
+      client.rpc<dynamic>(
+        'record_rate_limit_summary',
+        params: {
+          'p_invitation_id': null,
+          'p_channel': 'WEB',
+          'p_window_start': '2026-12-26T10:00:00Z',
+        },
+      ),
+      throwsA(
+        isA<PostgrestException>().having((e) => e.code, 'code', 'PGRST202'),
+      ),
     );
   }, skip: skip);
 }

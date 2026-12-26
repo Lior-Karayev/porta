@@ -148,7 +148,7 @@ docker cp supabase/demo/p_f05_2_events.sql supabase_db_porta-local:/tmp/events.s
 docker exec supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f /tmp/events.sql
 ```
 
-These two lines also work in PowerShell. `test/integration/supabase_activity_test.dart` reads these events through the app's client.
+On Windows run these two lines in PowerShell, not in Git Bash, which rewrites `/tmp/events.sql`. `test/integration/supabase_activity_test.dart` reads these events through the app's client.
 
 ## AI drafts: operating the limits (runbook, Lior)
 
