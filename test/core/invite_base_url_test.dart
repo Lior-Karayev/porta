@@ -74,6 +74,8 @@ void main() {
       'https://guest.example.com:port/i/',
       'https://guest.example.com:0/i/',
       'https://guest.example.com:65536/i/',
+      'https://guest.example.com:99999999999999999999/i/',
+      'https://guest.example.com./i/',
       'https://guest..example.com/i/',
       'https://.example.com/i/',
       'https://-guest.example.com/i/',
