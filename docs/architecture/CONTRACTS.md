@@ -701,9 +701,9 @@ The fixture writes one row for each signature, with the schema, also where this 
 1. It does not carry `97_role_matrix_contract_test.sql`, `test/fixtures/role_matrix.json` or `test/contracts/role_matrix_contract_test.dart`, which need the week-4 migrations. A conflict on these files in a cherry-pick is resolved by leaving them out.
 2. `main`'s `20_baseline_privileges_test.sql` and `22_default_execute_baseline_test.sql` still hold the exact list of functions that `authenticated` may execute. Add every client RPC that the release adds to both lists, in the cherry-pick that brings the RPC, or in a separate commit listed under Backports in the release PR body.
 3. `91_error_enum_registry_contract_test.sql`, `test/fixtures/error_codes.json` and `test/contracts/dart_registry_contract_test.dart` list the codes and functions of every migration on `develop`. Keep only the rows whose migrations and app code the release carries.
-4. Nothing on such a release branch tests `service_role` grants. The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
+4. Nothing on such a release branch tests the `service_role` grants of functions in general; only a feature's own test may (`40_` does for the invitations). The explicit revoke of §5.7 is what keeps them off; `97_` fails on `develop` for a function that lacks it.
 
-The release that later carries `20270111100000` takes `develop`'s version of `20_`, `22_`, `97_`, the fixture and the Dart test, without the rows of any migration it still leaves out.
+The release that later carries `20270111100000` takes `develop`'s version of `20_`, `22_`, `91_` and `97_`, of the fixtures `role_matrix.json` and `error_codes.json`, and of the two Dart tests, without the rows of any migration it still leaves out.
 
 The text check is a tripwire. The proof is the caller-state rows: for every operation, each signed-in state outside `callers` gets `refusal` and nothing is written, and each state in `callers` passes (AC-10.21, AC-10.22).
 
@@ -798,7 +798,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invit
 | `porta_private.create_invitation(p_permission_id uuid) returns void` | a P-F02 create RPC, in the transaction that inserts the permission; no client role and not `service_role` | nothing; a repeat for the same permission changes nothing | any error rolls the whole create back |
 | `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
 
-No query, error text or log line shows a token to anybody but its owner; whoever may read `vault.decrypted_secrets` (`postgres`, `service_role`) can read them all (O-8). **Limit:** `vault.create_secret` (0.3.2) writes the value first and encrypts it in the same call, so a plain copy can stay in the database files and in the write-ahead log until PostgreSQL cleans them up. A logical dump does not contain it; a physical copy of the disk may.
+No query result or error text shows a token to anybody but its owner. The database log was checked on the local stack only; the log of the hosted project is not checked yet. **What `service_role` still reaches:** it has no right on `public.invitations`, but through Vault it can list the secrets, read every token in `vault.decrypted_secrets` and delete a secret; so can `postgres` (O-8). **Limit:** `vault.create_secret` (0.3.2) writes the value first and encrypts it in the same call, so a plain copy can stay in the database files until PostgreSQL reuses the space, and in the write-ahead log. An archived log or a physical backup that contains it keeps it for as long as that copy is kept. A logical dump does not contain it.
 
 ## 18. Activity log and device tokens (P-F05.2, #92, #93, K6)
 

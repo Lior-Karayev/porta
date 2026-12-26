@@ -324,11 +324,12 @@ class AppConfig {
   /// The allowed text of an invitation address: scheme, host (a name, or an
   /// IPv6 address in brackets), optional port, and a path that starts and
   /// ends with `/`. Each part of the name has 1 to 63 characters and does not
-  /// start or end with `-`. In the path a `%` needs two hex digits after it.
+  /// start or end with `-`; a dot after the last part is refused. A port has at
+  /// most five digits, so reading `Uri.port` cannot fail. In the path a `%` needs two hex digits after it.
   /// User info, a query and a fragment do not match.
   static final RegExp _inviteUrlText = RegExp(
     r'^https?://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
-    r'(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.?|\[[0-9a-f:.]+\])(:[0-9]+)?/'
+    r'(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:.]+\])(:[0-9]{1,5})?/'
     r"(([a-z0-9._~!$&'()*+,;=:/-]|%[0-9a-f]{2})*/)?$",
     caseSensitive: false,
   );
