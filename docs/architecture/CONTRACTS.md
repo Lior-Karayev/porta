@@ -836,7 +836,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 - Not called for a replay, `DUPLICATE_REQUEST`, `RATE_LIMITED` or `INVALID_LINK`.
 - `p_remaining_after` is the value **after** the opening, null when not known.
 - `p_occurred_at` is the decision instant t of P-F04 §8.3 step 1: taken once from `porta_private.porta_now()` and passed on, never a second call.
-- **Proposed, not part of what Daniel confirmed on #93; needs Daniel's agreement before P-F04.3:** the function checks neither of these two, so the caller keeps them. A grant always passes `p_remaining_after`, and the gate of a grant is the gate of the permission.
+- Added after the confirmation on #93 (review of #270; criteria on #61): the function checks neither of these two, so P-F04.3 keeps them. A grant always passes `p_remaining_after`, and the gate of a grant is the gate of the permission.
 
 ### 18.3 `porta_private.record_rate_limit_summary`
 
