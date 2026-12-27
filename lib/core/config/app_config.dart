@@ -338,7 +338,7 @@ class AppConfig {
   /// (RFC 2606). `example.com`, `.net` and `.org` are reserved too, but they
   /// do answer, so a link to them fails visibly; they are not listed here.
   static final RegExp _reservedHost = RegExp(
-    r'(^|\.)(example|test|invalid)\.?$',
+    r'(^|\.)(example|test|invalid)$',
     caseSensitive: false,
   );
 

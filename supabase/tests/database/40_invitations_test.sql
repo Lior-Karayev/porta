@@ -73,7 +73,7 @@ select table_privs_are('public', 'invitations', 'authenticated', array[]::text[]
 select table_privs_are('public', 'invitations', 'service_role', array[]::text[], 'service_role: no privilege on invitations');
 -- table_privs_are does not know MAINTAIN and does not look at columns, so the stored grants are read too.
 select is_empty(
-  $$select a.privilege_type, coalesce(a.grantee::regrole::text, 'public')
+  $$select a.privilege_type, case a.grantee when 0 then 'public' else a.grantee::regrole::text end
       from (select relacl as acl from pg_class where oid = 'public.invitations'::regclass
             union all
             select attacl from pg_attribute where attrelid = 'public.invitations'::regclass) g
