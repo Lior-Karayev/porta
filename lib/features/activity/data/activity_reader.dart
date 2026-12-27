@@ -101,13 +101,14 @@ class ActivityReader implements ActivityHistory {
     return _cache?.read(userId: user.id, communityId: communityId);
   }
 
-  /// Whether [user] is still signed in, in the same community. The answer of
-  /// a load that ended after a sign-out is neither saved nor replaced by the
-  /// copy (AC-06.67).
+  /// Whether [user] is still signed in, in the same community and approved.
+  /// The answer of a load that ended after a sign-out or a removal is neither
+  /// saved nor replaced by the copy (AC-06.67).
   bool _isStillCurrent(AppUser user) {
     final now = _currentUser();
     return now != null &&
         now.id == user.id &&
-        now.communityId == user.communityId;
+        now.communityId == user.communityId &&
+        now.membershipStatus == MembershipStatus.approved;
   }
 }

@@ -26,6 +26,8 @@ export const CHANNEL_ID = "entries";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 const TIMEOUT_MS = 3000;
+/** After this time an undelivered push is old news, and the phone may have signed out: Firebase drops it. */
+const TTL = "600s";
 /** A Google access token is replaced one minute before it ends. */
 const TOKEN_MARGIN_MS = 60_000;
 
@@ -168,6 +170,7 @@ function message(target: Target): unknown {
       data: { permissionId: target.permission_id },
       android: {
         priority: "HIGH",
+        ttl: TTL,
         notification: {
           title: "Porta",
           body_loc_key: BODY_KEY,
@@ -240,6 +243,7 @@ async function request(
     return await deps.fetch(url, {
       method: "POST",
       ...init,
+      redirect: "error", // A redirect must not carry a key to another address.
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (e) {
