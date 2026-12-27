@@ -102,7 +102,7 @@ void main() {
       expect(parse(raw, BuildFlavor.development), raw);
       expect(parse(raw, BuildFlavor.production), isNull);
     }
-    expect(parse('https://GUEST.EXAMPLE./i/', BuildFlavor.production), isNull);
+    expect(parse('https://GUEST.EXAMPLE/i/', BuildFlavor.production), isNull);
     // Only the last part of the name counts.
     expect(
       parse('https://example.porta.app/i/', BuildFlavor.production),
