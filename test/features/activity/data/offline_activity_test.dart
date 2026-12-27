@@ -56,12 +56,16 @@ class FakeAuth implements AuthRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-AppUser user(String id, {String? community = 'community-1'}) => AppUser(
+AppUser user(
+  String id, {
+  String? community = 'community-1',
+  MembershipStatus status = MembershipStatus.approved,
+}) => AppUser(
   id: id,
   fullName: id,
   email: '$id@example.com',
   role: UserRole.resident,
-  membershipStatus: MembershipStatus.approved,
+  membershipStatus: status,
   communityId: community,
 );
 
@@ -291,7 +295,12 @@ void main() {
 
     test('an answer that comes after sign-out is not saved, and neither user '
         'gets the copy of the other (AC-06.67)', () async {
-      for (final next in [null, user('b'), user('a', community: 'c2')]) {
+      for (final next in [
+        null,
+        user('b'),
+        user('a', community: 'c2'),
+        user('a', status: MembershipStatus.removed),
+      ]) {
         signedIn = user('a');
         server
           ..events = [event(1)]
@@ -446,32 +455,32 @@ void main() {
       expect(storage.containsKey(keyA), isFalse);
     });
 
-    test('a removed resident, who keeps the community id, loses the copy, '
-        'while the app runs and at app start (PR273-S1)', () async {
-      AuthSession removed() => AuthSession(
-        user: AppUser(
-          id: 'a',
-          fullName: 'User a',
-          email: 'a@example.com',
-          role: UserRole.resident,
-          membershipStatus: MembershipStatus.removed,
-          communityId: 'community-1',
-        ),
-        lastAuthenticatedAt: clock.now(),
-      );
-      auth.emit(sessionOf('a'));
-      await pumpEventQueue();
-      expect(storage.containsKey(keyA), isTrue);
-      auth.emit(removed());
-      await pumpEventQueue();
-      expect(storage.containsKey(keyA), isFalse);
+    for (final status in MembershipStatus.values.where(
+      (s) => s != MembershipStatus.approved,
+    )) {
+      test(
+        'a resident who becomes ${status.name} and keeps the community id '
+        'loses the copy, while the app runs and at app start (PR273-S1)',
+        () async {
+          final ended = AuthSession(
+            user: user('a', status: status),
+            lastAuthenticatedAt: clock.now(),
+          );
+          auth.emit(sessionOf('a'));
+          await pumpEventQueue();
+          expect(storage.containsKey(keyA), isTrue);
+          auth.emit(ended);
+          await pumpEventQueue();
+          expect(storage.containsKey(keyA), isFalse);
 
-      await save('a', [event(1)]);
-      auth.saved = removed();
-      await session.restore();
-      await cleaner.onSessionRestored();
-      expect(storage.containsKey(keyA), isFalse);
-    });
+          await save('a', [event(1)]);
+          auth.saved = ended;
+          await session.restore();
+          await cleaner.onSessionRestored();
+          expect(storage.containsKey(keyA), isFalse);
+        },
+      );
+    }
 
     test('app start deletes the own copy once it is older than 30 days, also '
         'when Activity is never opened (PR273-S2)', () async {

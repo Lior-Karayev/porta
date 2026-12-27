@@ -103,6 +103,8 @@ function rig(opts: {
     fetch: ((url: string, init: RequestInit) => {
       const body = String(init.body);
       calls.push({ url, headers: new Headers(init.headers), body });
+      equal(init.signal instanceof AbortSignal, true, "a time limit");
+      equal(init.redirect, "error", "no redirects");
       try {
         return Promise.resolve(answer(url, body));
       } catch (e) {
@@ -149,6 +151,7 @@ Deno.test("sends the approved message and nothing else (AC-06.51)", async () => 
       data: { permissionId: PERMISSION },
       android: {
         priority: "HIGH",
+        ttl: "600s",
         notification: {
           title: "Porta",
           body_loc_key: "entry_push_body",
@@ -290,6 +293,19 @@ for (
     [
       "a credential that is null",
       { env: { FCM_SERVICE_ACCOUNT_JSON: "null" } },
+      0,
+      "fcm_bad_credential",
+    ],
+    [
+      "a project ID that would change the address",
+      {
+        env: {
+          FCM_SERVICE_ACCOUNT_JSON: JSON.stringify({
+            ...JSON.parse(ACCOUNT),
+            project_id: "x/../y",
+          }),
+        },
+      },
       0,
       "fcm_bad_credential",
     ],

@@ -54,22 +54,31 @@ void main() {
     await expectLater(settings().setAllEntries(true), notAllowed);
   });
 
-  test('the failure keeps the kind of the error, not its text', () async {
-    answer = () => throw const PostgrestException(
-      message: 'Failing row contains (Noa Levi)',
-      code: '23514',
-    );
-    await expectLater(
-      settings().allEntriesOn(),
-      throwsA(
-        isA<NotificationSettingsUnavailableFailure>().having(
-          (f) => f.detail,
-          'detail',
-          'PostgrestException 23514',
-        ),
+  for (final (error, detail) in <(Exception, String)>[
+    (
+      const PostgrestException(
+        message: 'Failing row contains (Noa Levi)',
+        code: '23514',
       ),
-    );
-  });
+      'PostgrestException 23514',
+    ),
+    (const SocketException('Noa Levi'), 'SocketException'),
+  ]) {
+    test('the failure keeps the kind of the error, not its text: '
+        '$detail', () async {
+      answer = () => throw error;
+      await expectLater(
+        settings().allEntriesOn(),
+        throwsA(
+          isA<NotificationSettingsUnavailableFailure>().having(
+            (f) => f.detail,
+            'detail',
+            detail,
+          ),
+        ),
+      );
+    });
+  }
 
   final failures = <String, FutureOr<dynamic> Function()>{
     'offline': () => throw const SocketException('offline'),

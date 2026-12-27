@@ -2,12 +2,13 @@
 -- (migration 20270125100000_p_f05_push_devices.sql; PRD P-F05.3 section 9).
 --
 -- Covers on the server: AC-06.13, AC-06.40 (denied, rate-limited), AC-06.41, AC-06.42, AC-06.43, AC-06.44, AC-06.52.
+-- What happens between sessions is in supabase/tests/concurrency/push_devices_concurrency.sh.
 -- Every caller state of the two client RPCs is also in 97_. Fixed UUIDs, no real data, everything rolls back.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(75);
+select plan(77);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.id(p text) returns uuid language sql immutable as $$
@@ -113,6 +114,8 @@ select is(pg_temp.register('02', 'phone-1'), 'ok', 'B signs in on the phone of A
 select is(pg_temp.phones(), '02=phone-1 03=phone-3', 'the phone belongs to B only (AC-06.44)');
 select is(pg_temp.unregister('01', 'phone-1'), 'ok', 'A gets no hint that the phone is somebody else''s');
 select is(pg_temp.phones(), '02=phone-1 03=phone-3', 'and cannot remove it');
+select is(pg_temp.register('04', 'phone-1'), 'P0001 permission-not-allowed', 'a pending user signs in on the phone of B');
+select is(pg_temp.phones(), '02=phone-1 03=phone-3', 'the refusal does not move the phone; the app then unregisters it at Firebase');
 select is(pg_temp.unregister('02', 'phone-1'), 'ok', 'B signs out');
 select is(pg_temp.phones(), '03=phone-3', 'the row is deleted (AC-06.13)');
 select is(pg_temp.unregister('02', 'phone-1'), 'ok', 'a second time is the same');

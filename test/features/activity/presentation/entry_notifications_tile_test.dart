@@ -203,4 +203,18 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('and during the read after a failed save', (tester) async {
+    final secondRead = Completer<bool>();
+    settings.reads.addAll([() => true, () => secondRead.future]);
+    settings.saves.add(() => throw offline);
+    await open(tester);
+    await tester.tap(switchTile);
+    await tester.pump();
+    expect(settings.reads, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    secondRead.complete(false);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }
