@@ -39,7 +39,8 @@ comment on function porta_private.dart_trim(text) is
 
 -- 2. The input rules (FD-02.04) ------------------------------------------------------------------------------
 -- False for any null. The gate is not here: it needs a lock and is checked by the create function.
--- The last rule refuses a mistyped year. The calendar of the app ends about two years ahead.
+-- The 1096 days refuse a mistyped year; the calendar of the app ends about two years ahead. The length is
+-- checked as end minus 168 hours, and only for a near end: subtracting two extreme dates would be an error.
 create function porta_private.one_time_input_is_valid(
   p_guest_name   text,
   p_valid_from   timestamptz,
@@ -54,9 +55,10 @@ as $$
   select coalesce(
     pg_catalog.char_length(porta_private.dart_trim(p_guest_name)) between 1 and 60
     and p_valid_until > p_valid_from
-    and p_valid_until - p_valid_from <= interval '168 hours'
     and p_valid_until > p_at
-    and p_valid_until <= p_at + interval '1096 days'
+    and case when p_valid_until <= p_at + interval '1096 days'
+             then p_valid_from >= p_valid_until - interval '168 hours'
+             else false end
     and p_max_openings between 1 and 20, false);
 $$;
 revoke all on function porta_private.one_time_input_is_valid(text, timestamptz, timestamptz, integer, timestamptz)

@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(76);
+select plan(83);
 
 -- Fixtures ---------------------------------------------------------------------------------------------------
 -- Residents 1 and 2 and administrator 3 in community A; resident 1 is also approved in community B.
@@ -159,7 +159,7 @@ select throws_ok(format('select pg_temp.again(%L)', c.change), 'P0001', 'permiss
   'the same key with another ' || c.label)
 from (values
   ('name', '{"p_guest_name": "Dan"}'), ('gate', jsonb_build_object('p_gate_id', pg_temp.id('a3'))::text),
-  ('start', '{"p_valid_from": "2027-01-17T08:00:00Z"}'), ('end', '{"p_valid_until": "2027-01-17T08:00:00Z"}'),
+  ('start', '{"p_valid_from": "2020-01-17T08:00:00Z"}'), ('end', '{"p_valid_until": "2020-01-17T08:00:00Z"}'),
   ('limit', '{"p_max_openings": 3}'), ('notification', '{"p_notify_on_entry": true}'),
   ('source', '{"p_created_via": "FORM"}'), ('name: none at all', '{"p_guest_name": null}')) c(label, change);
 select is(pg_temp.again('{"p_guest_name": "Dan", "p_max_openings": 9, "p_from_draft": true}'), (select v ->> 'id' from made),
@@ -185,6 +185,7 @@ from (values
   ('a start without a beginning', '{"p_valid_from": "-infinity"}',         'permission-invalid'),
   ('an endless period',          '{"p_valid_until": "infinity"}',          'permission-invalid'),
   ('a period in the past',       '{"p_valid_from": "2020-01-01T08:00Z", "p_valid_until": "2020-01-01T09:00Z"}', 'permission-invalid'),
+  ('the most extreme dates',     '{"p_valid_from": "4713-01-01 BC", "p_valid_until": "294276-12-31"}', 'permission-invalid'),
   ('no limit',                   '{"p_max_openings": null}',               'permission-invalid'),
   ('0 openings',                 '{"p_max_openings": 0}',                  'permission-invalid'),
   ('21 openings (AC-01.10)',     '{"p_max_openings": 21}',                 'permission-invalid'),
@@ -224,6 +225,35 @@ select is((select count(distinct e ->> 'server_time')::int from jsonb_array_elem
   'and one server instant for the whole list');
 select is((select array[g ->> 'status', g ->> 'remaining_openings', g ->> 'next_window_start'] from public.get_permission(pg_temp.id('c1')) g),
   array['EXPIRED', '1', null], 'the details of an ended permission: no window');
+select is((select array_agg(g ->> 'next_window_start') from unnest(array['c2', 'c3']) i, public.get_permission(pg_temp.id(i)) g),
+  array[null, null], 'nor have a suspended and a cancelled one');
+
+-- Every value of a view, for a permission that has not started and whose notification was changed later.
+insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, valid_from, valid_until,
+  max_openings, used_openings, created_via, notify_on_entry, created_notify_on_entry, create_request_id, created_at, updated_at)
+values (pg_temp.id('c4'), pg_temp.id('1'), pg_temp.id('a0'), pg_temp.id('a3'), 'Later', 'ONE_TIME',
+  '2100-01-17T08:00Z', '2100-01-17T12:00Z', 5, 2, 'AI_DRAFT', false, true, md5('c4'), '2019-01-01T00:00Z', '2019-01-02T00:00Z');
+set local time zone 'UTC';
+select is(public.get_permission(pg_temp.id('c4')) - 'server_time', jsonb_build_object(
+  'id', pg_temp.id('c4'), 'resident_id', pg_temp.id('1'), 'community_id', pg_temp.id('a0'), 'gate_id', pg_temp.id('a3'),
+  'guest_name', 'Later', 'type', 'ONE_TIME', 'valid_from', '2100-01-17T08:00:00+00:00', 'valid_until', '2100-01-17T12:00:00+00:00',
+  'max_openings', 5, 'used_openings', 2, 'stored_status', 'ACTIVE', 'notify_on_entry', false, 'created_via', 'AI_DRAFT',
+  'create_request_id', md5('c4'), 'created_at', '2019-01-01T00:00:00+00:00', 'updated_at', '2019-01-02T00:00:00+00:00',
+  'status', 'SCHEDULED', 'next_window_start', '2100-01-17T08:00:00+00:00', 'next_window_end', '2100-01-17T12:00:00+00:00',
+  'remaining_openings', 3), 'every value of the view of a scheduled permission');
+select is((select v ->> 'updated_at' = v ->> 'created_at' from made), true, 'a new permission was last changed when it was created');
+
+-- A recurring permission is not shown until P-F02.4 gives it a status.
+insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, start_date, end_date,
+  max_openings, created_notify_on_entry, create_request_id)
+values (pg_temp.id('c5'), pg_temp.id('1'), pg_temp.id('a0'), pg_temp.id('a1'), 'Weekly', 'RECURRING', '2026-12-01', '2027-03-31',
+  20, true, repeat('5', 32));
+select is((select count(*)::int from jsonb_array_elements(public.list_my_permissions()) e where e ->> 'type' = 'RECURRING'), 0,
+  'a recurring permission is not listed');
+select throws_ok($$select public.get_permission(pg_temp.id('c5'))$$, 'P0001', 'permission-not-found', 'nor found');
+select is(pg_temp.refusal(jsonb_build_object('p_create_request_id', repeat('5', 32), 'p_from_draft', true)),
+  'permission-request-reused', 'nor returned for a repeat of its key, even of a draft');
+
 select throws_ok($$select public.get_permission(null)$$, 'P0001', 'permission-not-found', 'no id is not found');
 select throws_ok($$select public.get_permission(pg_temp.id('ee'))$$, 'P0001', 'permission-not-found', 'an unknown id is not found');
 select pg_temp.as_user('2');
