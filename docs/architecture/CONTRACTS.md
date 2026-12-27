@@ -196,6 +196,11 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join`, `decide_member` and the membership transition trigger (§14); `unregister_device` (§18.7) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger, `ai_settings` reset-zone trigger | invalid IANA zone; setup-script and operator paths only, never reaches a client | Lior |
+| `permission-invalid` | raised | `public.create_one_time_permission()` | the values break a rule of the form (FD-02.04), or the gate is not an active gate of the community; the answer does not say which | Daniel (P-F02.2, #86) |
+| `permission-request-reused` | raised | `public.create_one_time_permission()` | the request key already belongs to a permission with other values, or of another community of the caller (D-66); nothing changed | Daniel (P-F02.2, #86) |
+| `permission-not-found` | raised | `public.get_permission()` | no such permission of the caller in their active community; one answer for unknown, somebody else's and an earlier community's | Daniel (P-F02.2, #86) |
+| `permission-invalid-transition` | client | the local repository | the action is not allowed from the current status; becomes a raised code with the lifecycle functions (#60) | Daniel (P-F02) |
+| `permission-unavailable` | client | the P-F02 adapter | the permissions cannot be read or saved right now (offline, timeout, unknown error) | Daniel (P-F02) |
 | `invitation-not-owner` | raised | `public.link_for()` | the permission is not the caller's own in their active community, or does not exist; one answer for all of these (FR-15) | Avishag (P-F03, #94) |
 | `invitation-unavailable` | client | created in the P-F03 adapter | the link cannot be read right now (offline, timeout, unknown error, removed secret, invalid base URL) | Avishag (P-F03) |
 | `activity-event-invalid` | raised | `porta_private.record_gate_receipt`, `record_rate_limit_summary` and the append-only trigger of `access_events` (§18) | an event that cannot exist, an unknown invitation, or a forbidden change of the log; a programming error of server code, never shown | Avishag (P-F05, #92) |
@@ -220,7 +225,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
-Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+Reserved namespaces (rows added with the owner's schema): `gate-` (Daniel, P-F04), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch).
 
 The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
@@ -235,8 +240,12 @@ A new server code needs, in the same PR: its row here and in `error_codes.json`,
 | membership status (session) | `get_my_session().membership_status` | the four above plus `NONE` → `none` (no active membership; never stored) (`MembershipStatus`) |
 | event channel | `access_events.channel` | `WEB` → `web`, `APP` → `app` (`AccessChannel`) |
 | event result | `access_events.result` | `GRANTED` → `granted`, `DENIED` → `denied` (`AccessResult`) |
+| permission type | `permissions.type` | `ONE_TIME` → `oneTime`, `RECURRING` → `recurring` (`PermissionType`) |
+| permission status (stored) | `permissions.stored_status` | `ACTIVE` → `active`, `SUSPENDED` → `suspended`, `CANCELLED` → `cancelled` (`PermissionStoredStatus`) |
+| permission source | `permissions.created_via` | `FORM` → `form`, `AI_DRAFT` → `aiDraft` (`PermissionCreatedVia`) |
+| permission status (computed) | `status` of a permission view (§16.4) | `ACTIVE`, `SCHEDULED`, `SUSPENDED`, `EXPIRED`, `EXHAUSTED`, `CANCELLED` → the same in lower case (`PermissionStatus`); never stored |
 
-Rule: the Dart name is the SQL value in lower case; an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). Enums of P-F02..P-F05 are added with their schema; `access_events.kind` and `reason_code` have names of two words and wait for the rule asked for in §16.3.
+Rule: the Dart name is the SQL value in lowerCamelCase: lower case, and each underscore dropped with the next letter in upper case (`ONE_TIME` → `oneTime`); an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). The other enums of P-F03..P-F05 are added by their owners; `access_events.kind` and `reason_code` have names of two words, and the same rule fits them.
 
 ### 7.3 Tests
 
@@ -657,7 +666,7 @@ The file is one object with the single key `rows`. An optional key that does not
 
 **Caller states.** A state is the signed-in user's membership row that the active community points at. `no-membership`: a profile and no such row, also when the user has rows and the pointer is null (`join_community` then still answers by the row of the code's community). `pending`, `rejected`, `removed`: a row in that status, whatever its role. `resident` and `admin`: an `APPROVED` row with that role. `anonymous` is never in `callers`: it is tested as database role `anon` (`no-execute`) and as `authenticated` without a user (the helper refuses, or for `get_my_session` no row). "Approved member of another community" is a test case of each row, not a value: it succeeds for its own community only and must not read or change anything in the other one (§14.4).
 
-**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F03.2, P-F05.2, P-F05.3, P-F05.4 and P-F06.
+**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F02.2, P-F03.2, P-F05.2, P-F05.3, P-F05.4 and P-F06.
 
 | `signature` | `kind` | `owner` | `helper` | `callers` | `refusal` |
 |---|---|---|---|---|---|
@@ -670,6 +679,7 @@ The file is one object with the single key `rows`. An optional key that does not
 | `public.cancel_join()` | `client-rpc` | `P-F01.3` | `none-by-design` | `pending` | `community-not-pending` |
 | `public.list_pending_members()` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.decide_member(uuid,text)` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
+| `public.create_one_time_permission(text,text,uuid,timestamp with time zone,timestamp with time zone,integer,boolean,text,boolean)`, `public.list_my_permissions()`, `public.get_permission(uuid)` (§16.4) | `client-rpc` | `P-F02.2` | `require_approved_member`, then the role | `resident`, each for their own permissions | `permission-not-allowed` |
 | `public.link_for(uuid)` (§17) | `client-rpc` | `P-F03.2` | `require_approved_member` | `resident`, `admin`, each for their own permission | `permission-not-allowed` |
 | `public.list_my_access_events(uuid,text)` (§18) | `client-rpc` | `P-F05.2` | `require_approved_member` | `resident`, `admin`, each for their own permissions | `permission-not-allowed` |
 | `public.get_entry_notifications()`, `public.set_entry_notifications(boolean)` (§18.6) | `client-rpc` | `P-F05.4` | `require_approved_member` | `resident`, `admin`, each for their own switch | `permission-not-allowed` |
@@ -775,13 +785,34 @@ Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `ser
 
 ### 16.3 What the tables do not check
 
-The create RPCs do: the gate is active and in the community of the permission; the end is in the future; the weekdays are sorted and without repeats; a recurring permission has its rule and at least one window. They also call `create_invitation` in the same transaction (C11).
+The create RPCs do: the gate is active and in the community of the permission; the end is in the future and at most 1096 days away (a mistyped year; the app's calendar ends about two years ahead); the weekdays are sorted and without repeats; a recurring permission has its rule and at least one window. They also call `create_invitation` in the same transaction (C11).
+
+No trigger sets `updated_at`. A function sets it to `porta_now()` when it really changes the row; a repeated request that changes nothing leaves it as it is.
 
 No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` or changing `created_notify_on_entry`; the functions that update the table (#60, P-F04.3) test this.
 
 **Account deletion (#151):** a resident who has permissions, cancelled ones included, cannot be deleted from `profiles` or `auth.users`. The script cancels the permissions and anonymises the account instead (NFR-10).
 
-`ONE_TIME` and `AI_DRAFT` are `oneTime` and `aiDraft` in Dart, which the "lower case" rule of §7.2 does not cover. The three enums are therefore not in `test/fixtures/enums.json` yet; Lior decides the rule for names of two words before the adapter (#87) maps them.
+### 16.4 Functions for one-time permissions (P-F02.2, #86)
+
+Source of truth: `supabase/migrations/20261229090000_p_f02_one_time_permission_rpcs.sql`. Design: the P-F02.2 PRD, sections 8 and 11. Consumer: `SupabasePermissionRepository` (#87).
+
+| Function | Answer | Refusals |
+|---|---|---|
+| `public.create_one_time_permission(p_create_request_id text, p_guest_name text, p_gate_id uuid, p_valid_from timestamptz, p_valid_until timestamptz, p_max_openings integer, p_notify_on_entry boolean, p_created_via text, p_from_draft boolean)` | `jsonb`: one permission view | `permission-not-allowed`, `invalid-request-key`, `permission-invalid`, `permission-request-reused` |
+| `public.list_my_permissions()` | `jsonb`: an array of views, `created_at` then `id` descending; `[]` when there are none | `permission-not-allowed` |
+| `public.get_permission(p_permission_id uuid)` | `jsonb`: one permission view | `permission-not-allowed`, `permission-not-found` |
+
+- **Who.** An approved `RESIDENT`, for their own permissions in their active community. `ADMIN` gets `permission-not-allowed` (decided by Lior). Permissions of an earlier community are neither listed nor found.
+- **A permission view** has the keys `id`, `resident_id`, `community_id`, `gate_id`, `guest_name`, `type`, `valid_from`, `valid_until`, `max_openings`, `used_openings`, `stored_status`, `notify_on_entry`, `created_via`, `create_request_id`, `created_at`, `updated_at`, `status`, `next_window_start`, `next_window_end`, `remaining_openings`, `server_time`. The two window keys are null unless `status` is `ACTIVE` or `SCHEDULED`. Everything is computed for the instant `server_time`. `created_notify_on_entry` is never sent.
+- **Times** are ISO 8601 with an offset and up to microseconds; compare instants, not strings.
+- **Repeats.** The key is (caller, `p_create_request_id`). The stored columns are compared with the request, with `created_notify_on_entry` for the notification (D-66). Equal: the first permission, also after its period ended or its gate was turned off. Different, or a permission of another community: `permission-request-reused`. With `p_from_draft`, the first permission whatever the values.
+- **One transaction.** The permission and its invitation (`create_invitation`) both exist or neither does. The gate row is locked `for share` while its state is checked. A setup run at the same moment can end a create with a deadlock (SQLSTATE `40P01`); nothing is stored, and the same request with the same key can be sent again.
+- **`gate_state` (§15.3) is not used.** It is in the week-4 migration `20270111100000`, and P-F02.2 is released before it; the create function reads the locked gate row itself, with the same meaning of `ACTIVE`.
+- **One-time only.** Recurring rows are neither returned nor listed until P-F02.4 adds their status and window.
+- `porta_private.permission_status(p_stored_status, p_valid_from, p_valid_until, p_used_openings, p_max_openings, p_at)` gives the status of a one-time permission at an instant, for P-F02.3 and P-F04 too. The end is inclusive: at exactly `valid_until` it is still `ACTIVE`.
+
+Tests: `41_one_time_permission_rpcs_test.sql`, the caller states in `97_`, and two sessions at once in `supabase/tests/concurrency/create_permission_concurrency.sh`.
 
 ## 17. Invitations (P-F03.2, #94, K4)
 

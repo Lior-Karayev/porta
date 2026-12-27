@@ -74,6 +74,30 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.create_one_time_permission(text,text,uuid,timestamp with time zone,timestamp with time zone,integer,boolean,text,boolean)",
+      "kind": "client-rpc",
+      "owner": "P-F02.2",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.list_my_permissions()",
+      "kind": "client-rpc",
+      "owner": "P-F02.2",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.get_permission(uuid)",
+      "kind": "client-rpc",
+      "owner": "P-F02.2",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "public.link_for(uuid)",
       "kind": "client-rpc",
       "owner": "P-F03.2",

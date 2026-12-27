@@ -21,6 +21,12 @@ final _codeStyle = RegExp(r'^[a-z]+(-[a-z]+)+$|^AI_[A-Z]+(_[A-Z]+)*$');
 Map<String, dynamic> _load(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
+/// The Dart name of a SQL value: `ONE_TIME` is `oneTime` (CONTRACTS.md §7.2).
+String _lowerCamel(String sql) => sql.toLowerCase().replaceAllMapped(
+  RegExp('_([a-z])'),
+  (m) => m.group(1)!.toUpperCase(),
+);
+
 void main() {
   final codesFixture = _load(_codesPath);
   final enumsFixture = _load(_enumsPath);
@@ -75,10 +81,8 @@ void main() {
         expect(prefix, matches(RegExp(r'^[a-z]+-$')));
         expect((r['owner'] as String).trim(), isNotEmpty);
       }
-      // `permission-not-allowed` is the one shared code inside a feature namespace.
       for (final c in codes) {
         final name = c['code'] as String;
-        if (name == 'permission-not-allowed') continue;
         for (final r in reserved) {
           final prefix = r['prefix'] as String;
           final owner = r['owner'] as String;
@@ -122,6 +126,10 @@ void main() {
         sqlValues('membership_status'),
         sqlValues('access_event_channel'),
         sqlValues('access_event_result'),
+        sqlValues('permission_type'),
+        sqlValues('permission_stored_status'),
+        sqlValues('permission_created_via'),
+        sqlValues('permission_status'),
       ]);
     });
 
@@ -150,7 +158,7 @@ void main() {
   });
 
   group('enums.json', () {
-    test('SQL values are upper case and the Dart name is the lower case', () {
+    test('SQL values are upper case and the Dart name is lowerCamelCase', () {
       expect(enums, isNotEmpty);
       for (final e in enums) {
         final values = (e['values'] as List).cast<Map<String, dynamic>>();
@@ -159,7 +167,7 @@ void main() {
         for (final v in values) {
           final s = v['sql'] as String;
           expect(s, matches(RegExp(r'^[A-Z]+(_[A-Z]+)*$')));
-          expect(v['dart'], s.toLowerCase(), reason: '${e['name']} $s');
+          expect(v['dart'], _lowerCamel(s), reason: '${e['name']} $s');
         }
       }
     });

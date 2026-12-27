@@ -21,6 +21,9 @@ import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_failure.dart';
 import 'package:porta/features/community/domain/membership_failure.dart';
 import 'package:porta/features/invitations/domain/invitation_failure.dart';
+import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
+import 'package:porta/features/permissions/domain/permission_status.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, dynamic> _load(String path) =>
@@ -36,6 +39,12 @@ List<String> _dartNames(Map<String, dynamic> fixture, String name) {
       v['dart'] as String,
   ];
 }
+
+/// The Dart name of a SQL value: `ONE_TIME` is `oneTime` (CONTRACTS.md §7.2).
+String _lowerCamel(String sql) => sql.toLowerCase().replaceAllMapped(
+  RegExp('_([a-z])'),
+  (m) => m.group(1)!.toUpperCase(),
+);
 
 void main() {
   final enums = _load('test/fixtures/enums.json');
@@ -79,10 +88,29 @@ void main() {
       );
     });
 
-    test('the Dart name of every value is the SQL value in lower case', () {
+    test('the permission enums have exactly the server values', () {
+      expect(
+        PermissionType.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'permission_type'),
+      );
+      expect(
+        PermissionStoredStatus.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'permission_stored_status'),
+      );
+      expect(
+        PermissionCreatedVia.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'permission_created_via'),
+      );
+      expect(
+        PermissionStatus.values.map((v) => v.name).toList(),
+        _dartNames(enums, 'permission_status'),
+      );
+    });
+
+    test('the Dart name of every value is the SQL value in lowerCamelCase', () {
       for (final e in (enums['enums'] as List).cast<Map<String, dynamic>>()) {
         for (final v in (e['values'] as List).cast<Map<String, dynamic>>()) {
-          expect(v['dart'], (v['sql'] as String).toLowerCase());
+          expect(v['dart'], _lowerCamel(v['sql'] as String));
         }
       }
     });
@@ -106,6 +134,9 @@ void main() {
       'community-join-blocked': const JoinBlockedFailure(),
       'community-unavailable': const CommunityUnavailableFailure(),
       'invitation-unavailable': const InvitationUnavailableFailure(),
+      'permission-invalid-transition':
+          const PermissionInvalidTransitionFailure(),
+      'permission-unavailable': const PermissionUnavailableFailure(),
       'activity-not-allowed': const AccessEventsNotAllowedFailure(),
       'activity-unavailable': const AccessEventsUnavailableFailure(),
       'notification-settings-not-allowed':
@@ -135,6 +166,22 @@ void main() {
           c['code'] as String,
       };
       expect(raised, contains(const InvitationNotOwnerFailure().code));
+    });
+
+    test('the permission codes the server raises are the client codes too', () {
+      final raised = {
+        for (final c in codes.where((c) => c['status'] == 'raised'))
+          c['code'] as String,
+      };
+      const failures = <PermissionFailure>[
+        PermissionValidationFailure([]),
+        PermissionNotAllowedFailure(),
+        PermissionNotFoundFailure(),
+        PermissionRequestReusedFailure(),
+      ];
+      for (final failure in failures) {
+        expect(raised, contains(failure.code));
+      }
     });
 
     test('a failure keeps developer detail out of its code', () {
