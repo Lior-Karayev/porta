@@ -30,6 +30,9 @@
         "public.join_community",
         "public.cancel_join",
         "public.decide_member",
+        "public.create_one_time_permission",
+        "public.list_my_permissions",
+        "public.get_permission",
         "public.unregister_device"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
@@ -147,6 +150,45 @@
         "public.ai_draft_authorize"
       ],
       "meaning": "The project used the global daily draft quota (200 per Asia/Jerusalem day). Upper case as D-75 fixed it (CONTRACTS.md section 11); the ai-draft Edge Function passes the code through as error.code."
+    },
+    {
+      "code": "permission-invalid",
+      "status": "raised",
+      "owner": "Daniel (P-F02.2, #86)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": ["public.create_one_time_permission"],
+      "meaning": "The values break a rule of the form (FD-02.04), or the gate is not an active gate of the community. The answer does not say which; the app checks the same rules first."
+    },
+    {
+      "code": "permission-request-reused",
+      "status": "raised",
+      "owner": "Daniel (P-F02.2, #86)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": ["public.create_one_time_permission"],
+      "meaning": "The request key already belongs to a permission with other values, or of another community of the caller (FD-02.16, D-66). Nothing changed."
+    },
+    {
+      "code": "permission-not-found",
+      "status": "raised",
+      "owner": "Daniel (P-F02.2, #86)",
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": ["public.get_permission"],
+      "meaning": "No such permission of the caller in their active community. One answer for unknown, somebody else's and an earlier community's, so its existence is not revealed (FD-02.01)."
+    },
+    {
+      "code": "permission-invalid-transition",
+      "status": "client",
+      "owner": "Daniel (P-F02)",
+      "meaning": "The action is not allowed from the current status, for example resuming a cancelled permission (FD-02.10). Only the local repository creates it today; it becomes a raised code with the lifecycle functions (#60)."
+    },
+    {
+      "code": "permission-unavailable",
+      "status": "client",
+      "owner": "Daniel (P-F02)",
+      "meaning": "The permissions cannot be read or saved right now: offline, timeout, an unknown server error or an answer the app does not understand. The user can try again."
     },
     {
       "code": "invitation-not-owner",
@@ -304,11 +346,6 @@
     }
   ],
   "reservedNamespaces": [
-    {
-      "prefix": "permission-",
-      "owner": "Daniel (P-F02)",
-      "note": "owner: Daniel, to be added with their schema (#85). Client codes already in the app: permission-invalid, permission-not-found, permission-invalid-transition, permission-request-reused, permission-unavailable. permission-not-allowed is registered above because the shared helpers raise it."
-    },
     {
       "prefix": "gate-",
       "owner": "Daniel (P-F04)",

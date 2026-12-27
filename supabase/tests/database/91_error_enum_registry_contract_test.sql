@@ -11,15 +11,15 @@
 --      `raise exception '<code>' using errcode = 'P0001'` (no format arguments, no other SQLSTATE).
 --   2. The set of (code, function) pairs the functions raise equals the fixture rows of status "raised":
 --      a new code that is not registered, and a registered code that is no longer raised, both fail.
---   3. The stored CHECK values of community_members.role and .status and of access_events.channel and
---      .result equal enums.json, and
+--   3. The stored CHECK values of community_members.role and .status, of access_events.channel and .result and
+--      of permissions.type, .stored_status and .created_via, and the computed permission status, equal enums.json, and
 --      get_my_session() can answer NONE.
 --   4. The raised codes reach the client as SQLSTATE P0001 with the code as the message.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(15);
 
 -- Scanner (pg_temp, gone at rollback). Comments are removed first so a word in a comment is not a raise.
 create function pg_temp.raise_sites() returns table (fn text, code text)
@@ -78,6 +78,12 @@ select set_eq($$select code, fn from pg_temp.raise_sites()$$,
     ('AI_DISABLED', 'public.ai_draft_authorize'),
     ('AI_QUOTA_USER', 'public.ai_draft_authorize'),
     ('AI_QUOTA_GLOBAL', 'public.ai_draft_authorize'),
+    ('permission-not-allowed', 'public.create_one_time_permission'),
+    ('permission-not-allowed', 'public.list_my_permissions'),
+    ('permission-not-allowed', 'public.get_permission'),
+    ('permission-invalid', 'public.create_one_time_permission'),
+    ('permission-request-reused', 'public.create_one_time_permission'),
+    ('permission-not-found', 'public.get_permission'),
     ('invitation-not-owner', 'public.link_for'),
     ('activity-event-invalid', 'porta_private.access_events_guard'),
     ('activity-event-invalid', 'porta_private.record_gate_receipt'),
@@ -129,6 +135,31 @@ select set_eq(
      where c.conrelid = 'public.access_events'::regclass and c.conname = 'access_events_result_check'$$,
   $$values ('GRANTED'), ('DENIED')$$,
   'K9: access_events.result values equal test/fixtures/enums.json (access_event_result)');
+
+select set_eq(
+  $$select m[1] from pg_constraint c
+      cross join lateral regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') as m
+     where c.conrelid = 'public.permissions'::regclass and c.conname = 'permissions_type_check'$$,
+  $$values ('ONE_TIME'), ('RECURRING')$$,
+  'K9: permissions.type values equal test/fixtures/enums.json (permission_type)');
+select set_eq(
+  $$select m[1] from pg_constraint c
+      cross join lateral regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') as m
+     where c.conrelid = 'public.permissions'::regclass and c.conname = 'permissions_stored_status_check'$$,
+  $$values ('ACTIVE'), ('SUSPENDED'), ('CANCELLED')$$,
+  'K9: permissions.stored_status values equal test/fixtures/enums.json (permission_stored_status)');
+select set_eq(
+  $$select m[1] from pg_constraint c
+      cross join lateral regexp_matches(pg_get_constraintdef(c.oid), '''([A-Z_]+)''', 'g') as m
+     where c.conrelid = 'public.permissions'::regclass and c.conname = 'permissions_created_via_check'$$,
+  $$values ('FORM'), ('AI_DRAFT')$$,
+  'K9: permissions.created_via values equal test/fixtures/enums.json (permission_created_via)');
+select set_eq(
+  $$select porta_private.permission_status(s, '2027-01-02', '2027-01-04', used, 1, at)
+      from unnest(array['ACTIVE', 'SUSPENDED', 'CANCELLED']) s, generate_series(0, 1) used,
+           unnest(array['2027-01-01', '2027-01-03', '2027-01-05']::timestamptz[]) at$$,
+  $$values ('ACTIVE'), ('SCHEDULED'), ('SUSPENDED'), ('EXPIRED'), ('EXHAUSTED'), ('CANCELLED')$$,
+  'K9: the computed permission status values equal test/fixtures/enums.json (permission_status)');
 
 -- 7. the session-only value NONE (enums.json session_membership_status)
 select ok((select position('''NONE''' in prosrc) > 0 from pg_proc

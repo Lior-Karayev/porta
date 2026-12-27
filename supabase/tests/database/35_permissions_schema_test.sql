@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(81);
+select plan(86);
 
 -- Helpers ------------------------------------------------------------------------------------------------
 -- Insert one valid permission, with the given columns replaced: {"max_openings": 21}. A test names only
@@ -81,6 +81,9 @@ insert into public.gates (id, community_id, name) values
 -- Privileges -----------------------------------------------------------------------------------------------
 select has_table('public', 'permissions', 'public.permissions exists');
 select has_table('public', 'recurrence_rules', 'public.recurrence_rules exists');
+select is(array[has_any_column_privilege('service_role', 'public.permissions', 'SELECT, INSERT, UPDATE, REFERENCES'),
+                has_any_column_privilege('service_role', 'public.recurrence_rules', 'SELECT, INSERT, UPDATE, REFERENCES')],
+  array[false, false], 'service_role: no privilege on a single column either');
 select ok((select relrowsecurity from pg_class where oid = 'public.permissions'::regclass), 'RLS is on for permissions');
 select ok((select relrowsecurity from pg_class where oid = 'public.recurrence_rules'::regclass), 'RLS is on for recurrence_rules');
 select is((select count(*)::int from pg_policies where tablename in ('permissions', 'recurrence_rules')), 0,
@@ -145,6 +148,8 @@ select is(pg_temp.result('ONE_TIME', '{"guest_name": ""}'), 'permissions_guest_n
 select is(pg_temp.result('ONE_TIME', '{"guest_name": " Noa"}'), 'permissions_guest_name_check', 'the name is stored trimmed');
 select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', E'\u00A0')), 'permissions_guest_name_check', 'a no-break space is not a name (D-71)');
 select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', E'Noa\t')), 'permissions_guest_name_check', 'a tab is trimmed too (D-71)');
+select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', E'\u3000')), 'permissions_guest_name_check', 'an ideographic space is not a name (D-71)');
+select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', E'\uFEFFNoa')), 'permissions_guest_name_check', 'a byte order mark is trimmed too (D-71)');
 select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', E'Noa\u200B')), 'ok', 'U+200B stays, as in Dart (D-71)');
 select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', repeat('🎉', 60))), 'ok', '60 code points, not bytes');
 select is(pg_temp.result('ONE_TIME', jsonb_build_object('guest_name', repeat('נ', 61))), 'permissions_guest_name_check', '61 code points is refused');
@@ -170,6 +175,9 @@ select results_eq(
   $$values (0, 'ACTIVE', true, 'FORM')$$, 'a new permission is active, unused, and notifies on entry');
 select is(pg_temp.result('ONE_TIME', '{"created_notify_on_entry": null}'), 'not null: created_notify_on_entry',
   'a create that forgets the original notification value fails (D-66)');
+select is(array[pg_temp.result('ONE_TIME', '{"stored_status": "SUSPENDED"}'), pg_temp.result('ONE_TIME', '{"stored_status": "CANCELLED"}')],
+  array['ok', 'ok'], 'a permission can be suspended and cancelled');
+select is(pg_temp.result('ONE_TIME', '{"created_via": "AI_DRAFT"}'), 'ok', 'a permission can come from a draft');
 select col_hasnt_default('public', 'permissions', 'created_notify_on_entry', 'and no default hides it');
 select is(pg_temp.result('ONE_TIME', '{"notify_on_entry": true, "created_notify_on_entry": false}'), 'ok',
   'the current value can differ from the original one');
@@ -201,7 +209,7 @@ select throws_ok($$delete from public.profiles where id = '00000000-0000-4000-80
 insert into public.recurrence_rules (permission_id, days_of_week, start_time, end_time)
 values ('00000000-0000-4000-8000-0000000085c2', '{1}', '08:00', '12:00');
 delete from public.permissions where id = '00000000-0000-4000-8000-0000000085c2';
-select is((select count(*)::int from public.recurrence_rules), 0, 'a rule goes with its permission');
+select is((select count(*)::int from public.recurrence_rules where permission_id = '00000000-0000-4000-8000-0000000085c2'), 0, 'a rule goes with its permission');
 
 select * from finish();
 rollback;
