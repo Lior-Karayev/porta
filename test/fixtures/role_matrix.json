@@ -106,6 +106,38 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.register_device(text,text)",
+      "kind": "client-rpc",
+      "owner": "P-F05.3",
+      "helper": "require_approved_member",
+      "callers": ["resident", "admin"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.unregister_device(text)",
+      "kind": "client-rpc",
+      "owner": "P-F05.3",
+      "helper": "none-by-design",
+      "callers": ["no-membership", "pending", "rejected", "removed", "resident", "admin"],
+      "refusal": null
+    },
+    {
+      "signature": "public.entry_push_targets(uuid)",
+      "kind": "server-function",
+      "owner": "P-F05.3",
+      "helper": "service-role",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
+      "signature": "public.drop_device(text)",
+      "kind": "server-function",
+      "owner": "P-F05.3",
+      "helper": "service-role",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
       "signature": "ai-draft",
       "kind": "edge-route",
       "owner": "P-F06.1",
