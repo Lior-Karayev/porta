@@ -42,7 +42,10 @@ import '../features/invitations/data/platform_share_service.dart';
 import '../features/invitations/domain/invitation_repository.dart';
 import '../features/invitations/domain/share_service.dart';
 import '../features/permissions/data/local/local_permission_repository.dart';
+import '../features/permissions/data/local/permission_cache.dart';
+import '../features/permissions/domain/permission_feature_set.dart';
 import '../features/permissions/domain/permission_repository.dart';
+import '../features/permissions/domain/saved_permissions.dart';
 import 'draft_conversion.dart';
 import 'supabase_features.dart';
 
@@ -73,6 +76,8 @@ class AppDependencies {
     required this.draftRepository,
     required this.draftContext,
     this.permissionRepository,
+    this.permissionFeatures = PermissionFeatureSet.all,
+    this.savedPermissions,
     this.communityContext,
     this.draftConversionLauncher,
     this.invitationRepository,
@@ -84,6 +89,7 @@ class AppDependencies {
     this.connectivity,
     this.isDemoMode = false,
     this.debugCredentials,
+    this.onSessionRestored,
     this.onDispose,
     PreSignOutHooks? preSignOutHooks,
   }) : preSignOutHooks = preSignOutHooks ?? PreSignOutHooks();
@@ -260,6 +266,17 @@ class AppDependencies {
     );
     final session = SessionController(authRepository: auth);
     final preferences = draftStorage ?? await SharedPreferences.getInstance();
+    // The saved permission list (P-F02.2), deleted at the same moments.
+    final permissionCache = PermissionCache(
+      storage: preferences,
+      clock: clock,
+      currentUser: () => session.session?.user,
+    );
+    hooks.register(() async {
+      final userId = client.auth.currentSession?.user.id;
+      if (userId != null) await permissionCache.forget(userId);
+    });
+    session.addListener(permissionCache.onSessionChanged);
     // The one place where feature owners wire their Supabase adapter from the
     // one shared client (INTEGRATION_GUIDE §4.1a).
     final features = buildSupabaseFeatures(
@@ -306,6 +323,8 @@ class AppDependencies {
         );
       },
       permissionRepository: features.permissionRepository,
+      permissionFeatures: features.permissionFeatures,
+      savedPermissions: permissionCache,
       communityContext: features.communityContext,
       draftConversionLauncher: features.draftConversionLauncher,
       invitationRepository: features.invitationRepository,
@@ -318,8 +337,11 @@ class AppDependencies {
         url: url,
         publishableKey: key,
       ),
+      onSessionRestored: permissionCache.keepOnlyCurrent,
       onDispose: () {
-        session.removeListener(warmGateNames);
+        session
+          ..removeListener(warmGateNames)
+          ..removeListener(permissionCache.onSessionChanged);
         unawaited(auth.dispose());
       },
     );
@@ -354,6 +376,13 @@ class AppDependencies {
   /// without P-F02. Home then keeps its empty state and S-03 its
   /// placeholder, so P-F06 works on its own (AC-13.23).
   final PermissionRepository? permissionRepository;
+
+  /// Which parts of P-F02 the backend supports; screens hide the others.
+  final PermissionFeatureSet permissionFeatures;
+
+  /// The saved copy of the permission list for the time without a connection
+  /// (P-F02.2), or null when the build needs none (local storage).
+  final SavedPermissions? savedPermissions;
 
   /// The community and its time zone (PD-F02-20), or null when no feature
   /// needs it.
@@ -405,6 +434,12 @@ class AppDependencies {
   /// removing the device push token. Only the Supabase adapter runs it: the
   /// demo-only local backend has no server session to protect.
   final PreSignOutHooks preSignOutHooks;
+
+  /// Work that must run once at app start, after the saved session was
+  /// restored and before the first screen, or null when there is none.
+  /// `main` awaits it. Today: deleting saved permissions that do not belong to
+  /// the restored user (P-F02.2, AC-01.36).
+  final Future<void> Function()? onSessionRestored;
 
   /// Releases implementation resources, or null when there are none.
   final void Function()? onDispose;

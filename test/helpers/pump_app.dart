@@ -18,6 +18,7 @@ import 'package:porta/features/ai_draft/domain/ai_draft_service.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/ai_draft/domain/draft_sanitizer.dart';
 import 'package:porta/features/ai_draft/domain/fallback_draft_service.dart';
+import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/auth_repository.dart';
 import 'package:porta/features/auth/presentation/session_controller.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
@@ -27,6 +28,8 @@ import 'package:porta/features/invitations/data/local/local_invitation_repositor
 import 'package:porta/features/invitations/domain/invitation_repository.dart';
 import 'package:porta/features/invitations/domain/share_service.dart';
 import 'package:porta/features/permissions/data/local/local_permission_repository.dart';
+import 'package:porta/features/permissions/data/local/permission_cache.dart';
+import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -79,6 +82,12 @@ const adminEmail = 'admin@porta.local';
 /// The demo password.
 const demoPassword = LocalSeed.demoPassword;
 
+/// Builds the saved permission list from the storage and the signed-in user.
+typedef PermissionCacheBuilder = PermissionCache Function(
+  SharedPreferences storage,
+  AppUser? Function() currentUser,
+);
+
 /// Builds [AppDependencies] for a test, the way the composition root does.
 ///
 /// By default it uses a `LocalAuthRepository` over [device] (a new device if
@@ -97,6 +106,9 @@ const demoPassword = LocalSeed.demoPassword;
 /// root does: a `LocalPermissionRepository` (or [permissionRepository]) and
 /// the demo community context. [clock] replaces the fixed clock.
 ///
+/// [permissionFeatures] and [savedPermissions] (built from the storage and the
+/// signed-in user) model the Supabase build (P-F02.2).
+///
 /// [withInvitations] adds P-F03 (a `LocalInvitationRepository` or
 /// [invitationRepository], and [shareService] or a [FakeShareService]);
 /// [withActivity] adds P-F05 (a `LocalAccessEventStore` as history and demo
@@ -113,6 +125,8 @@ Future<AppDependencies> buildDependencies({
   DraftRepository? draftRepository,
   bool withPermissions = false,
   PermissionRepository? permissionRepository,
+  PermissionFeatureSet permissionFeatures = PermissionFeatureSet.all,
+  PermissionCacheBuilder? savedPermissions,
   Clock? clock,
   bool withInvitations = false,
   InvitationRepository? invitationRepository,
@@ -180,6 +194,11 @@ Future<AppDependencies> buildDependencies({
     isDemoMode: isDemoMode,
     debugCredentials: debugCredentials,
     permissionRepository: permissions,
+    permissionFeatures: permissionFeatures,
+    savedPermissions: savedPermissions?.call(
+      preferences,
+      () => session.session?.user,
+    ),
     communityContext: permissions == null
         ? null
         : const LocalCommunityContext(seed: draftTestSeed),

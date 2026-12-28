@@ -2,8 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../activity/presentation/saved_activity_mark.dart';
 import '../domain/permission_status.dart';
 import 'permission_card.dart';
 import 'permission_labels.dart';
@@ -19,6 +21,7 @@ import 'permissions_controller.dart';
 ///   state, which explains how to create the first one).
 /// - With permissions, it shows the filters (opening on Active), the list
 ///   for the chosen filter, or "no permission has this status".
+/// - Above a saved copy it says when the copy was made, with Retry (NFR-14).
 /// - [footer] is shown below the list (Home's "My drafts").
 class PermissionListPanel extends StatelessWidget {
   /// Creates the panel.
@@ -38,7 +41,10 @@ class PermissionListPanel extends StatelessWidget {
     if (controller.isLoading && controller.all.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (controller.failure != null && controller.all.isEmpty) {
+    final savedAt = controller.savedAt;
+    if (controller.failure != null &&
+        controller.all.isEmpty &&
+        savedAt == null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -50,12 +56,22 @@ class PermissionListPanel extends StatelessWidget {
         ),
       );
     }
-    if (controller.all.isEmpty) return empty;
+    final status = _statusLine(context, controller);
+    if (controller.all.isEmpty) {
+      if (status == null) return empty;
+      return Column(
+        children: [
+          Padding(padding: const EdgeInsets.all(16), child: status),
+          Expanded(child: empty),
+        ],
+      );
+    }
 
     final visible = controller.visible;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
+        if (status != null) ...[status, const SizedBox(height: 8)],
         SegmentedButton<PermissionFilter>(
           segments: [
             for (final filter in PermissionFilter.values)
@@ -89,6 +105,33 @@ class PermissionListPanel extends StatelessWidget {
             ),
           ),
         if (footer case final footer?) ...[const SizedBox(height: 24), footer],
+      ],
+    );
+  }
+
+  /// What to say above the list: the time of a saved copy, also while the
+  /// server is asked, or a failed refresh. Null when the list is current.
+  Widget? _statusLine(BuildContext context, PermissionsController controller) {
+    final savedAt = controller.savedAt;
+    if (savedAt != null) {
+      return Column(
+        children: [
+          if (controller.isLoading) const LinearProgressIndicator(),
+          SavedActivityMark(
+            savedAt: savedAt,
+            now: context.read<AppDependencies>().clock.now(),
+            location: controller.location,
+            onRetry: controller.load,
+          ),
+        ],
+      );
+    }
+    if (controller.isLoading || controller.failure == null) return null;
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        Expanded(child: Text(l10n.permissionsLoadFailed)),
+        TextButton(onPressed: controller.load, child: Text(l10n.retry)),
       ],
     );
   }

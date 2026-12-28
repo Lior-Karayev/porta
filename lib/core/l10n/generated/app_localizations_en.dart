@@ -479,6 +479,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Time zone not available. The permission cannot be saved.';
 
   @override
+  String get errEndTooFar => 'Choose an end within the next 3 years.';
+
+  @override
+  String get permissionRefused =>
+      'The server did not accept these details. Check them, and the gate, and save again.';
+
+  @override
+  String get permissionFormLoadFailed =>
+      'No connection. The gates could not be loaded.';
+
+  @override
+  String get permissionRecurringNotYet =>
+      'Recurring permissions cannot be saved yet. Your draft is kept.';
+
+  @override
   String get permissionSaveOffline =>
       'No connection. Your permission was not saved.';
 

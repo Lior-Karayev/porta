@@ -605,6 +605,22 @@
   "@errTimeZoneUnavailable": {
     "description": "S-03: the community time zone is unknown (FD-02.06)."
   },
+  "errEndTooFar": "Choose an end within the next 3 years.",
+  "@errEndTooFar": {
+    "description": "S-03: the end is more than 1096 days away, probably a mistyped year (FD-02.04)."
+  },
+  "permissionRefused": "The server did not accept these details. Check them, and the gate, and save again.",
+  "@permissionRefused": {
+    "description": "S-03: the server refused without naming a field, for example the gate was turned off (Q-F022-1)."
+  },
+  "permissionFormLoadFailed": "No connection. The gates could not be loaded.",
+  "@permissionFormLoadFailed": {
+    "description": "S-03: the community or its gates could not be read, so nothing can be saved."
+  },
+  "permissionRecurringNotYet": "Recurring permissions cannot be saved yet. Your draft is kept.",
+  "@permissionRecurringNotYet": {
+    "description": "S-03: a recurring draft in a build without P-F02.4."
+  },
   "permissionSaveOffline": "No connection. Your permission was not saved.",
   "@permissionSaveOffline": {
     "description": "S-03 save failed because storage or network is unavailable (AC-01.4)."

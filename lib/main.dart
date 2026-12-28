@@ -21,6 +21,7 @@ import 'core/config/build_flavor.dart';
 ///    (INF.1).
 /// 3. The saved session is restored **before** the first route is shown, so
 ///    a signed-in user lands on Home without a flash of the sign-in screen.
+///    Then saved permissions of anybody else are deleted (P-F02.2).
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final flavor = BuildFlavor.resolve(
@@ -30,5 +31,6 @@ Future<void> main() async {
   );
   final dependencies = await AppDependencies.create(flavor: flavor);
   await dependencies.session.restore();
+  await dependencies.onSessionRestored?.call();
   runApp(PortaApp(dependencies: dependencies));
 }
