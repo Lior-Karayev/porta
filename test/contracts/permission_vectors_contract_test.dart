@@ -7,8 +7,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _fixturePath = 'test/fixtures/permission_rule_vectors.json';
-const _sqlPath =
-    'supabase/tests/database/41_one_time_permission_rpcs_test.sql';
+const _sqlPath = 'supabase/tests/database/41_one_time_permission_rpcs_test.sql';
 
 void main() {
   final fixture =
@@ -48,8 +47,7 @@ void main() {
         ),
     ];
     expect(inSql, [
-      for (final c in cases('names'))
-        (c['id'], c['text'], c['expect'] == 'ok'),
+      for (final c in cases('names')) (c['id'], c['text'], c['expect'] == 'ok'),
     ]);
   });
 }

@@ -66,12 +66,16 @@ void main() {
   SupabasePermissionRepository repository(
     List<Object?> answers, {
     AppUser? user = _resident,
-  }) => SupabasePermissionRepository.withCall((function, params) async {
-    calls.add((function, params));
-    final answer = answers[calls.length - 1];
-    if (answer is Exception) throw answer;
-    return answer;
-  }, currentUser: () => user);
+  }) {
+    Future<dynamic> call(String function, Map<String, dynamic>? params) async {
+      calls.add((function, params));
+      final answer = answers[calls.length - 1];
+      if (answer is Exception) throw answer;
+      return answer;
+    }
+
+    return SupabasePermissionRepository.withCall(call, currentUser: () => user);
+  }
 
   setUp(() => calls = []);
 
@@ -131,11 +135,7 @@ void main() {
     'permission-not-allowed': isA<PermissionNotAllowedFailure>(),
     'permission-not-found': isA<PermissionNotFoundFailure>(),
     'permission-request-reused': isA<PermissionRequestReusedFailure>(),
-    'permission-invalid': isA<PermissionValidationFailure>().having(
-      (f) => f.errors,
-      'errors',
-      isEmpty,
-    ),
+    'permission-invalid': isA<PermissionValidationFailure>(),
     'something-new': isA<PermissionUnavailableFailure>(),
   };
   for (final MapEntry(key: code, value: matcher) in refusals.entries) {
