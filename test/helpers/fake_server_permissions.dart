@@ -1,0 +1,64 @@
+import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
+import 'package:porta/features/permissions/domain/permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission_view.dart';
+
+/// A one-time permission of the demo resident, valid on 15 Dec 2026 from 08:00
+/// to 14:00 UTC, seen at 09:00.
+PermissionView sampleView({
+  String id = 'perm-1',
+  String guestName = 'Noa',
+  String residentId = 'user-resident',
+  String communityId = 'community-demo',
+}) {
+  final now = DateTime.utc(2026, 12, 15, 9);
+  return PermissionView.at(
+    Permission(
+      id: id,
+      residentId: residentId,
+      communityId: communityId,
+      gateId: 'gate-main',
+      guestName: guestName,
+      type: PermissionType.oneTime,
+      validFrom: DateTime.utc(2026, 12, 15, 8),
+      validUntil: DateTime.utc(2026, 12, 15, 14),
+      maxOpenings: 2,
+      usedOpenings: 1,
+      storedStatus: PermissionStoredStatus.active,
+      notifyOnEntry: true,
+      createdVia: PermissionCreatedVia.aiDraft,
+      createRequestId: 'request-$id',
+      createdAt: now,
+      updatedAt: now,
+    ),
+    now,
+  );
+}
+
+/// Stands in for the server functions of P-F02.2: it returns [views], or fails
+/// every call with [failWith]. Any other method is an error in the test.
+class FakeServerPermissions implements PermissionRepository {
+  /// Creates the fake with its [views].
+  FakeServerPermissions(this.views);
+
+  /// The permissions the server has.
+  List<PermissionView> views;
+
+  /// What every call fails with, or null.
+  PermissionFailure? failWith;
+
+  @override
+  Future<List<PermissionView>> listMyPermissions() async {
+    if (failWith case final failure?) throw failure;
+    return views;
+  }
+
+  @override
+  Future<PermissionView> getPermission(String permissionId) async {
+    if (failWith case final failure?) throw failure;
+    return views.singleWhere((view) => view.id == permissionId);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

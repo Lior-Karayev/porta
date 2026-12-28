@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/errors/app_failure.dart';
+import '../../auth/domain/app_user.dart';
 import '../../community/domain/community_context.dart';
 import '../../community/domain/gate_repository.dart';
 import '../domain/local_time.dart';
@@ -9,6 +10,10 @@ import '../domain/permission_failure.dart';
 import '../domain/permission_repository.dart';
 import '../domain/permission_status.dart';
 import '../domain/permission_view.dart';
+import '../domain/saved_permissions.dart';
+
+/// What every permission screen needs besides the permissions.
+typedef _DisplayInfo = ({String timeZone, Map<String, String> gateNames});
 
 /// The signed-in resident's permissions for the S-02 list panel (FR-14).
 ///
@@ -21,11 +26,16 @@ import '../domain/permission_view.dart';
 /// ([gateName]).
 class PermissionsController extends ChangeNotifier {
   /// Creates the controller and starts the first [load].
+  ///
+  /// [saved] keeps a copy for the time without a connection; without it (local
+  /// storage) there is none. [currentUser] tells whose list is shown.
   PermissionsController({
     required this._repository,
     required this._community,
     required this._gates,
     this._refreshOn,
+    this._saved,
+    this._currentUser,
   }) {
     _refreshOn?.addListener(load);
     load();
@@ -35,6 +45,13 @@ class PermissionsController extends ChangeNotifier {
   final CommunityContext _community;
   final GateRepository _gates;
   final Listenable? _refreshOn;
+  final SavedPermissions? _saved;
+  final AppUser? Function()? _currentUser;
+
+  int _calls = 0;
+  (String?, String?) _owner = (null, null);
+  DateTime? _savedAt;
+  String? _timeZone;
 
   tz.Location? _location;
   Map<String, String> _gateNames = const {};
@@ -65,6 +82,10 @@ class PermissionsController extends ChangeNotifier {
   /// (FD-02.12).
   PermissionFilter get filter => _filter;
 
+  /// Null when the list is current. Otherwise it is the saved copy, and this
+  /// is when it was loaded. Nothing may be changed from it.
+  DateTime? get savedAt => _savedAt;
+
   /// Whether a load is running.
   bool get isLoading => _loading;
 
@@ -82,32 +103,101 @@ class PermissionsController extends ChangeNotifier {
   ///
   /// A signed-out or not-allowed user gets an empty list without an error
   /// message: Home only shows the panel to approved residents.
+  ///
+  /// With a saved copy, the copy is shown while the first list is loading and
+  /// when the server cannot be reached ([savedAt] is then set). Only the
+  /// newest call may change the state, so a slow answer for a user who has
+  /// signed out is dropped.
   Future<void> load() async {
-    _loading = true;
-    if (!_disposed) notifyListeners();
-    await _loadDisplayInfo();
-    try {
-      _all = await _repository.listMyPermissions();
-      _failure = null;
-    } on PermissionNotAllowedFailure {
+    final call = ++_calls;
+    bool isStale() => _disposed || call != _calls;
+
+    final user = _currentUser?.call();
+    final owner = (user?.id, user?.communityId);
+    if (owner != _owner) {
+      // Another user or community: nothing of the earlier one stays.
+      _owner = owner;
       _all = const [];
+      _savedAt = null;
+      _location = null;
+      _gateNames = const {};
+    }
+    _loading = true;
+    _notify();
+    if (_all.isEmpty) {
+      final copy = await _saved?.read();
+      if (isStale()) return;
+      if (copy != null) {
+        _show(copy);
+        _notify();
+      }
+    }
+    final info = await _loadDisplayInfo();
+    if (isStale()) return;
+    if (info != null) {
+      _timeZone = info.timeZone;
+      _location = locationFor(info.timeZone);
+      // Names of gates that are no longer active are kept.
+      _gateNames = {..._gateNames, ...info.gateNames};
+    }
+    try {
+      final views = await _repository.listMyPermissions();
+      if (isStale()) return;
+      _all = views;
+      _savedAt = null;
       _failure = null;
+      await _saved?.save(
+        views: views,
+        timeZone: _timeZone,
+        gateNames: _gateNames,
+      );
+    } on PermissionNotAllowedFailure {
+      if (isStale()) return;
+      _all = const [];
+      _savedAt = null;
+      _failure = null;
+      await _saved?.clear();
     } on PermissionFailure catch (failure) {
+      if (isStale()) return;
       // Keep what was shown before; the panel offers Retry.
       _failure = failure;
+      final copy = await _saved?.read();
+      if (isStale()) return;
+      if (copy != null) _show(copy);
     }
+    if (isStale()) return;
     _loading = false;
+    _notify();
+  }
+
+  /// Shows the saved [copy].
+  void _show(SavedPermissionList copy) {
+    _all = copy.views;
+    _savedAt = copy.savedAt;
+    _gateNames = {...copy.gateNames, ..._gateNames};
+    if (copy.timeZone case final zone? when _location == null) {
+      _timeZone = zone;
+      _location = locationFor(zone);
+    }
+  }
+
+  void _notify() {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> _loadDisplayInfo() async {
+  /// The community time zone and the names of its active gates, or null when
+  /// they cannot be read. Times and gate names then fall back gracefully; the
+  /// list still loads.
+  Future<_DisplayInfo?> _loadDisplayInfo() async {
     try {
       final community = await _community.current();
-      _location = locationFor(community.timeZone);
       final gates = await _gates.listActiveGates(communityId: community.id);
-      _gateNames = {for (final gate in gates) gate.id: gate.name};
+      return (
+        timeZone: community.timeZone,
+        gateNames: {for (final gate in gates) gate.id: gate.name},
+      );
     } on AppFailure {
-      // Times and gate names fall back gracefully; the list still loads.
+      return null;
     }
   }
 

@@ -514,6 +514,20 @@ class AppLocalizationsHe extends AppLocalizations {
       'אזור הזמן אינו זמין. לא ניתן לשמור את ההרשאה.';
 
   @override
+  String get errEndTooFar => 'בחרו מועד סיום בתוך 3 השנים הקרובות.';
+
+  @override
+  String get permissionRefused =>
+      'השרת לא קיבל את הפרטים. בדקו אותם ואת השער, ושמרו שוב.';
+
+  @override
+  String get permissionFormLoadFailed => 'אין חיבור. לא ניתן לטעון את השערים.';
+
+  @override
+  String get permissionRecurringNotYet =>
+      'עדיין אי אפשר לשמור הרשאות חוזרות. הטיוטה שלכם נשמרה.';
+
+  @override
   String get permissionSaveOffline => 'אין חיבור. ההרשאה לא נשמרה.';
 
   @override

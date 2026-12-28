@@ -1013,6 +1013,30 @@ abstract class AppLocalizations {
   /// **'Time zone not available. The permission cannot be saved.'**
   String get errTimeZoneUnavailable;
 
+  /// S-03: the end is more than 1096 days away, probably a mistyped year (FD-02.04).
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an end within the next 3 years.'**
+  String get errEndTooFar;
+
+  /// S-03: the server refused without naming a field, for example the gate was turned off (Q-F022-1).
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept these details. Check them, and the gate, and save again.'**
+  String get permissionRefused;
+
+  /// S-03: the community or its gates could not be read, so nothing can be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. The gates could not be loaded.'**
+  String get permissionFormLoadFailed;
+
+  /// S-03: a recurring draft in a build without P-F02.4.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring permissions cannot be saved yet. Your draft is kept.'**
+  String get permissionRecurringNotYet;
+
   /// S-03 save failed because storage or network is unavailable (AC-01.4).
   ///
   /// In en, this message translates to:

@@ -121,6 +121,8 @@ class _PortaAppState extends State<PortaApp> {
               community: widget.dependencies.communityContext!,
               gates: widget.dependencies.gateRepository,
               refreshOn: widget.dependencies.session,
+              saved: widget.dependencies.savedPermissions,
+              currentUser: () => widget.dependencies.session.session?.user,
             ),
           ),
       ],

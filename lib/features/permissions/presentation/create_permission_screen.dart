@@ -57,6 +57,7 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
     draftId: draftId,
     drafts: deps.draftRepository,
     draftOwnerId: () => deps.draftContext().ownerUserId,
+    recurringAvailable: deps.permissionFeatures.recurring,
   );
 
   @override
@@ -117,6 +118,29 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
           if (c.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (c.loadFailed) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Banner(text: l10n.permissionFormLoadFailed),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const Key('reloadForm'),
+                    onPressed: c.reload,
+                    child: Text(l10n.retry),
+                  ),
+                ],
+              ),
+            );
+          }
+          if (c.recurringBlocked) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: _Banner(text: l10n.permissionRecurringNotYet),
+            );
+          }
           String? error(PermissionField field) {
             final code = c.errorFor(field);
             return code == null
@@ -139,22 +163,24 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
                 _Banner(text: l10n.errTimeZoneUnavailable)
               else if (c.zoneName case final zone?)
                 Text(l10n.permissionTimeZoneNote(zone)),
-              const SizedBox(height: 12),
-              SegmentedButton<PermissionType>(
-                key: const Key('permissionType'),
-                segments: [
-                  ButtonSegment(
-                    value: PermissionType.oneTime,
-                    label: Text(l10n.typeOneTime),
-                  ),
-                  ButtonSegment(
-                    value: PermissionType.recurring,
-                    label: Text(l10n.typeRecurring),
-                  ),
-                ],
-                selected: {c.type},
-                onSelectionChanged: (selection) => _setType(selection.single),
-              ),
+              if (c.recurringAvailable) ...[
+                const SizedBox(height: 12),
+                SegmentedButton<PermissionType>(
+                  key: const Key('permissionType'),
+                  segments: [
+                    ButtonSegment(
+                      value: PermissionType.oneTime,
+                      label: Text(l10n.typeOneTime),
+                    ),
+                    ButtonSegment(
+                      value: PermissionType.recurring,
+                      label: Text(l10n.typeRecurring),
+                    ),
+                  ],
+                  selected: {c.type},
+                  onSelectionChanged: (selection) => _setType(selection.single),
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('guestName'),
@@ -358,6 +384,7 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
   static String _failureText(AppLocalizations l10n, String code) =>
       switch (code) {
         'permission-not-allowed' => l10n.permissionNotAllowed,
+        'permission-invalid' => l10n.permissionRefused,
         'permission-request-reused' => l10n.permissionRequestReused,
         'permission-unavailable' => l10n.permissionSaveOffline,
         _ => l10n.errorUnexpected,

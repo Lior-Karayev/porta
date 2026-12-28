@@ -4,6 +4,7 @@ import '../domain/permission_failure.dart';
 import '../domain/permission_repository.dart';
 import '../domain/permission_status.dart';
 import '../domain/permission_view.dart';
+import '../domain/saved_permissions.dart';
 
 /// A lifecycle action on S-04 (FR-10, FR-11).
 enum PermissionAction {
@@ -46,22 +47,25 @@ class PermissionDetailsController extends ChangeNotifier {
   /// Creates the controller for [permissionId] and loads it.
   ///
   /// [onChanged] is called with every confirmed new state, so the shared
-  /// list (S-02) can update.
+  /// list (S-02) can update. [saved] is the copy to show without a connection.
   PermissionDetailsController({
     required this._repository,
     required this.permissionId,
     this._onChanged,
+    this._saved,
   }) {
     load();
   }
 
   final PermissionRepository _repository;
   final void Function(PermissionView view)? _onChanged;
+  final SavedPermissions? _saved;
 
   /// The permission shown.
   final String permissionId;
 
   PermissionView? _view;
+  DateTime? _savedAt;
   bool _loading = true;
   PermissionAction? _running;
   PermissionAction? _failedAction;
@@ -72,6 +76,10 @@ class PermissionDetailsController extends ChangeNotifier {
 
   /// The confirmed permission, or null before it is loaded.
   PermissionView? get view => _view;
+
+  /// Null when [view] is current. Otherwise it comes from the saved copy of
+  /// this time, and the screen offers no action (P-F02.2 §10).
+  DateTime? get savedAt => _savedAt;
 
   /// Whether the first load is running.
   bool get isLoading => _loading;
@@ -96,7 +104,17 @@ class PermissionDetailsController extends ChangeNotifier {
   Future<void> load() async {
     try {
       _view = await _repository.getPermission(permissionId);
+      _savedAt = null;
       _failure = null;
+    } on PermissionUnavailableFailure catch (failure) {
+      _failure = failure;
+      final copy = await _saved?.read();
+      for (final view in copy?.views ?? const <PermissionView>[]) {
+        if (view.id != permissionId) continue;
+        _view = view;
+        _savedAt = copy!.savedAt;
+        _failure = null;
+      }
     } on PermissionFailure catch (failure) {
       _failure = failure;
     }

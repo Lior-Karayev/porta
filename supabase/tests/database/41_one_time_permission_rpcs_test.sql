@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(83);
+select plan(84);
 
 -- Fixtures ---------------------------------------------------------------------------------------------------
 -- Residents 1 and 2 and administrator 3 in community A; resident 1 is also approved in community B.
@@ -104,9 +104,15 @@ from (values
   ('60 plain letters', repeat('a', 60), true),
   ('61 plain letters', repeat('a', 61), false),
   ('Hebrew with niqqud: each mark counts', 'נֹעָה', true),
-  ('an emoji is one code point', repeat('🎉', 60), true),
+  ('an emoji is one code point', 'Noa 🎉', true),
   ('spaces only', '   ', false)
 ) v(id, name, expected);
+select is(
+  array[
+    porta_private.one_time_input_is_valid(repeat('🎉', 60), '2027-01-17T08:00:00Z', '2027-01-17T12:00:00Z', 2, '2027-01-01T00:00:00Z'),
+    porta_private.one_time_input_is_valid(repeat('🎉', 61), '2027-01-17T08:00:00Z', '2027-01-17T12:00:00Z', 2, '2027-01-01T00:00:00Z')],
+  array[true, false],
+  'the name limit counts code points, not bytes');
 select is(
   array[
     porta_private.one_time_input_is_valid('Noa', '2027-01-17T08:00:00Z', '2027-01-17T12:00:00Z', 2, '2027-01-17T11:59:59.999Z'),
