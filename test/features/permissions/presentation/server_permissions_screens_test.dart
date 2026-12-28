@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:porta/app/app.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/core/l10n/l10n.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
@@ -17,7 +18,6 @@ import 'package:porta/features/permissions/data/local/permission_cache.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_feature_set.dart';
-import 'package:porta/features/permissions/domain/permission_view.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
 import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
 import 'package:porta/features/permissions/presentation/permissions_controller.dart';
@@ -44,20 +44,6 @@ class _ChangingGates implements GateRepository {
   @override
   Future<List<Gate>> listActiveGates({required String communityId}) async =>
       gates;
-}
-
-/// Answers each list call when the test says so.
-class _SlowServer extends FakeServerPermissions {
-  _SlowServer() : super([]);
-
-  final answers = <Completer<List<PermissionView>>>[];
-
-  @override
-  Future<List<PermissionView>> listMyPermissions() {
-    final answer = Completer<List<PermissionView>>();
-    answers.add(answer);
-    return answer.future;
-  }
 }
 
 void main() {
@@ -109,6 +95,33 @@ void main() {
     expect(find.byKey(mark), findsNothing);
   });
 
+  testWidgets('the saved list shows its age while the server is asked', (
+    tester,
+  ) async {
+    final slow = SlowServer();
+    server = slow;
+    final deps = await build();
+    await deps.savedPermissions!.save(
+      views: [sampleView()],
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    // Not pumpAppWith: a running progress bar never settles.
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(
+      PortaApp(dependencies: deps, locale: const Locale('en')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(mark), findsOneWidget);
+    for (final answer in slow.answers) {
+      answer.complete([sampleView()]);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(mark), findsNothing);
+  });
+
   testWidgets('S-04 shows the saved permission without any action', (
     tester,
   ) async {
@@ -135,6 +148,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Noa'), findsNothing);
     expect(await deps.savedPermissions!.read(), isNull);
+    // Neither does Home.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Noa'), findsNothing);
   });
 
   testWidgets('AC-01.37 S-04 offers sharing, but no action of P-F02.3', (
@@ -291,7 +308,7 @@ void main() {
   });
 
   test('AC-01.36 a slow answer for a user who signed out is dropped', () async {
-    final slow = _SlowServer();
+    final slow = SlowServer();
     AppUser user(String id) => AppUser(
       id: id,
       fullName: 'Test User',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_repository.dart';
@@ -87,5 +89,21 @@ class RefusingServer extends FakeServerPermissions {
     requestIds.add(clientRequestId);
     inputs.add(input);
     throw failure;
+  }
+}
+
+/// Answers each list call when the test says so.
+class SlowServer extends FakeServerPermissions {
+  /// Creates the fake.
+  SlowServer() : super([]);
+
+  /// The calls, in order; complete one to answer it.
+  final answers = <Completer<List<PermissionView>>>[];
+
+  @override
+  Future<List<PermissionView>> listMyPermissions() {
+    final answer = Completer<List<PermissionView>>();
+    answers.add(answer);
+    return answer.future;
   }
 }

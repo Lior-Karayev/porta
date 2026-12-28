@@ -359,8 +359,8 @@ class CreatePermissionController extends ChangeNotifier {
       // A backend that does not name the field (Q-F022-1): the screen shows a
       // general message, and the gate may be the reason.
       if (failure.errors.isEmpty) {
-        _failure = failure;
         await _refreshGates();
+        _failure = failure;
       }
     } on AppFailure catch (failure) {
       // The data stays in the form and Retry sends the same request ID

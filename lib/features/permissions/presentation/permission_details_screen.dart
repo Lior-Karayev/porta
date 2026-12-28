@@ -46,6 +46,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
         permissionId: widget.permissionId,
         onChanged: context.read<PermissionsController>().replace,
         saved: context.read<AppDependencies>().savedPermissions,
+        onRefused: context.read<PermissionsController>().load,
       );
 
   @override

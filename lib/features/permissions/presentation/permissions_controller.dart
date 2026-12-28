@@ -109,6 +109,7 @@ class PermissionsController extends ChangeNotifier {
   /// newest call may change the state, so a slow answer for a user who has
   /// signed out is dropped.
   Future<void> load() async {
+    if (_disposed) return;
     final call = ++_calls;
     bool isStale() => _disposed || call != _calls;
 

@@ -48,11 +48,14 @@ class PermissionDetailsController extends ChangeNotifier {
   ///
   /// [onChanged] is called with every confirmed new state, so the shared
   /// list (S-02) can update. [saved] is the copy to show without a connection.
+  /// [onRefused] is told that the caller may not use P-F02 any more, so the
+  /// shared list is read again and cleared.
   PermissionDetailsController({
     required this._repository,
     required this.permissionId,
     this._onChanged,
     this._saved,
+    this._onRefused,
   }) {
     load();
   }
@@ -60,6 +63,7 @@ class PermissionDetailsController extends ChangeNotifier {
   final PermissionRepository _repository;
   final void Function(PermissionView view)? _onChanged;
   final SavedPermissions? _saved;
+  final void Function()? _onRefused;
 
   /// The permission shown.
   final String permissionId;
@@ -124,7 +128,9 @@ class PermissionDetailsController extends ChangeNotifier {
       _view = null;
       _savedAt = null;
       _failure = failure;
-      if (failure is PermissionNotAllowedFailure) await _saved?.clear();
+      if (failure is PermissionNotAllowedFailure && !_disposed) {
+        _onRefused?.call();
+      }
     }
     _loading = false;
     _notify();

@@ -69,16 +69,14 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
   }
 
   Future<void> _save() async {
+    final list = context.read<PermissionsController>();
     final view = await _controller.save();
-    if (!mounted) return;
-    if (view == null) {
-      // The answer may be lost after the server saved: the list then shows it.
-      if (_controller.failure is PermissionUnavailableFailure) {
-        context.read<PermissionsController>().load();
-      }
-      return;
+    // Also when the resident has left the screen, and when the answer was
+    // lost: the server may have saved, and the list then shows it.
+    if (view != null || _controller.failure is PermissionUnavailableFailure) {
+      list.load();
     }
-    context.read<PermissionsController>().load();
+    if (view == null || !mounted) return;
     if (_controller.draftId != null) {
       // The draft is gone (or kept, with a notice): refresh Home's list.
       context.read<DraftsController>().load();

@@ -7,6 +7,7 @@ import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:porta/features/permissions/domain/permission_validation.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
@@ -289,6 +290,22 @@ void main() {
       await controller.save();
       expect(server.inputs.single.fromDraft, isTrue);
       expect(server.requestIds.single, 'draft-1');
+    });
+
+    test('Save is busy while the server is asked whether the draft was '
+        'converted before (AC-01.5)', () async {
+      final server = SlowServer();
+      final drafts = await draftsWith(saved(oneTimeDraft()));
+      final controller = await open(drafts, repository: server);
+      final saving = controller.save();
+      await pumpEventQueue();
+      expect(controller.isSaving, isTrue);
+      expect(controller.canSave, isFalse);
+      expect(await controller.save(), isNull);
+      expect(server.answers, hasLength(1));
+      server.answers.single.completeError(const PermissionUnavailableFailure());
+      expect(await saving, isNull);
+      expect(controller.isSaving, isFalse);
     });
 
     test('a missing draft gives an ordinary form with a new key', () async {
