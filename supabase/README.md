@@ -57,7 +57,8 @@ The local keys that `supabase status` prints are for the local stack only. Do no
 
 CI runs `supabase db start` (the database only) and then `supabase test db`; that is enough for the
 pgTAP tests. Use `supabase start` when you also need Auth, for example for the app or the integration
-tests under `test/integration/`.
+tests under `test/integration/`. `test/integration/supabase_invitations_test.dart` (P-F03.2) creates its
+own permissions for the seeded resident and reads their invitation links.
 
 ### On Windows
 
