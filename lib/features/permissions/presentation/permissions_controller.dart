@@ -119,6 +119,7 @@ class PermissionsController extends ChangeNotifier {
       _owner = owner;
       _all = const [];
       _savedAt = null;
+      _timeZone = null;
       _location = null;
       _gateNames = const {};
     }

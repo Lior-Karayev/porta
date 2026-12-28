@@ -25,6 +25,7 @@ class CommunityInfo {
 /// features that convert local times (P-F02) read it here.
 abstract interface class CommunityContext {
   /// The current community. Throws an `AppFailure` with code
-  /// `community-unavailable` if it cannot be read.
+  /// `community-unavailable` if it cannot be read, or `permission-not-allowed`
+  /// if the server says that the user is no approved member.
   Future<CommunityInfo> current();
 }

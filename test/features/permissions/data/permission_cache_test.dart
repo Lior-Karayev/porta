@@ -82,6 +82,24 @@ void main() {
     expect(storage.containsKey(ownKey), isFalse);
   });
 
+  test('it is deleted as soon as the app or the server knows of a move to '
+      'another community', () async {
+    await save();
+    user = _user('user-resident', communityId: 'community-2');
+    cache.onSessionChanged();
+    await pumpEventQueue();
+    expect(storage.containsKey(ownKey), isFalse);
+
+    user = _user('user-resident');
+    await save();
+    await cache.save(
+      views: [sampleView(communityId: 'community-2')],
+      timeZone: null,
+      gateNames: const {},
+    );
+    expect(storage.containsKey(ownKey), isFalse);
+  });
+
   test('it is deleted at sign-out and when the membership ends', () async {
     await save();
     await cache.forget('user-resident');

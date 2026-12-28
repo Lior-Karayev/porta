@@ -81,7 +81,7 @@ class PermissionDetailsController extends ChangeNotifier {
   /// this time, and the screen offers no action (P-F02.2 §10).
   DateTime? get savedAt => _savedAt;
 
-  /// Whether the first load is running.
+  /// Whether the first load, or Retry from a saved copy, is running.
   bool get isLoading => _loading;
 
   /// The action that is running, or null.
@@ -102,6 +102,10 @@ class PermissionDetailsController extends ChangeNotifier {
 
   /// Reads the permission again.
   Future<void> load() async {
+    if (_savedAt != null) {
+      _loading = true;
+      _notify();
+    }
     try {
       _view = await _repository.getPermission(permissionId);
       _savedAt = null;
@@ -116,7 +120,11 @@ class PermissionDetailsController extends ChangeNotifier {
         _failure = null;
       }
     } on PermissionFailure catch (failure) {
+      // The server answered: this permission may not be shown any more.
+      _view = null;
+      _savedAt = null;
       _failure = failure;
+      if (failure is PermissionNotAllowedFailure) await _saved?.clear();
     }
     _loading = false;
     _notify();

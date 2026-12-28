@@ -5,10 +5,13 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:porta/app/dependencies.dart';
+import 'package:porta/core/l10n/l10n.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/community/domain/community_context.dart';
+import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/community/domain/gate_repository.dart';
 import 'package:porta/features/community/domain/membership_failure.dart';
 import 'package:porta/features/permissions/data/local/permission_cache.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
@@ -16,29 +19,12 @@ import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:porta/features/permissions/domain/permission_view.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
+import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
 import 'package:porta/features/permissions/presentation/permissions_controller.dart';
 
 import '../../../helpers/fake_clock.dart';
 import '../../../helpers/fake_server_permissions.dart';
 import '../../../helpers/pump_app.dart';
-
-/// Refuses every create the way the server does: with the code only.
-class _RefusingServer extends FakeServerPermissions {
-  _RefusingServer() : super([]);
-
-  final requestIds = <String>[];
-  final inputs = <NewOneTimePermission>[];
-
-  @override
-  Future<PermissionView> createOneTimePermission({
-    required NewOneTimePermission input,
-    required String clientRequestId,
-  }) async {
-    requestIds.add(clientRequestId);
-    inputs.add(input);
-    throw const PermissionValidationFailure([]);
-  }
-}
 
 /// Fails until [online] is set.
 class _FlakyCommunity implements CommunityContext {
@@ -49,6 +35,15 @@ class _FlakyCommunity implements CommunityContext {
     if (!online) throw const CommunityUnavailableFailure();
     return const LocalCommunityContext(seed: draftTestSeed).current();
   }
+}
+
+/// The active gates, which the test can change.
+class _ChangingGates implements GateRepository {
+  List<Gate> gates = draftTestSeed.gates;
+
+  @override
+  Future<List<Gate>> listActiveGates({required String communityId}) async =>
+      gates;
 }
 
 /// Answers each list call when the test says so.
@@ -127,6 +122,21 @@ void main() {
     expect(find.byKey(const Key('action-share-invitation')), findsNothing);
   });
 
+  testWidgets('after a refusal S-04 no longer shows the saved permission', (
+    tester,
+  ) async {
+    final deps = await build();
+    await pumpAppWith(tester, deps);
+    server.failWith = const PermissionUnavailableFailure();
+    await tester.tap(find.text('Noa'));
+    await tester.pumpAndSettle();
+    server.failWith = const PermissionNotAllowedFailure();
+    await tester.tap(find.byKey(retry));
+    await tester.pumpAndSettle();
+    expect(find.text('Noa'), findsNothing);
+    expect(await deps.savedPermissions!.read(), isNull);
+  });
+
   testWidgets('AC-01.37 S-04 offers sharing, but no action of P-F02.3', (
     tester,
   ) async {
@@ -150,11 +160,47 @@ void main() {
     expect(find.byKey(const Key('permissionType')), findsNothing);
   });
 
+  testWidgets('S-03 survives that the chosen gate disappears', (tester) async {
+    final gates = _ChangingGates();
+    server = RefusingServer();
+    final controller = CreatePermissionController(
+      repository: server,
+      gates: gates,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      clock: clock,
+      recurringAvailable: false,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: CreatePermissionScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Main'), findsOneWidget);
+    controller
+      ..setGuestName('Noa')
+      ..setStartDate(DateTime(2026, 12, 15))
+      ..setStartTime(12, 0)
+      ..setEndDate(DateTime(2026, 12, 15))
+      ..setEndTime(14, 0);
+    gates.gates = const [];
+    await controller.save();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Main'), findsNothing);
+  });
+
   group('S-03 controller', () {
-    CreatePermissionController open({CommunityContext? community}) {
+    CreatePermissionController open({
+      CommunityContext? community,
+      GateRepository gates = const LocalGateRepository(seed: draftTestSeed),
+    }) {
       final controller = CreatePermissionController(
         repository: server,
-        gates: const LocalGateRepository(seed: draftTestSeed),
+        gates: gates,
         community:
             community ?? const LocalCommunityContext(seed: draftTestSeed),
         clock: clock,
@@ -164,17 +210,20 @@ void main() {
       return controller;
     }
 
+    /// Fills a form that the app accepts: today from 12:00 to 14:00.
+    void fill(CreatePermissionController controller) => controller
+      ..setGuestName('Noa')
+      ..setStartDate(DateTime(2026, 12, 15))
+      ..setStartTime(12, 0)
+      ..setEndDate(DateTime(2026, 12, 15))
+      ..setEndTime(14, 0);
+
     test('a refusal that names no field is still shown (Q-F022-1)', () async {
-      final refusing = _RefusingServer();
+      final refusing = RefusingServer();
       server = refusing;
       final controller = open();
       await pumpEventQueue();
-      controller
-        ..setGuestName('Noa')
-        ..setStartDate(DateTime(2026, 12, 15))
-        ..setStartTime(12, 0)
-        ..setEndDate(DateTime(2026, 12, 15))
-        ..setEndTime(14, 0);
+      fill(controller);
       expect(await controller.save(), isNull);
       expect(controller.failure?.code, 'permission-invalid');
       expect(controller.isSaving, isFalse);
@@ -185,6 +234,39 @@ void main() {
       expect(controller.failure, isNull);
       await controller.save();
       expect(refusing.requestIds.toSet(), hasLength(2));
+    });
+
+    test('a refusal clears a gate that is no longer active', () async {
+      server = RefusingServer();
+      final gates = _ChangingGates();
+      final controller = open(gates: gates);
+      await pumpEventQueue();
+      fill(controller);
+      gates.gates = const [];
+      await controller.save();
+      expect(controller.gateId, isNull);
+      expect(controller.activeGates, isEmpty);
+      expect(controller.failure?.code, 'permission-invalid');
+    });
+
+    test('an edit while the request is running makes the next save a new '
+        'request', () async {
+      final refusing = RefusingServer(const PermissionUnavailableFailure());
+      server = refusing;
+      final controller = open();
+      await pumpEventQueue();
+      fill(controller);
+      final saving = controller.save();
+      expect(controller.isSaving, isTrue);
+      expect(await controller.save(), isNull, reason: 'a second tap');
+      controller.setGuestName('Dan');
+      await saving;
+      await controller.save();
+      expect(refusing.requestIds.toSet(), hasLength(2));
+      // Without an edit, Retry repeats the same request (AC-01.5).
+      await controller.save();
+      expect(refusing.requestIds, hasLength(3));
+      expect(refusing.requestIds[2], refusing.requestIds[1]);
     });
 
     test('when the gates cannot be read, reload tries again', () async {

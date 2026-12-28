@@ -112,18 +112,20 @@ class SupabaseFeatures {
 /// Keep each adapter's own code in `lib/features/<feature>/data/supabase/`
 /// behind the domain interface (D-34); this function only connects them.
 SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
+  // The app believed the user approved and the server disagrees: read the
+  // session again (CONTRACTS §15.4). A pending user is refused as expected.
+  void onRefused() {
+    if (context.session.membershipStatus == MembershipStatus.approved) {
+      unawaited(context.session.refresh());
+    }
+  }
+
   return SupabaseFeatures(
     // P-F01.4 (Lior). The server derives the community from the caller (C5).
     gateRepository: SupabaseGateRepository(
       port: SupabaseGateListPort(context.client),
       currentCommunityId: () => context.session.session?.user.communityId,
-      // The app believed the user approved and the server disagrees: read the
-      // session again (CONTRACTS §15.4). A pending user is refused as expected.
-      onRefused: () {
-        if (context.session.membershipStatus == MembershipStatus.approved) {
-          unawaited(context.session.refresh());
-        }
-      },
+      onRefused: onRefused,
     ),
     // P-F02 (Daniel). One-time permissions only until P-F02.3 and P-F02.4.
     permissionRepository: SupabasePermissionRepository(
@@ -134,6 +136,7 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
     communityContext: SupabaseCommunityContext(
       context.client,
       currentCommunityId: () => context.session.session?.user.communityId,
+      onRefused: onRefused,
     ),
     draftConversionLauncher: openDraftConversion,
     // P-F03 (Avishag). S-05 needs both fields, so they are set together.

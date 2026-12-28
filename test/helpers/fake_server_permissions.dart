@@ -62,3 +62,30 @@ class FakeServerPermissions implements PermissionRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// Records every one-time create and fails it: by default the way the server
+/// refuses, with the code only.
+class RefusingServer extends FakeServerPermissions {
+  /// Creates the fake that fails every create with [failure].
+  RefusingServer([this.failure = const PermissionValidationFailure([])])
+    : super([]);
+
+  /// What a create fails with.
+  final PermissionFailure failure;
+
+  /// The request IDs, in order.
+  final requestIds = <String>[];
+
+  /// The inputs, in order.
+  final inputs = <NewOneTimePermission>[];
+
+  @override
+  Future<PermissionView> createOneTimePermission({
+    required NewOneTimePermission input,
+    required String clientRequestId,
+  }) async {
+    requestIds.add(clientRequestId);
+    inputs.add(input);
+    throw failure;
+  }
+}

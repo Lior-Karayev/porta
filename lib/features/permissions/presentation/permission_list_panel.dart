@@ -109,22 +109,24 @@ class PermissionListPanel extends StatelessWidget {
     );
   }
 
-  /// What to say above the list: a running load over a saved copy, the time
-  /// of the copy, or a failed refresh. Null when the list is current.
+  /// What to say above the list: the time of a saved copy, also while the
+  /// server is asked, or a failed refresh. Null when the list is current.
   Widget? _statusLine(BuildContext context, PermissionsController controller) {
     final savedAt = controller.savedAt;
-    if (controller.isLoading) {
-      return savedAt == null ? null : const LinearProgressIndicator();
-    }
     if (savedAt != null) {
-      return SavedActivityMark(
-        savedAt: savedAt,
-        now: context.read<AppDependencies>().clock.now(),
-        location: controller.location,
-        onRetry: controller.load,
+      return Column(
+        children: [
+          if (controller.isLoading) const LinearProgressIndicator(),
+          SavedActivityMark(
+            savedAt: savedAt,
+            now: context.read<AppDependencies>().clock.now(),
+            location: controller.location,
+            onRetry: controller.load,
+          ),
+        ],
       );
     }
-    if (controller.failure == null) return null;
+    if (controller.isLoading || controller.failure == null) return null;
     final l10n = context.l10n;
     return Row(
       children: [

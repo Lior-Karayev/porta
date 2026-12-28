@@ -100,11 +100,10 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
           }
           if (view == null) {
             return Center(
-              child: Text(
-                c.failure is PermissionNotFoundFailure
-                    ? l10n.permissionNotFound
-                    : l10n.permissionsLoadFailed,
-              ),
+              child: Text(switch (c.failure) {
+                final failure? => _failureText(l10n, failure, null),
+                null => l10n.permissionsLoadFailed,
+              }),
             );
           }
           final savedAt = c.savedAt;

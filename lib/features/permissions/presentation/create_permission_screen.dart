@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../ai_draft/presentation/drafts_controller.dart';
 import '../domain/permission.dart';
+import '../domain/permission_failure.dart';
 import '../domain/permission_validation.dart';
 import 'create_permission_controller.dart';
 import 'permission_labels.dart';
@@ -69,7 +70,14 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
 
   Future<void> _save() async {
     final view = await _controller.save();
-    if (view == null || !mounted) return;
+    if (!mounted) return;
+    if (view == null) {
+      // The answer may be lost after the server saved: the list then shows it.
+      if (_controller.failure is PermissionUnavailableFailure) {
+        context.read<PermissionsController>().load();
+      }
+      return;
+    }
     context.read<PermissionsController>().load();
     if (_controller.draftId != null) {
       // The draft is gone (or kept, with a notice): refresh Home's list.
@@ -124,7 +132,11 @@ class _CreatePermissionScreenState extends State<CreatePermissionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Banner(text: l10n.permissionFormLoadFailed),
+                  _Banner(
+                    text: c.failure?.code == 'permission-not-allowed'
+                        ? l10n.permissionNotAllowed
+                        : l10n.permissionFormLoadFailed,
+                  ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     key: const Key('reloadForm'),
@@ -490,15 +502,22 @@ class _DateButton extends StatelessWidget {
       label: Text(text),
       onPressed: () async {
         final today = DateTime(now.year, now.month, now.day);
+        // A recurring range may start in the past (PD-F02-24); the
+        // validators decide what is allowed.
+        final first = today.subtract(const Duration(days: 366));
+        final last = today.add(const Duration(days: 2 * 366));
+        // A draft may name a date outside the calendar. The picker cannot
+        // open on it, so it starts at the nearest day.
+        var initial = date == null
+            ? today
+            : DateTime(date.year, date.month, date.day);
+        if (initial.isBefore(first)) initial = first;
+        if (initial.isAfter(last)) initial = last;
         final picked = await showDatePicker(
           context: context,
-          initialDate: date == null
-              ? today
-              : DateTime(date.year, date.month, date.day),
-          // A recurring range may start in the past (PD-F02-24); the
-          // validators decide what is allowed.
-          firstDate: today.subtract(const Duration(days: 366)),
-          lastDate: today.add(const Duration(days: 2 * 366)),
+          initialDate: initial,
+          firstDate: first,
+          lastDate: last,
         );
         if (picked != null) onDate(picked);
       },

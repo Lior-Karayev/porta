@@ -60,13 +60,15 @@ class PermissionCache implements SavedPermissions {
   }) async {
     final owner = _owner();
     if (owner == null) return;
-    // An answer that arrives after another resident signed in is not theirs.
-    final isOwn = views.every(
-      (view) =>
-          view.permission.residentId == owner.userId &&
-          view.permission.communityId == owner.communityId,
-    );
-    if (!isOwn) return;
+    for (final view in views) {
+      // An answer that arrives after another resident signed in is not theirs.
+      if (view.permission.residentId != owner.userId) return;
+      // The server knows a new community before the session does: the copy of
+      // the earlier one must not be shown any more.
+      if (view.permission.communityId != owner.communityId) {
+        return forget(owner.userId);
+      }
+    }
     try {
       await _storage.setString(
         _key(owner.userId),
@@ -127,8 +129,13 @@ class PermissionCache implements SavedPermissions {
   /// user, their community and their approval stay the same.
   void onSessionChanged() {
     final owner = _owner();
-    if (owner == _known) return;
+    final before = _known;
+    if (owner == before) return;
     _known = owner;
+    if (before != null && before.userId == owner?.userId) {
+      // The same resident in another community.
+      unawaited(forget(before.userId));
+    }
     unawaited(keepOnlyCurrent());
   }
 
