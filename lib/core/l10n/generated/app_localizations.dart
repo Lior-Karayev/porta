@@ -1469,6 +1469,36 @@ abstract class AppLocalizations {
   /// **'Unknown guest'**
   String get activityUnknownGuest;
 
+  /// S-06 permission filter: the selected permission when its name is not available.
+  ///
+  /// In en, this message translates to:
+  /// **'This permission'**
+  String get activityThisPermission;
+
+  /// S-04: heading of the newest entries of this permission (FR-27).
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get recentActivityTitle;
+
+  /// S-04: the server has no entries for this permission (AC-06.37).
+  ///
+  /// In en, this message translates to:
+  /// **'No activity yet for this permission.'**
+  String get recentActivityEmpty;
+
+  /// S-04 without a connection: nothing saved for this permission; must not claim that nobody entered (AC-06.38).
+  ///
+  /// In en, this message translates to:
+  /// **'No activity of this permission is saved on this phone.'**
+  String get recentActivityNoneSaved;
+
+  /// S-04: opens S-06 filtered to this permission (AC-06.36).
+  ///
+  /// In en, this message translates to:
+  /// **'View all activity'**
+  String get recentActivityAll;
+
   /// Denial reason NOT_STARTED (P-F04 §8.2).
   ///
   /// In en, this message translates to:

@@ -6,35 +6,13 @@ import 'package:porta/app/dependencies.dart';
 import 'package:porta/features/activity/data/activity_reader.dart';
 import 'package:porta/features/activity/data/local/activity_cache.dart';
 import 'package:porta/features/activity/domain/access_event.dart';
-import 'package:porta/features/activity/domain/access_event_failure.dart';
 import 'package:porta/features/activity/domain/access_event_repository.dart';
-import 'package:porta/features/activity/domain/activity_rules.dart';
 import 'package:porta/features/activity/presentation/activity_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/fake_clock.dart';
 import '../../../helpers/pump_app.dart';
-
-/// A server that can be switched [offline]. It counts the calls.
-class SwitchableServer implements AccessEventRepository {
-  bool offline = false;
-  int calls = 0;
-  List<AccessEvent> events = const [];
-
-  @override
-  Future<List<AccessEvent>> listMine({
-    String? permissionId,
-    AccessResult? result,
-  }) async {
-    calls++;
-    if (offline) throw const AccessEventsUnavailableFailure();
-    return filterAccessEvents(
-      events,
-      permissionId: permissionId,
-      result: result,
-    );
-  }
-}
+import '../../../helpers/switchable_activity_server.dart';
 
 /// Answers each call when the test completes it.
 class ManualServer implements AccessEventRepository {

@@ -1,4 +1,9 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:timezone/timezone.dart' as tz;
+
 import '../../../core/l10n/l10n.dart';
+import '../../permissions/presentation/permission_labels.dart';
 import '../domain/access_event.dart';
 
 /// Turns P-F05 codes into localised text. Screens never show a reason code
@@ -33,4 +38,23 @@ extension ActivityLabels on AppLocalizations {
         ? '$text · ${activityAttempts(attempts)}'
         : text;
   }
+}
+
+/// The icon next to the result text of [event].
+IconData activityResultIcon(AccessEvent event) =>
+    event.result == AccessResult.granted
+    ? Icons.check_circle_outline
+    : Icons.block;
+
+/// When [event] happened, in the community's time zone [location]; null falls
+/// back to the phone's own zone.
+String activityTime(
+  BuildContext context,
+  AccessEvent event,
+  tz.Location? location,
+) {
+  final localeName = Localizations.localeOf(context).toLanguageTag();
+  return location == null
+      ? DateFormat('dd/MM HH:mm', localeName).format(event.occurredAt.toLocal())
+      : formatPermissionTime(event.occurredAt, location, localeName);
 }

@@ -105,6 +105,10 @@ abstract final class AppRoutes {
   /// Path of [activity].
   static const String activityPath = '/activity';
 
+  /// Optional query parameter of [activityPath]: the permission whose events
+  /// S-06 shows first (P-F05.5).
+  static const String activityPermissionParam = 'permissionId';
+
   /// S-12 Settings.
   static const String settings = 'settings';
 
@@ -270,7 +274,11 @@ GoRouter createRouter({
             name: AppRoutes.activity,
             path: AppRoutes.activityPath,
             builder: (context, state) => withActivity && withPermissions
-                ? const ActivityScreen()
+                ? ActivityScreen(
+                    permissionId: state
+                        .uri
+                        .queryParameters[AppRoutes.activityPermissionParam],
+                  )
                 : PlaceholderScreen(title: context.l10n.activityTitle),
           ),
           GoRoute(

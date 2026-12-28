@@ -1021,6 +1021,26 @@
   "@activityUnknownGuest": {
     "description": "S-06 row: an event without a guest name."
   },
+  "activityThisPermission": "This permission",
+  "@activityThisPermission": {
+    "description": "S-06 permission filter: the selected permission when its name is not available."
+  },
+  "recentActivityTitle": "Recent activity",
+  "@recentActivityTitle": {
+    "description": "S-04: heading of the newest entries of this permission (FR-27)."
+  },
+  "recentActivityEmpty": "No activity yet for this permission.",
+  "@recentActivityEmpty": {
+    "description": "S-04: the server has no entries for this permission (AC-06.37)."
+  },
+  "recentActivityNoneSaved": "No activity of this permission is saved on this phone.",
+  "@recentActivityNoneSaved": {
+    "description": "S-04 without a connection: nothing saved for this permission; must not claim that nobody entered (AC-06.38)."
+  },
+  "recentActivityAll": "View all activity",
+  "@recentActivityAll": {
+    "description": "S-04: opens S-06 filtered to this permission (AC-06.36)."
+  },
   "activityReasonNotStarted": "not started yet",
   "@activityReasonNotStarted": {
     "description": "Denial reason NOT_STARTED (P-F04 §8.2)."

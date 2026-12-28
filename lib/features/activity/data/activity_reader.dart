@@ -90,12 +90,9 @@ class ActivityReader implements ActivityHistory {
   }
 
   Future<SavedActivity?> _saved(AppUser? user) async {
-    if (user == null || !_isStillCurrent(user)) return null;
-    final communityId = user.communityId;
-    if (communityId == null) {
-      // Not a member any more: the copy is of a community they left
-      // (P-F05.5 §8 rule 5).
-      await _cache?.clear(user.id);
+    final communityId = user?.communityId;
+    if (user == null || communityId == null || !_isStillCurrent(user)) {
+      // ActivityCacheCleaner deletes the copy of a membership that ended.
       return null;
     }
     return _cache?.read(userId: user.id, communityId: communityId);
