@@ -80,7 +80,8 @@ void main() {
   setUp(() => calls = []);
 
   test('create sends the values and reads the view (AC-01.1)', () async {
-    final view = await repository([_row()]).createOneTimePermission(
+    final server = repository([_row()]);
+    final view = await server.createOneTimePermission(
       input: _input(fromDraft: true),
       clientRequestId: 'request-1',
     );
@@ -189,7 +190,8 @@ void main() {
 
   test('after a deadlock the same request is sent once more', () async {
     final deadlock = _refusal('deadlock detected', code: '40P01');
-    await repository([deadlock, _row()]).createOneTimePermission(
+    final server = repository([deadlock, _row()]);
+    await server.createOneTimePermission(
       input: _input(),
       clientRequestId: 'request-1',
     );
