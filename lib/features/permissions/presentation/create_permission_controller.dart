@@ -78,6 +78,7 @@ class CreatePermissionController extends ChangeNotifier {
     this.draftId,
     this._drafts,
     this._draftOwnerId,
+    this.recurringAvailable = true,
   }) : _requestId = draftId ?? _newRequestId() {
     _initialise();
   }
@@ -93,14 +94,23 @@ class CreatePermissionController extends ChangeNotifier {
   /// The draft being converted, or null for an ordinary form.
   final String? draftId;
 
+  /// Whether this build can create recurring permissions (P-F02.4).
+  final bool recurringAvailable;
+
+  /// Whether [draftId] is the request key. Not for a missing draft: its form
+  /// is blank, so it is an ordinary new request.
+  bool get _fromDraft => draftId != null && !_draftMissing;
+
   bool _draftMissing = false;
   DraftConversionNotice? _notice;
   PermissionCreatedVia _createdVia = PermissionCreatedVia.form;
 
   String _requestId;
   bool _newIdOnNextEdit = false;
+  bool _editedSinceSent = false;
 
   bool _loading = true;
+  bool _loaded = false;
   bool _saving = false;
   bool _submitted = false;
   bool _disposed = false;
@@ -143,7 +153,16 @@ class CreatePermissionController extends ChangeNotifier {
 
   /// Whether the community time zone could not be resolved. Save is then
   /// refused (FD-02.06).
-  bool get timeZoneUnavailable => !_loading && _location == null;
+  bool get timeZoneUnavailable =>
+      !_loading && _location == null && _zoneName != null;
+
+  /// Whether the community or its gates could not be read, so the form cannot
+  /// be saved. [reload] tries again.
+  bool get loadFailed => !_loading && !_loaded;
+
+  /// Whether the form was opened for a recurring draft that this build cannot
+  /// save yet. The draft is kept.
+  bool get recurringBlocked => isRecurring && !recurringAvailable;
 
   /// The current wall-clock time in the community time zone, from the
   /// injected clock (not the device clock). The pickers start here.
@@ -216,8 +235,14 @@ class CreatePermissionController extends ChangeNotifier {
   }
 
   /// Whether Save can be tapped now.
-  bool get canSave =>
-      !_loading && !_saving && _location != null && _visibleErrors().isEmpty;
+  bool get canSave => !_saving && _isReady;
+
+  bool get _isReady =>
+      _loaded &&
+      !_loading &&
+      _location != null &&
+      !recurringBlocked &&
+      _visibleErrors().isEmpty;
 
   // --- edits ---------------------------------------------------------------
 
@@ -272,6 +297,15 @@ class CreatePermissionController extends ChangeNotifier {
   /// Turns the entry notification on or off (FR-29).
   void setNotifyOnEntry(bool value) => _edit(() => _notifyOnEntry = value);
 
+  /// Reads the community, its gates and the draft again after [loadFailed].
+  Future<void> reload() async {
+    if (_loading) return;
+    _loading = true;
+    _failure = null;
+    _notify();
+    await _initialise();
+  }
+
   // --- save ----------------------------------------------------------------
 
   /// Saves the permission. Returns the saved view, or null when nothing was
@@ -280,32 +314,34 @@ class CreatePermissionController extends ChangeNotifier {
     if (_saving) return null;
     _submitted = true;
     _failure = null;
+    // From here, because looking for a converted draft asks the server too.
+    _saving = true;
+    _notify();
+    try {
+      return await _save();
+    } finally {
+      _saving = false;
+      _notify();
+    }
+  }
+
+  Future<PermissionView?> _save() async {
     // A draft converted before returns its permission, whatever the form
     // holds now (FD-02.16, AC-01.17).
-    if (draftId != null && !_draftMissing) {
+    if (_fromDraft) {
       final existing = await _findConverted();
       if (existing != null) {
         _notice = DraftConversionNotice.alreadyConverted;
         await _deleteDraft();
         return existing;
       }
-      if (_failure != null) {
-        _notify();
-        return null;
-      }
+      if (_failure != null) return null;
     }
-    if (!canSave) {
-      _notify();
-      return null;
-    }
+    if (!_isReady) return null;
     final oneTime = isRecurring ? null : _buildOneTime();
     final recurring = isRecurring ? _buildRecurring() : null;
-    if (oneTime == null && recurring == null) {
-      _notify();
-      return null;
-    }
-    _saving = true;
-    _notify();
+    if (oneTime == null && recurring == null) return null;
+    _editedSinceSent = false;
     try {
       final view = oneTime != null
           ? await _repository.createOneTimePermission(
@@ -316,19 +352,26 @@ class CreatePermissionController extends ChangeNotifier {
               input: recurring!,
               clientRequestId: _requestId,
             );
-      if (draftId != null && !_draftMissing) await _deleteDraft();
+      if (_fromDraft) await _deleteDraft();
       return view;
     } on PermissionValidationFailure catch (failure) {
       _serverErrors = failure.errors;
-      _newIdOnNextEdit = true;
+      // A backend that does not name the field (Q-F022-1): the screen shows a
+      // general message, and the gate may be the reason.
+      if (failure.errors.isEmpty) {
+        await _refreshGates();
+        _failure = failure;
+      }
     } on AppFailure catch (failure) {
       // The data stays in the form and Retry sends the same request ID
       // (AC-01.4). Editing a field first makes it a new request.
       _failure = failure;
-      _newIdOnNextEdit = true;
-    } finally {
-      _saving = false;
-      _notify();
+    }
+    // Edited while the request was running, or the key belongs to another
+    // permission: the next save is a new request already.
+    _newIdOnNextEdit = true;
+    if (_editedSinceSent || _failure is PermissionRequestReusedFailure) {
+      _renewRequestId();
     }
     return null;
   }
@@ -346,6 +389,7 @@ class CreatePermissionController extends ChangeNotifier {
       if (_activeGates.length == 1 && draftId == null) {
         _gateId = _activeGates.single.id;
       }
+      _loaded = true;
       if (draftId case final id?) await _loadDraft(id);
     } on AppFailure catch (failure) {
       _failure = failure;
@@ -354,16 +398,32 @@ class CreatePermissionController extends ChangeNotifier {
     _notify();
   }
 
+  /// Reads the active gates again. A chosen gate that is no longer active
+  /// goes back to "please choose".
+  Future<void> _refreshGates() async {
+    try {
+      final community = await _community.current();
+      _activeGates = await _gates.listActiveGates(communityId: community.id);
+      if (!_activeGates.any((gate) => gate.id == _gateId)) _gateId = null;
+    } on AppFailure {
+      // The message is shown anyway; the old list stays.
+    }
+  }
+
   void _edit(void Function() change) {
     change();
     _serverErrors = const [];
     _failure = null;
     // A draft keeps its ID as the key: one draft, one permission.
-    if (_newIdOnNextEdit && draftId == null) {
-      _requestId = _newRequestId();
-      _newIdOnNextEdit = false;
-    }
+    _editedSinceSent = true;
+    if (_newIdOnNextEdit) _renewRequestId();
     _notify();
+  }
+
+  void _renewRequestId() {
+    if (_fromDraft) return;
+    _requestId = _newRequestId();
+    _newIdOnNextEdit = false;
   }
 
   void _notify() {
@@ -378,6 +438,7 @@ class CreatePermissionController extends ChangeNotifier {
         : await drafts.get(id: id, ownerUserId: owner());
     if (saved == null) {
       _draftMissing = true;
+      _requestId = _newRequestId();
       return;
     }
     _applyDraft(saved);
@@ -461,7 +522,8 @@ class CreatePermissionController extends ChangeNotifier {
     if (drafts == null || owner == null || id == null) return;
     try {
       await drafts.delete(id: id, ownerUserId: owner());
-    } on AppFailure {
+    } on Object {
+      // Also when the session ended meanwhile, so there is no owner to ask.
       _notice = DraftConversionNotice.draftNotRemoved;
     }
   }
@@ -517,6 +579,7 @@ class CreatePermissionController extends ChangeNotifier {
       maxOpenings: openings,
       notifyOnEntry: _notifyOnEntry,
       createdVia: _createdVia,
+      fromDraft: _fromDraft,
     );
   }
 

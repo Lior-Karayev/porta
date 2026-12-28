@@ -11,9 +11,10 @@ sealed class PermissionFailure extends AppFailure {
   const PermissionFailure(super.code, {super.detail});
 }
 
-/// The input was rejected. [errors] lists each invalid field.
+/// The input was rejected. [errors] lists each invalid field. It is empty when
+/// the server refused, because the server does not name the field (Q-F022-1).
 final class PermissionValidationFailure extends PermissionFailure {
-  /// Creates the failure with the field [errors] (never empty).
+  /// Creates the failure with the field [errors].
   const PermissionValidationFailure(this.errors) : super('permission-invalid');
 
   /// What is wrong, field by field.
@@ -49,8 +50,9 @@ final class PermissionRequestReusedFailure extends PermissionFailure {
   const PermissionRequestReusedFailure() : super('permission-request-reused');
 }
 
-/// The permissions cannot be read or written right now. Nothing was saved
-/// (NFR-14).
+/// The permissions cannot be read or written right now (NFR-14). After a
+/// create it is not known whether the server saved: the answer may be lost.
+/// Repeating it with the same request ID is safe (FD-02.16).
 final class PermissionUnavailableFailure extends PermissionFailure {
   /// Creates the failure; [detail] is for developers only.
   const PermissionUnavailableFailure({super.detail})

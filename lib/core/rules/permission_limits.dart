@@ -18,6 +18,10 @@ abstract final class PermissionLimits {
   /// Longest one-time validity window (FR-06).
   static const Duration oneTimeMaxWindow = Duration(days: 7);
 
+  /// How far ahead a one-time permission may end, in days. It catches a
+  /// mistyped year; the calendar of S-03 ends earlier.
+  static const int oneTimeMaxDaysAhead = 1096;
+
   /// Largest opening limit of a recurring permission (FR-07).
   static const int recurringMaxOpenings = 500;
 

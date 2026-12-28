@@ -64,6 +64,10 @@ void main() {
         Duration(hours: limits['oneTimeMaxWindowHours'] as int),
       );
       expect(
+        PermissionLimits.oneTimeMaxDaysAhead,
+        limits['oneTimeMaxDaysAhead'],
+      );
+      expect(
         PermissionLimits.recurringMaxOpenings,
         limits['recurringMaxOpenings'],
       );

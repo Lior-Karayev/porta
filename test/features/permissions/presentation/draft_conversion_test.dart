@@ -7,11 +7,14 @@ import 'package:porta/features/ai_draft/domain/permission_draft.dart';
 import 'package:porta/features/community/data/local/local_community_context.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
 import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
+import 'package:porta/features/permissions/domain/permission_repository.dart';
 import 'package:porta/features/permissions/domain/permission_validation.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
 import 'package:porta/features/permissions/presentation/permission_details_screen.dart';
 
 import '../../../helpers/fake_clock.dart';
+import '../../../helpers/fake_server_permissions.dart';
 import '../../../helpers/pump_app.dart';
 
 /// A one-time draft for Wed 16 Dec 2026, 10:00–14:00 (community time).
@@ -209,6 +212,7 @@ void main() {
     Future<CreatePermissionController> open(
       DraftRepository drafts, {
       String draftId = 'draft-1',
+      PermissionRepository? repository,
     }) async {
       final deps = await buildDependencies(
         signedIn: true,
@@ -218,7 +222,7 @@ void main() {
       );
       addTearDown(deps.dispose);
       final controller = CreatePermissionController(
-        repository: deps.permissionRepository!,
+        repository: repository ?? deps.permissionRepository!,
         gates: const LocalGateRepository(seed: draftTestSeed),
         community: const LocalCommunityContext(seed: draftTestSeed),
         clock: clock,
@@ -278,6 +282,56 @@ void main() {
         expect(controller.errorFor(PermissionField.guestName), isNull);
       },
     );
+
+    test('the server is told that the key is a draft ID', () async {
+      final server = RefusingServer();
+      final drafts = await draftsWith(saved(oneTimeDraft()));
+      final controller = await open(drafts, repository: server);
+      await controller.save();
+      expect(server.inputs.single.fromDraft, isTrue);
+      expect(server.requestIds.single, 'draft-1');
+    });
+
+    test('Save is busy while the server is asked whether the draft was '
+        'converted before (AC-01.5)', () async {
+      final server = SlowServer();
+      final drafts = await draftsWith(saved(oneTimeDraft()));
+      final controller = await open(drafts, repository: server);
+      final saving = controller.save();
+      await pumpEventQueue();
+      expect(controller.isSaving, isTrue);
+      expect(controller.canSave, isFalse);
+      expect(await controller.save(), isNull);
+      expect(server.answers, hasLength(1));
+      server.answers.single.completeError(const PermissionUnavailableFailure());
+      expect(await saving, isNull);
+      expect(controller.isSaving, isFalse);
+    });
+
+    test('a missing draft gives an ordinary form with a new key', () async {
+      final server = RefusingServer();
+      final drafts = await draftsWith(saved(oneTimeDraft()));
+      final controller = await open(
+        drafts,
+        draftId: 'gone',
+        repository: server,
+      );
+      expect(controller.draftMissing, isTrue);
+      expect(controller.requestId, isNot('gone'));
+      controller
+        ..setGuestName('Noa')
+        ..setGate('gate-main')
+        ..setStartDate(DateTime(2026, 12, 16))
+        ..setStartTime(12, 0)
+        ..setEndDate(DateTime(2026, 12, 16))
+        ..setEndTime(14, 0);
+      await controller.save();
+      controller.setGuestName('Dan');
+      await controller.save();
+      expect(server.inputs, hasLength(2));
+      expect(server.inputs.any((input) => input.fromDraft), isFalse);
+      expect(server.requestIds.toSet(), hasLength(2));
+    });
 
     test('a failed draft delete keeps the permission and says so', () async {
       final drafts = await draftsWith(saved(oneTimeDraft()));

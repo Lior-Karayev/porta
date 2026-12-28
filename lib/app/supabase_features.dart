@@ -10,6 +10,7 @@ import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/supabase/supabase_community_context.dart';
 import '../features/community/data/supabase/supabase_gate_list_port.dart';
 import '../features/community/data/supabase/supabase_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
@@ -19,6 +20,8 @@ import '../features/invitations/data/supabase/supabase_invitation_link_port.dart
 import '../features/invitations/data/supabase/supabase_invitation_repository.dart';
 import '../features/invitations/domain/invitation_repository.dart';
 import '../features/invitations/domain/share_service.dart';
+import '../features/permissions/data/supabase/supabase_permission_repository.dart';
+import '../features/permissions/domain/permission_feature_set.dart';
 import '../features/permissions/domain/permission_repository.dart';
 import 'draft_conversion.dart';
 
@@ -58,6 +61,7 @@ class SupabaseFeatures {
   const SupabaseFeatures({
     required this.gateRepository,
     this.permissionRepository,
+    this.permissionFeatures = PermissionFeatureSet.all,
     this.communityContext,
     this.draftConversionLauncher,
     this.invitationRepository,
@@ -71,6 +75,9 @@ class SupabaseFeatures {
 
   /// P-F02 (Daniel): creates and changes permissions.
   final PermissionRepository? permissionRepository;
+
+  /// P-F02 (Daniel): which of its parts the server supports so far.
+  final PermissionFeatureSet permissionFeatures;
 
   /// P-F02 (Daniel): the community and its time zone.
   final CommunityContext? communityContext;
@@ -105,29 +112,41 @@ class SupabaseFeatures {
 /// Keep each adapter's own code in `lib/features/<feature>/data/supabase/`
 /// behind the domain interface (D-34); this function only connects them.
 SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
+  // The app believed the user approved and the server disagrees: read the
+  // session again (CONTRACTS §15.4). A pending user is refused as expected.
+  void onRefused() {
+    if (context.session.membershipStatus == MembershipStatus.approved) {
+      unawaited(context.session.refresh());
+    }
+  }
+
   return SupabaseFeatures(
     // P-F01.4 (Lior). The server derives the community from the caller (C5).
     gateRepository: SupabaseGateRepository(
       port: SupabaseGateListPort(context.client),
       currentCommunityId: () => context.session.session?.user.communityId,
-      // The app believed the user approved and the server disagrees: read the
-      // session again (CONTRACTS §15.4). A pending user is refused as expected.
-      onRefused: () {
-        if (context.session.membershipStatus == MembershipStatus.approved) {
-          unawaited(context.session.refresh());
-        }
-      },
+      onRefused: onRefused,
     ),
-    // P-F02 (Daniel): permissionRepository, communityContext,
-    // draftConversionLauncher.
+    // P-F02 (Daniel). One-time permissions only until P-F02.3 and P-F02.4.
+    permissionRepository: SupabasePermissionRepository(
+      context.client,
+      currentUser: () => context.session.session?.user,
+    ),
+    permissionFeatures: PermissionFeatureSet.oneTimeOnly,
+    communityContext: SupabaseCommunityContext(
+      context.client,
+      currentCommunityId: () => context.session.session?.user.communityId,
+      onRefused: onRefused,
+    ),
+    draftConversionLauncher: openDraftConversion,
     // P-F03 (Avishag). S-05 needs both fields, so they are set together.
     invitationRepository: SupabaseInvitationRepository(
       port: SupabaseInvitationLinkPort(context.client),
       inviteBaseUrl: context.inviteBaseUrl,
     ),
     shareService: const PlatformShareService(),
-    // P-F05 (Avishag). The Activity tab opens S-06 once permissionRepository
-    // is set too (#87); the switch on S-12 (P-F05.4) needs nothing else.
+    // P-F05 (Avishag). The Activity tab opens S-06 because permissionRepository
+    // is set too; the switch on S-12 (P-F05.4) needs nothing else.
     accessEventRepository: SupabaseAccessEventRepository(
       port: SupabaseAccessEventListPort(context.client),
     ),

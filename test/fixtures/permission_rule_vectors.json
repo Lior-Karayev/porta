@@ -1,11 +1,12 @@
 {
-  "description": "P-F02 shared rule vectors, parts A and B (P-F02 §13.2). One source of rule cases for the Dart unit tests now and for the SQL tests later. Times are local wall-clock values in `zone`; instants are UTC.",
+  "description": "P-F02 shared rule vectors, parts A and B (P-F02 §13.2). One source of rule cases for the Dart unit tests and, for the one-time and name cases, for the SQL test 41_, which repeats them (permission_vectors_contract_test.dart compares the two). Times are local wall-clock values in `zone`; instants are UTC.",
   "limits": {
     "guestNameMaxLength": 60,
     "minOpenings": 1,
     "oneTimeMaxOpenings": 20,
     "oneTimeDefaultOpenings": 2,
     "oneTimeMaxWindowHours": 168,
+    "oneTimeMaxDaysAhead": 1096,
     "recurringMaxOpenings": 500,
     "recurringDefaultOpenings": 20,
     "recurringMaxDays": 365

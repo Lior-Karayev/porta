@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:porta/features/activity/data/local/local_notification_settings.dart';
-import 'package:porta/features/activity/data/supabase/supabase_notification_settings.dart';
 import 'package:porta/app/dependencies.dart';
 import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
+import 'package:porta/features/activity/data/local/local_notification_settings.dart';
+import 'package:porta/features/activity/data/supabase/supabase_notification_settings.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/ai_draft/domain/draft_result.dart';
 import 'package:porta/features/ai_draft/domain/permission_draft.dart';
@@ -17,10 +17,14 @@ import 'package:porta/features/auth/data/supabase/session_record_store.dart';
 import 'package:porta/features/auth/data/supabase/supabase_auth_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/community/data/supabase/supabase_community_context.dart';
 import 'package:porta/features/community/data/supabase/supabase_gate_repository.dart';
 import 'package:porta/features/invitations/data/platform_share_service.dart';
 import 'package:porta/features/invitations/data/supabase/supabase_invitation_repository.dart';
 import 'package:porta/features/invitations/domain/invitation_failure.dart';
+import 'package:porta/features/permissions/data/local/permission_cache.dart';
+import 'package:porta/features/permissions/data/supabase/supabase_permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -226,17 +230,19 @@ void main() {
       });
     }
 
-    test('the Supabase build reads the gates from the server; features that '
-        'have no adapter yet stay null (#193)', () async {
+    test('the Supabase build reads the gates and the permissions from the '
+        'server, and offers only what it supports (AC-01.37)', () async {
       final deps = await _create(
         BuildFlavor.development,
         config: _supabaseConfig(BuildFlavor.development),
       );
       addTearDown(deps.dispose);
       expect(deps.gateRepository, isA<SupabaseGateRepository>());
-      expect(deps.permissionRepository, isNull);
-      expect(deps.communityContext, isNull);
-      expect(deps.draftConversionLauncher, isNull);
+      expect(deps.permissionRepository, isA<SupabasePermissionRepository>());
+      expect(deps.permissionFeatures, same(PermissionFeatureSet.oneTimeOnly));
+      expect(deps.communityContext, isA<SupabaseCommunityContext>());
+      expect(deps.draftConversionLauncher, isNotNull);
+      expect(deps.savedPermissions, isA<PermissionCache>());
     });
 
     test('the switch for entry notifications is on the server in the Supabase '
@@ -250,6 +256,30 @@ void main() {
       final local = await _create(BuildFlavor.development);
       addTearDown(local.dispose);
       expect(local.notificationSettings, isA<LocalNotificationSettings>());
+    });
+
+    test('saved permissions are deleted at app start when nobody is signed in, '
+        'and at sign-out (AC-01.36)', () async {
+      const own = 'porta.permissionCache.user-1';
+      late SupabaseClient client;
+      final deps = await _create(
+        BuildFlavor.development,
+        config: _supabaseConfig(BuildFlavor.development),
+        factory: ({required url, required publishableKey}) async =>
+            client = SupabaseClient(url, publishableKey),
+      );
+      addTearDown(deps.dispose);
+      final storage = await SharedPreferences.getInstance();
+      await storage.setString(own, '{}');
+      await deps.session.restore();
+      expect(storage.containsKey(own), isTrue);
+      await deps.onSessionRestored!();
+      expect(storage.containsKey(own), isFalse);
+
+      await storage.setString(own, '{}');
+      await client.auth.recoverSession(_sessionJson('user-1'));
+      await deps.preSignOutHooks.runAll(timeout: const Duration(seconds: 5));
+      expect(storage.containsKey(own), isFalse);
     });
 
     test('saved activity is deleted at app start when nobody is signed in '

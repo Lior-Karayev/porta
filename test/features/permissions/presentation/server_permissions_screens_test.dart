@@ -1,0 +1,340 @@
+// S-02, S-03 and S-04 as a Supabase build shows them (P-F02.2 §10): the saved
+// copy without a connection, and only what the server supports.
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:porta/app/app.dart';
+import 'package:porta/app/dependencies.dart';
+import 'package:porta/core/l10n/l10n.dart';
+import 'package:porta/features/auth/domain/app_user.dart';
+import 'package:porta/features/community/data/local/local_community_context.dart';
+import 'package:porta/features/community/data/local/local_gate_repository.dart';
+import 'package:porta/features/community/domain/community_context.dart';
+import 'package:porta/features/community/domain/gate.dart';
+import 'package:porta/features/community/domain/gate_repository.dart';
+import 'package:porta/features/community/domain/membership_failure.dart';
+import 'package:porta/features/permissions/data/local/permission_cache.dart';
+import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
+import 'package:porta/features/permissions/domain/permission_feature_set.dart';
+import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
+import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
+import 'package:porta/features/permissions/presentation/permissions_controller.dart';
+
+import '../../../helpers/fake_clock.dart';
+import '../../../helpers/fake_server_permissions.dart';
+import '../../../helpers/pump_app.dart';
+
+/// Fails until [online] is set.
+class _FlakyCommunity implements CommunityContext {
+  bool online = false;
+
+  @override
+  Future<CommunityInfo> current() async {
+    if (!online) throw const CommunityUnavailableFailure();
+    return const LocalCommunityContext(seed: draftTestSeed).current();
+  }
+}
+
+/// The active gates, which the test can change.
+class _ChangingGates implements GateRepository {
+  List<Gate> gates = draftTestSeed.gates;
+
+  @override
+  Future<List<Gate>> listActiveGates({required String communityId}) async =>
+      gates;
+}
+
+void main() {
+  late FakeClock clock;
+  late FakeServerPermissions server;
+
+  setUp(() {
+    clock = FakeClock();
+    server = FakeServerPermissions([sampleView()]);
+  });
+
+  Future<AppDependencies> build() => buildDependencies(
+    signedIn: true,
+    clock: clock,
+    permissionRepository: server,
+    permissionFeatures: PermissionFeatureSet.oneTimeOnly,
+    withInvitations: true,
+    savedPermissions: (storage, currentUser) => PermissionCache(
+      storage: storage,
+      clock: clock,
+      currentUser: currentUser,
+    ),
+  );
+
+  const mark = Key('activity-saved-mark');
+  const retry = Key('activity-retry');
+
+  testWidgets('AC-01.26 without a connection S-02 shows the saved list with '
+      'its time, and Retry reads the server again', (tester) async {
+    final deps = await build();
+    // Saved by an earlier run. 09:00 UTC is 11:00 in the community.
+    await deps.savedPermissions!.save(
+      views: server.views,
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    server.failWith = const PermissionUnavailableFailure();
+    clock.advance(const Duration(minutes: 30));
+    await pumpAppWith(tester, deps);
+    expect(find.text('Noa'), findsOneWidget);
+    expect(find.text('Offline: last updated 11:00'), findsOneWidget);
+
+    server
+      ..failWith = null
+      ..views = [sampleView(guestName: 'Dan')];
+    await tester.tap(find.byKey(retry));
+    await tester.pumpAndSettle();
+    expect(find.text('Dan'), findsOneWidget);
+    expect(find.byKey(mark), findsNothing);
+  });
+
+  testWidgets('the saved list shows its age while the server is asked', (
+    tester,
+  ) async {
+    final slow = SlowServer();
+    server = slow;
+    final deps = await build();
+    await deps.savedPermissions!.save(
+      views: [sampleView()],
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    // Not pumpAppWith: a running progress bar never settles.
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(
+      PortaApp(dependencies: deps, locale: const Locale('en')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(mark), findsOneWidget);
+    for (final answer in slow.answers) {
+      answer.complete([sampleView()]);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(mark), findsNothing);
+  });
+
+  testWidgets('S-04 shows the saved permission without any action', (
+    tester,
+  ) async {
+    final deps = await build();
+    await pumpAppWith(tester, deps);
+    server.failWith = const PermissionUnavailableFailure();
+    await tester.tap(find.text('Noa'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(mark), findsOneWidget);
+    expect(find.text('1 of 2 openings left'), findsOneWidget);
+    expect(find.byKey(const Key('action-share-invitation')), findsNothing);
+  });
+
+  testWidgets('after a refusal S-04 no longer shows the saved permission', (
+    tester,
+  ) async {
+    final deps = await build();
+    await pumpAppWith(tester, deps);
+    server.failWith = const PermissionUnavailableFailure();
+    await tester.tap(find.text('Noa'));
+    await tester.pumpAndSettle();
+    server.failWith = const PermissionNotAllowedFailure();
+    await tester.tap(find.byKey(retry));
+    await tester.pumpAndSettle();
+    expect(find.text('Noa'), findsNothing);
+    expect(await deps.savedPermissions!.read(), isNull);
+    // Neither does Home.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Noa'), findsNothing);
+  });
+
+  testWidgets('AC-01.37 S-04 offers sharing, but no action of P-F02.3', (
+    tester,
+  ) async {
+    await pumpAppWith(tester, await build());
+    await tester.tap(find.text('Noa'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(mark), findsNothing);
+    expect(find.byKey(const Key('action-share-invitation')), findsOneWidget);
+    expect(find.byKey(const Key('action-suspend')), findsNothing);
+    expect(find.byKey(const Key('action-cancel')), findsNothing);
+    expect(find.byKey(const Key('notifyOnEntry')), findsNothing);
+  });
+
+  testWidgets('AC-01.37 S-03 offers one-time permissions only', (tester) async {
+    await pumpAppWith(
+      tester,
+      await build(),
+      initialLocation: '/permissions/new',
+    );
+    expect(find.byKey(const Key('guestName')), findsOneWidget);
+    expect(find.byKey(const Key('permissionType')), findsNothing);
+  });
+
+  testWidgets('S-03 survives that the chosen gate disappears', (tester) async {
+    final gates = _ChangingGates();
+    server = RefusingServer();
+    final controller = CreatePermissionController(
+      repository: server,
+      gates: gates,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      clock: clock,
+      recurringAvailable: false,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: CreatePermissionScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Main'), findsOneWidget);
+    controller
+      ..setGuestName('Noa')
+      ..setStartDate(DateTime(2026, 12, 15))
+      ..setStartTime(12, 0)
+      ..setEndDate(DateTime(2026, 12, 15))
+      ..setEndTime(14, 0);
+    gates.gates = const [];
+    await controller.save();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Main'), findsNothing);
+  });
+
+  group('S-03 controller', () {
+    CreatePermissionController open({
+      CommunityContext? community,
+      GateRepository gates = const LocalGateRepository(seed: draftTestSeed),
+    }) {
+      final controller = CreatePermissionController(
+        repository: server,
+        gates: gates,
+        community:
+            community ?? const LocalCommunityContext(seed: draftTestSeed),
+        clock: clock,
+        recurringAvailable: false,
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    /// Fills a form that the app accepts: today from 12:00 to 14:00.
+    void fill(CreatePermissionController controller) => controller
+      ..setGuestName('Noa')
+      ..setStartDate(DateTime(2026, 12, 15))
+      ..setStartTime(12, 0)
+      ..setEndDate(DateTime(2026, 12, 15))
+      ..setEndTime(14, 0);
+
+    test('a refusal that names no field is still shown (Q-F022-1)', () async {
+      final refusing = RefusingServer();
+      server = refusing;
+      final controller = open();
+      await pumpEventQueue();
+      fill(controller);
+      expect(await controller.save(), isNull);
+      expect(controller.failure?.code, 'permission-invalid');
+      expect(controller.isSaving, isFalse);
+      expect(controller.gateId, 'gate-main');
+      expect(refusing.inputs.single.fromDraft, isFalse);
+      // After an edit it is a new request.
+      controller.setGuestName('Dan');
+      expect(controller.failure, isNull);
+      await controller.save();
+      expect(refusing.requestIds.toSet(), hasLength(2));
+    });
+
+    test('a refusal clears a gate that is no longer active', () async {
+      server = RefusingServer();
+      final gates = _ChangingGates();
+      final controller = open(gates: gates);
+      await pumpEventQueue();
+      fill(controller);
+      gates.gates = const [];
+      await controller.save();
+      expect(controller.gateId, isNull);
+      expect(controller.activeGates, isEmpty);
+      expect(controller.failure?.code, 'permission-invalid');
+    });
+
+    test('an edit while the request is running makes the next save a new '
+        'request', () async {
+      final refusing = RefusingServer(const PermissionUnavailableFailure());
+      server = refusing;
+      final controller = open();
+      await pumpEventQueue();
+      fill(controller);
+      final saving = controller.save();
+      expect(controller.isSaving, isTrue);
+      expect(await controller.save(), isNull, reason: 'a second tap');
+      controller.setGuestName('Dan');
+      await saving;
+      await controller.save();
+      expect(refusing.requestIds.toSet(), hasLength(2));
+      // Without an edit, Retry repeats the same request (AC-01.5).
+      await controller.save();
+      expect(refusing.requestIds, hasLength(3));
+      expect(refusing.requestIds[2], refusing.requestIds[1]);
+    });
+
+    test('when the gates cannot be read, reload tries again', () async {
+      final community = _FlakyCommunity();
+      final controller = open(community: community);
+      await pumpEventQueue();
+      expect(controller.loadFailed, isTrue);
+      expect(controller.canSave, isFalse);
+      community.online = true;
+      await controller.reload();
+      expect(controller.loadFailed, isFalse);
+      expect(controller.activeGates, hasLength(1));
+    });
+
+    test('a recurring permission cannot be saved', () async {
+      final controller = open();
+      await pumpEventQueue();
+      controller.setType(PermissionType.recurring);
+      expect(controller.recurringBlocked, isTrue);
+      expect(controller.canSave, isFalse);
+    });
+  });
+
+  test('AC-01.36 a slow answer for a user who signed out is dropped', () async {
+    final slow = SlowServer();
+    AppUser user(String id) => AppUser(
+      id: id,
+      fullName: 'Test User',
+      email: '$id@example.com',
+      role: UserRole.resident,
+      membershipStatus: MembershipStatus.approved,
+      communityId: 'community-demo',
+    );
+    var current = user('user-resident');
+    final controller = PermissionsController(
+      repository: slow,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      gates: const LocalGateRepository(seed: draftTestSeed),
+      currentUser: () => current,
+    );
+    addTearDown(controller.dispose);
+    await pumpEventQueue();
+    current = user('user-2');
+    unawaited(controller.load());
+    await pumpEventQueue();
+    expect(slow.answers, hasLength(2));
+    slow.answers[1].complete([]);
+    await pumpEventQueue();
+    slow.answers[0].complete([sampleView()]);
+    await pumpEventQueue();
+    expect(controller.all, isEmpty);
+    expect(controller.isLoading, isFalse);
+  });
+}
