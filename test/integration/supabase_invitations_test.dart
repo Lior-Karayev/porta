@@ -3,15 +3,17 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/core/config/loopback_host.dart';
+import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/invitations/data/supabase/supabase_invitation_link_port.dart';
 import 'package:porta/features/invitations/data/supabase/supabase_invitation_repository.dart';
 import 'package:porta/features/invitations/domain/invitation_failure.dart';
+import 'package:porta/features/permissions/data/supabase/supabase_permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Integration test against the **local Supabase stack** (P-F03.2, #95): a
-/// permission created with P-F02.2's `create_one_time_permission()` has one
-/// invitation link, which its owner reads through the app's own adapter. It
-/// runs only with these environment variables set; without them every test is
+/// permission created through the app's own adapters (P-F02.2) has one
+/// invitation link, which its owner reads on any device. It runs only with these environment variables set; without them every test is
 /// skipped:
 ///
 /// - `PORTA_IT_SUPABASE_URL`: the loopback URL, for example
@@ -19,11 +21,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - `PORTA_IT_PUBLISHABLE_KEY`: the local stack's publishable key
 ///
 /// The accounts, the gate and the test-only password are the local seed's
-/// (CONTRACTS.md §5.8). Every run adds a few permissions of the seeded
+/// (CONTRACTS.md §5.8). Every run leaves four permissions of the seeded
 /// resident; `supabase db reset` removes them.
 ///
-/// The create call goes straight to the server function, because the app's
-/// adapter for permissions is #87. A failed check never prints a real token.
+/// No check hands a link to a matcher, so a failed check prints no token.
 String? _env(String name) {
   final value = Platform.environment[name];
   return value == null || value.isEmpty ? null : value;
@@ -59,13 +60,21 @@ void main() {
 
   Future<SupabaseClient> resident() => deviceOf('resident@demo.porta.test');
 
-  SupabaseInvitationRepository linksOf(
-    SupabaseClient client, {
-    String? baseUrl = _baseUrl,
-  }) => SupabaseInvitationRepository(
-    port: SupabaseInvitationLinkPort(client),
-    inviteBaseUrl: baseUrl,
-  );
+  SupabaseInvitationRepository linksOf(SupabaseClient client) =>
+      SupabaseInvitationRepository(
+        port: SupabaseInvitationLinkPort(client),
+        inviteBaseUrl: _baseUrl,
+      );
+
+  /// What [client] gets for [permissionId], without the link itself.
+  Future<String> answerFor(SupabaseClient client, String permissionId) async {
+    try {
+      await linksOf(client).linkFor(permissionId);
+      return 'a link';
+    } on InvitationNotOwnerFailure {
+      return 'not the owner';
+    }
+  }
 
   /// A new request ID: 32 lower-case hexadecimal characters.
   String newRequestId() {
@@ -76,27 +85,34 @@ void main() {
     ].join();
   }
 
-  /// Creates a permission for two hours from [from] and returns its ID.
+  /// Creates a permission for two hours from [from], as S-03 does, and
+  /// returns its ID.
   Future<String> createPermission(
     SupabaseClient client, {
     required String requestId,
     required DateTime from,
   }) async {
-    final view = await client.rpc<Map<String, dynamic>>(
-      'create_one_time_permission',
-      params: {
-        'p_create_request_id': requestId,
-        'p_guest_name': 'דנה לוי',
-        'p_gate_id': _mainGateId,
-        'p_valid_from': from.toIso8601String(),
-        'p_valid_until': from.add(const Duration(hours: 2)).toIso8601String(),
-        'p_max_openings': 2,
-        'p_notify_on_entry': true,
-        'p_created_via': 'FORM',
-        'p_from_draft': false,
-      },
+    final permissions = SupabasePermissionRepository(
+      client,
+      // Only the app's own quick check reads this; the server decides.
+      currentUser: () => AppUser(
+        id: client.auth.currentUser!.id,
+        fullName: 'Demo Resident',
+        email: 'resident@demo.porta.test',
+        role: UserRole.resident,
+        membershipStatus: MembershipStatus.approved,
+      ),
     );
-    return view['id'] as String;
+    final view = await permissions.createOneTimePermission(
+      input: NewOneTimePermission(
+        guestName: 'דנה לוי',
+        gateId: _mainGateId,
+        validFrom: from,
+        validUntil: from.add(const Duration(hours: 2)),
+      ),
+      clientRequestId: requestId,
+    );
+    return view.id;
   }
 
   test('a new permission has a link at once, and its owner reads the same '
@@ -145,38 +161,52 @@ void main() {
     expect(await linksOf(client).linkFor(other) == link, isFalse);
   }, skip: skip);
 
-  test('nobody else gets the link, and a permission that does not exist is '
-      'answered the same way (FR-15)', () async {
+  // The app shows one failure for both refusals of the server. Another
+  // resident, and the exact code for each caller, are tested in
+  // supabase/tests/database/40_invitations_test.sql.
+  test('the app gets no link for an account that is not the owner, nor for a '
+      'permission that does not exist (FR-15)', () async {
     final owner = await resident();
     final id = await createPermission(
       owner,
       requestId: newRequestId(),
       from: DateTime.now().toUtc(),
     );
-    final refused = throwsA(isA<InvitationNotOwnerFailure>());
     for (final email in [
       'admin@demo.porta.test',
       'pending@demo.porta.test',
       'none@demo.porta.test',
     ]) {
-      final links = linksOf(await deviceOf(email));
-      await expectLater(links.linkFor(id), refused, reason: email);
+      expect(
+        await answerFor(await deviceOf(email), id),
+        'not the owner',
+        reason: email,
+      );
     }
-    await expectLater(
-      linksOf(owner).linkFor('00000000-0000-4000-8000-0000000000ff'),
-      refused,
+    expect(
+      await answerFor(owner, '00000000-0000-4000-8000-0000000000ff'),
+      'not the owner',
     );
-    // Signed out: the server function is not even callable.
+  }, skip: skip);
+
+  test('a signed-out client may not call link_for, and the owner may not '
+      'read the table behind it', () async {
+    final owner = await resident();
+    final denied = throwsA(
+      isA<PostgrestException>().having((e) => e.code, 'code', '42501'),
+    );
     final guest = SupabaseClient(url!, key!);
     addTearDown(guest.dispose);
+    // Refused before the ID is looked at, so no real permission is needed.
     await expectLater(
-      linksOf(guest).linkFor(id),
-      throwsA(isA<InvitationUnavailableFailure>()),
+      guest
+          .rpc<dynamic>(
+            'link_for',
+            params: {'p_permission_id': '00000000-0000-4000-8000-0000000000ff'},
+          )
+          .then((_) {}),
+      denied,
     );
-    // Nor can the owner read the table behind the function.
-    await expectLater(
-      owner.from('invitations').select(),
-      throwsA(isA<PostgrestException>().having((e) => e.code, 'code', '42501')),
-    );
+    await expectLater(owner.from('invitations').select().then((_) {}), denied);
   }, skip: skip);
 }
