@@ -6,8 +6,6 @@ import 'package:porta/app/dependencies.dart';
 import 'package:porta/core/backend/supabase_client_factory.dart';
 import 'package:porta/core/config/app_config.dart';
 import 'package:porta/core/config/build_flavor.dart';
-import 'package:porta/features/activity/data/local/local_notification_settings.dart';
-import 'package:porta/features/activity/data/supabase/supabase_notification_settings.dart';
 import 'package:porta/features/ai_draft/domain/draft_context.dart';
 import 'package:porta/features/auth/data/local/local_auth_repository.dart';
 import 'package:porta/features/auth/data/local/local_string_storage.dart';
