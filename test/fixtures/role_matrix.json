@@ -162,6 +162,14 @@
       "refusal": "no-execute"
     },
     {
+      "signature": "public.get_invitation_status(text)",
+      "kind": "server-function",
+      "owner": "P-F04.2",
+      "helper": "service-role",
+      "callers": [],
+      "refusal": "no-execute"
+    },
+    {
       "signature": "ai-draft",
       "kind": "edge-route",
       "owner": "P-F06.1",
@@ -169,6 +177,15 @@
       "delegates-to": "public.ai_draft_authorize()",
       "callers": ["resident", "admin"],
       "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "invitation-status",
+      "kind": "edge-route",
+      "owner": "P-F04.2",
+      "helper": "none-by-design",
+      "delegates-to": "public.get_invitation_status(text)",
+      "callers": ["guest", "no-membership", "pending", "rejected", "removed", "resident", "admin"],
+      "refusal": null
     },
     {
       "signature": "porta_setup.create_community(text,text)",
