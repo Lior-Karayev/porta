@@ -13,8 +13,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Integration test against the **local Supabase stack** (P-F03.2, #95): a
 /// permission created through the app's own adapters (P-F02.2) has one
-/// invitation link, which its owner reads on any device. It runs only with these environment variables set; without them every test is
-/// skipped:
+/// invitation link, which its owner reads on any device. It runs only with
+/// these environment variables set; without them every test is skipped:
 ///
 /// - `PORTA_IT_SUPABASE_URL`: the loopback URL, for example
 ///   `http://127.0.0.1:54321`
