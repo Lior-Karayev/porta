@@ -911,6 +911,12 @@ abstract class AppLocalizations {
   /// **'Your permissions could not be loaded.'**
   String get permissionsLoadFailed;
 
+  /// S-02 above the saved list while the server is asked and nothing has failed; {time} is when the list was saved, for example Tue 15/12 11:00.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating. Last updated: {time}'**
+  String permissionsUpdating(String time);
+
   /// Action that repeats a failed operation.
   ///
   /// In en, this message translates to:

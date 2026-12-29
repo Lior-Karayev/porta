@@ -89,7 +89,8 @@ class PermissionsController extends ChangeNotifier {
   /// Whether a load is running.
   bool get isLoading => _loading;
 
-  /// Why the last load failed, or null.
+  /// Why the last finished load failed, or null. It stays while the next one
+  /// runs, so a Retry without a connection still says "Offline".
   PermissionFailure? get failure => _failure;
 
   /// Shows the permissions of [filter].
@@ -120,6 +121,7 @@ class PermissionsController extends ChangeNotifier {
       _owner = owner;
       _all = const [];
       _savedAt = null;
+      _failure = null;
       _timeZone = null;
       _location = null;
       _gateNames = const {};

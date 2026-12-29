@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -21,7 +22,8 @@ import 'permissions_controller.dart';
 ///   state, which explains how to create the first one).
 /// - With permissions, it shows the filters (opening on Active), the list
 ///   for the chosen filter, or "no permission has this status".
-/// - Above a saved copy it says when the copy was made, with Retry (NFR-14).
+/// - Above a saved copy it says when the copy was made (NFR-14). It says
+///   "Offline", with Retry, only after the server could not be reached.
 /// - [footer] is shown below the list (Home's "My drafts").
 class PermissionListPanel extends StatelessWidget {
   /// Creates the panel.
@@ -113,6 +115,22 @@ class PermissionListPanel extends StatelessWidget {
   /// server is asked, or a failed refresh. Null when the list is current.
   Widget? _statusLine(BuildContext context, PermissionsController controller) {
     final savedAt = controller.savedAt;
+    if (savedAt != null && controller.isLoading && controller.failure == null) {
+      // The first answer is still on its way, so nothing says "Offline" yet.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          Text(
+            context.l10n.permissionsUpdating(
+              _savedTime(context, controller, savedAt),
+            ),
+            key: const Key('permissions-updating'),
+          ),
+        ],
+      );
+    }
     if (savedAt != null) {
       return Column(
         children: [
@@ -134,5 +152,20 @@ class PermissionListPanel extends StatelessWidget {
         TextButton(onPressed: controller.load, child: Text(l10n.retry)),
       ],
     );
+  }
+
+  /// When the saved copy was made, in the community's time zone, or in the
+  /// phone's own zone when that is not known.
+  String _savedTime(
+    BuildContext context,
+    PermissionsController controller,
+    DateTime savedAt,
+  ) {
+    final language = Localizations.localeOf(context).toString();
+    final location = controller.location;
+    if (location != null) {
+      return formatPermissionTime(savedAt, location, language);
+    }
+    return DateFormat('EEE dd/MM HH:mm', language).format(savedAt.toLocal());
   }
 }

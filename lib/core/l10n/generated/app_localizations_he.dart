@@ -455,6 +455,11 @@ class AppLocalizationsHe extends AppLocalizations {
   String get permissionsLoadFailed => 'לא ניתן לטעון את ההרשאות.';
 
   @override
+  String permissionsUpdating(String time) {
+    return 'מתעדכן. עודכן לאחרונה: $time';
+  }
+
+  @override
   String get retry => 'נסו שוב';
 
   @override
