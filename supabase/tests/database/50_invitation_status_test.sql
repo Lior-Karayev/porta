@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(52);
 
 -- Fixtures ---------------------------------------------------------------------------------------------------
 -- porta_now() is the real clock, a little later than now(). The exact borders are therefore tested on the helper,
@@ -128,6 +128,35 @@ select is(pg_temp.state_after(change), expected, label) from (values
   ($$update public.permissions set valid_from = now() + interval '1 minute'$$, 'NOT_STARTED', 'AC-08.1 before the start'),
   ($$update public.permissions set valid_until = now() - interval '1 microsecond'$$, 'EXPIRED', 'AC-08.20 after the end')
 ) v(change, expected, label);
+
+-- Only APPROVED counts, and a missing row does not (AC-08.9).
+select is(pg_temp.state_after($$delete from public.community_members where user_id::text like '%5001' and community_id::text like '%50a0'$$),
+  'SUSPENDED', 'AC-08.9 the owner has no membership any more');
+select is(pg_temp.state_after($$delete from public.community_members where user_id::text like '%5001' and community_id::text like '%50a0';
+  insert into public.community_members (community_id, user_id) values ('00000000-0000-4000-8000-0000000050a0', '00000000-0000-4000-8000-000000005001')$$),
+  'SUSPENDED', 'AC-08.9 the owner is waiting for approval again');
+
+-- The same keys in every state (AC-08.13).
+create function pg_temp.keys_after(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute p_sql;
+  v := pg_temp.keys(pg_temp.answer());
+  raise exception using errcode = 'ZZ001', message = v;
+exception when sqlstate 'ZZ001' then
+  return sqlerrm;
+end;
+$$;
+select is(pg_temp.keys_after(change),
+  'communityName,gate,guestName,' || extra || 'remainingOpenings,serverTime,state,timeZone,validFrom,validUntil',
+  'AC-08.13 the keys of ' || label) from (values
+  ($$update public.permissions set stored_status = 'CANCELLED'$$, '', 'CANCELLED'),
+  ($$update public.community_members set status = 'REMOVED' where user_id::text like '%5001' and community_id::text like '%50a0'$$, '', 'SUSPENDED, the owner removed'),
+  ($$update public.permissions set valid_from = now() + interval '1 minute'$$, 'nextWindowEnd,nextWindowStart,', 'NOT_STARTED'),
+  ($$update public.permissions set valid_until = now() - interval '1 minute'$$, '', 'EXPIRED'),
+  ($$update public.permissions set used_openings = 2$$, '', 'EXHAUSTED'),
+  ($$update public.gates set is_active = false where name = 'North'$$, '', 'GATE_INACTIVE')
+) v(change, extra, label);
 
 select is(porta_private.guest_access_state(p, true, true, t), expected, label)
   from public.permissions p,

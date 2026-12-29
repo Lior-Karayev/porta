@@ -23,7 +23,7 @@ function equal(actual: unknown, expected: unknown, what: string) {
 
 function rig(opts: {
   env?: Record<string, string | undefined>;
-  rpc?: () => Response | Promise<Response>;
+  rpc?: (signal?: AbortSignal | null) => Response | Promise<Response>;
 } = {}) {
   const env: Record<string, string | undefined> = {
     SUPABASE_URL: "https://db.example/",
@@ -50,16 +50,24 @@ function rig(opts: {
             headers: new Headers(init?.headers),
             body: String(init?.body),
           });
-          return await (opts.rpc ?? (() => Response.json(READY)))();
+          return await (opts.rpc ?? (() => Response.json(READY)))(
+            init?.signal,
+          );
         },
         nowMs: () => 0,
         requestId: () => "request-1",
         log: (line) => logs.push(line),
         bodyTimeoutMs: 20,
+        rpcTimeoutMs: 20,
       },
     );
   return { send, calls, logs };
 }
+/** The whole log of one request: an outcome and nothing about the request. */
+const logLine = (outcome: string) =>
+  JSON.stringify({
+    invitation_status: { requestId: "request-1", outcome, ms: 0 },
+  });
 const body = (token: unknown) => JSON.stringify({ token });
 
 Deno.test("AC-08.34 the digest equals the shared D-64 vectors", async () => {
@@ -95,9 +103,7 @@ Deno.test("a lookup sends only the digest, with the server key, and passes the a
 Deno.test("AC-08.12 the log has one line without the token, the digest or a name", async () => {
   const r = rig();
   await r.send(body(TOKEN));
-  equal(r.logs, [
-    '{"invitation_status":{"requestId":"request-1","outcome":"READY","ms":0}}',
-  ], "log");
+  equal(r.logs, [logLine("READY")], "log");
 });
 
 Deno.test("AC-08.3 every wrong token gets the same answer", async () => {
@@ -118,6 +124,13 @@ Deno.test("AC-08.3 every wrong token gets the same answer", async () => {
     equal(res.status, 200, "status");
     equal(await res.json(), wrong, "answer");
     equal(r.calls.length, 1, "the database is asked each time");
+    // A body over the limit is not read to its end: it counts as an empty token.
+    const read = token.length > MAX_BODY_BYTES ? "" : token;
+    equal(
+      r.calls[0].body,
+      JSON.stringify({ p_token_digest: await tokenDigest(read) }),
+      "digest",
+    );
   }
 });
 
@@ -140,6 +153,7 @@ Deno.test("a body without a token is a bad request, and the database is not aske
     equal(res.status, 400, `status of ${bad}`);
     equal(await res.json(), { error: { code: "bad-request" } }, "answer");
     equal(r.calls.length, 0, "calls");
+    equal(r.logs, [logLine("bad_request")], "log");
   }
 });
 
@@ -153,17 +167,26 @@ Deno.test("a body that never ends is cut off, and the database is not asked", as
 });
 
 Deno.test("no trusted answer of the database is 'could not check'", async () => {
-  const cases: Record<string, () => Response | Promise<Response>> = {
+  const cases: Record<
+    string,
+    (signal?: AbortSignal | null) => Response | Promise<Response>
+  > = {
     "an error": () =>
       Response.json({ message: "secret text" }, { status: 500 }),
     "no answer": () => Promise.reject(new Error("network")),
     "null (a recurring permission)": () => Response.json(null),
     "an unknown state": () => Response.json({ state: "OPEN" }),
     "not JSON": () => new Response("<html>"),
+    "an answer that comes too late": (signal) =>
+      new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      }),
   };
   for (const [name, rpc] of Object.entries(cases)) {
-    const res = await rig({ rpc }).send(body(TOKEN));
+    const r = rig({ rpc });
+    const res = await r.send(body(TOKEN));
     equal(res.status, 503, name);
+    equal(r.logs, [logLine("unavailable")], name);
     equal(await res.json(), { error: { code: "status-unavailable" } }, name);
     equal(res.headers.get("access-control-allow-origin"), PAGE, name);
   }
@@ -218,6 +241,23 @@ Deno.test("AC-08.36 only the hosting origin is allowed", async () => {
       ]
     ) equal(await allowed(other, method), null, `${method} from ${other}`);
     equal(await allowed(PAGE, method, ""), null, `${method}, no setting`);
+  }
+});
+
+Deno.test("the setting may be the whole address of the page, and an unusable one is logged", async () => {
+  const ask = async (setting: string | undefined) => {
+    const r = rig({ env: { PORTA_GUEST_ORIGIN: setting } });
+    const res = await r.send(body(TOKEN));
+    return [
+      res.headers.get("access-control-allow-origin"),
+      JSON.parse(r.logs[0]).invitation_status.originSetting ?? null,
+    ];
+  };
+  for (const good of [PAGE, `${PAGE}/`, `${PAGE}/i/`]) {
+    equal(await ask(good), [PAGE, null], good);
+  }
+  for (const bad of [undefined, "", "guest.example", "null", "data:,x"]) {
+    equal(await ask(bad), [null, "unusable"], String(bad));
   }
 });
 
