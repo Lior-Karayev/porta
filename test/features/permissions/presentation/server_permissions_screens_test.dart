@@ -212,7 +212,80 @@ void main() {
     expect(find.byKey(const Key('action-share-invitation')), findsOneWidget);
     expect(find.byKey(const Key('action-suspend')), findsNothing);
     expect(find.byKey(const Key('action-cancel')), findsNothing);
-    expect(find.byKey(const Key('notifyOnEntry')), findsNothing);
+  });
+
+  group('AC-06.72 the entry notification on S-04', () {
+    const toggle = Key('notifyOnEntry');
+    const notChanged = 'Not changed: no connection.';
+
+    bool isOn(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(find.byKey(toggle)).value;
+
+    Future<void> openAndTap(WidgetTester tester) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is saved on the server', (tester) async {
+      await openAndTap(tester);
+      expect(isOn(tester), isFalse);
+      expect(server.views.single.permission.notifyOnEntry, isFalse);
+      expect(find.text(notChanged), findsNothing);
+    });
+
+    testWidgets('a change that was not stored shows the stored value and '
+        'says so', (tester) async {
+      server.notifyFailWith = const PermissionUnavailableFailure();
+      await openAndTap(tester);
+      expect(isOn(tester), isTrue);
+      expect(find.text(notChanged), findsOneWidget);
+    });
+
+    testWidgets('a change whose answer was lost shows what the server has', (
+      tester,
+    ) async {
+      server
+        ..notifyFailWith = const PermissionUnavailableFailure()
+        ..notifyIsStored = true;
+      await openAndTap(tester);
+      expect(isOn(tester), isFalse);
+      expect(find.text(notChanged), findsNothing);
+    });
+
+    testWidgets('without a connection there is no switch, only the saved copy '
+        'and Retry', (tester) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      server.failWith = const PermissionUnavailableFailure();
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.byKey(toggle), findsNothing);
+      expect(find.text(notChanged), findsNothing);
+      expect(find.byKey(mark), findsOneWidget);
+
+      server.failWith = null;
+      await tester.tap(find.byKey(retry));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+    });
+
+    testWidgets('after a refusal the permission is no longer shown', (
+      tester,
+    ) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      server.failWith = const PermissionNotFoundFailure();
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsNothing);
+      expect(find.byKey(toggle), findsNothing);
+    });
   });
 
   testWidgets('AC-01.37 S-03 offers one-time permissions only', (tester) async {

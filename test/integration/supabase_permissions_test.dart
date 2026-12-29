@@ -22,7 +22,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// - `PORTA_IT_PUBLISHABLE_KEY`: the local stack's publishable key
 ///
 /// The account, the gate and the test-only password are the local seed's
-/// (CONTRACTS.md §5.8). Every run leaves two permissions of the seeded
+/// (CONTRACTS.md §5.8). Every run leaves three permissions of the seeded
 /// resident; `supabase db reset` removes them.
 String? _env(String name) {
   final value = Platform.environment[name];
@@ -136,5 +136,29 @@ void main() {
       expect(details.status, status);
       expect(details.remainingOpenings, 2);
     }
+  }, skip: skip);
+
+  test('the entry notification changed in one session shows in a second one '
+      '(AC-06.72)', () async {
+    final first = await session();
+    final from = DateTime.now().toUtc();
+    final created = await first.createOneTimePermission(
+      input: NewOneTimePermission(
+        guestName: 'Noa',
+        gateId: _mainGateId,
+        validFrom: from,
+        validUntil: from.add(const Duration(hours: 2)),
+        maxOpenings: 2,
+      ),
+      clientRequestId: newRequestId(),
+    );
+    expect(created.permission.notifyOnEntry, isTrue);
+
+    final changed = await first.setNotifyOnEntry(created.id, false);
+    expect(changed.permission.notifyOnEntry, isFalse);
+
+    final second = await session();
+    final details = await second.getPermission(created.id);
+    expect(shown(details), shown(changed));
   }, skip: skip);
 }
