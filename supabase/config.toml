@@ -76,5 +76,10 @@ policy = "oneshot"
 [functions.ai-draft]
 verify_jwt = true
 
+# invitation-status (P-F04.2 #59, CONTRACTS.md section 19): open by design, because a guest has no account. It reads
+# PORTA_GUEST_ORIGIN, the only origin whose pages may read an answer; locally pass it with --env-file (never committed).
+[functions.invitation-status]
+verify_jwt = false
+
 [analytics]
 enabled = false

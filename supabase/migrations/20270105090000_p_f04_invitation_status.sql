@@ -3,7 +3,7 @@
 -- Design: docs/features/P-F04.2-guest-invitation-page-in-the.md sections 8 and 11;
 --   the order of the checks: Master Diagram 3 and docs/features/P-F04-guest-access-simulated-gate.md section 8.2.
 -- Depends on: 20261228100000 (invitations), 20261229090000 (permission_status).
--- Rollback: forward-only. A corrective migration would drop the two functions (reviewed, not applied).
+-- Rollback: forward-only. A corrective migration would remove the two functions (reviewed, not applied).
 --
 -- What this migration contains
 --   1  porta_private.guest_access_state(...)   the one decision, shared with the gate request of P-F04.3
