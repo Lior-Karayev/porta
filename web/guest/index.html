@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- W-01 and W-02: the page behind an invitation link (P-F04.2, #59). A messaging app that makes a preview runs no
+     script, so it sees only this file: nothing here may name a guest, a community or a gate (NFR-19). -->
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Porta invitation</title>
+  <meta property="og:title" content="Porta invitation">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="card" data-state="loading" tabindex="-1">
+    <p class="brand" lang="en" dir="ltr">Porta</p>
+    <h1 id="greeting" hidden></h1>
+    <div id="progress" class="progress" role="progressbar"></div>
+    <div id="message" class="message" role="status"></div>
+    <dl id="details" hidden></dl>
+    <button id="again" type="button" hidden></button>
+    <noscript>
+      <p>כדי לראות את ההזמנה צריך להפעיל JavaScript בדפדפן.</p>
+      <p lang="en" dir="ltr">Turn on JavaScript in your browser to see the invitation.</p>
+    </noscript>
+  </main>
+</body>
+</html>

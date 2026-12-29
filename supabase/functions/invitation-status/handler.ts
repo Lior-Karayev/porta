@@ -12,9 +12,11 @@ export interface Deps {
   log: (line: string) => void;
   /** Only a test sets it. */
   bodyTimeoutMs?: number;
+  /** Only a test sets it. */
+  rpcTimeoutMs?: number;
 }
 
-/** The setting with the one origin whose pages may read an answer: scheme and host, no slash at the end. */
+/** The setting with the one origin whose pages may read an answer: the address of the page. */
 export const ORIGIN_SETTING = "PORTA_GUEST_ORIGIN";
 /** Far more than a body with a real token needs (43 characters). */
 export const MAX_BODY_BYTES = 2048;
@@ -38,14 +40,17 @@ const STATES = new Set([
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   const started = deps.nowMs();
   const id = deps.requestId();
-  const cors = corsHeaders(req, deps.env(ORIGIN_SETTING));
+  const allowed = pageOrigin(deps.env(ORIGIN_SETTING));
+  const cors = corsHeaders(req, allowed);
   const answer = (outcome: string, status: number, body?: unknown) => {
-    // The only log line: a random ID, the outcome and the duration. Never the token, its digest or an address.
+    // The only log line: a random ID, the outcome and the duration, and a mark when no page can read the answer.
+    // Never the token, its digest or an address.
     deps.log(JSON.stringify({
       invitation_status: {
         requestId: id,
         outcome,
         ms: deps.nowMs() - started,
+        ...(allowed === null ? { originSetting: "unusable" } : {}),
       },
     }));
     const headers = new Headers(cors);
@@ -87,10 +92,20 @@ export async function tokenDigest(token: string): Promise<string> {
   ).join("");
 }
 
+/** The origin in the setting, also when an address with a path was given; null when there is none. */
+function pageOrigin(setting: string | undefined): string | null {
+  try {
+    const url = new URL(setting ?? "");
+    return /^https?:$/.test(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Only the page's own origin may read an answer (D-68). Any other request gets no header that allows it. */
 function corsHeaders(
   req: Request,
-  allowed: string | undefined,
+  allowed: string | null,
 ): Record<string, string> {
   const headers: Record<string, string> = { vary: "Origin" };
   if (allowed && req.headers.get("origin") === allowed) {
@@ -158,7 +173,7 @@ async function lookUp(
         headers: { "content-type": "application/json", ...key },
         body: JSON.stringify({ p_token_digest: digest }),
         redirect: "error", // A redirect must not carry the key to another address.
-        signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+        signal: AbortSignal.timeout(deps.rpcTimeoutMs ?? RPC_TIMEOUT_MS),
       },
     );
     if (!res.ok) {
