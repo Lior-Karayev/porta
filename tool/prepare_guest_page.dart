@@ -55,7 +55,8 @@ void prepareGuestPage({required String supabaseUrl, required String output}) {
   final origin = functionsOrigin(supabaseUrl);
   final target = Directory(output);
   if (target.existsSync()) target.deleteSync(recursive: true);
-  final public = Directory('$output/public')..createSync(recursive: true);
+  final public = Directory('$output/public');
+  public.createSync(recursive: true);
   for (final name in pageFiles) {
     File('$pageSource/$name').copySync('${public.path}/$name');
   }
