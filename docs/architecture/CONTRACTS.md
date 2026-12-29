@@ -943,7 +943,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_
 
 ## 19. Status of an invitation (P-F04.2, #59, K5)
 
-Source of truth: `supabase/migrations/20270105090000_p_f04_invitation_status.sql` and `supabase/functions/invitation-status/`. Design: the P-F04.2 PRD, sections 8 and 11. Consumers: the page W-01 (P-F04.2, page slice) and the gate request (P-F04.3), which reuses the decision.
+Source of truth: `supabase/migrations/20270105090000_p_f04_invitation_status.sql` and `supabase/functions/invitation-status/`. Design: the P-F04.2 PRD, sections 8 and 11. Consumers: the page W-01 (P-F04.2, page slice), the screen S-11 (P-F03.3) and the gate request (P-F04.3), which reuses the decision.
 
 **Edge Function `invitation-status`** (`verify_jwt = false`: a guest has no account)
 
@@ -951,7 +951,7 @@ Source of truth: `supabase/migrations/20270105090000_p_f04_invitation_status.sql
 |---|---|
 | Request | `POST` with `{ "token": "<the text after #>" }` (D-63). `OPTIONS` answers the preflight; any other method gets 405 |
 | Answer | 200 with the object below, for every token, a wrong one included |
-| Errors | 400 `{"error":{"code":"bad-request"}}`: the body is not an object with a text `token`. 503 `{"error":{"code":"status-unavailable"}}`: no trusted answer of the database within 5 seconds, or a setting is missing. Both are codes of this route only, not of §7.1 |
+| Errors | 400 `{"error":{"code":"bad-request"}}`: the body is not an object with a text `token`. 503 `{"error":{"code":"status-unavailable"}}`: no trusted answer of the database within 5 seconds, or a setting is missing. A body that takes more than 3 seconds to arrive gets 400. Both are codes of this route only, not of §7.1 |
 | CORS | `Access-Control-Allow-Origin` only for the origin in the setting `PORTA_GUEST_ORIGIN` (scheme and host, no `/` at the end). Without the setting no page can read an answer |
 | Settings | `PORTA_GUEST_ORIGIN` (public; Lior sets it with the hosting, #277); `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (its `default` key, else the legacy `SUPABASE_SERVICE_ROLE_KEY`), which Supabase provides |
 | Log | one line for each request: a random ID, the outcome, the duration. Never the token, its digest, a name or an address |
@@ -969,4 +969,4 @@ A body of more than 2,048 bytes is read as an empty token, so it gets the answer
 
 It has no ID of the permission or the invitation and nothing about the resident. The answer is SQL `null` for a recurring permission until P-F02.4 (Q-F042-1); the route then answers 503.
 
-**`porta_private.guest_access_state(p_permission public.permissions, p_owner_is_approved boolean, p_gate_is_active boolean, p_at timestamptz) returns text`** is the one decision, in the order of Master Diagram 3: cancelled, suspended, owner not approved (`SUSPENDED`), expired, not started, gate inactive, exhausted, else `READY`. P-F04.3 calls it with its own instant and adds the check of the requested gate.
+**`porta_private.guest_access_state(p_permission public.permissions, p_owner_is_approved boolean, p_gate_is_active boolean, p_at timestamptz) returns text`** is the one decision, in the order of Master Diagram 3: cancelled, suspended, owner not approved (`SUSPENDED`), not started, expired, gate inactive, exhausted, else `READY`. P-F04.3 calls it with its own instant and adds the check of the requested gate: a wrong gate comes before `GATE_INACTIVE`, `EXHAUSTED` and `READY`, and after every other reason.

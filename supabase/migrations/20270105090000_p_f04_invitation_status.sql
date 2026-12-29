@@ -13,13 +13,14 @@
 begin;
 
 -- 1. The decision -----------------------------------------------------------------------------------------
--- The first failing check wins. Check 1 (is the link known?) is the caller's, and so is check 7 (the requested
--- gate), which only a gate request has: P-F04.3 asks it between the times and the gate.
---   2 cancelled  3 suspended  4 the owner is no approved member  5 not started, or ended  8 gate  9 openings
+-- The first failing check wins; the numbers are those of Master Diagram 3:
+--   2 cancelled  3 suspended  4 the owner is no approved member  5 not started  6 ended  8 gate  9 openings
+-- Check 1 (is the link known?) is the caller's. The first half of check 8 (is it the gate of this permission?)
+-- exists only in a gate request: there a wrong gate comes before GATE_INACTIVE, EXHAUSTED and READY (P-F04.3).
 -- permission_status() gives everything but the owner and the gate. Its order differs in one place: it says
 -- EXHAUSTED before SCHEDULED, but for a guest the start time comes first, so that is asked here.
 --
--- Only one-time permissions are on the server now; check 6 (the weekly hours) comes with P-F02.4 (Q-F042-1).
+-- Only one-time permissions are on the server now; check 7 (the weekly hours) comes with P-F02.4 (Q-F042-1).
 -- Until then a recurring permission has no answer (null, "could not check" on the page), never a wrong one.
 create function porta_private.guest_access_state(
   p_permission        public.permissions,

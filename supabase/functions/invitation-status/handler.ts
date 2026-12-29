@@ -10,13 +10,16 @@ export interface Deps {
   nowMs: () => number;
   requestId: () => string;
   log: (line: string) => void;
+  /** Only a test sets it. */
+  bodyTimeoutMs?: number;
 }
 
-/** The setting with the one origin whose pages may read an answer, for example `https://example.web.app`. */
+/** The setting with the one origin whose pages may read an answer: scheme and host, no slash at the end. */
 export const ORIGIN_SETTING = "PORTA_GUEST_ORIGIN";
 /** Far more than a body with a real token needs (43 characters). */
 export const MAX_BODY_BYTES = 2048;
-/** Less than the 10 seconds after which the page gives up (PRD section 8, rule 8). */
+/** Together less than the 10 seconds after which the page gives up (PRD section 8, rule 8). */
+const BODY_TIMEOUT_MS = 3000;
 const RPC_TIMEOUT_MS = 5000;
 
 const STATES = new Set([
@@ -56,7 +59,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return answer("preflight", 204);
   if (req.method !== "POST") return answer("bad_method", 405);
 
-  const token = await readToken(req);
+  const token = await readToken(
+    req,
+    deps.bodyTimeoutMs ?? BODY_TIMEOUT_MS,
+  );
   if (token === null) {
     return answer("bad_request", 400, { error: { code: "bad-request" } });
   }
@@ -100,21 +106,39 @@ function corsHeaders(
  * The token of a body `{ "token": "…" }`, or null when the body is something else.
  *
  * A body that is too long is read as an empty token: it gets the same answer as every other wrong link (FD-04.17).
+ * A body that does not arrive in time is cut off and is not such an object.
  */
-async function readToken(req: Request): Promise<string | null> {
+async function readToken(
+  req: Request,
+  timeoutMs: number,
+): Promise<string | null> {
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let late = false;
+  const reader = req.body?.getReader();
+  const timer = setTimeout(() => {
+    late = true;
+    reader?.cancel().catch(() => {});
+  }, timeoutMs);
   try {
-    for await (const chunk of req.body ?? []) {
-      size += chunk.length;
-      if (size > MAX_BODY_BYTES) return "";
-      chunks.push(chunk);
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (late) return null;
+      if (done) break;
+      size += value.length;
+      if (size > MAX_BODY_BYTES) {
+        reader.cancel().catch(() => {});
+        return "";
+      }
+      chunks.push(value);
     }
     const text = await new Blob(chunks as BlobPart[]).text();
     const token = (JSON.parse(text) as { token?: unknown } | null)?.token;
     return typeof token === "string" ? token : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

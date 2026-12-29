@@ -10,6 +10,7 @@ const SECRET_KEY = ["sb", "secret", "test"].join("_");
 const READY = { state: "READY", guestName: "Noa", remainingOpenings: 2 };
 
 interface Call {
+  init?: RequestInit;
   url: string;
   headers: Headers;
   body: string;
@@ -44,6 +45,7 @@ function rig(opts: {
         env: (name) => env[name],
         fetch: async (url, init) => {
           calls.push({
+            init,
             url: String(url),
             headers: new Headers(init?.headers),
             body: String(init?.body),
@@ -53,6 +55,7 @@ function rig(opts: {
         nowMs: () => 0,
         requestId: () => "request-1",
         log: (line) => logs.push(line),
+        bodyTimeoutMs: 20,
       },
     );
   return { send, calls, logs };
@@ -84,6 +87,9 @@ Deno.test("a lookup sends only the digest, with the server key, and passes the a
   equal(r.calls[0].body, JSON.stringify({ p_token_digest: DIGEST }), "body");
   equal(r.calls[0].headers.get("apikey"), SECRET_KEY, "key");
   equal(r.calls[0].headers.has("authorization"), false, "not as a bearer");
+  const init = r.calls[0].init;
+  equal([init?.method, init?.redirect], ["POST", "error"], "no redirect");
+  equal(init?.signal instanceof AbortSignal, true, "a time limit");
 });
 
 Deno.test("AC-08.12 the log has one line without the token, the digest or a name", async () => {
@@ -135,6 +141,15 @@ Deno.test("a body without a token is a bad request, and the database is not aske
     equal(await res.json(), { error: { code: "bad-request" } }, "answer");
     equal(r.calls.length, 0, "calls");
   }
+});
+
+Deno.test("a body that never ends is cut off, and the database is not asked", async () => {
+  const r = rig();
+  const endless = new ReadableStream({
+    start: (c) => c.enqueue(new TextEncoder().encode('{"token":')),
+  });
+  equal((await r.send(endless)).status, 400, "status");
+  equal(r.calls.length, 0, "calls");
 });
 
 Deno.test("no trusted answer of the database is 'could not check'", async () => {
