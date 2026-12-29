@@ -50,6 +50,7 @@ let hadFocus = false;
 
 function show(view) {
   card.dataset.started = "";
+  document.getElementById("failed").hidden = true;
   card.dataset.state = view.kind;
   hadFocus ||= document.activeElement === again;
   const named = view.guestName !== undefined;

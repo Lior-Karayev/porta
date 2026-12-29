@@ -3,7 +3,9 @@
 (function () {
   const giveUp = () => {
     const card = document.getElementById("card");
-    if (card && card.dataset.started === undefined) card.dataset.state = "failed";
+    if (!card || card.dataset.started !== undefined) return;
+    card.dataset.state = "failed";
+    document.getElementById("failed").hidden = false;
   };
   addEventListener("error", (event) => {
     if (event.target instanceof HTMLScriptElement) giveUp();

@@ -184,11 +184,11 @@ test("AC-08.35 a file of the page that does not arrive is not an endless wait", 
     // The browser reports a missing module at once; if it does not, the 10 seconds end the wait.
     await page.waitForSelector('#card[data-state="failed"]', { timeout: 12_000 });
     assert.equal(await page.isVisible("#progress"), false);
-    assert.match(await page.innerText(".failed"), /couldn't check/);
+    assert.match(await page.innerText("#failed"), /couldn't check/);
     await page.unroute(broken);
     await page.click("#reload");
     await state(page, "guest.ready");
-    assert.equal(await page.isVisible(".failed"), false);
+    assert.equal(await page.isVisible("#failed"), false);
   }
 });
 

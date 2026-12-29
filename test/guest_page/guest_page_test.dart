@@ -23,7 +23,10 @@ void main() {
     final found = [
       for (final m in property.allMatches(html)) '${m[1]}=${m[2]}',
     ];
-    expect(found, ['og:title=Porta invitation']);
+    expect(found, [
+      'og:title=Porta invitation',
+      'og:description=Porta invitation',
+    ]);
     expect(html, isNot(contains('name="description"')));
   });
 

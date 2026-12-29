@@ -33,18 +33,13 @@ const String originPlaceholder = '__FUNCTIONS_ORIGIN__';
 /// plain origin is accepted.
 String functionsOrigin(String supabaseUrl) {
   final uri = Uri.parse(supabaseUrl.trim());
-  final isLocal =
-      uri.scheme == 'http' &&
-      (uri.host == '127.0.0.1' || uri.host == 'localhost');
-  if ((uri.scheme != 'https' && !isLocal) ||
-      !RegExp(r'^[a-z0-9.-]+$').hasMatch(uri.host) ||
-      uri.userInfo.isNotEmpty ||
-      (uri.path.isNotEmpty && uri.path != '/') ||
-      uri.hasQuery ||
-      uri.hasFragment) {
-    throw const FormatException(
-      'Give the project URL, for example https://<project>.supabase.co',
-    );
+  final isLocal = uri.scheme == 'http' && uri.host == '127.0.0.1';
+  final isPlainHost = RegExp(r'^[a-z0-9.-]+$').hasMatch(uri.host);
+  final isRoot = uri.path.isEmpty || uri.path == '/';
+  final extras = '${uri.userInfo}${uri.query}${uri.fragment}';
+  final isHttps = uri.scheme == 'https' || isLocal;
+  if (!isHttps || !isPlainHost || !isRoot || extras.isNotEmpty) {
+    throw const FormatException('Expected https://<project>.supabase.co');
   }
   return uri.origin;
 }
@@ -60,13 +55,12 @@ void prepareGuestPage({required String supabaseUrl, required String output}) {
   for (final name in pageFiles) {
     File('$pageSource/$name').copySync('${public.path}/$name');
   }
-  File('${public.path}/config.js').writeAsStringSync(
-    'export const statusUrl = "$origin/functions/v1/invitation-status";\n',
-  );
-  final hosting = File(hostingSource).readAsStringSync();
-  File('$output/firebase.json').writeAsStringSync(
-    hosting.replaceAll(originPlaceholder, origin),
-  );
+  final address = '$origin/functions/v1/invitation-status';
+  final script = 'export const statusUrl = "$address";\n';
+  File('${public.path}/config.js').writeAsStringSync(script);
+  final template = File(hostingSource).readAsStringSync();
+  final hosting = template.replaceAll(originPlaceholder, origin);
+  File('$output/firebase.json').writeAsStringSync(hosting);
 }
 
 void main(List<String> arguments) {
@@ -76,8 +70,6 @@ void main(List<String> arguments) {
     return;
   }
   prepareGuestPage(supabaseUrl: arguments.single, output: 'build/guest');
-  stdout.writeln(
-    'Ready in build/guest for ${functionsOrigin(arguments.single)}. '
-    'Nothing was put online.',
-  );
+  final origin = functionsOrigin(arguments.single);
+  stdout.writeln('Ready in build/guest for $origin. Nothing is online.');
 }

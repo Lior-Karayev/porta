@@ -193,15 +193,6 @@ button:focus-visible {
   display: block;
 }
 
-/* Shown by start.js when the page itself could not start. */
-.failed {
-  display: none;
-}
-
-[data-state="failed"] .failed {
-  display: block;
-}
-
 @keyframes turn {
   to {
     transform: rotate(1turn);
