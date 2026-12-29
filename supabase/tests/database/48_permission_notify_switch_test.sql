@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(38);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.id(p text) returns uuid language sql immutable as $$
@@ -69,6 +69,11 @@ select pg_temp.id(c), pg_temp.id(u), pg_temp.id(m), pg_temp.id(g), 'Guest ' || c
                ('c5', '02', 'a0', 'd1', 'ACTIVE',    '1 day'), ('c6', '01', 'b0', 'd2', 'ACTIVE',    '1 day'),
                ('c7', '03', 'a0', 'd1', 'ACTIVE',    '1 day'), ('c8', '06', 'a0', 'd1', 'ACTIVE',    '1 day')
        ) v(c, u, m, g, s, e);
+-- c9: a recurring permission of A.
+insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, start_date, end_date,
+                                max_openings, created_notify_on_entry, create_request_id)
+values (pg_temp.id('c9'), pg_temp.id('01'), pg_temp.id('a0'), pg_temp.id('d1'), 'Guest c9', 'RECURRING',
+        current_date, current_date + 30, 5, true, md5('c9'));
 create temp table before as select id, to_jsonb(p) as r from public.permissions p;
 
 -- Privileges -------------------------------------------------------------------------------------------
@@ -77,7 +82,7 @@ select is(has_function_privilege(r, 'public.set_notify_on_entry(uuid,boolean)', 
 
 -- The owner changes the value (AC-06.72, AC-F02.2) ------------------------------------------------------------
 select is(pg_temp.switch('01', 'c1', false) ->> 'notify_on_entry', 'false', 'the answer has the new value');
-select is(pg_temp.stored(), 'c1=false c2=true c3=true c4=true c5=true c6=true c7=true c8=true', 'only this permission changed');
+select is(pg_temp.stored(), 'c1=false c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true', 'only this permission changed');
 select is(pg_temp.answer('01', format('select public.get_permission(%L)', pg_temp.id('c1'))) ->> 'notify_on_entry', 'false',
   'the details, also on another phone, show it');
 select is((select v ->> 'notify_on_entry' from jsonb_array_elements(pg_temp.answer('01', 'select public.list_my_permissions()')) v
@@ -100,6 +105,9 @@ select is(pg_temp.switch('01', c, false) ->> 'status', s, 'allowed for ' || s ||
   from (values ('c1', 'ACTIVE'), ('c2', 'SUSPENDED'), ('c3', 'EXPIRED')) v(c, s);
 select is(pg_temp.switch('01', 'c4', on_entry), '"P0001 permission-invalid-transition"', 'refused for a cancelled one: ' || on_entry)
   from unnest(array[true, false]) on_entry;
+
+select is(pg_temp.switch('01', 'c9', false), '"P0001 permission-not-found"', 'a recurring one is not found until P-F02.4');
+select is(pg_temp.row_of('c9'), (select r from before where id = pg_temp.id('c9')), 'and its row is untouched');
 
 -- A repeated create request still gets its first permission after the switch changed (D-66) ----------------------
 create function pg_temp.create_again() returns jsonb language sql as $$

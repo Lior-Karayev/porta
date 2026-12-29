@@ -74,6 +74,7 @@ class PermissionDetailsController extends ChangeNotifier {
   PermissionAction? _running;
   PermissionAction? _failedAction;
   PermissionFailure? _failure;
+  bool _unconfirmed = false;
   bool _savingNotify = false;
   bool _notifyFailed = false;
   bool _disposed = false;
@@ -85,7 +86,12 @@ class PermissionDetailsController extends ChangeNotifier {
   /// this time, and the screen offers no action (P-F02.2 §10).
   DateTime? get savedAt => _savedAt;
 
-  /// Whether the first load, or Retry from a saved copy, is running.
+  /// Whether [view] is what the repository answered last. When it is not, the
+  /// screen offers no action, only Retry: either [view] is the saved copy of
+  /// [savedAt], or reading it again after a failure got no answer.
+  bool get isCurrent => _savedAt == null && !_unconfirmed;
+
+  /// Whether the first load, or Retry, is running.
   bool get isLoading => _loading;
 
   /// The action that is running, or null.
@@ -106,27 +112,31 @@ class PermissionDetailsController extends ChangeNotifier {
 
   /// Reads the permission again.
   Future<void> load() async {
-    if (_savedAt != null) {
+    if (!isCurrent) {
       _loading = true;
       _notify();
     }
     try {
       _view = await _repository.getPermission(permissionId);
       _savedAt = null;
+      _unconfirmed = false;
       _failure = null;
     } on PermissionUnavailableFailure catch (failure) {
       _failure = failure;
+      _unconfirmed = _view != null;
       final copy = await _saved?.read();
       for (final view in copy?.views ?? const <PermissionView>[]) {
         if (view.id != permissionId) continue;
         _view = view;
         _savedAt = copy!.savedAt;
+        _unconfirmed = false;
         _failure = null;
       }
     } on PermissionFailure catch (failure) {
       // The server answered: this permission may not be shown any more.
       _view = null;
       _savedAt = null;
+      _unconfirmed = false;
       _failure = failure;
       if (failure is PermissionNotAllowedFailure && !_disposed) {
         _onRefused?.call();
@@ -190,18 +200,25 @@ class PermissionDetailsController extends ChangeNotifier {
       // Cancelled in the meantime (AC-F02.3): show the current state.
       await load();
       _failure = failure;
+      _reportCurrent();
     } on PermissionFailure {
       await load();
-      final current = _view;
       // Without a new answer the stored value is not known, so nothing is said
-      // about it; the screen shows that it is offline.
-      if (current != null && _savedAt == null && _failure == null) {
+      // about it.
+      if (_view case final current? when isCurrent) {
         _notifyFailed = current.permission.notifyOnEntry != value;
-        if (!_disposed) _onChanged?.call(current);
       }
+      _reportCurrent();
     } finally {
       _savingNotify = false;
       _notify();
+    }
+  }
+
+  /// Tells the list about a permission that was read again.
+  void _reportCurrent() {
+    if (_view case final current? when isCurrent && !_disposed) {
+      _onChanged?.call(current);
     }
   }
 
