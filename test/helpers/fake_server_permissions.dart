@@ -61,6 +61,43 @@ class FakeServerPermissions implements PermissionRepository {
     return views.singleWhere((view) => view.id == permissionId);
   }
 
+  /// What a change of the entry notification fails with, or null. With
+  /// [notifyIsStored] the change is stored first, as when only the answer is
+  /// lost.
+  PermissionFailure? notifyFailWith;
+
+  /// Whether a change that fails with [notifyFailWith] was stored.
+  bool notifyIsStored = false;
+
+  /// The values that changes of the entry notification asked for, in order.
+  final notifyCalls = <bool>[];
+
+  @override
+  Future<PermissionView> setNotifyOnEntry(
+    String permissionId,
+    bool notify,
+  ) async {
+    notifyCalls.add(notify);
+    if (failWith case final failure?) throw failure;
+    final failure = notifyFailWith;
+    if (failure == null || notifyIsStored) {
+      views = [
+        for (final view in views)
+          view.id == permissionId
+              ? PermissionView.at(
+                  view.permission.withNotifyOnEntry(
+                    notify,
+                    updatedAt: view.serverTime,
+                  ),
+                  view.serverTime,
+                )
+              : view,
+      ];
+    }
+    if (failure != null) throw failure;
+    return getPermission(permissionId);
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
