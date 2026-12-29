@@ -954,7 +954,7 @@ Source of truth: `supabase/migrations/20270105090000_p_f04_invitation_status.sql
 | Errors | 400 `{"error":{"code":"bad-request"}}`: the body is not an object with a text `token`. 503 `{"error":{"code":"status-unavailable"}}`: no trusted answer of the database within 5 seconds, or `SUPABASE_URL` or the server key is missing. A body that takes more than 3 seconds to arrive gets 400. Both are codes of this route only, not of §7.1 |
 | CORS | `Access-Control-Allow-Origin` only for the origin of the address in the setting `PORTA_GUEST_ORIGIN`; a path after the host is ignored. When the setting is missing or is no `http(s)` address, the function still answers but no page can read it, and every log line has `"originSetting":"unusable"` |
 | Settings | `PORTA_GUEST_ORIGIN` (public; Lior sets it with the hosting, #277); `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (its `default` key, else the legacy `SUPABASE_SERVICE_ROLE_KEY`), which Supabase provides |
-| Log | one line for each request: a random ID, the outcome, the duration. Never the token, its digest, a name or an address |
+| Log | one line for each request: a random ID, the outcome, the duration, and `originSetting` when that setting is unusable. Never the token, its digest, a name or an address |
 | Page | `web/guest/`. A 400 or 503, any other status and an incomplete answer are all "could not check" there. `tool/prepare_guest_page.dart` writes the copy for Hosting with the function's address (#277) |
 
 A body of more than 2,048 bytes is read as an empty token, so it gets the answer of every other wrong link.

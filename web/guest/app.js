@@ -45,8 +45,13 @@ function fill(key, values = {}) {
   );
 }
 
+/** Whether "Check again" had the focus when it was hidden for a new question. */
+let hadFocus = false;
+
 function show(view) {
+  card.dataset.started = "";
   card.dataset.state = view.kind;
+  hadFocus ||= document.activeElement === again;
   const named = view.guestName !== undefined;
   greeting.hidden = !named;
   greeting.replaceChildren(
@@ -82,6 +87,10 @@ function show(view) {
 
   again.hidden = !view.actionKey;
   again.textContent = view.actionKey ? text[view.actionKey] : "";
+  if (hadFocus && view.kind !== "loading") {
+    hadFocus = false;
+    (again.hidden ? card : again).focus(); // The button came back, or it is gone and the card is read instead.
+  }
 }
 
 function row([key, value]) {
@@ -107,11 +116,7 @@ const page = createPage({
 });
 
 progress.setAttribute("aria-label", text["guest.loading"]);
-again.addEventListener("click", async () => {
-  await page.check();
-  // The button was hidden while asking, so the focus is put back, or on the card when the button is gone.
-  (again.hidden ? card : again).focus();
-});
+again.addEventListener("click", () => page.check());
 addEventListener("hashchange", () => page.open(tokenOf(location.hash)));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") page.check();

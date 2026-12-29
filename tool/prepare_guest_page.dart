@@ -6,8 +6,19 @@
 // build/guest/public/, both with the address of the Edge Functions.
 import 'dart:io';
 
-/// Where the page and the Hosting configuration are kept in the repository.
+/// Where the page is kept in the repository.
 const String pageSource = 'web/guest';
+
+/// The files that are put online. Any other file in [pageSource], such as a
+/// backup of an editor, stays where it is. `config.js` is written new.
+const List<String> pageFiles = [
+  'index.html',
+  'styles.css',
+  'start.js',
+  'app.js',
+  'logic.js',
+  'texts.js',
+];
 
 /// The Hosting configuration; [originPlaceholder] stands for the address.
 const String hostingSource = 'config/guest_page.firebase.json';
@@ -45,26 +56,27 @@ void prepareGuestPage({required String supabaseUrl, required String output}) {
   final target = Directory(output);
   if (target.existsSync()) target.deleteSync(recursive: true);
   final public = Directory('$output/public')..createSync(recursive: true);
-  for (final file in Directory(pageSource).listSync().whereType<File>()) {
-    file.copySync('${public.path}/${file.uri.pathSegments.last}');
+  for (final name in pageFiles) {
+    File('$pageSource/$name').copySync('${public.path}/$name');
   }
   File('${public.path}/config.js').writeAsStringSync(
     'export const statusUrl = "$origin/functions/v1/invitation-status";\n',
   );
+  final hosting = File(hostingSource).readAsStringSync();
   File('$output/firebase.json').writeAsStringSync(
-    File(hostingSource).readAsStringSync().replaceAll(
-      originPlaceholder,
-      origin,
-    ),
+    hosting.replaceAll(originPlaceholder, origin),
   );
 }
 
 void main(List<String> arguments) {
   if (arguments.length != 1) {
-    stderr.writeln('Usage: dart run tool/prepare_guest_page.dart <project URL>');
+    stderr.writeln('Usage: dart run tool/prepare_guest_page.dart <URL>');
     exitCode = 64;
     return;
   }
   prepareGuestPage(supabaseUrl: arguments.single, output: 'build/guest');
-  stdout.writeln('Ready in build/guest. Nothing was put online.');
+  stdout.writeln(
+    'Ready in build/guest for ${functionsOrigin(arguments.single)}. '
+    'Nothing was put online.',
+  );
 }

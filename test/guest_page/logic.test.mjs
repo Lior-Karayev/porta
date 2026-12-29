@@ -131,9 +131,7 @@ test("AC-08.35 errors, no connection and a late answer are no answer", async () 
   assert.equal(await ask(async () => Response.json({}, { status: 400 })), null);
   assert.equal(await ask(async () => new Response("<html>")), null);
   assert.equal(await ask(async () => { throw new TypeError("offline"); }), null);
-  const awake = setInterval(() => {}, 1000); // AbortSignal.timeout() alone does not keep Node running.
   assert.equal(await ask(never, { timeoutMs: 20 }), null);
-  clearInterval(awake);
   assert.equal(await askStatus("t", { statusUrl: "", fetch: never }), null);
 });
 
@@ -197,6 +195,17 @@ test("AC-08.14 the page asks again by itself at the start", async () => {
   assert.deepEqual(r.shown, ["loading", "guest.notStarted", "loading", "guest.ready"]);
 });
 
+test("AC-08.17 OUTSIDE_HOURS asks again by itself at the next window", async () => {
+  const r = rig();
+  const { nextWindowStart, nextWindowEnd } = NOT_STARTED(HOUR);
+  r.answers.push(answer({ state: "OUTSIDE_HOURS", nextWindowStart, nextWindowEnd }), READY);
+  await r.page.open("t");
+  await r.advance(HOUR - 1);
+  assert.equal(r.asked.length, 1);
+  await r.advance(1);
+  assert.equal(r.shown.at(-1), "guest.ready");
+});
+
 test("AC-08.14 a start in 30 days is a chain of short timers", async () => {
   const r = rig();
   r.answers.push(NOT_STARTED(30 * 24 * HOUR), READY);
@@ -228,11 +237,17 @@ test("AC-08.35 after a failure no earlier state stays", async () => {
   assert.equal(r.timers.size, 0);
 });
 
-test("a second question while one is running is not sent", async () => {
+test("an answer that waited while the phone slept is replaced by a new question", async () => {
   const r = rig();
-  r.answers.push(READY);
-  await Promise.all([r.page.open("t"), r.page.check()]);
-  assert.equal(r.asked.length, 1);
+  let answerFirst;
+  r.answers.push(new Promise((resolve) => answerFirst = resolve), answer({ state: "CANCELLED" }));
+  const first = r.page.open("t");
+  const second = r.page.check(); // The tab is visible again.
+  answerFirst(READY);
+  await Promise.all([first, second]);
+  assert.ok(!r.shown.includes("guest.ready"));
+  assert.equal(r.shown.at(-1), "guest.cancelled");
+  assert.equal(r.timers.size, 0);
 });
 
 test("the late answer for an earlier link is dropped", async () => {

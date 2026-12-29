@@ -10,6 +10,10 @@
   <title>Porta invitation</title>
   <meta property="og:title" content="Porta invitation">
   <link rel="stylesheet" href="/styles.css">
+  <script src="/start.js"></script>
+  <link rel="modulepreload" href="/config.js">
+  <link rel="modulepreload" href="/logic.js">
+  <link rel="modulepreload" href="/texts.js">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -20,6 +24,11 @@
     <div id="message" class="message" role="status"></div>
     <dl id="details" hidden></dl>
     <button id="again" type="button" hidden></button>
+    <div class="failed" role="alert">
+      <p>לא הצלחנו לבדוק את ההזמנה. בדקו את החיבור לאינטרנט ונסו שוב.</p>
+      <p lang="en" dir="ltr">We couldn't check this invitation. Check your connection and try again.</p>
+      <button id="reload" type="button">ניסיון נוסף · <span lang="en">Try again</span></button>
+    </div>
     <noscript>
       <p>כדי לראות את ההזמנה צריך להפעיל JavaScript בדפדפן.</p>
       <p lang="en" dir="ltr">Turn on JavaScript in your browser to see the invitation.</p>

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(52);
 
 -- Fixtures ---------------------------------------------------------------------------------------------------
 -- porta_now() is the real clock, a little later than now(). The exact borders are therefore tested on the helper,
@@ -152,7 +152,10 @@ select is(pg_temp.keys_after(change),
   'AC-08.13 the keys of ' || label) from (values
   ($$update public.permissions set stored_status = 'CANCELLED'$$, '', 'CANCELLED'),
   ($$update public.community_members set status = 'REMOVED' where user_id::text like '%5001' and community_id::text like '%50a0'$$, '', 'SUSPENDED, the owner removed'),
-  ($$update public.permissions set valid_from = now() + interval '1 minute'$$, 'nextWindowEnd,nextWindowStart,', 'NOT_STARTED')
+  ($$update public.permissions set valid_from = now() + interval '1 minute'$$, 'nextWindowEnd,nextWindowStart,', 'NOT_STARTED'),
+  ($$update public.permissions set valid_until = now() - interval '1 minute'$$, '', 'EXPIRED'),
+  ($$update public.permissions set used_openings = 2$$, '', 'EXHAUSTED'),
+  ($$update public.gates set is_active = false where name = 'North'$$, '', 'GATE_INACTIVE')
 ) v(change, extra, label);
 
 select is(porta_private.guest_access_state(p, true, true, t), expected, label)

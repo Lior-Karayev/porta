@@ -14,7 +14,7 @@ const UNAVAILABLE = {
 };
 const INVALID = { kind: "invalid", messageKey: "guest.invalidLink" };
 
-const STATES = {
+const STATES = new Map(Object.entries({
   READY: ["ready", "guest.ready"],
   NOT_STARTED: ["recoverable", "guest.notStarted"],
   OUTSIDE_HOURS: ["recoverable", "guest.outsideHours"],
@@ -23,7 +23,7 @@ const STATES = {
   CANCELLED: ["final", "guest.cancelled"],
   EXPIRED: ["final", "guest.expired"],
   EXHAUSTED: ["final", "guest.exhausted"],
-};
+}));
 
 /** The token of a link: the text after `#`, or "" when there is none (FD-04.01). */
 export function tokenOf(hash) {
@@ -45,9 +45,7 @@ const isInstant = (value) =>
  */
 export function viewOf(answer) {
   if (answer?.state === "INVALID_LINK") return INVALID;
-  const known = Object.hasOwn(STATES, answer?.state ?? "")
-    ? STATES[answer.state]
-    : null;
+  const known = STATES.get(answer?.state);
   if (
     !known || !isInstant(answer.serverTime) ||
     typeof answer.guestName !== "string" ||
@@ -122,6 +120,8 @@ export function formatInstant(iso, timeZone, language) {
 /** Asks the Edge Function. Returns its answer, or null for every kind of failure. */
 export async function askStatus(token, { statusUrl, fetch, timeoutMs = ANSWER_TIMEOUT_MS }) {
   if (!statusUrl) return null;
+  const limit = new AbortController(); // AbortSignal.timeout() is missing in older browsers.
+  const timer = setTimeout(() => limit.abort(), timeoutMs);
   try {
     const response = await fetch(statusUrl, {
       method: "POST",
@@ -131,11 +131,13 @@ export async function askStatus(token, { statusUrl, fetch, timeoutMs = ANSWER_TI
       credentials: "omit",
       redirect: "error",
       referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: limit.signal,
     });
     return response.ok ? await response.json() : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -148,7 +150,6 @@ export async function askStatus(token, { statusUrl, fetch, timeoutMs = ANSWER_TI
 export function createPage({ ask, show, timers }) {
   let token = "";
   let call = 0;
-  let asking = false;
   let timer;
 
   /** Waits for the next change, in steps, and then asks again. */
@@ -160,17 +161,17 @@ export function createPage({ ask, show, timers }) {
     );
   }
 
-  /** Asks for the current state. Nothing older stays on the screen meanwhile. */
+  /**
+   * Asks for the current state. Nothing older stays on the screen meanwhile. A question that is still running is
+   * replaced: a phone may have stopped the tab in the middle of it, and its answer may be from long ago.
+   */
   async function check() {
     timers.clear(timer);
-    if (token === "") return show(INVALID); // No request at all (AC-08.37).
-    if (asking) return;
-    asking = true;
     const mine = ++call;
+    if (token === "") return show(INVALID); // No request at all (AC-08.37).
     show({ kind: "loading" });
     const view = viewOf(await ask(token));
-    if (mine !== call) return; // Another link was opened in the meantime.
-    asking = false;
+    if (mine !== call) return; // Another question replaced this one.
     show(view);
     // Counted from the answer, which is a moment after the server's decision: rather a little late than early.
     if (view.waitMs !== undefined) waitUntil(timers.now() + view.waitMs);
@@ -181,8 +182,6 @@ export function createPage({ ask, show, timers }) {
     /** Shows the link with [newToken]. */
     open(newToken) {
       token = newToken;
-      call++; // An answer for the earlier link is dropped.
-      asking = false;
       return check();
     },
   };

@@ -19,23 +19,27 @@ void main() {
   test('AC-08.11 a preview reads only "Porta invitation"', () {
     final html = files['index.html']!;
     expect(html, contains('<title>Porta invitation</title>'));
-    final properties = RegExp(
-      r'property="(og:[^"]+)" content="([^"]*)"',
-    ).allMatches(html).map((m) => '${m[1]}=${m[2]}');
-    expect(properties, ['og:title=Porta invitation']);
+    final property = RegExp(r'property="(og:[^"]+)" content="([^"]*)"');
+    final found = [
+      for (final m in property.allMatches(html)) '${m[1]}=${m[2]}',
+    ];
+    expect(found, ['og:title=Porta invitation']);
     expect(html, isNot(contains('name="description"')));
   });
 
   test('AC-08.25 the page loads nothing from another address', () {
+    final outside = RegExp(r'https?://|url\(|@import');
     for (final MapEntry(key: name, value: text) in files.entries) {
-      expect(RegExp('https?://|url\\(|@import').hasMatch(text), isFalse,
-          reason: name);
+      expect(outside.hasMatch(text), isFalse, reason: name);
       expect(text, isNot(contains('innerHTML')), reason: name);
       expect(text, isNot(contains('console.')), reason: name);
       expect(text, isNot(contains('localStorage')), reason: name);
     }
     final scripts = RegExp(r'<script[^>]*>').allMatches(files['index.html']!);
-    expect(scripts.map((m) => m[0]), ['<script type="module" src="/app.js">']);
+    expect(scripts.map((m) => m[0]), [
+      '<script src="/start.js">',
+      '<script type="module" src="/app.js">',
+    ]);
   });
 
   test('NFR-02 the whole page is under 100 KB', () {
@@ -45,9 +49,11 @@ void main() {
 
   test('AC-08.29 Hebrew and English have the same texts and values', () {
     final parts = files['texts.js']!.split('\n  en: {');
+    final entry = RegExp(r'"([a-z]+\.\w+)": "([^"]+)"');
+    final value = RegExp(r'\{\w+\}');
     Map<String, List<String?>> read(String part) => {
-      for (final m in RegExp('"([a-z]+\\.\\w+)": "([^"]+)"').allMatches(part))
-        m[1]!: [for (final v in RegExp(r'\{\w+\}').allMatches(m[2]!)) v[0]],
+      for (final m in entry.allMatches(part))
+        m[1]!: [for (final v in value.allMatches(m[2]!)) v[0]],
     };
     final hebrew = read(parts[0]);
     expect(hebrew, hasLength(greaterThan(15)));
@@ -66,14 +72,13 @@ void main() {
 
     test('AC-08.25 writes the address and the security headers', () {
       prepareGuestPage(supabaseUrl: '$_project/', output: output.path);
+      final address = File('${output.path}/public/config.js');
       expect(
-        File('${output.path}/public/config.js').readAsStringSync(),
-        'export const statusUrl = '
-        '"$_project/functions/v1/invitation-status";\n',
+        address.readAsStringSync(),
+        contains('"$_project/functions/v1/invitation-status"'),
       );
-      final config =
-          jsonDecode(File('${output.path}/firebase.json').readAsStringSync())
-              as Map<String, dynamic>;
+      final text = File('${output.path}/firebase.json').readAsStringSync();
+      final config = jsonDecode(text) as Map<String, dynamic>;
       final hosting = config['hosting'] as Map<String, dynamic>;
       final all = (hosting['headers'] as List).single as Map<String, dynamic>;
       expect(all['source'], '**');
@@ -91,9 +96,12 @@ void main() {
           'connect-src $_project',
         ]),
       );
-      for (final name in files.keys) {
-        expect(File('${output.path}/public/$name').existsSync(), isTrue);
-      }
+      final public = Directory('${output.path}/public').listSync();
+      expect(
+        {for (final file in public) file.uri.pathSegments.last},
+        {...pageFiles, 'config.js'},
+      );
+      expect(files.keys.toSet(), {...pageFiles, 'config.js'});
     });
 
     test('refuses anything but a plain origin', () {
@@ -101,14 +109,15 @@ void main() {
         '',
         'project.example',
         'http://project.example',
-        "https://project.example/; script-src *",
+        'https://project.example/; script-src *',
         'https://user@project.example',
         'https://project.example?x=1',
         'https://project.example/path',
       ]) {
         expect(() => functionsOrigin(bad), throwsFormatException, reason: bad);
       }
-      expect(functionsOrigin('http://127.0.0.1:54321'), 'http://127.0.0.1:54321');
+      const local = 'http://127.0.0.1:54321';
+      expect(functionsOrigin(local), local);
     });
   });
 }

@@ -65,7 +65,7 @@ after(async () => {
 });
 
 /** Opens a link as a guest would. Any error or refused resource of the page fails the test. */
-async function open(t, { fragment = `#${TOKEN}`, answer: first = READY, clock = false, mayBlock = false, ...options } = {}) {
+async function open(t, { fragment = `#${TOKEN}`, answer: first = READY, clock = false, mayBlock = false, broken, ...options } = {}) {
   asked = [];
   visited = [];
   reply = first;
@@ -82,6 +82,7 @@ async function open(t, { fragment = `#${TOKEN}`, answer: first = READY, clock = 
     assert.ok(mayBlock || !logged.join().includes("Content Security Policy"), logged.join());
   });
   if (clock) await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") }); // The phone's clock is wrong.
+  if (broken) await page.route(broken, (route) => route.abort());
   await page.goto(`${site}/i/${fragment}`);
   return page;
 }
@@ -166,6 +167,48 @@ test("AC-08.35 an error shows 'could not check' with Try again", async (t) => {
   reply = READY;
   await page.click("#again");
   await state(page, "guest.ready");
+});
+
+test("AC-08.35 after 10 seconds without an answer the page says so", async (t) => {
+  const page = await open(t, { answer: null, clock: true });
+  await page.waitForSelector('#card[data-state="loading"]');
+  await page.clock.runFor(9_900);
+  assert.equal(await page.getAttribute("#card", "data-state"), "loading");
+  await page.clock.runFor(200);
+  await state(page, "guest.statusUnavailable");
+});
+
+test("AC-08.35 a file of the page that does not arrive is not an endless wait", async (t) => {
+  for (const broken of ["**/logic.js", "**/app.js"]) {
+    const page = await open(t, { broken });
+    // The browser reports a missing module at once; if it does not, the 10 seconds end the wait.
+    await page.waitForSelector('#card[data-state="failed"]', { timeout: 12_000 });
+    assert.equal(await page.isVisible("#progress"), false);
+    assert.match(await page.innerText(".failed"), /couldn't check/);
+    await page.unroute(broken);
+    await page.click("#reload");
+    await state(page, "guest.ready");
+    assert.equal(await page.isVisible(".failed"), false);
+  }
+});
+
+test("AC-08.17 OUTSIDE_HOURS shows the next time", async (t) => {
+  const { nextWindowStart, nextWindowEnd } = NOT_STARTED(24 * 3_600_000);
+  const page = await open(t, {
+    answer: answer({ state: "OUTSIDE_HOURS", validFrom: undefined, validUntil: undefined, nextWindowStart, nextWindowEnd }),
+  });
+  await state(page, "guest.outsideHours");
+  assert.equal(await page.innerText("#message"), "You can't enter right now. Next: Wed 06/01 12:00, until Wed 06/01 13:00");
+  assert.equal(await page.innerText("#again"), "Check again");
+});
+
+test("the focus is not lost when the page checks by itself", async (t) => {
+  const page = await open(t, { answer: answer({ state: "SUSPENDED" }) });
+  await state(page, "guest.notActive");
+  await page.focus("#again");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForFunction(() => document.activeElement?.id === "again" && !document.activeElement.hidden);
+  assert.equal(asked.length, 2);
 });
 
 test("AC-08.14 the start arrives while the page is open, on a phone with a wrong clock", async (t) => {
