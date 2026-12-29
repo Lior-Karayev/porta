@@ -46,6 +46,16 @@ class _ChangingGates implements GateRepository {
       gates;
 }
 
+/// An approved resident of the demo community.
+AppUser _resident(String id) => AppUser(
+  id: id,
+  fullName: 'Test User',
+  email: '$id@example.com',
+  role: UserRole.resident,
+  membershipStatus: MembershipStatus.approved,
+  communityId: 'community-demo',
+);
+
 void main() {
   late FakeClock clock;
   late FakeServerPermissions server;
@@ -347,15 +357,7 @@ void main() {
 
   test('AC-01.36 a slow answer for a user who signed out is dropped', () async {
     final slow = SlowServer();
-    AppUser user(String id) => AppUser(
-      id: id,
-      fullName: 'Test User',
-      email: '$id@example.com',
-      role: UserRole.resident,
-      membershipStatus: MembershipStatus.approved,
-      communityId: 'community-demo',
-    );
-    var current = user('user-resident');
+    var current = _resident('user-resident');
     final controller = PermissionsController(
       repository: slow,
       community: const LocalCommunityContext(seed: draftTestSeed),
@@ -364,7 +366,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await pumpEventQueue();
-    current = user('user-2');
+    current = _resident('user-2');
     unawaited(controller.load());
     await pumpEventQueue();
     expect(slow.answers, hasLength(2));
@@ -373,6 +375,32 @@ void main() {
     slow.answers[0].complete([sampleView()]);
     await pumpEventQueue();
     expect(controller.all, isEmpty);
+    expect(controller.isLoading, isFalse);
+  });
+
+  test('PR289-F2 a failure of an earlier user is not shown to the next '
+      'one', () async {
+    final slow = SlowServer();
+    var current = _resident('user-resident');
+    final controller = PermissionsController(
+      repository: slow,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      gates: const LocalGateRepository(seed: draftTestSeed),
+      currentUser: () => current,
+    );
+    addTearDown(controller.dispose);
+    await pumpEventQueue();
+    slow.answers[0].completeError(const PermissionUnavailableFailure());
+    await pumpEventQueue();
+    expect(controller.failure, isNotNull);
+
+    current = _resident('user-2');
+    unawaited(controller.load());
+    await pumpEventQueue();
+    expect(controller.isLoading, isTrue);
+    expect(controller.failure, isNull);
+    slow.answers[1].complete([]);
+    await pumpEventQueue();
     expect(controller.isLoading, isFalse);
   });
 }
