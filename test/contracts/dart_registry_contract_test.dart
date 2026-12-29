@@ -134,8 +134,6 @@ void main() {
       'community-join-blocked': const JoinBlockedFailure(),
       'community-unavailable': const CommunityUnavailableFailure(),
       'invitation-unavailable': const InvitationUnavailableFailure(),
-      'permission-invalid-transition':
-          const PermissionInvalidTransitionFailure(),
       'permission-unavailable': const PermissionUnavailableFailure(),
       'activity-not-allowed': const AccessEventsNotAllowedFailure(),
       'activity-unavailable': const AccessEventsUnavailableFailure(),
@@ -178,6 +176,7 @@ void main() {
         PermissionNotAllowedFailure(),
         PermissionNotFoundFailure(),
         PermissionRequestReusedFailure(),
+        PermissionInvalidTransitionFailure(),
       ];
       for (final failure in failures) {
         expect(raised, contains(failure.code));

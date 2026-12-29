@@ -236,13 +236,41 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  test('the entry notification sends the permission and the value, and reads '
+      'the view (AC-06.72)', () async {
+    final server = repository([
+      _row({'notify_on_entry': true}),
+    ]);
+    final view = await server.setNotifyOnEntry('perm-1', true);
+    expect(calls.single.$1, 'set_notify_on_entry');
+    expect(calls.single.$2, {'p_permission_id': 'perm-1', 'p_on': true});
+    expect(view.permission.notifyOnEntry, isTrue);
+  });
+
+  test('a refused change of the entry notification is the failure of its code '
+      '(AC-06.72)', () async {
+    final refusals = {
+      'permission-invalid-transition':
+          isA<PermissionInvalidTransitionFailure>(),
+      'permission-not-found': isA<PermissionNotFoundFailure>(),
+      'permission-not-allowed': isA<PermissionNotAllowedFailure>(),
+    };
+    for (final MapEntry(key: code, value: failure) in refusals.entries) {
+      calls = [];
+      await expectLater(
+        repository([_refusal(code)]).setNotifyOnEntry('perm-1', false),
+        throwsA(failure),
+      );
+      expect(calls, hasLength(1));
+    }
+  });
+
   test('what the server cannot do yet fails without a request', () async {
     final server = repository(const []);
     for (final call in [
       () => server.suspendPermission('perm-1'),
       () => server.resumePermission('perm-1'),
       () => server.cancelPermission('perm-1'),
-      () => server.setNotifyOnEntry('perm-1', true),
     ]) {
       await expectLater(call(), throwsA(isA<PermissionUnavailableFailure>()));
     }
