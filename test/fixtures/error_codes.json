@@ -33,6 +33,7 @@
         "public.create_one_time_permission",
         "public.list_my_permissions",
         "public.get_permission",
+        "public.set_notify_on_entry",
         "public.unregister_device"
       ],
       "meaning": "The caller is not allowed: no membership, PENDING, REJECTED, REMOVED, or not an ADMIN for an admin operation. The single refusal; a client must not learn which."
@@ -157,8 +158,11 @@
       "owner": "Daniel (P-F02.2, #86)",
       "sqlstate": "P0001",
       "httpStatus": 400,
-      "raisedBy": ["public.create_one_time_permission"],
-      "meaning": "The values break a rule of the form (FD-02.04), or the gate is not an active gate of the community. The answer does not say which; the app checks the same rules first."
+      "raisedBy": [
+        "public.create_one_time_permission",
+        "public.set_notify_on_entry"
+      ],
+      "meaning": "The values break a rule of the form (FD-02.04), or the gate is not an active gate of the community. The answer does not say which; the app checks the same rules first. Also an empty value for the entry-notification switch of a permission, which the app never sends."
     },
     {
       "code": "permission-request-reused",
@@ -175,14 +179,17 @@
       "owner": "Daniel (P-F02.2, #86)",
       "sqlstate": "P0001",
       "httpStatus": 400,
-      "raisedBy": ["public.get_permission"],
+      "raisedBy": ["public.get_permission", "public.set_notify_on_entry"],
       "meaning": "No such permission of the caller in their active community. One answer for unknown, somebody else's and an earlier community's, so its existence is not revealed (FD-02.01)."
     },
     {
       "code": "permission-invalid-transition",
-      "status": "client",
+      "status": "raised",
       "owner": "Daniel (P-F02)",
-      "meaning": "The action is not allowed from the current status, for example resuming a cancelled permission (FD-02.10). Only the local repository creates it today; it becomes a raised code with the lifecycle functions (#60)."
+      "sqlstate": "P0001",
+      "httpStatus": 400,
+      "raisedBy": ["public.set_notify_on_entry"],
+      "meaning": "The action is not allowed from the current status (FD-02.10, FD-02.13), for example changing the entry notification of a cancelled permission. The lifecycle functions (#60) will raise it too."
     },
     {
       "code": "permission-unavailable",

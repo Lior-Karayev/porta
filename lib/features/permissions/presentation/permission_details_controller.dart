@@ -100,8 +100,8 @@ class PermissionDetailsController extends ChangeNotifier {
   /// Whether the entry-notification switch is being saved.
   bool get isSavingNotify => _savingNotify;
 
-  /// Whether the last change of the entry-notification switch failed. The
-  /// switch then still shows the stored value (FD-02.14).
+  /// Whether the last change of the entry-notification switch was not stored.
+  /// The switch then shows the stored value, read again (FD-02.14).
   bool get notifyFailed => _notifyFailed;
 
   /// Reads the permission again.
@@ -171,6 +171,10 @@ class PermissionDetailsController extends ChangeNotifier {
 
   /// Turns the entry notification on or off (FR-29, AC-F02.2). The switch
   /// changes only after the repository confirms it.
+  ///
+  /// After any failure the permission is read again: the change may have been
+  /// stored although its answer was lost, and the permission may be cancelled
+  /// or no longer the user's (P-F05.4 rule 4).
   Future<void> setNotifyOnEntry(bool value) async {
     if (_savingNotify || _running != null) return;
     _savingNotify = true;
@@ -187,7 +191,14 @@ class PermissionDetailsController extends ChangeNotifier {
       await load();
       _failure = failure;
     } on PermissionFailure {
-      _notifyFailed = true;
+      await load();
+      final current = _view;
+      // Without a new answer the stored value is not known, so nothing is said
+      // about it; the screen shows that it is offline.
+      if (current != null && _savedAt == null && _failure == null) {
+        _notifyFailed = current.permission.notifyOnEntry != value;
+        if (!_disposed) _onChanged?.call(current);
+      }
     } finally {
       _savingNotify = false;
       _notify();

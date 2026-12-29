@@ -98,6 +98,14 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.set_notify_on_entry(uuid,boolean)",
+      "kind": "client-rpc",
+      "owner": "P-F05.4",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "public.link_for(uuid)",
       "kind": "client-rpc",
       "owner": "P-F03.2",
