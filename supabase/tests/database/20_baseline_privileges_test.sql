@@ -110,8 +110,9 @@ select is(
 select is(
   (select array_agg(f.signature order by f.signature) from app_functions f
     where f.schema_name = 'public' and has_function_privilege('authenticated', f.oid, 'EXECUTE')),
-  array['ai_draft_authorize()', 'get_community_context()', 'get_my_session()', 'list_active_gates()']::text[],
-  'catch-all: authenticated can execute exactly the three shared read RPCs and ai_draft_authorize() in public');
+  array['ai_draft_authorize()', 'create_one_time_permission(text,text,uuid,timestamp with time zone,timestamp with time zone,integer,boolean,text,boolean)',
+    'get_community_context()', 'get_my_session()', 'get_permission(uuid)', 'link_for(uuid)', 'list_active_gates()', 'list_my_permissions()']::text[],
+  'catch-all: authenticated can execute exactly the shared, permission and invitation RPCs in public');
 
 select function_privs_are('public', 'get_my_session', array[]::text[], 'anon', array[]::text[], 'anon cannot execute get_my_session()');
 select function_privs_are('public', 'get_my_session', array[]::text[], 'authenticated', array['EXECUTE'], 'authenticated can execute get_my_session()');
