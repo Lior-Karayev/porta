@@ -564,6 +564,15 @@
   "@permissionsLoadFailed": {
     "description": "S-02 when the list cannot be read."
   },
+  "permissionsUpdating": "Updating. Last updated: {time}",
+  "@permissionsUpdating": {
+    "description": "S-02 above the saved list while the server is asked and nothing has failed; {time} is when the list was saved, for example Tue 15/12 11:00.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "retry": "Retry",
   "@retry": {
     "description": "Action that repeats a failed operation."

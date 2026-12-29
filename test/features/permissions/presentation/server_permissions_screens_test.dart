@@ -46,6 +46,16 @@ class _ChangingGates implements GateRepository {
       gates;
 }
 
+/// An approved resident of the demo community.
+AppUser _resident(String id) => AppUser(
+  id: id,
+  fullName: 'Test User',
+  email: '$id@example.com',
+  role: UserRole.resident,
+  membershipStatus: MembershipStatus.approved,
+  communityId: 'community-demo',
+);
+
 void main() {
   late FakeClock clock;
   late FakeServerPermissions server;
@@ -70,6 +80,7 @@ void main() {
 
   const mark = Key('activity-saved-mark');
   const retry = Key('activity-retry');
+  const updating = Key('permissions-updating');
 
   testWidgets('AC-01.26 without a connection S-02 shows the saved list with '
       'its time, and Retry reads the server again', (tester) async {
@@ -95,9 +106,8 @@ void main() {
     expect(find.byKey(mark), findsNothing);
   });
 
-  testWidgets('the saved list shows its age while the server is asked', (
-    tester,
-  ) async {
+  testWidgets('PR289-F2 while the first answer is loading, the saved list '
+      'shows its age and does not say "Offline"', (tester) async {
     final slow = SlowServer();
     server = slow;
     final deps = await build();
@@ -114,10 +124,48 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.byKey(mark), findsOneWidget);
+    expect(find.text('Noa'), findsOneWidget);
+    expect(
+      find.text('Updating. Last updated: Tue 15/12 11:00'),
+      findsOneWidget,
+    );
+    expect(find.byKey(mark), findsNothing);
     for (final answer in slow.answers) {
       answer.complete([sampleView()]);
     }
+    await tester.pumpAndSettle();
+    expect(find.byKey(updating), findsNothing);
+    expect(find.byKey(mark), findsNothing);
+  });
+
+  testWidgets('PR289-F2 once the server could not be reached the list says '
+      '"Offline", also while Retry is running', (tester) async {
+    final slow = SlowServer();
+    server = slow;
+    final deps = await build();
+    await deps.savedPermissions!.save(
+      views: [sampleView()],
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(
+      PortaApp(dependencies: deps, locale: const Locale('en')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    for (final answer in slow.answers) {
+      answer.completeError(const PermissionUnavailableFailure());
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Offline: last updated 11:00'), findsOneWidget);
+
+    await tester.tap(find.byKey(retry));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(mark), findsOneWidget);
+    expect(find.byKey(updating), findsNothing);
+    slow.answers.last.complete([sampleView()]);
     await tester.pumpAndSettle();
     expect(find.byKey(mark), findsNothing);
   });
@@ -309,15 +357,7 @@ void main() {
 
   test('AC-01.36 a slow answer for a user who signed out is dropped', () async {
     final slow = SlowServer();
-    AppUser user(String id) => AppUser(
-      id: id,
-      fullName: 'Test User',
-      email: '$id@example.com',
-      role: UserRole.resident,
-      membershipStatus: MembershipStatus.approved,
-      communityId: 'community-demo',
-    );
-    var current = user('user-resident');
+    var current = _resident('user-resident');
     final controller = PermissionsController(
       repository: slow,
       community: const LocalCommunityContext(seed: draftTestSeed),
@@ -326,7 +366,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await pumpEventQueue();
-    current = user('user-2');
+    current = _resident('user-2');
     unawaited(controller.load());
     await pumpEventQueue();
     expect(slow.answers, hasLength(2));
@@ -335,6 +375,32 @@ void main() {
     slow.answers[0].complete([sampleView()]);
     await pumpEventQueue();
     expect(controller.all, isEmpty);
+    expect(controller.isLoading, isFalse);
+  });
+
+  test('PR289-F2 a failure of an earlier user is not shown to the next '
+      'one', () async {
+    final slow = SlowServer();
+    var current = _resident('user-resident');
+    final controller = PermissionsController(
+      repository: slow,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      gates: const LocalGateRepository(seed: draftTestSeed),
+      currentUser: () => current,
+    );
+    addTearDown(controller.dispose);
+    await pumpEventQueue();
+    slow.answers[0].completeError(const PermissionUnavailableFailure());
+    await pumpEventQueue();
+    expect(controller.failure, isNotNull);
+
+    current = _resident('user-2');
+    unawaited(controller.load());
+    await pumpEventQueue();
+    expect(controller.isLoading, isTrue);
+    expect(controller.failure, isNull);
+    slow.answers[1].complete([]);
+    await pumpEventQueue();
     expect(controller.isLoading, isFalse);
   });
 }

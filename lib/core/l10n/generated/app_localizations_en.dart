@@ -460,6 +460,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionsLoadFailed => 'Your permissions could not be loaded.';
 
   @override
+  String permissionsUpdating(String time) {
+    return 'Updating. Last updated: $time';
+  }
+
+  @override
   String get retry => 'Retry';
 
   @override

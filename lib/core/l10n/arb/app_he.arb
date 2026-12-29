@@ -136,6 +136,7 @@
   "permissionsFilterEnded": "הסתיימו",
   "permissionsEmptyFilter": "אין הרשאות בסטטוס הזה.",
   "permissionsLoadFailed": "לא ניתן לטעון את ההרשאות.",
+  "permissionsUpdating": "מתעדכן. עודכן לאחרונה: {time}",
   "retry": "נסו שוב",
   "permissionStatusActive": "פעילה",
   "permissionStatusScheduled": "מתוזמנת",
