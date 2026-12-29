@@ -69,11 +69,15 @@ class FakeServerPermissions implements PermissionRepository {
   /// Whether a change that fails with [notifyFailWith] was stored.
   bool notifyIsStored = false;
 
+  /// The values that changes of the entry notification asked for, in order.
+  final notifyCalls = <bool>[];
+
   @override
   Future<PermissionView> setNotifyOnEntry(
     String permissionId,
     bool notify,
   ) async {
+    notifyCalls.add(notify);
     if (failWith case final failure?) throw failure;
     final failure = notifyFailWith;
     if (failure == null || notifyIsStored) {

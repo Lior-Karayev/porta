@@ -108,7 +108,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
             );
           }
           final savedAt = c.savedAt;
-          final isCurrent = savedAt == null;
+          final isCurrent = c.isCurrent;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -161,6 +161,15 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
               if (c.failure case final failure?)
                 _ActionMessage(
                   text: _failureText(l10n, failure, c.failedAction),
+                ),
+              if (!isCurrent && savedAt == null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const Key('permission-retry'),
+                    onPressed: c.load,
+                    child: Text(l10n.retry),
+                  ),
                 ),
               if (features.lifecycle && isCurrent)
                 for (final action in actionsFor(view.status))

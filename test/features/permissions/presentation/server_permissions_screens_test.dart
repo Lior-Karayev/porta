@@ -20,6 +20,8 @@ import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
 import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
+import 'package:porta/features/permissions/domain/permission_view.dart';
+import 'package:porta/features/permissions/presentation/permission_details_controller.dart';
 import 'package:porta/features/permissions/presentation/permissions_controller.dart';
 
 import '../../../helpers/fake_clock.dart';
@@ -274,6 +276,30 @@ void main() {
       expect(isOn(tester), isTrue);
     });
 
+    testWidgets('PR301-F2 without a connection and without a saved copy there '
+        'is no switch either, and Retry reads again', (tester) async {
+      final deps = await build();
+      await pumpAppWith(tester, deps);
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      await deps.savedPermissions!.clear();
+      server
+        ..failWith = const PermissionUnavailableFailure()
+        ..views = [sampleView(guestName: 'Noa')];
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsOneWidget);
+      expect(find.byKey(toggle), findsNothing);
+      expect(find.byKey(const Key('action-share-invitation')), findsNothing);
+      expect(find.text(notChanged), findsNothing);
+
+      server.failWith = null;
+      await tester.tap(find.byKey(const Key('permission-retry')));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+      expect(find.byKey(const Key('permission-retry')), findsNothing);
+    });
+
     testWidgets('after a refusal the permission is no longer shown', (
       tester,
     ) async {
@@ -285,6 +311,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Noa'), findsNothing);
       expect(find.byKey(toggle), findsNothing);
+    });
+  });
+
+  group('PR301-F7 the entry notification in the S-04 controller', () {
+    late List<PermissionView> reported;
+
+    Future<PermissionDetailsController> open() async {
+      reported = [];
+      final controller = PermissionDetailsController(
+        repository: server,
+        permissionId: 'perm-1',
+        onChanged: reported.add,
+      );
+      await pumpEventQueue();
+      return controller;
+    }
+
+    test('a second tap while saving sends nothing', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      final first = controller.setNotifyOnEntry(false);
+      expect(controller.isSavingNotify, isTrue);
+      await controller.setNotifyOnEntry(true);
+      await first;
+      expect(server.notifyCalls, [false]);
+      expect(controller.view!.permission.notifyOnEntry, isFalse);
+    });
+
+    test('closing the screen while saving is safe', () async {
+      server.notifyFailWith = const PermissionUnavailableFailure();
+      final controller = await open();
+      final saving = controller.setNotifyOnEntry(false);
+      controller.dispose();
+      await saving;
+      expect(reported, isEmpty);
+    });
+
+    test('PR301-F4 a permission cancelled in the meantime is read again and '
+        'the list is told', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      server
+        ..notifyFailWith = const PermissionInvalidTransitionFailure()
+        ..views = [sampleView(guestName: 'Changed')];
+      await controller.setNotifyOnEntry(false);
+      expect(controller.failure, isA<PermissionInvalidTransitionFailure>());
+      expect(controller.notifyFailed, isFalse);
+      expect(reported.single.permission.guestName, 'Changed');
     });
   });
 
