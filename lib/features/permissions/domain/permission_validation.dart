@@ -63,6 +63,9 @@ enum PermissionFieldErrorCode {
   /// The end is not in the future.
   endInPast,
 
+  /// The end is more than [PermissionLimits.oneTimeMaxDaysAhead] days away.
+  tooFarAhead,
+
   /// The number is outside the allowed range.
   outOfRange,
 
@@ -159,6 +162,14 @@ List<PermissionFieldError> validateNewOneTimePermission(
       const PermissionFieldError(
         PermissionField.validUntil,
         PermissionFieldErrorCode.endInPast,
+      ),
+    );
+  } else if (input.validUntil.difference(now) >
+      const Duration(days: PermissionLimits.oneTimeMaxDaysAhead)) {
+    errors.add(
+      const PermissionFieldError(
+        PermissionField.validUntil,
+        PermissionFieldErrorCode.tooFarAhead,
       ),
     );
   }

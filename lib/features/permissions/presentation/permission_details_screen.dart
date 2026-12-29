@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../activity/presentation/saved_activity_mark.dart';
 import '../../invitations/domain/share_rules.dart';
 import '../domain/permission.dart';
 import '../domain/permission_failure.dart';
@@ -23,6 +24,9 @@ import 'permissions_controller.dart';
 /// an active or scheduled permission also offers "Share invitation", which
 /// opens S-05 (Share, Copy link, Show QR). Recent activity arrives with
 /// P-F05.
+///
+/// Without a connection it shows the saved copy with its time and no action
+/// (NFR-14). Actions the backend does not support yet are hidden.
 class PermissionDetailsScreen extends StatefulWidget {
   /// Creates the screen for [permissionId].
   const PermissionDetailsScreen({super.key, required this.permissionId});
@@ -41,6 +45,8 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
         repository: context.read<AppDependencies>().permissionRepository!,
         permissionId: widget.permissionId,
         onChanged: context.read<PermissionsController>().replace,
+        saved: context.read<AppDependencies>().savedPermissions,
+        onRefused: context.read<PermissionsController>().load,
       );
 
   @override
@@ -80,8 +86,9 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final list = context.watch<PermissionsController>();
-    final withInvitations =
-        context.read<AppDependencies>().invitationRepository != null;
+    final deps = context.read<AppDependencies>();
+    final withInvitations = deps.invitationRepository != null;
+    final features = deps.permissionFeatures;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.permissionDetailsTitle)),
       body: ListenableBuilder(
@@ -94,16 +101,24 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
           }
           if (view == null) {
             return Center(
-              child: Text(
-                c.failure is PermissionNotFoundFailure
-                    ? l10n.permissionNotFound
-                    : l10n.permissionsLoadFailed,
-              ),
+              child: Text(switch (c.failure) {
+                final failure? => _failureText(l10n, failure, null),
+                null => l10n.permissionsLoadFailed,
+              }),
             );
           }
+          final savedAt = c.savedAt;
+          final isCurrent = savedAt == null;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (savedAt != null)
+                SavedActivityMark(
+                  savedAt: savedAt,
+                  now: deps.clock.now(),
+                  location: list.location,
+                  onRetry: c.load,
+                ),
               _Details(
                 view: view,
                 gateName: list.gateName(view.permission.gateId),
@@ -111,7 +126,9 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
               ),
               // A preference, not a lifecycle change; hidden once cancelled
               // (FD-02.13, AC-F02.3).
-              if (view.status != PermissionStatus.cancelled)
+              if (features.entryNotification &&
+                  isCurrent &&
+                  view.status != PermissionStatus.cancelled)
                 SwitchListTile(
                   key: const Key('notifyOnEntry'),
                   contentPadding: EdgeInsets.zero,
@@ -125,7 +142,9 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                 _ActionMessage(text: l10n.permissionNotifyFailed),
               // Re-share the invitation (P-F03 §10): only for active or
               // scheduled permissions.
-              if (withInvitations && canShareInvitation(view.status))
+              if (withInvitations &&
+                  isCurrent &&
+                  canShareInvitation(view.status))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: FilledButton.icon(
@@ -143,16 +162,17 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                 _ActionMessage(
                   text: _failureText(l10n, failure, c.failedAction),
                 ),
-              for (final action in actionsFor(view.status))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: _ActionButton(
-                    action: action,
-                    busy: c.running == action,
-                    enabled: c.running == null,
-                    onPressed: () => _run(action),
+              if (features.lifecycle && isCurrent)
+                for (final action in actionsFor(view.status))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _ActionButton(
+                      action: action,
+                      busy: c.running == action,
+                      enabled: c.running == null,
+                      onPressed: () => _run(action),
+                    ),
                   ),
-                ),
             ],
           );
         },

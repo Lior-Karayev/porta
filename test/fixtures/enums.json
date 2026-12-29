@@ -1,7 +1,7 @@
 {
-  "description": "K9 / C9 (#77): the enums of the shared schema and their wire casing. SQL stores UPPER_CASE text (CHECK constraint, no PostgreSQL enum type); the Dart enum constant is the lower-case value (.name). supabase/tests/database/91_error_enum_registry_contract_test.sql checks the SQL side against these values (repeated there as literals); the Dart mapper test (#82) checks the Dart side. Prose version: docs/architecture/CONTRACTS.md section 7.",
+  "description": "K9 / C9 (#77): the enums of the shared schema and their wire casing. SQL stores UPPER_CASE text (CHECK constraint, no PostgreSQL enum type); the Dart enum constant is the same value in lowerCamelCase (.name). supabase/tests/database/91_error_enum_registry_contract_test.sql checks the SQL side against these values (repeated there as literals); the Dart mapper test (#82) checks the Dart side. Prose version: docs/architecture/CONTRACTS.md section 7.",
   "version": 1,
-  "mapping": "The Dart name of a value is the SQL value in lower case. Mapping an unknown wire value is an error in the adapter (never a silent default), except where an enum row below says otherwise.",
+  "mapping": "The Dart name of a value is the SQL value in lowerCamelCase: lower case, and each underscore dropped with the next letter in upper case (ONE_TIME is oneTime). Mapping an unknown wire value is an error in the adapter (never a silent default), except where an enum row below says otherwise.",
   "enums": [
     {
       "name": "membership_role",
@@ -48,10 +48,68 @@
       ],
       "owner": "Lior",
       "note": "NONE means no active membership and is never stored in community_members."
+    },
+    {
+      "name": "permission_type",
+      "sql": {
+        "column": "public.permissions.type",
+        "storage": "text with CHECK"
+      },
+      "dart": "PermissionType",
+      "values": [
+        { "sql": "ONE_TIME", "dart": "oneTime" },
+        { "sql": "RECURRING", "dart": "recurring" }
+      ],
+      "owner": "Daniel"
+    },
+    {
+      "name": "permission_stored_status",
+      "sql": {
+        "column": "public.permissions.stored_status",
+        "storage": "text with CHECK"
+      },
+      "dart": "PermissionStoredStatus",
+      "values": [
+        { "sql": "ACTIVE", "dart": "active" },
+        { "sql": "SUSPENDED", "dart": "suspended" },
+        { "sql": "CANCELLED", "dart": "cancelled" }
+      ],
+      "owner": "Daniel"
+    },
+    {
+      "name": "permission_created_via",
+      "sql": {
+        "column": "public.permissions.created_via",
+        "storage": "text with CHECK"
+      },
+      "dart": "PermissionCreatedVia",
+      "values": [
+        { "sql": "FORM", "dart": "form" },
+        { "sql": "AI_DRAFT", "dart": "aiDraft" }
+      ],
+      "owner": "Daniel"
+    },
+    {
+      "name": "permission_status",
+      "sql": {
+        "column": "status of a permission view",
+        "storage": "text, computed by porta_private.permission_status()"
+      },
+      "dart": "PermissionStatus",
+      "values": [
+        { "sql": "ACTIVE", "dart": "active" },
+        { "sql": "SCHEDULED", "dart": "scheduled" },
+        { "sql": "SUSPENDED", "dart": "suspended" },
+        { "sql": "EXPIRED", "dart": "expired" },
+        { "sql": "EXHAUSTED", "dart": "exhausted" },
+        { "sql": "CANCELLED", "dart": "cancelled" }
+      ],
+      "owner": "Daniel",
+      "note": "Never stored: it depends on the time and the counter (CONTRACTS.md section 16.4)."
     }
   ],
   "notLists": [
     "gates.is_active is a boolean: there is no gate-state enum in the shared schema (D-67).",
-    "P-F02..P-F05 enums (permission status, event kinds, notification kinds) are owned by Daniel and Avishag and are added with their schema (#85, #92)."
+    "The other P-F03..P-F05 enums (event kinds and reasons, notification kinds) are added by their owners, with the same rule for names of two words."
   ]
 }

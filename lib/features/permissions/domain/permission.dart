@@ -50,6 +50,7 @@ class NewOneTimePermission {
     this.maxOpenings = 2,
     this.notifyOnEntry = true,
     this.createdVia = PermissionCreatedVia.form,
+    this.fromDraft = false,
   });
 
   /// The guest's name, 1–60 characters after trimming.
@@ -74,8 +75,14 @@ class NewOneTimePermission {
   /// Form or AI draft.
   final PermissionCreatedVia createdVia;
 
-  /// A stable text form of every field, used to tell a true retry (same
-  /// request ID, same input) from a reused request ID with other input
+  /// Whether the request ID is the ID of a saved draft. The server then
+  /// returns the permission the draft already became, whatever the values
+  /// (PD-F02-12). [createdVia] cannot tell this: a draft typed by hand is
+  /// [PermissionCreatedVia.form]. Not stored, so not in [canonicalPayload].
+  final bool fromDraft;
+
+  /// A stable text form of every stored field, used to tell a true retry
+  /// (same request ID, same input) from a reused request ID with other input
   /// (FD-02.16). The guest name is trimmed, as it is stored.
   String get canonicalPayload => [
     guestName.trim(),

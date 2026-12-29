@@ -8,14 +8,14 @@ This file is an **index**, not a second specification: each row points to the on
 |---|---|---|---|---|---|---|
 | K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods, additive, come with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack test `test/integration/supabase_auth_test.dart` |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join/decide RPCs and the transition trigger later (SB-23 open) | pgTAP `20_`, `21_` (#127) |
-| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local only (PR #20) | `test/fixtures/permission_rule_vectors.json` (no SQL consumer yet) |
-| K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36 |
+| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85), functions in §16.4 (#86), app adapter (#87) | `test/fixtures/permission_rule_vectors.json` (the one-time and name cases are repeated in `41_`); pgTAP `35_`, `41_` |
+| K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `…_p_f03_invitations.sql` (E-07 `invitations`, `create_invitation`, `link_for`; §17); `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36; `40_invitations_test.sql` |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | Docs only | none |
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (table, read side and the `porta_private` recording function that is the only writer of E-08, §9.6), Daniel (his P-F04 gate RPCs call that function inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local only; server schema missing | none |
 | K7 | AI permission drafts | `lib/features/ai_draft/domain/*`; P-F06 §11; hand-off `lib/app/draft_conversion.dart` | Lior | P-F02 | Local engine only; the remote engine calls K14 (not built) | fakes |
 | K8 | Shared request ids / idempotency keys | `lib/core/ids/request_id.dart`; D-66, D-67 SB-20 B′ (`normalise_request_key`) | Lior | P-F02 create, P-F04, drafts | `porta_private.normalise_request_key` in PR #127 (§5.4) | `test/core/request_id_test.dart`; pgTAP `21_` |
 | K9 | Database interface (tables, RPCs, RLS, `porta_private`, migration order) | proposal §2/§5.2; `SUPABASE_SETUP_DECISIONS.md`; migrations folder | Lior (shared), feature owners (own tables, D-57) | all | `porta_private` token helpers on `develop`; shared tables, helpers and read RPCs in PR #127 (§5); local seed with fixed ids (#76, §5.8) | pgTAP `00_`, `10_`, `20_`, `21_`, `22_`, `30_`, `90_`, `91_`, `92_` |
-| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PORTA_INVITE_BASE_URL`, Firebase) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); the invite base URL has its config name `PORTA_INVITE_BASE_URL` (C13; host a placeholder until Lior sets up Firebase Hosting, D-68; the app-side reading is the FE's); Firebase missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/secret_scan_test.dart` |
+| K10 | Configuration and environment (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PORTA_INVITE_BASE_URL`, Firebase) | `lib/core/config/app_config.dart`, `config/`; D-60, D-68, D-69; loopback rule in §6 | Lior | composition root | Implemented, with the development-only loopback rule (§6, INF.1 #107); the invite base URL has its config name `PORTA_INVITE_BASE_URL` (C13; read by `AppConfig.parseInviteBaseUrl` since #95; a missing or invalid value gives no link and does not stop the app; valid values: P-F03.2 PRD §11; host a placeholder until Lior sets up Firebase Hosting, D-68); Firebase missing | `test/core/build_flavor_test.dart`, `test/core/supabase_url_rule_test.dart`, `test/core/invite_base_url_test.dart`, `test/core/secret_scan_test.dart` |
 | K11 | Error codes (client `AppFailure`, server `P0001` messages, HTTP JSON errors, reason codes) | `lib/core/errors/app_failure.dart`; `SUPABASE_SETUP_DECISIONS.md:122`; P-F04 §8.2 | Lior | all adapters | Registry in §7 (#77); Supabase Auth mapping in §8.2 (#82). Codes raised by the baseline are also in §5.6 | `test/fixtures/error_codes.json`; pgTAP `91_` |
 | K12 | Navigation (route names, paths, arguments) | `lib/app/router.dart` | Lior | all screens | Implemented | widget tests |
 | K13 | Time (clock, UTC storage, `porta_now()`, `Asia/Jerusalem`) | `lib/core/time/clock.dart`; proposal (`porta_now`) | Lior | K3, K5, K6 | Device-local clock returned; server `porta_private.porta_now()` in PR #127 | canary vector only |
@@ -34,11 +34,11 @@ This file is an **index**, not a second specification: each row points to the on
 | C6 | K1/K2 | `users` table with role vs `profiles` + `community_members`; P-F04 lock order depends on it | Lior | Daniel |
 | C7 | K1 | Full name 1–80 UTF-16 units (app) vs 2–80 code points (proposal). **Resolved 21 Dec 2026 (PD, after the first review of PR #127):** the database copies the app rule, 1–80 characters after trim | Lior | — |
 | C8 | K3/K7 | Text length: `runes` (P-F02) vs UTF-16 (P-F06); trim set undefined (D-71) | Lior | Daniel, Lior |
-| C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper. **Rule fixed in §7.2 (#77):** the Dart name is the SQL value in lower case; the mapper is written with #82 | Lior | all |
+| C9 | K3/K9 | Enum casing: Dart camelCase `.name` vs SQL UPPER_CASE; no mapper. **Rule fixed in §7.2 (#77, #86):** the Dart name is the SQL value in lowerCamelCase; the mapper is written with #82 | Lior | all |
 | C10 | K13 | `SystemClock.now()` device-local; one-time windows inclusive vs recurring exclusive; ISO weekday vs Postgres `dow` | Daniel | — |
 | C11 | K4/K3 | Local P-F03 creates invitations lazily on read; contract creates them in P-F02's create transaction | Daniel + Avishag | Avishag |
-| C12 | K4 | Plaintext owner link stored on device; D-65 requires Vault + owner-only `link_for` | Avishag | Avishag |
-| C13 | K10/K4 | Invite host hard-coded `https://porta.example/i/`; D-68 Firebase Hosting URL; no config name. **Decided (Lior, 21 Dec 2026):** the name is `PORTA_INVITE_BASE_URL` (a public app configuration value, listed in `config/SERVER_SECRETS.md` §1 and `config/local.example.json`); the host stays a placeholder until Firebase Hosting exists; the app reads it instead of the hard-coded host | Lior | Avishag |
+| C12 | K4 | Plaintext owner link stored on device; D-65 requires Vault + owner-only `link_for`. **App side done (#95):** a Supabase build reads the link with `link_for` and never stores it on the device; only the local demo backend still stores it. The server side is #94 | Avishag | Avishag |
+| C13 | K10/K4 | Invite host hard-coded `https://porta.example/i/`; D-68 Firebase Hosting URL; no config name. **Decided (Lior, 21 Dec 2026):** the name is `PORTA_INVITE_BASE_URL` (a public app configuration value, listed in `config/SERVER_SECRETS.md` §1 and `config/local.example.json`); the host stays a placeholder until Firebase Hosting exists; the app reads it instead of the hard-coded host. **Resolved for the Supabase build in #95**; the local demo keeps its reserved example address | Lior | Avishag |
 | C14 | K6 | Local events never set `invitationId`; E-08 keys need it | Avishag | Avishag |
 | C15 | K5/K6 | P-F05 contains its own simplified gate decision duplicating P-F04's table | Daniel | Avishag |
 | C16 | K6 | Global notification switch on device vs `profiles` (D-66); no E-09 contract | Avishag | Avishag |
@@ -59,7 +59,7 @@ This file is an **index**, not a second specification: each row points to the on
 2. K11 error-code registry + K9 enum mapping + id/key/trim vectors (Lior).
 3. Baseline migration: `profiles`, `communities`, `community_members`, `gates`, `porta_now()`, membership helpers, `normalise_request_key`; seed with fixed UUIDs (Lior).
 4. One joint schema PR: P-F02 `permissions`/recurrence (Daniel) + P-F05 `access_events`, E-09, global switch (Avishag), reviewed by both.
-5. Parallel: P-F02 RPCs (Daniel) · `create_invitation`/`link_for` (Avishag, after O-8) · P-F01 Supabase adapter (Lior) · P-F06 Gemini through the Edge Function `ai-draft` (Lior, after the baseline's `require_approved_member`; D-75, #111–#114).
+5. Parallel: P-F02 RPCs (Daniel) · `create_invitation`/`link_for` (Avishag, after #85 and the local O-8 result; the hosted O-8 result before the release to `main`) · P-F01 Supabase adapter (Lior) · P-F06 Gemini through the Edge Function `ai-draft` (Lior, after the baseline's `require_approved_member`; D-75, #111–#114).
 6. P-F04 `request_gate_open` (Daniel) → P-F05 server reads and push (Avishag) → guest page (Daniel).
 
 ## 5. Shared-schema names (INF #75, PR #127)
@@ -188,7 +188,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | Server raise | `raise exception '<code>' using errcode = 'P0001'`; the message is exactly the code (SETUP_DECISIONS §4 item 5); no format arguments, no hint or detail the client must parse |
 | SQLSTATE | `P0001` for every registry failure |
 | HTTP surface (PostgREST) | status 400, body `{"code":"P0001","message":"<code>","details":null,"hint":null}`; the client reads `PostgrestException.code == 'P0001'` and `message` |
-| Anything else | a `P0001` message that is not in the registry, or any other SQLSTATE, is not a registry failure: the adapter maps it to its `<feature>-unavailable` failure and keeps the text in `AppFailure.detail` only |
+| Anything else | a `P0001` message that is not in the registry, or any other SQLSTATE, is not a registry failure: the adapter maps it to its `<feature>-unavailable` failure and keeps the text in `AppFailure.detail` only. **Exception:** a call that carries a secret (`link_for`) keeps only the type of the error, never the server's text |
 | Reason codes | the upper-case guest reason codes of P-F04 §8.2 (`GATE_INACTIVE`, `RATE_LIMITED`, `INVALID_LINK`, …) are decision results returned as data to the guest page, not failures; P-F04 (Daniel) registers them there, not here |
 
 | Code | Status | Raised by / created by | Meaning | Owner |
@@ -196,6 +196,13 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger | invalid IANA zone; setup-script path only, never reaches a client | Lior |
+| `permission-invalid` | raised | `public.create_one_time_permission()` | the values break a rule of the form (FD-02.04), or the gate is not an active gate of the community; the answer does not say which | Daniel (P-F02.2, #86) |
+| `permission-request-reused` | raised | `public.create_one_time_permission()` | the request key already belongs to a permission with other values, or of another community of the caller (D-66); nothing changed | Daniel (P-F02.2, #86) |
+| `permission-not-found` | raised | `public.get_permission()` | no such permission of the caller in their active community; one answer for unknown, somebody else's and an earlier community's | Daniel (P-F02.2, #86) |
+| `permission-invalid-transition` | client | the local repository | the action is not allowed from the current status; becomes a raised code with the lifecycle functions (#60) | Daniel (P-F02) |
+| `permission-unavailable` | client | the P-F02 adapter | the permissions cannot be read or saved right now (offline, timeout, unknown error) | Daniel (P-F02) |
+| `invitation-not-owner` | raised | `public.link_for()` | the permission is not the caller's own in their active community, or does not exist; one answer for all of these (FR-15) | Avishag (P-F03, #94) |
+| `invitation-unavailable` | client | created in the P-F03 adapter | the link cannot be read right now (offline, timeout, unknown error, removed secret, invalid base URL) | Avishag (P-F03) |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
 | `draft-storage` | client | the AI draft store on the device | draft could not be stored or read | Lior (P-F06) |
 | `rate-limited` | raised | `porta_private.rate_limit_require` | too many attempts in the window (§9.5); the single refusal, no limit or window disclosed | Lior (INF) |
@@ -204,7 +211,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `AI_QUOTA_USER` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the caller used the daily per-user draft quota (20 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 | `AI_QUOTA_GLOBAL` | proposed (raised once #112 lands) | `public.ai_draft_authorize()` | the project used the global daily draft quota (200 per Asia/Jerusalem day) | Lior (P-F06, #112) |
 
-Reserved namespaces (rows added with the owner's schema): `permission-`, `gate-` (Daniel; #85), `invitation-`, `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch). The codes of those features that already exist in the local app (`permission-invalid`, `invitation-not-owner`, `activity-unavailable`, …) are listed in the fixture notes only; their server side is confirmed by their owners.
+Reserved namespaces (rows added with the owner's schema): `gate-` (Daniel, P-F04), `activity-`, `notification-` (Avishag; #92), `community-` (P-F01.3, join and decide), `rate-` (rate-limit infrastructure), `ai-` (P-F06 quota and kill switch).
 
 The three AI codes are the one exception to this style: D-75 fixed them in UPPER_SNAKE (`AI_QUOTA_USER`, `AI_QUOTA_GLOBAL`, `AI_DISABLED`, and the client-side `AI_UNAVAILABLE`), the same strings are the JSON `error.code` of the `ai-draft` Edge Function (K14), and `error_codes.json` and the `91_` test accept exactly that family (`AI_` + upper case) next to the hyphenated style (C18).
 
@@ -217,8 +224,12 @@ A new server code needs, in the same PR: its row here and in `error_codes.json`,
 | role | `community_members.role` | `RESIDENT` → `resident`, `ADMIN` → `admin` (`UserRole`) |
 | membership status (stored) | `community_members.status` | `PENDING` → `pending`, `APPROVED` → `approved`, `REJECTED` → `rejected`, `REMOVED` → `removed` |
 | membership status (session) | `get_my_session().membership_status` | the four above plus `NONE` → `none` (no active membership; never stored) (`MembershipStatus`) |
+| permission type | `permissions.type` | `ONE_TIME` → `oneTime`, `RECURRING` → `recurring` (`PermissionType`) |
+| permission status (stored) | `permissions.stored_status` | `ACTIVE` → `active`, `SUSPENDED` → `suspended`, `CANCELLED` → `cancelled` (`PermissionStoredStatus`) |
+| permission source | `permissions.created_via` | `FORM` → `form`, `AI_DRAFT` → `aiDraft` (`PermissionCreatedVia`) |
+| permission status (computed) | `status` of a permission view (§16.4) | `ACTIVE`, `SCHEDULED`, `SUSPENDED`, `EXPIRED`, `EXHAUSTED`, `CANCELLED` → the same in lower case (`PermissionStatus`); never stored |
 
-Rule: the Dart name is the SQL value in lower case; an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). Enums of P-F02..P-F05 are added with their schema.
+Rule: the Dart name is the SQL value in lowerCamelCase: lower case, and each underscore dropped with the next letter in upper case (`ONE_TIME` → `oneTime`); an unknown wire value is an adapter error, never a silent default. `get_my_session()` returns `role` null without an active membership; the adapter maps it to `resident` (§5.5). There is no gate-state enum: `gates.is_active` is a boolean (D-67). The other enums of P-F03..P-F05 are added by their owners.
 
 ### 7.3 Tests
 
@@ -237,7 +248,7 @@ Status: implemented in the #82 PR; agreed with `porta-supabase-engineer` in the 
 | Implementation | `SupabaseAuthRepository` (`data/supabase/`) over the port `AuthPort`; the one class that touches `supabase_flutter` is `SupabaseClientAuthPort`. Selected by `PORTA_BACKEND=supabase` (D-60, D-69); there is no fallback to the local repository and the publishable key is the only key (AC-14.33) |
 | Sign-up | `full_name` metadata is the **Dart-trimmed** name, validated 1 to 80 characters, counted in Unicode code points like `char_length` in the database (an emoji is one character, QA136-09), before any network call (`test/fixtures/full_name_vectors.json`); the email is trimmed and lower-cased; password at least 8. The sign-up trigger reads only `id` and `full_name` (D-67, SB-19) |
 | `AppUser` | built by the adapter from the Auth user (id, email) and `get_my_session()` (§5.5): one row at most; **zero rows = no profile or no session**: after sign-in `AuthUnavailableFailure` and the device is signed out again, at restore signed out (fail closed). `role` null = `UserRole.resident`; `community_id` null = no community; `membership_status` is required |
-| Enum casing (C9) | `SessionWire` in `data/supabase/session_row_mapper.dart`: the Dart name is the SQL value in lower case; an unknown or wrongly cased value is an error, never a default (it is `AuthUnavailableFailure` at sign-in and "keep the display copy" at restore) |
+| Enum casing (C9) | `SessionWire` in `data/supabase/session_row_mapper.dart`: the Dart name is the SQL value in lowerCamelCase (§7.2); an unknown or wrongly cased value is an error, never a default (it is `AuthUnavailableFailure` at sign-in and "keep the display copy" at restore) |
 | Restore | the SDK keeps the credentials **in secure storage** (`SecureSupabaseLocalStorage` through `FlutterAuthClientOptions.localStorage`, and the PKCE verifier through `SecureGotrueAsyncStorage`), never in `SharedPreferences`, and the manifest sets `android:allowBackup="false"` **plus** `android:dataExtractionRules` (cloud backup and device transfer exclude every domain) and `android:fullBackupContent` (Android 11 and below), because `allowBackup="false"` alone does not stop device-to-device transfer on Android 12 and up (RQA-A-01, PR169-01, #162). The secure-storage reads and the migration run before the first frame and are bounded by 3 s each (`ioTimeout`): a keystore that hangs reads as no session (PR169-05). Sessions of other hosts left in `SharedPreferences` (`sb-*-auth-token`, for example from a development build against a local stack) are removed, not migrated (PR169-03). On iOS the keychain items are `first_unlock_this_device` (not in backups, not moved to a new device; Android is the only verified platform, D-36) A session that an earlier build left in `SharedPreferences` (`sb-<host label>-auth-token`) is copied to secure storage on the first start, checked by reading it back, and then removed, so the user stays signed in; if secure storage cannot be used the old copy is removed anyway and the user signs in again (PRD §12). The adapter keeps a **record** in secure storage (`porta.auth.record.v1`): last server-confirmed use and the display copy of name, email, role, status, community. No password, token or key. A restore asks the server (`getUser`, then `get_my_session()`): confirmed = the copy and the 30-day clock are renewed; **rejected** (revoked, deleted user, malformed record or no record, zero rows, token refused) = signed out; **not reachable** (network, timeout, 5xx, anything unidentified) = signed in with the display copy and the clock not renewed (AC-14.41, NFR-14). When the SDK refreshes its token later the copy is replaced by the server's answer. The copy is not authority (NFR-04): `AuthSession.isVerified` is false until the server has confirmed it, and the admin page stays closed meanwhile (QA136-04). The server is asked again when the SDK refreshes its token and on a retry timer (60 s) until it answers (QA136-03). **Before the first frame only the 3 s server check can block** (`restoreTimeout`, accepted against NFR-03, QA136-02): a session that must end (no record, idle over 30 days, rejected) is closed locally at once, and its hooks and revocation run afterwards in the background, in order with every other operation. The 30-day rule is checked at a cold start only; an app process kept alive is not re-checked (QA136-08). A profile row of another user is **rejected** (fail closed), unlike an unknown enum value, which keeps the copy (QA136-05) |
 | Session time | injected `Clock`; exactly 30 days idle restores, 30 days and one second does not (AC-14.29) |
 | Landing and guard | `membershipStatus == none` shows `/no-community` (AC-14.40) and nothing else; **the admin route needs role `ADMIN`, status `APPROVED` and a verified session**: a removed or rejected administrator row grants nothing, and neither does an unconfirmed display copy after an offline start (K12 change: `redirectForSession` takes the status and `isVerified`; QA136-04). The server re-checks every call (NFR-04) |
@@ -406,3 +417,91 @@ P-F01.4 owns the behaviour of the gate and role procedures, P-F01.3 the membersh
 ### 13.4 Run files (`supabase/setup/runs/YYYYMMDD-<slug>.sql`; checked by the reserved PR of #185)
 
 Only comment lines, calls of the form `select porta_setup.<procedure>(name => value, ...);` (strings in single quotes, booleans, integers; named arguments only), then a `-- verify:` line and calls of `porta_setup.verify_*` only. Anything else is refused (fail closed). A run is **privileged** when it calls `make_administrator` or `remove_member`, or carries the line `-- privileged: yes` (for switching off a community's last active gate, which cannot be known from the file); a privileged run uses `porta_setup_admin` in `supabase-production` with Lior's approval, every other run uses `porta_setup` in `supabase-setup` without approval.
+
+## 16. Permission tables (P-F02, #85, K3)
+
+Owner: Daniel. Source of truth: `supabase/migrations/20261227090000_p_f02_permissions.sql`. Consumers: `invitations` and `link_for` (#94), `access_events` (#92), the permission RPCs (#86, #60, #67), the gate transaction (P-F04.3).
+
+Both tables: RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role`. Only `SECURITY DEFINER` functions owned by the table owner read or write them.
+
+### 16.1 `public.permissions` (E-04)
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | `uuid`, primary key | generated |
+| `resident_id`, `community_id`, `gate_id` | `uuid`, not null | reference `profiles`, `communities`, `gates`; all `on delete restrict` |
+| `guest_name` | `text`, not null | trimmed as Dart's `trim()` does (D-71), 1 to 60 code points |
+| `type` | `text`, not null | `ONE_TIME`, `RECURRING` |
+| `valid_from`, `valid_until` | `timestamptz` | set for `ONE_TIME` only; the end is after the start, at most 168 hours later |
+| `start_date`, `end_date` | `date` | set for `RECURRING` only; 1 to 365 dates, both ends included |
+| `max_openings` | `integer`, not null | 1 to 20 for `ONE_TIME`, 1 to 500 for `RECURRING` |
+| `used_openings` | `integer`, default 0 | 0 to `max_openings`; increased only by P-F04 |
+| `stored_status` | `text`, default `ACTIVE` | `ACTIVE`, `SUSPENDED`, `CANCELLED`; every other status is derived |
+| `notify_on_entry` | `boolean`, default true | the resident can change it later |
+| `created_notify_on_entry` | `boolean`, not null, no default | the value of the create request, never changed; server only (D-66) |
+| `created_via` | `text`, default `FORM` | `FORM`, `AI_DRAFT` |
+| `create_request_id` | `text`, not null | 32 lower-case hex; unique per `resident_id` |
+| `created_at`, `updated_at` | `timestamptz` | `porta_now()` |
+
+### 16.2 `public.recurrence_rules` (E-06)
+
+| Column | Type | Rule |
+|---|---|---|
+| `permission_id` | `uuid`, primary key | a `RECURRING` permission; deleted with it |
+| `permission_type` | `text`, default `RECURRING` | constant; the foreign key uses it to refuse a rule for a one-time permission |
+| `days_of_week` | `smallint[]`, not null | ISO weekdays, 1 (Monday) to 7 (Sunday) |
+| `start_time`, `end_time` | `time`, not null | local time, whole minutes, start inclusive, end exclusive; the end may be `24:00` |
+
+### 16.3 What the tables do not check
+
+The create RPCs do: the gate is active and in the community of the permission; the end is in the future and at most 1096 days away (a mistyped year; the app's calendar ends about two years ahead); the weekdays are sorted and without repeats; a recurring permission has its rule and at least one window. They also call `create_invitation` in the same transaction (C11).
+
+No trigger sets `updated_at`. A function sets it to `porta_now()` when it really changes the row; a repeated request that changes nothing leaves it as it is.
+
+No trigger stops server code from lowering `used_openings`, leaving `CANCELLED` or changing `created_notify_on_entry`; the functions that update the table (#60, P-F04.3) test this.
+
+**Account deletion (#151):** a resident who has permissions, cancelled ones included, cannot be deleted from `profiles` or `auth.users`. The script cancels the permissions and anonymises the account instead (NFR-10).
+
+### 16.4 Functions for one-time permissions (P-F02.2, #86)
+
+Source of truth: `supabase/migrations/20261229090000_p_f02_one_time_permission_rpcs.sql`. Design: the P-F02.2 PRD, sections 8 and 11. Consumer: `SupabasePermissionRepository` (#87).
+
+| Function | Answer | Refusals |
+|---|---|---|
+| `public.create_one_time_permission(p_create_request_id text, p_guest_name text, p_gate_id uuid, p_valid_from timestamptz, p_valid_until timestamptz, p_max_openings integer, p_notify_on_entry boolean, p_created_via text, p_from_draft boolean)` | `jsonb`: one permission view | `permission-not-allowed`, `invalid-request-key`, `permission-invalid`, `permission-request-reused` |
+| `public.list_my_permissions()` | `jsonb`: an array of views, `created_at` then `id` descending; `[]` when there are none | `permission-not-allowed` |
+| `public.get_permission(p_permission_id uuid)` | `jsonb`: one permission view | `permission-not-allowed`, `permission-not-found` |
+
+- **Who.** An approved `RESIDENT`, for their own permissions in their active community. `ADMIN` gets `permission-not-allowed` (decided by Lior). Permissions of an earlier community are neither listed nor found.
+- **A permission view** has the keys `id`, `resident_id`, `community_id`, `gate_id`, `guest_name`, `type`, `valid_from`, `valid_until`, `max_openings`, `used_openings`, `stored_status`, `notify_on_entry`, `created_via`, `create_request_id`, `created_at`, `updated_at`, `status`, `next_window_start`, `next_window_end`, `remaining_openings`, `server_time`. The two window keys are null unless `status` is `ACTIVE` or `SCHEDULED`. Everything is computed for the instant `server_time`. `created_notify_on_entry` is never sent.
+- **Times** are ISO 8601 with an offset and up to microseconds; compare instants, not strings.
+- **Repeats.** The key is (caller, `p_create_request_id`). The stored columns are compared with the request, with `created_notify_on_entry` for the notification (D-66). Equal: the first permission, also after its period ended or its gate was turned off. Different, or a permission of another community: `permission-request-reused`. With `p_from_draft`, the first permission whatever the values.
+- **One transaction.** The permission and its invitation (`create_invitation`) both exist or neither does. The gate row is locked `for share` while its state is checked. A setup run at the same moment can end a create with a deadlock (SQLSTATE `40P01`); nothing is stored, and the same request with the same key can be sent again (the app does so once). PostgreSQL can also abort the setup run instead; it is then run again.
+- **`gate_state` is not used.** It is in the week-4 migration `20270111100000`, and P-F02.2 is released before it; the create function reads the locked gate row itself, with the same meaning of `ACTIVE`.
+- **`p_from_draft`** is `NewOneTimePermission.fromDraft` in the app: true when the request key is the ID of a saved draft that still exists. It cannot be derived from `created_via`, because a draft typed by hand is `FORM`.
+- **Saved copy (NFR-14).** After each successful `list_my_permissions()` the app keeps the list, the time zone and the gate names on the device (`PermissionCache`) for this user and community. It is shown read-only with its time, never used to change or share a permission, and deleted at sign-out, for another user or community, after a refusal and after 30 days.
+- **One-time only.** Recurring rows are neither returned nor listed until P-F02.4 adds their status and window.
+- `porta_private.permission_status(p_stored_status, p_valid_from, p_valid_until, p_used_openings, p_max_openings, p_at)` gives the status of a one-time permission at an instant, for P-F02.3 and P-F04 too. The end is inclusive: at exactly `valid_until` it is still `ACTIVE`.
+
+Tests: `41_one_time_permission_rpcs_test.sql`, and two sessions at once in `supabase/tests/concurrency/create_permission_concurrency.sh`.
+
+## 17. Invitations (P-F03.2, #94, K4)
+
+Owner: Avishag. Source of truth: `supabase/migrations/20261228100000_p_f03_invitations.sql` and `20261228110000_p_f03_invitations_rpc_only.sql`. Consumers: the create RPCs of P-F02 (#86, #67), the guest page and the gate transaction (P-F04.2, P-F04.3), `access_events` (#92), the app's `SupabaseInvitationRepository` (#95).
+
+`public.invitations` (E-07): RLS on, no policy, no privilege for `anon`, `authenticated` or `service_role` (`20261228110000`). Only functions read or write it.
+
+| Column | Type | Rule |
+|---|---|---|
+| `id` | `uuid`, primary key | generated |
+| `permission_id` | `uuid`, not null, unique | references `permissions`, no cascade |
+| `token_digest` | `text`, not null, unique | D-64 digest, 64 lower-case hex; the guest functions find the invitation by it |
+| `secret_id` | `uuid` | the Vault secret that holds the token (D-65); never returned to a client; null only after an account deletion |
+| `created_at` | `timestamptz` | `porta_now()` |
+
+| Function | Caller | Answer | Refusals |
+|---|---|---|---|
+| `porta_private.create_invitation(p_permission_id uuid) returns void` | a P-F02 create RPC, in the transaction that inserts the permission; no client role and not `service_role` | nothing; a repeat for the same permission changes nothing | any error rolls the whole create back |
+| `public.link_for(p_permission_id uuid) returns text` | `authenticated`, approved member | the **token** of the caller's own permission in their active community; the app adds `PORTA_INVITE_BASE_URL` and `#`. Null when the secret was removed | `permission-not-allowed`, `invitation-not-owner` |
+
+No query result or error text shows a token to a client other than its owner. The database log was checked on the local stack only; the log of the hosted project is not checked yet. **What `service_role` still reaches:** it has no right on `public.invitations`, but through Vault it can list the secrets, read every token in `vault.decrypted_secrets`, create, change and delete a secret; so can `postgres` (O-8). **Limit:** `vault.create_secret` (0.3.2) writes the value first and encrypts it in the same call, so a plain copy can stay in the database files until PostgreSQL reuses the space, and in the write-ahead log. An archived log or a physical backup that contains it keeps it for as long as that copy is kept. A logical dump does not contain it.

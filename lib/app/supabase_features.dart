@@ -4,12 +4,18 @@ import '../core/time/clock.dart';
 import '../features/activity/domain/access_event_repository.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/auth/presentation/session_controller.dart';
+import '../features/community/data/supabase/supabase_community_context.dart';
 import '../features/community/data/supabase/supabase_gate_list_port.dart';
 import '../features/community/data/supabase/supabase_gate_repository.dart';
 import '../features/community/domain/community_context.dart';
 import '../features/community/domain/gate_repository.dart';
+import '../features/invitations/data/platform_share_service.dart';
+import '../features/invitations/data/supabase/supabase_invitation_link_port.dart';
+import '../features/invitations/data/supabase/supabase_invitation_repository.dart';
 import '../features/invitations/domain/invitation_repository.dart';
 import '../features/invitations/domain/share_service.dart';
+import '../features/permissions/data/supabase/supabase_permission_repository.dart';
+import '../features/permissions/domain/permission_feature_set.dart';
 import '../features/permissions/domain/permission_repository.dart';
 import 'draft_conversion.dart';
 
@@ -24,6 +30,7 @@ class SupabaseFeatureContext {
     required this.client,
     required this.session,
     required this.clock,
+    this.inviteBaseUrl,
   });
 
   /// The app's one Supabase client.
@@ -34,6 +41,10 @@ class SupabaseFeatureContext {
 
   /// Tells the time.
   final Clock clock;
+
+  /// The checked address of the guest page (`PORTA_INVITE_BASE_URL`), or null
+  /// when the build has none.
+  final String? inviteBaseUrl;
 }
 
 /// The repositories that the Supabase backend wires, one field per feature
@@ -44,6 +55,7 @@ class SupabaseFeatures {
   const SupabaseFeatures({
     required this.gateRepository,
     this.permissionRepository,
+    this.permissionFeatures = PermissionFeatureSet.all,
     this.communityContext,
     this.draftConversionLauncher,
     this.invitationRepository,
@@ -57,6 +69,9 @@ class SupabaseFeatures {
 
   /// P-F02 (Daniel): creates and changes permissions.
   final PermissionRepository? permissionRepository;
+
+  /// P-F02 (Daniel): which of its parts the server supports so far.
+  final PermissionFeatureSet permissionFeatures;
 
   /// P-F02 (Daniel): the community and its time zone.
   final CommunityContext? communityContext;
@@ -97,9 +112,23 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
       port: SupabaseGateListPort(context.client),
       currentCommunityId: () => context.session.session?.user.communityId,
     ),
-    // P-F02 (Daniel): permissionRepository, communityContext,
-    // draftConversionLauncher.
-    // P-F03 (Avishag): invitationRepository, shareService.
+    // P-F02 (Daniel). One-time permissions only until P-F02.3 and P-F02.4.
+    permissionRepository: SupabasePermissionRepository(
+      context.client,
+      currentUser: () => context.session.session?.user,
+    ),
+    permissionFeatures: PermissionFeatureSet.oneTimeOnly,
+    communityContext: SupabaseCommunityContext(
+      context.client,
+      currentCommunityId: () => context.session.session?.user.communityId,
+    ),
+    draftConversionLauncher: openDraftConversion,
+    // P-F03 (Avishag). S-05 needs both fields, so they are set together.
+    invitationRepository: SupabaseInvitationRepository(
+      port: SupabaseInvitationLinkPort(context.client),
+      inviteBaseUrl: context.inviteBaseUrl,
+    ),
+    shareService: const PlatformShareService(),
     // P-F05 (Avishag): accessEventRepository, notificationSettings.
   );
 }

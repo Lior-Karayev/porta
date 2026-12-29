@@ -48,6 +48,7 @@ extension PermissionLabels on AppLocalizations {
           : errEndAfterStart,
     PermissionFieldErrorCode.windowTooLong => errWindowTooLong168,
     PermissionFieldErrorCode.endInPast => errEndNotFuture,
+    PermissionFieldErrorCode.tooFarAhead => errEndTooFar,
     PermissionFieldErrorCode.outOfRange => switch (field) {
       PermissionField.startTime => errStartTimeInvalid,
       PermissionField.endTime => errDailyEndAfterStart,

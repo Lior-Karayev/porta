@@ -1,0 +1,109 @@
+import 'dart:async';
+
+import 'package:porta/features/permissions/domain/permission.dart';
+import 'package:porta/features/permissions/domain/permission_failure.dart';
+import 'package:porta/features/permissions/domain/permission_repository.dart';
+import 'package:porta/features/permissions/domain/permission_view.dart';
+
+/// A one-time permission of the demo resident, valid on 15 Dec 2026 from 08:00
+/// to 14:00 UTC, seen at 09:00.
+PermissionView sampleView({
+  String id = 'perm-1',
+  String guestName = 'Noa',
+  String residentId = 'user-resident',
+  String communityId = 'community-demo',
+}) {
+  final now = DateTime.utc(2026, 12, 15, 9);
+  return PermissionView.at(
+    Permission(
+      id: id,
+      residentId: residentId,
+      communityId: communityId,
+      gateId: 'gate-main',
+      guestName: guestName,
+      type: PermissionType.oneTime,
+      validFrom: DateTime.utc(2026, 12, 15, 8),
+      validUntil: DateTime.utc(2026, 12, 15, 14),
+      maxOpenings: 2,
+      usedOpenings: 1,
+      storedStatus: PermissionStoredStatus.active,
+      notifyOnEntry: true,
+      createdVia: PermissionCreatedVia.aiDraft,
+      createRequestId: 'request-$id',
+      createdAt: now,
+      updatedAt: now,
+    ),
+    now,
+  );
+}
+
+/// Stands in for the server functions of P-F02.2: it returns [views], or fails
+/// every call with [failWith]. Any other method is an error in the test.
+class FakeServerPermissions implements PermissionRepository {
+  /// Creates the fake with its [views].
+  FakeServerPermissions(this.views);
+
+  /// The permissions the server has.
+  List<PermissionView> views;
+
+  /// What every call fails with, or null.
+  PermissionFailure? failWith;
+
+  @override
+  Future<List<PermissionView>> listMyPermissions() async {
+    if (failWith case final failure?) throw failure;
+    return views;
+  }
+
+  @override
+  Future<PermissionView> getPermission(String permissionId) async {
+    if (failWith case final failure?) throw failure;
+    return views.singleWhere((view) => view.id == permissionId);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Records every one-time create and fails it: by default the way the server
+/// refuses, with the code only.
+class RefusingServer extends FakeServerPermissions {
+  /// Creates the fake that fails every create with [failure].
+  RefusingServer([this.failure = const PermissionValidationFailure([])])
+    : super([]);
+
+  /// What a create fails with.
+  final PermissionFailure failure;
+
+  /// The request IDs, in order.
+  final requestIds = <String>[];
+
+  /// The inputs, in order.
+  final inputs = <NewOneTimePermission>[];
+
+  @override
+  Future<PermissionView> createOneTimePermission({
+    required NewOneTimePermission input,
+    required String clientRequestId,
+  }) async {
+    requestIds.add(clientRequestId);
+    inputs.add(input);
+    throw failure;
+  }
+}
+
+/// Answers each list call when the test says so.
+class SlowServer extends FakeServerPermissions {
+  /// Creates the fake.
+  SlowServer() : super([]);
+
+  /// The calls, in order; complete one to answer it.
+  final answers = <Completer<List<PermissionView>>>[];
+
+  @override
+  Future<List<PermissionView>> listMyPermissions() {
+    final answer = Completer<List<PermissionView>>();
+    answers.add(answer);
+    return answer.future;
+  }
+}

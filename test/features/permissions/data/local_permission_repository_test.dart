@@ -284,6 +284,17 @@ void main() {
           input: input(),
           clientRequestId: 'req-1',
         );
+        final recurring = NewRecurringPermission(
+          guestName: 'Cleaner',
+          gateId: 'gate-main',
+          schedule: RecurringSchedule(
+            firstDate: DateTime.utc(2026, 12, 1),
+            lastDate: DateTime.utc(2027, 3, 31),
+            daysOfWeek: const [DateTime.tuesday],
+            startMinute: 8 * 60,
+            endMinute: 12 * 60,
+          ),
+        );
         final refused = [
           user('user-a', role: UserRole.admin),
           user('user-a', status: MembershipStatus.none),
@@ -300,11 +311,16 @@ void main() {
               input: input(),
               clientRequestId: 'req-2',
             ),
+            () => repository.createRecurringPermission(
+              input: recurring,
+              clientRequestId: 'req-3',
+            ),
             repository.listMyPermissions,
             () => repository.getPermission(created.id),
             () => repository.suspendPermission(created.id),
             () => repository.resumePermission(created.id),
             () => repository.cancelPermission(created.id),
+            () => repository.setNotifyOnEntry(created.id, false),
           ];
           for (final call in calls) {
             await expectLater(
@@ -323,6 +339,7 @@ void main() {
         signedIn = user('user-a');
         final after = await repository.getPermission(created.id);
         expect(after.permission.storedStatus, PermissionStoredStatus.active);
+        expect(after.permission.notifyOnEntry, isTrue);
         expect(await repository.listMyPermissions(), hasLength(1));
       },
     );
