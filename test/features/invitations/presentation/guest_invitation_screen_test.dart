@@ -293,9 +293,16 @@ void main() {
       if (focused) {
         Focus.of(tester.element(find.text('Check again'))).requestFocus();
       }
-      repository.answer = guestInvitation(GuestInvitationState.ready);
+      // The message is away while the question runs.
+      repository.manual = true;
       await tester.tap(find.byKey(_again));
+      await tester.pump();
+      expect(find.byKey(const Key('guest-message')), findsNothing);
+      repository.open.last.complete(
+        guestInvitation(GuestInvitationState.ready),
+      );
       await tester.pumpAndSettle();
+      repository.manual = false;
       expect(_message(tester), 'Valid now');
       expect(messageHasFocus(), focused);
       await close(tester);
