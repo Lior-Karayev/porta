@@ -255,6 +255,91 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('PR316-L2-1 it keeps the focus with large text on a small '
+      'screen', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    repository.answer = guestInvitation(GuestInvitationState.suspended);
+    await _pump(tester, repository);
+    await tester.ensureVisible(find.byKey(_again));
+    await tester.pumpAndSettle();
+    final focus = Focus.of(tester.element(find.text('Check again')))
+      ..requestFocus();
+    repository.manual = true;
+    await tester.tap(find.byKey(_again));
+    await tester.pump();
+    repository.open.single.complete(
+      guestInvitation(GuestInvitationState.suspended),
+    );
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('PR316-L2-2 the message gets the focus when the button goes '
+      'away, and only if the button had it', (tester) async {
+    bool messageHasFocus() =>
+        Focus.of(tester.element(find.byKey(const Key('guest-message'))))
+            .hasPrimaryFocus;
+    for (final focused in [true, false]) {
+      repository.answer = guestInvitation(GuestInvitationState.suspended);
+      await _pump(tester, repository, token: 'link $focused');
+      await tester.ensureVisible(find.byKey(_again));
+      await tester.pumpAndSettle();
+      if (focused) {
+        Focus.of(tester.element(find.text('Check again'))).requestFocus();
+      }
+      repository.answer = guestInvitation(GuestInvitationState.ready);
+      await tester.tap(find.byKey(_again));
+      await tester.pumpAndSettle();
+      expect(_message(tester), 'Valid now');
+      expect(messageHasFocus(), focused);
+      await close(tester);
+    }
+  });
+
+  testWidgets('PR316-L2-3 checking is announced to a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    repository.manual = true;
+    await _pump(tester, repository, settle: false);
+    expect(
+      tester.getSemantics(find.byType(CircularProgressIndicator)),
+      isSemantics(isLiveRegion: true, label: 'Checking the invitation…'),
+    );
+    semantics.dispose();
+    await close(tester);
+  });
+
+  testWidgets('PR316-L2-4 the button of the first link does not stay for the '
+      'second', (tester) async {
+    repository.answer = guestInvitation(GuestInvitationState.suspended);
+    await _pump(tester, repository);
+    expect(find.byKey(_again), findsOneWidget);
+    repository.manual = true;
+    await _pump(tester, repository, token: 'second', settle: false);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(_again), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('PR316-SEC-02 a line break in a guest name becomes a '
+      'space', (tester) async {
+    repository.answer = guestInvitation(
+      GuestInvitationState.ready,
+      guestName: 'Noa\r\nValid\u2029now',
+    );
+    await _pump(tester, repository);
+    expect(find.textContaining('\u2068Noa Valid now\u2069'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('PR309-F5 a guest name cannot end its own direction '
       'isolate', (tester) async {
     repository.answer = guestInvitation(
@@ -285,6 +370,16 @@ void main() {
     repository.answer = guestInvitation(GuestInvitationState.notStarted);
     await _pump(tester, repository, locale: const Locale('he'));
     expect(_message(tester), contains('\u206606/01 12:00\u2069'));
+    await close(tester);
+  });
+
+  testWidgets('PR316-SEC-01 From and Until stay left to right in '
+      'Hebrew', (tester) async {
+    repository.answer = guestInvitation(GuestInvitationState.ready);
+    await _pump(tester, repository, locale: const Locale('he'));
+    for (final time in ['05/01 10:00', '05/01 14:00']) {
+      expect(find.textContaining('\u2066$time\u2069'), findsOneWidget);
+    }
     await close(tester);
   });
 
