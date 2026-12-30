@@ -44,8 +44,10 @@ class _GuestInvitationScreenState extends State<GuestInvitationScreen> {
   void initState() {
     super.initState();
     // Timers stand still while the app is in the background, so an old state
-    // could otherwise stay on the screen after coming back (FD-04.15).
-    _lifecycle = AppLifecycleListener(onResume: _controller.check);
+    // could otherwise stay on the screen after coming back (FD-04.15). Like the
+    // page, it asks only after the app was hidden, not after a dialog of
+    // Android that only covered it.
+    _lifecycle = AppLifecycleListener(onShow: _controller.check);
     _controller.open(widget.token);
   }
 
@@ -75,18 +77,38 @@ class _GuestInvitationScreenState extends State<GuestInvitationScreen> {
         listenable: _controller,
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
-          children: _controller.isLoading
-              ? [
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: CircularProgressIndicator(
-                        semanticsLabel: context.l10n.guestLoading,
-                      ),
-                    ),
+          children: [
+            if (_controller.isLoading)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: CircularProgressIndicator(
+                    semanticsLabel: context.l10n.guestLoading,
                   ),
-                ]
-              : _answer(context, _controller.invitation),
+                ),
+              )
+            else
+              ..._answer(context, _controller.invitation),
+            if (_controller.action case final action?) ...[
+              const SizedBox(height: 24),
+              // The key keeps this the same button, with its focus, while the
+              // rest of the list changes.
+              FilledButton.tonal(
+                key: const Key('guest-check-again'),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                // Not disabled while a question runs: that would drop the
+                // focus.
+                onPressed: () {
+                  if (!_controller.isLoading) _controller.check();
+                },
+                child: Text(switch (action) {
+                  GuestInvitationAction.checkAgain =>
+                    context.l10n.guestCheckAgain,
+                  GuestInvitationAction.tryAgain => context.l10n.guestTryAgain,
+                }),
+              ),
+            ],
+          ],
         ),
       ),
     ),
@@ -122,22 +144,8 @@ class _GuestInvitationScreenState extends State<GuestInvitationScreen> {
             value: '${details.remainingOpenings}',
           ),
       ],
-      if (invitation == null || _canCheckAgain(invitation.state)) ...[
-        const SizedBox(height: 24),
-        FilledButton.tonal(
-          key: const Key('guest-check-again'),
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: _controller.check,
-          child: Text(
-            invitation == null ? l10n.guestTryAgain : l10n.guestCheckAgain,
-          ),
-        ),
-      ],
     ];
   }
-
-  static bool _canCheckAgain(GuestInvitationState state) =>
-      !state.isFinal && state != GuestInvitationState.ready;
 
   String _message(BuildContext context, GuestInvitation? invitation) {
     final l10n = context.l10n;
@@ -176,8 +184,12 @@ class _GuestInvitationScreenState extends State<GuestInvitationScreen> {
 }
 
 /// [text] from outside, with its own direction, so it cannot reorder the words
-/// around it (Unicode "first strong isolate").
-String _isolated(String text) => '\u2068$text\u2069';
+/// around it (Unicode "first strong isolate"). Direction controls inside [text]
+/// are removed, because one of them could end the isolate.
+String _isolated(String text) =>
+    '\u2068${text.replaceAll(_directionControls, '')}\u2069';
+
+final _directionControls = RegExp('[\u202A-\u202E\u2066-\u2069]');
 
 /// What the guest can do now, in words and with an icon, never by colour
 /// alone. A screen reader announces it when it appears (NFR-15).

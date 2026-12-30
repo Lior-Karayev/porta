@@ -49,11 +49,8 @@ class RemoteGuestInvitationRepository implements GuestInvitationRepository {
     }
     final gate = answer['gate'];
     if (gate is! Map<String, Object?>) throw const FormatException();
-    final serverTime = _instant(answer['serverTime']);
     final timeZone = answer['timeZone'] as String;
-    // Throws for a zone that this phone does not know: a time in another zone
-    // would be wrong without anybody noticing.
-    communityWallClock(serverTime, zone: timeZone);
+    final serverTime = _instant(answer['serverTime'], timeZone);
     final waits =
         state == GuestInvitationState.notStarted ||
         state == GuestInvitationState.outsideHours;
@@ -69,19 +66,28 @@ class RemoteGuestInvitationRepository implements GuestInvitationRepository {
         guestName: answer['guestName'] as String,
         timeZone: timeZone,
         remainingOpenings: answer['remainingOpenings'] as int,
-        validFrom: hasPeriod ? _instant(from) : null,
-        validUntil: hasPeriod ? _instant(until) : null,
-        nextWindowStart: waits ? _instant(answer['nextWindowStart']) : null,
-        nextWindowEnd: waits ? _instant(answer['nextWindowEnd']) : null,
+        validFrom: hasPeriod ? _instant(from, timeZone) : null,
+        validUntil: hasPeriod ? _instant(until, timeZone) : null,
+        nextWindowStart: waits
+            ? _instant(answer['nextWindowStart'], timeZone)
+            : null,
+        nextWindowEnd: waits
+            ? _instant(answer['nextWindowEnd'], timeZone)
+            : null,
       ),
     );
   }
 
   /// An instant with its offset. A text without one would be read in the
   /// phone's own zone, so it is refused.
-  static DateTime _instant(Object? value) {
+  ///
+  /// It must also be possible to show it in [zone]. That fails for a zone that
+  /// this phone does not know, where any other time would be wrong without
+  /// anybody noticing, and for a date at the very end of the calendar.
+  static DateTime _instant(Object? value, String zone) {
     final parsed = DateTime.parse(value as String);
     if (!parsed.isUtc) throw const FormatException();
+    communityWallClock(parsed, zone: zone);
     return parsed;
   }
 }
