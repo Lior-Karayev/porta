@@ -60,10 +60,10 @@ Gate systems log openings for the operator, not for the resident who invited the
 |---|---|---|
 | E-08 `AccessEvent` shape, agreed with P-F04, and the read-only `AccessEventRepository.listMine` | Must | **Done in the local slice (15 Dec)** |
 | S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | **Done in the local slice** (brought forward from S3-04) |
-| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); the server function that records it is done (P-F05.2) and P-F04 calls it |
+| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); the server function that records it is done (P-F05.2) and P-F04.3 will call it |
 | Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | **Done** on S-06 in P-F05.5 (#64) |
 | S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (on the server in the Supabase build, P-F05.4; on the device in the demo build); device tokens: the server part is **done** (P-F05.3), the app part waits for Firebase |
-| Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | The sending module is **done** (P-F05.3); P-F04.3 calls it |
+| Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | The sending module is **done** (P-F05.3); P-F04.3 will call it |
 | Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | **Done:** "Simulate entry" on S-06 in demo builds (PD-F05-5) |
 
 Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F05 (D-45).
@@ -171,7 +171,7 @@ Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, s
 | Dependency | PD-F02-18 | P-F02 owns `notifyOnEntry` and its toggles | P-F05 reads the flag only |
 | Dependency | — | Home tip (Lior's screen) and sign-out (P-F01) | Integration points with Lior |
 | Dependency | Q-09, #65 | Backend decided: Supabase Free (D-34). Push on a phone waits for the Firebase Android app and the sending credential (Lior) | The history works without push (AC-06.2) |
-| Constraint | D-45 | The hold on P-F02–P-F05 ended: Lior lifted the feature freeze on 23 Dec 2026 (PR #224) | A feature starts once its own PRD is approved (D-61) |
+| Constraint | D-45 | The hold on P-F02–P-F05 was lifted by D-61 (Lior, 15 Dec 2026) | A feature starts once its own PRD is approved (D-61) |
 | Constraint | D-38, D-36 | $0; Android only | FCM free tier only, no billing |
 | Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | S-06 loading or failing to load | AC-06.14: loading indicator; error with Retry |
@@ -187,7 +187,7 @@ State on 30 Dec 2026. Each sub-feature has its own PRD, and its §15 is the sour
 
 | Feature | What | PRD | State |
 |---|---|---|---|
-| P-F05.1 | Local slice: S-06 with filters and every state, the S-12 switch, the demo recorder and a demo notification | This document, §15.1 | Merged and submitted 15 Dec (PR #21) |
+| P-F05.1 | Local slice: S-06 with filters and every state, the S-12 switch, the demo recorder and a demo notification | This document, §15.1 | Submitted 15 Dec, merged 16 Dec (PR #21) |
 | P-F05.2 (#63) | Every attempt is recorded on the server; S-06 reads it | `P-F05.2-server-activity-log.md`, approved 23 Dec | On `develop`. Real entries appear once P-F04.3 calls the recording functions |
 | P-F05.3 (#65) | Push on a granted entry | `P-F05.3-push-notification-on-a-granted.md`, approved 24 Dec | Server part on `develop`. The app part needs the Firebase Android app and credential (Lior) |
 | P-F05.4 (#71) | Notification switches on the server | `P-F05.4-notification-preferences-on-the-server.md`, approved 24 Dec | Both switches on `develop`. Left: the Android setting on S-12 |

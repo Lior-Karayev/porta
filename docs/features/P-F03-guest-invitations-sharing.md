@@ -155,7 +155,7 @@ Testing: backend tests for `create_invitation` (uniqueness, digest-only storage,
 | Dependency | PD-F02-17 | P-F02's create function calls `create_invitation` in the same transaction (Daniel, D-57) | Details agreed with Daniel: one shared token and digest routine, unique on `permissionId` |
 | Dependency | — | P-F04 looks up the token by digest on the server | Agree the link format and test vectors (Q-25) |
 | Dependency | Q-09, Q-15 | Decided: Supabase Free (D-34) and Firebase Hosting (D-68) | The app reads links through `InvitationRepository`; the stand-in stays in the demo build only (D-53) |
-| Constraint | D-45 | The hold on P-F02–P-F05 ended: Lior lifted the feature freeze on 23 Dec 2026 (PR #224) | A feature starts once its own PRD is approved (D-61) |
+| Constraint | D-45 | The hold on P-F02–P-F05 was lifted by D-61 (Lior, 15 Dec 2026) | A feature starts once its own PRD is approved (D-61) |
 | Constraint | D-38, D-36 | $0; Android only | Free packages only |
 | Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | Link preparation fails (offline, server error) | AC-05.9: error with Retry, actions disabled |
@@ -172,7 +172,7 @@ State on 30 Dec 2026. Each sub-feature has its own PRD, and its §15 is the sour
 
 | Feature | What | PRD | State |
 |---|---|---|---|
-| P-F03.1 | Local slice: S-05 (Share, Copy link, Show QR), sharing again from S-04, demo link | This document, §15.1 | Merged and submitted 15 Dec (PR #21) |
+| P-F03.1 | Local slice: S-05 (Share, Copy link, Show QR), sharing again from S-04, demo link | This document, §15.1 | Submitted 15 Dec, merged 16 Dec (PR #21) |
 | P-F03.2 (#62) | The server creates the link; only its owner can read it, from any device | `P-F03.2-server-issued-invitation-links.md`, approved 23 Dec | Released in `v0.4.1` on 29 Dec. The demo script passed on two emulators and on a phone with the hosted project |
 | P-F03.3 (#72) | The link opens S-11 in the app when Porta is installed | `P-F03.3-app-links.md`, approved 24 Dec | In progress. Opening the link needs Lior's answer on #310 and the signing key of #252 |
 
