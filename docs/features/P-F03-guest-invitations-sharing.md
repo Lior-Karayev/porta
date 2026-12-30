@@ -1,6 +1,6 @@
 # P-F03 — Guest invitations and sharing
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 4 (30 Dec 2026) brings the progress up to date (§15).** **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Creating invitations, generating tokens and looking them up are **server** operations (NFR-04, `BACKEND_ARCHITECTURE.md` §7). The app only reads the owner's link (`linkFor`) and shares it. Any in-app token code is a local demo-only stand-in (D-53).
 
@@ -8,10 +8,10 @@
 |---|---|
 | Feature ID | P-F03 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
+| Status | `IN REVIEW`, revision 4: progress brought up to date, no requirement changed. The work is specified and approved in the sub-feature PRDs (§15) |
 | Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmations: Daniel ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313)) and Avishag ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086)); recorded in D-62 (PR #35) |
-| GitHub Issues | None yet |
-| Last updated | 2026-12-17 |
+| GitHub Issues | #45 (epic) · #62 (P-F03.2) · #72 (P-F03.3) |
+| Last updated | 2026-12-30 |
 
 ## 1. Project Details and Team Members
 
@@ -56,13 +56,13 @@ Gate apps that share a fixed code, or that require the guest to install an app. 
 
 | Item | Priority | Sprint slice or later |
 |---|---|---|
-| Server routine `create_invitation(permission_id)`: token of 32 random bytes from a CSPRNG, SHA-256 digest stored, unique on `permissionId`; called only by P-F02's create function in the same transaction | Must | After Q-09 (earliest Sprint 3) |
-| Owner-only `linkFor(permissionId)` | Must | With the backend |
+| Server routine `create_invitation(permission_id)`: token of 32 random bytes from a CSPRNG, SHA-256 digest stored, unique on `permissionId`; called only by P-F02's create function in the same transaction | Must | **Done** in P-F03.2 (#94) |
+| Owner-only `linkFor(permissionId)` | Must | **Done** in P-F03.2 (`link_for`, #94 and #95) |
 | S-05 share sheet: native share with the guest-facing summary, Copy link with "Copied" | Must | **Done in the local slice (15 Dec)** |
 | Re-share from S-04, only for active or scheduled permissions | Must | **Done in the local slice** (S-04 button "Share invitation") |
 | QR code, on screen and full screen (FR-18) | Must | **Done in the local slice** (full screen; brought forward from S3-02) |
 | Local demo-only token stand-in (`Random.secure()`), only in demo and development builds (D-53) | Demo only | **Done** (`LocalInvitationRepository`); the proposed answer to Q-24 |
-| App Links / Universal Links, S-11 (FR-22) | Could | Sprint 3 spike, may be deferred (D-27) |
+| App Links / Universal Links, S-11 (FR-22) | Could | P-F03.3 (#72), in progress |
 
 Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F03 (D-45).
 
@@ -129,8 +129,8 @@ Packages (PD-F03-3, amended in revision 3): `share_plus` (share sheet), Flutter 
 | Service | Free plan | Quota vs expected use | Why charges are impossible | When quota runs out |
 |---|---|---|---|---|
 | None in the app (share sheet, clipboard and QR run on the device) | — | — | No external service is called | — |
-| Backend for `create_invitation` | Follows Q-09 | Demo traffic only | No payment method attached | Decided with Q-09 |
-| Guest page hosting (P-F04) | Follows Q-15 | Demo traffic only | No payment method attached | Decided with P-F04 |
+| Backend for `create_invitation` | Supabase Free (D-34) | Demo traffic only | No payment method attached | The request fails with an error; no paid fallback (D-34, D-38) |
+| Guest page hosting (P-F04) | Firebase Hosting, Spark plan (D-68) | Demo traffic only | No payment method attached | Decided with P-F04 |
 
 ## 12. Platforms and Device Capabilities
 
@@ -154,8 +154,8 @@ Testing: backend tests for `create_invitation` (uniqueness, digest-only storage,
 |---|---|---|---|
 | Dependency | PD-F02-17 | P-F02's create function calls `create_invitation` in the same transaction (Daniel, D-57) | Details agreed with Daniel: one shared token and digest routine, unique on `permissionId` |
 | Dependency | — | P-F04 looks up the token by digest on the server | Agree the link format and test vectors (Q-25) |
-| Dependency | Q-09, Q-15 | Backend and guest-page host not decided | App side behind `InvitationRepository`; demo stand-in only (D-53) |
-| Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
+| Dependency | Q-09, Q-15 | Decided: Supabase Free (D-34) and Firebase Hosting (D-68) | The app reads links through `InvitationRepository`; the stand-in stays in the demo build only (D-53) |
+| Constraint | D-45 | The hold on P-F02–P-F05 ended: Lior lifted the feature freeze on 23 Dec 2026 (PR #224) | A feature starts once its own PRD is approved (D-61) |
 | Constraint | D-38, D-36 | $0; Android only | Free packages only |
 | Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | Link preparation fails (offline, server error) | AC-05.9: error with Retry, actions disabled |
@@ -168,12 +168,15 @@ Testing: backend tests for `create_invitation` (uniqueness, digest-only storage,
 
 ## 15. Milestones and Open Questions
 
-| Sprint | Planned deliverable | Status |
-|---|---|---|
-| 15 Dec course submission (within Sprint 2) | Local slice: S-05 (Share, Copy link, Show QR), re-share from S-04, demo token stand-in | **Done** (§15.1), in review |
-| Sprint 2 (to 26 Dec) | S-05 share and copy (S2-07) | Done in the local slice; the server side waits for Q-09 |
-| Sprint 3 (to 9 Jan), earliest | `create_invitation` with P-F02's backend, `linkFor`, QR (S3-02), deep-link spike (Could) | Blocked by Q-09 |
-| M2 (30 Jan 2027, proposed) | All P-F03 Must criteria pass | Planned |
+State on 30 Dec 2026. Each sub-feature has its own PRD, and its §15 is the source for its state.
+
+| Feature | What | PRD | State |
+|---|---|---|---|
+| P-F03.1 | Local slice: S-05 (Share, Copy link, Show QR), sharing again from S-04, demo link | This document, §15.1 | Merged and submitted 15 Dec (PR #21) |
+| P-F03.2 (#62) | The server creates the link; only its owner can read it, from any device | `P-F03.2-server-issued-invitation-links.md`, approved 23 Dec | Released in `v0.4.1` on 29 Dec. The demo script passed on two emulators and on a phone with the hosted project |
+| P-F03.3 (#72) | The link opens S-11 in the app when Porta is installed | `P-F03.3-app-links.md`, approved 24 Dec | In progress. Opening the link needs Lior's answer on #310 and the signing key of #252 |
+
+§15.1 describes the slice of 15 Dec only. What it lists as waiting for Q-09 is P-F03.2.
 
 Open questions (proposed numbers, to be recorded by Lior):
 
@@ -181,9 +184,9 @@ Open questions (proposed numbers, to be recorded by Lior):
 |---|---|---|
 | Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57):** Daniel: P-F02, P-F04; Avishag: P-F03, P-F05 | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
-| Q-09 | Which free backend | Team · overdue |
-| Q-24 | Does the demo show a link before the backend exists (local stand-in), or does the local slice have no link, as P-F02 proposes? | Lior, Daniel, Avishag · **proposed answer implemented:** a demo-only stand-in (PD-F03-4), so S-05 can be shown |
-| Q-25 | Link format, to agree with Daniel now: `{inviteBaseUrl}#<token>`, 32 random bytes as base64url, SHA-256 hex digest, shared test vectors. The host follows Q-15 | Avishag and Daniel · before implementation |
+| Q-09 | ~~Which free backend~~ **Resolved 15 Dec 2026 by Lior (D-34):** Supabase Free | Lior · resolved |
+| Q-24 | Does the demo show a link before the backend exists? **Answered in D-71:** yes, a demo-only stand-in link | Resolved |
+| Q-25 | Link format. **Answered by D-64 (Confirmed):** `https://<host>/i/#<token>`, 32 random bytes as base64url, SHA-256 hex digest, one shared test vector | Resolved |
 | Q-26 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · **done:** `InvitationRepository.linkFor` and the sealed `InvitationFailure` (§15.1) |
 | Q-27 | Share-message text and language; S-05 navigation (Done → S-04, S-05 replaces S-03) | Avishag and Daniel · navigation **implemented** as written; the message text still goes to the UX review |
 | Q-28 | QR details: dark mode, keeping the screen awake; NFR-10 account deletion clears `linkForOwner` | Avishag · Sprint 3 |
