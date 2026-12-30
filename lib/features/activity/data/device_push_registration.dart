@@ -24,13 +24,19 @@ import '../domain/phone_push.dart';
 /// resident who is signed in now, it leaves the push service completely, which
 /// needs no Porta session. It is registered again at the next occasion.
 ///
+/// **Wiring** (CONTRACTS §18.7): [sync] once the saved session was restored, and
+/// each time the app comes back; [onSessionChanged] as a listener of the
+/// session; [onReachable] when the server answers again. What failed is also
+/// repeated on a timer while the app runs.
+///
 /// No method throws, and nothing here is shown or logged: without pushes the
 /// history still works (AC-06.2).
 class DevicePushRegistration implements EntryPushConsent {
   /// Creates the registration and adds its sign-out hook to [hooks].
   ///
   /// [currentUser] returns the signed-in user, or null. [timeout] limits every
-  /// call to the push service.
+  /// call to the push service. [firstRetry] is the pause before what failed is
+  /// repeated; it doubles each time, up to [maxRetry].
   DevicePushRegistration({
     required this._phone,
     required this._registry,
@@ -38,7 +44,8 @@ class DevicePushRegistration implements EntryPushConsent {
     required this._currentUser,
     required PreSignOutHooks hooks,
     this.timeout = const Duration(seconds: 10),
-  }) {
+    this.firstRetry = const Duration(seconds: 30),
+  }) : _nextRetry = firstRetry {
     // Only the server needs the session. The push service is left afterwards,
     // by the sync of the session change, which also repeats it (rule 7).
     hooks.register(() async {
@@ -49,13 +56,16 @@ class DevicePushRegistration implements EntryPushConsent {
       // Only another one is news; otherwise a failing registration would start
       // itself again for ever. During a run, [_run] compares at the end.
       _reportedId = id;
-      if (_running == null && id != _lastId) unawaited(sync());
+      if (_started && _running == null && id != _lastId) unawaited(sync());
     }, onError: (Object _) {});
     _seen = _identity();
   }
 
+  /// The longest pause between two repeats.
+  static const Duration maxRetry = Duration(minutes: 15);
+
   static const _markKey = 'porta.push.registration';
-  static const _choiceKey = 'porta.push.choice';
+  static const _choicePrefix = 'porta.push.choice.';
 
   final PhonePush _phone;
   final DeviceRegistry _registry;
@@ -65,6 +75,9 @@ class DevicePushRegistration implements EntryPushConsent {
   /// How long a call to the push service may take.
   final Duration timeout;
 
+  /// The pause before the first repeat of what failed.
+  final Duration firstRetry;
+
   late final StreamSubscription<String> _idChanges;
   late (String?, MembershipStatus?) _seen;
   String? _lastId;
@@ -73,12 +86,25 @@ class DevicePushRegistration implements EntryPushConsent {
   bool _again = false;
   bool _settled = false;
 
+  /// Whether [sync] was called. Before that the saved session may not be
+  /// restored, and "nobody is signed in" would make the phone leave.
+  bool _started = false;
+  bool _disposed = false;
+  Timer? _retry;
+  Duration _nextRetry;
+
+  /// Calls to the push service without an answer yet. A time limit ends only
+  /// the waiting: the call itself may still finish later.
+  Future<String>? _joining;
+  Future<void>? _leaving;
+
   /// Whether to show the short explanation before Android's question (rule 6):
   /// to an approved resident, on a phone that can receive pushes, as long as
-  /// nobody answered it here.
+  /// they did not answer it on this phone.
   @override
   Future<bool> shouldExplain() async {
-    if (_storage.getBool(_choiceKey) != null || !_isApproved) return false;
+    final user = _currentUser();
+    if (user == null || !_isApproved || _choice(user.id) != null) return false;
     try {
       return await _phone.isSupported().timeout(timeout);
     } on Object {
@@ -89,10 +115,12 @@ class DevicePushRegistration implements EntryPushConsent {
   /// The resident chose "Allow". Opens Android's question and registers the
   /// phone if the answer is yes. The app does not ask again by itself
   /// (AC-06.47); a later "yes" in the Android settings is found by [sync].
+  ///
+  /// This is also the way back after [notNow], for example from S-12.
   @override
   Future<void> allow() async {
     try {
-      await _storage.setBool(_choiceKey, true);
+      await _choose(true);
       // No time limit: a person answers.
       await _phone.askToNotify();
     } on Object {
@@ -101,13 +129,25 @@ class DevicePushRegistration implements EntryPushConsent {
     await sync();
   }
 
-  /// The resident chose "Not now". Nothing is registered.
+  /// The resident chose "Not now". Nothing is registered, and a phone that
+  /// already was leaves.
   @override
   Future<void> notNow() async {
     try {
-      await _storage.setBool(_choiceKey, false);
+      await _choose(false);
     } on Object {
       // The explanation is then shown once more.
+    }
+    await sync();
+  }
+
+  /// The answer of each resident is their own: a "yes" of one must not put the
+  /// guests of another on the lock screen.
+  bool? _choice(String userId) => _storage.getBool('$_choicePrefix$userId');
+
+  Future<void> _choose(bool allowed) async {
+    if (_currentUser()?.id case final id?) {
+      await _storage.setBool('$_choicePrefix$id', allowed);
     }
   }
 
@@ -122,7 +162,7 @@ class DevicePushRegistration implements EntryPushConsent {
 
   /// Call when the server can be reached again: repeats what failed.
   void onReachable() {
-    if (!_settled) unawaited(sync());
+    if (_started && !_settled) unawaited(sync());
   }
 
   /// Brings the phone in line with who is signed in. Call it at app start,
@@ -130,6 +170,10 @@ class DevicePushRegistration implements EntryPushConsent {
   ///
   /// Only one run at a time: a call during a run makes that run start over.
   Future<void> sync() {
+    if (_disposed) return Future<void>.value();
+    _started = true;
+    _settled = false;
+    _retry?.cancel();
     if (_running case final running?) {
       _again = true;
       return running;
@@ -137,8 +181,12 @@ class DevicePushRegistration implements EntryPushConsent {
     return _running = _run().whenComplete(() => _running = null);
   }
 
-  /// Stops listening.
-  void dispose() => unawaited(_idChanges.cancel());
+  /// Stops listening and repeating.
+  void dispose() {
+    _disposed = true;
+    _retry?.cancel();
+    unawaited(_idChanges.cancel());
+  }
 
   bool get _isApproved =>
       _currentUser()?.membershipStatus == MembershipStatus.approved;
@@ -149,17 +197,30 @@ class DevicePushRegistration implements EntryPushConsent {
   }
 
   Future<void> _run() async {
+    var done = false;
     do {
       _again = false;
       try {
-        _settled = await _syncOnce();
+        done = await _syncOnce();
       } on Object {
-        _settled = false;
+        done = false;
       }
       final reported = _reportedId;
       _reportedId = null;
-      if (reported != null && reported != _lastId) _again = true;
-    } while (_again);
+      if (reported != null && reported != _lastId) {
+        // Remembered, so that one ID causes one more run at most.
+        _lastId = reported;
+        _again = true;
+      }
+    } while (_again && !_disposed);
+    _settled = done;
+    if (done) {
+      _nextRetry = firstRetry;
+    } else if (!_disposed) {
+      _retry = Timer(_nextRetry, () => unawaited(sync()));
+      final doubled = _nextRetry * 2;
+      _nextRetry = doubled > maxRetry ? maxRetry : doubled;
+    }
   }
 
   /// Returns whether nothing is left to do.
@@ -169,17 +230,22 @@ class DevicePushRegistration implements EntryPushConsent {
     if (user == null || !_isApproved) return mark == null || await _leave();
 
     final isOurs = mark != null && mark.userId == user.id;
-    final mayRegister =
-        _storage.getBool(_choiceKey) == true &&
-        await _phone.isSupported().timeout(timeout) &&
-        await _phone.mayNotify().timeout(timeout);
-    if (!mayRegister) return mark == null || isOurs || await _leave();
-
-    if (mark == null) await _writeMark(const _Mark());
     try {
-      final id = _lastId = await _phone.register().timeout(timeout);
+      final mayRegister =
+          _choice(user.id) == true &&
+          await _phone.isSupported().timeout(timeout) &&
+          await _phone.mayNotify().timeout(timeout);
+      if (!mayRegister) {
+        if (isOurs && mark.id != null) await _forgetRow(mark.id!);
+        return mark == null || await _leave();
+      }
+
+      // Written each time, not only when there is none: from here on the server
+      // may already list somebody else than the mark names.
+      if (!isOurs) await _writeMark(const _Mark());
+      final id = _lastId = await _join();
       if (isOurs && mark.id != null && mark.id != id) {
-        await _forgetOld(mark.id!);
+        await _forgetRow(mark.id!);
       }
       await _registry.register(id);
       if (_currentUser()?.id != user.id) {
@@ -191,33 +257,76 @@ class DevicePushRegistration implements EntryPushConsent {
       await _writeMark(_Mark(userId: user.id, id: id));
       return true;
     } on DeviceNotAllowedFailure {
-      return _leave();
+      // The app thinks that they are approved, so the server may soon agree.
+      await _leave();
+      return false;
     } on Object {
       // The server may still list this phone for an earlier resident
       // (R286-1). A phone that was already confirmed for this one may stay.
-      if (!isOurs) await _leave();
+      if (!isOurs && _readMark() != null) await _leave();
       return false;
     }
   }
 
-  /// Deletes the row of the phone's earlier ID. If that fails, the row stays
-  /// until the push service reports it as dead (rule 5).
-  Future<void> _forgetOld(String id) async {
+  /// Registers with the push service. After a time limit the call may still
+  /// succeed, so its end starts another [sync].
+  Future<String> _join() async {
+    final call = _joining ??= _phone.register();
     try {
-      await _registry.unregister(id);
-    } on DeviceRegistryFailure {
-      // See above.
+      final id = await call.timeout(
+        timeout,
+        onTimeout: () => throw const _StillOpen(),
+      );
+      _joining = null;
+      return id;
+    } on _StillOpen {
+      _whenOver(call, () => _joining = null);
+      rethrow;
+    } on Object {
+      _joining = null;
+      rethrow;
     }
   }
 
   /// Ends the registration with the push service, then deletes the mark.
-  /// Returns whether both are done.
+  /// Returns whether both are done. While a registration is still open the
+  /// mark stays, because the phone may be registered a moment later.
   Future<bool> _leave() async {
+    final call = _leaving ??= _phone.unregister();
     try {
-      await _phone.unregister().timeout(timeout);
-      return await _storage.remove(_markKey);
+      await call.timeout(timeout, onTimeout: () => throw const _StillOpen());
+      _leaving = null;
+    } on _StillOpen {
+      _whenOver(call, () => _leaving = null);
+      return false;
+    } on Object {
+      _leaving = null;
+      return false;
+    }
+    try {
+      return _joining == null && await _storage.remove(_markKey);
     } on Object {
       return false;
+    }
+  }
+
+  /// Runs [forget] and then [sync] when the late [call] ends, in whatever way.
+  void _whenOver(Future<Object?> call, void Function() forget) {
+    void over() {
+      forget();
+      unawaited(sync());
+    }
+
+    unawaited(call.then<void>((_) => over(), onError: (Object _) => over()));
+  }
+
+  /// Deletes the resident's row for a phone ID that ends. If that fails, it stays
+  /// until the push service reports it as dead (rule 5).
+  Future<void> _forgetRow(String id) async {
+    try {
+      await _registry.unregister(id);
+    } on DeviceRegistryFailure {
+      // See above.
     }
   }
 
@@ -254,4 +363,10 @@ class _Mark {
 
   final String? userId;
   final String? id;
+}
+
+/// Our own time limit passed and the call is still open. Not a
+/// [TimeoutException], because the push service may end a call with one.
+class _StillOpen implements Exception {
+  const _StillOpen();
 }

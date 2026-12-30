@@ -19,6 +19,10 @@ abstract interface class PhonePush {
   /// Registers this phone with the push service and returns its ID. It may be
   /// called again: the ID is then the current one.
   ///
+  /// The push service may report the ID only through [idChanges], before or
+  /// after its own call ends. The implementation pairs the two, and this call
+  /// ends only when the ID is known or the registration failed.
+  ///
   /// The ID is never logged or shown (CONTRACTS §18.7).
   Future<String> register();
 
@@ -26,6 +30,7 @@ abstract interface class PhonePush {
   /// and does nothing on a phone that is not registered.
   Future<void> unregister();
 
-  /// The new ID, each time the push service gives this phone one.
+  /// The new ID, each time the push service gives this phone one, also for a
+  /// registration that [register] asked for.
   Stream<String> get idChanges;
 }

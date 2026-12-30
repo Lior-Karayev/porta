@@ -16,7 +16,16 @@ class FakePhonePush implements PhonePush {
   bool registered = false;
 
   /// What each call fails with, or null.
-  Object? registerFails, unregisterFails;
+  Object? registerFails, unregisterFails, supportedFails, allowedFails;
+
+  /// Holds back the end of a registration, or of leaving, until completed.
+  Completer<void>? registerGate, unregisterGate;
+
+  /// Reports the ID although the registration then fails.
+  bool reportsBeforeFailure = false;
+
+  /// How often [register] was called.
+  int registrations = 0;
 
   /// How often Android's question was opened.
   int asked = 0;
@@ -33,10 +42,12 @@ class FakePhonePush implements PhonePush {
   Stream<String> get idChanges => _ids.stream;
 
   @override
-  Future<bool> isSupported() async => supported;
+  Future<bool> isSupported() async =>
+      supportedFails == null ? supported : throw supportedFails!;
 
   @override
-  Future<bool> mayNotify() async => allowed;
+  Future<bool> mayNotify() async =>
+      allowedFails == null ? allowed : throw allowedFails!;
 
   @override
   Future<bool> askToNotify() async {
@@ -46,6 +57,9 @@ class FakePhonePush implements PhonePush {
 
   @override
   Future<String> register() async {
+    registrations++;
+    await registerGate?.future;
+    if (reportsBeforeFailure) _ids.add(id);
     if (registerFails case final error?) throw error;
     registered = true;
     _ids.add(id);
@@ -54,6 +68,7 @@ class FakePhonePush implements PhonePush {
 
   @override
   Future<void> unregister() async {
+    await unregisterGate?.future;
     if (unregisterFails case final error?) throw error;
     registered = false;
   }
@@ -73,9 +88,6 @@ class FakeDeviceRegistry implements DeviceRegistry {
   /// What every call fails with, or null.
   DeviceRegistryFailure? failWith;
 
-  /// Runs before a registration is stored, for example to sign out meanwhile.
-  void Function()? beforeRegister;
-
   /// Holds back the answers of [register] until it completes.
   Completer<void>? gate;
 
@@ -86,7 +98,6 @@ class FakeDeviceRegistry implements DeviceRegistry {
   Future<void> register(String id) async {
     registrations++;
     final user = caller();
-    beforeRegister?.call();
     await gate?.future;
     if (failWith case final failure?) throw failure;
     if (user == null) throw const DeviceNotAllowedFailure();

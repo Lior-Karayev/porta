@@ -1,5 +1,6 @@
 /// The resident's answer to "may Porta tell you when your guest enters?"
-/// (P-F05.3 §8 rule 6). It is asked once per phone.
+/// (P-F05.3 §8 rule 6). Each resident is
+/// asked once on each phone.
 ///
 /// No method throws: without an answer the app works without pushes.
 abstract interface class EntryPushConsent {
