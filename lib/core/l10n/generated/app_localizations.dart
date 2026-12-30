@@ -1912,6 +1912,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get membershipTryAgain;
+
+  /// Title of the short explanation before Android asks for the notification permission (P-F05.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Know when your guests arrive?'**
+  String get entryPushTitle;
+
+  /// Body of the explanation before the notification permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Porta can tell you when a guest enters. You can turn this off at any time in the settings.'**
+  String get entryPushBody;
+
+  /// Button: opens Android's own question.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get entryPushAllow;
+
+  /// Button: no notifications; the app does not ask again.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get entryPushNotNow;
 }
 
 class _AppLocalizationsDelegate

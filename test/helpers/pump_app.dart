@@ -14,6 +14,7 @@ import 'package:porta/features/activity/data/local/activity_cache.dart';
 import 'package:porta/features/activity/data/local/local_access_event_store.dart';
 import 'package:porta/features/activity/data/local/local_notification_settings.dart';
 import 'package:porta/features/activity/domain/access_event_repository.dart';
+import 'package:porta/features/activity/domain/entry_push_consent.dart';
 import 'package:porta/features/activity/domain/notification_settings.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
@@ -95,6 +96,12 @@ typedef PermissionCacheBuilder = PermissionCache Function(
   AppUser? Function() currentUser,
 );
 
+/// Builds the push consent of P-F05.3 from the storage and the signed-in user.
+typedef EntryPushConsentBuilder = EntryPushConsent Function(
+  SharedPreferences storage,
+  AppUser? Function() currentUser,
+);
+
 /// Builds [AppDependencies] for a test, the way the composition root does.
 ///
 /// By default it uses a `LocalAuthRepository` over [device] (a new device if
@@ -122,7 +129,8 @@ typedef PermissionCacheBuilder = PermissionCache Function(
 /// recorder, and `LocalNotificationSettings`); pass [accessEventRepository]
 /// to read the history from a fake instead, and [activityCache] to keep a
 /// saved copy of it (P-F05.5). [notificationSettings] replaces the switch of
-/// S-12. Both also add P-F02.
+/// S-12. Both also add P-F02. [entryPushConsent] adds the question about entry
+/// pushes (P-F05.3).
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -146,6 +154,7 @@ Future<AppDependencies> buildDependencies({
   AccessEventRepository? accessEventRepository,
   ActivityCache? activityCache,
   NotificationSettings? notificationSettings,
+  EntryPushConsentBuilder? entryPushConsent,
   ServerStatusService? serverStatus,
   ConnectivityMonitor? connectivity,
   RecoveryLinkSource? recoveryLinks,
@@ -243,6 +252,10 @@ Future<AppDependencies> buildDependencies({
             cache: activityCache,
           ),
     demoAccessEventRecorder: activity,
+    entryPushConsent: entryPushConsent?.call(
+      preferences,
+      () => session.session?.user,
+    ),
     notificationSettings: activity == null
         ? null
         : notificationSettings ??

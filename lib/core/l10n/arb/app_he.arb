@@ -302,5 +302,9 @@
   "adminApproveQuestionNoName": "לאשר את {name} כדייר/ת?",
   "adminRejectQuestion": "לדחות את הבקשה של {name}?",
   "adminAlreadyHandled": "הבקשה כבר טופלה.",
-  "membershipTryAgain": "נסו שוב"
+  "membershipTryAgain": "נסו שוב",
+  "entryPushTitle": "לדעת מתי האורחים מגיעים?",
+  "entryPushBody": "Porta יכולה להודיע לך כשאורח/ת נכנס/ת. אפשר לכבות את זה בכל רגע בהגדרות.",
+  "entryPushAllow": "לאפשר",
+  "entryPushNotNow": "לא עכשיו"
 }
