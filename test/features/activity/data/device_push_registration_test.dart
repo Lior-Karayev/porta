@@ -30,6 +30,8 @@ void main() {
   late PreSignOutHooks hooks;
   late SharedPreferences storage;
   late DevicePushRegistration push;
+  // Long, so that only the tests about it see a repeat.
+  var retryAfter = const Duration(minutes: 1);
   AppUser? user;
 
   /// Starts the app: a new object over what the phone has stored.
@@ -42,6 +44,7 @@ void main() {
       currentUser: () => user,
       hooks: hooks,
       timeout: const Duration(milliseconds: 50),
+      firstRetry: retryAfter,
     );
     addTearDown(created.dispose);
     return push = created;
@@ -62,6 +65,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     storage = await SharedPreferences.getInstance();
+    retryAfter = const Duration(minutes: 1);
     user = _user('a');
     phone = FakePhonePush();
     server = FakeDeviceRegistry(() => user?.id);
@@ -95,6 +99,39 @@ void main() {
       await push.sync();
       expect(phone.asked, 1);
 
+      phone.allowed = true;
+      await push.sync();
+      expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('PR314-C1 the answer belongs to the resident, not to the '
+        'phone', () async {
+      await push.allow();
+      await signOut();
+      await switchTo(_user('b'));
+      expect(phone.registered, isFalse);
+      expect(await push.shouldExplain(), isTrue);
+      await push.notNow();
+      await signOut();
+      await switchTo(_user('a'));
+      expect(await push.shouldExplain(), isFalse);
+      expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('PR314-C1 "Allow" is the way back after "Not now"', () async {
+      await push.notNow();
+      expect(phone.registered, isFalse);
+      await push.allow();
+      expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('notifications that are blocked later in Android end the '
+        'registration, and a new yes starts it again', () async {
+      await push.allow();
+      phone.allowed = false;
+      await push.sync();
+      expect(phone.registered, isFalse);
+      expect(server.owners, isEmpty);
       phone.allowed = true;
       await push.sync();
       expect(server.owners, {'phone-1': 'a'});
@@ -245,7 +282,41 @@ void main() {
       expect(server.owners, {'phone-1': 'a'});
       expect(phone.registered, isTrue);
       phone.unregisterFails = null;
+      // B agreed on this phone at an earlier time.
+      await storage.setBool('porta.push.choice.b', true);
     });
+
+    test('an approved resident who did not agree here gets nothing, and the '
+        'phone leaves', () async {
+      await storage.remove('porta.push.choice.b');
+      server.failWith = null;
+      await switchTo(_user('b'));
+      expect(phone.registered, isFalse);
+      expect(await push.shouldExplain(), isTrue);
+    });
+
+    for (final (name, fail) in <(String, void Function())>[
+      (
+        'whether the phone can receive pushes',
+        () {
+          phone.supportedFails = StateError('x');
+        },
+      ),
+      (
+        'whether Android allows them',
+        () {
+          phone.allowedFails = StateError('x');
+        },
+      ),
+      ('the registration', () => phone.registerFails = StateError('x')),
+    ]) {
+      test('PR314-C3 a failure of $name: the phone leaves', () async {
+        server.failWith = null;
+        fail();
+        await switchTo(_user('b'));
+        expect(phone.registered, isFalse);
+      });
+    }
 
     test('an approved resident takes the phone over', () async {
       server.failWith = null;
@@ -301,6 +372,123 @@ void main() {
     });
   });
 
+  group('PR314 late answers and repeats', () {
+    /// Longer than the time limit of a call.
+    Future<void> limit() =>
+        Future<void>.delayed(const Duration(milliseconds: 80));
+
+    test('C4 a registration that ends after its time limit, when nobody is '
+        'signed in, is undone', () async {
+      phone.registerGate = Completer();
+      await push.allow();
+      await signOut();
+      phone.registerGate!.complete();
+      await pumpEventQueue();
+      expect(phone.registered, isFalse);
+      // Nothing is left behind for the next start either.
+      start();
+      await push.sync();
+      expect(phone.registered, isFalse);
+    });
+
+    test('C4 a registration that ends late for the same resident is '
+        'completed', () async {
+      phone.registerGate = Completer();
+      await push.allow();
+      expect(server.owners, isEmpty);
+      phone.registerGate!.complete();
+      await pumpEventQueue();
+      expect(server.owners, {'phone-1': 'a'});
+      expect(phone.registrations, 2);
+    });
+
+    test('S4 leaving that ends late does not switch off the next '
+        'resident', () async {
+      await push.allow();
+      await storage.setBool('porta.push.choice.b', true);
+      phone.unregisterGate = Completer();
+      await signOut();
+      await limit();
+      await switchTo(_user('b'));
+      phone.unregisterGate!.complete();
+      await pumpEventQueue();
+      expect(server.owners, {'phone-1': 'b'});
+      expect(phone.registered, isTrue);
+    });
+
+    test('C5 what failed is repeated on a timer, without any signal', () async {
+      retryAfter = const Duration(milliseconds: 20);
+      start();
+      await push.allow();
+      phone.unregisterFails = StateError('x');
+      await signOut();
+      expect(phone.registered, isTrue);
+      phone.unregisterFails = null;
+      await limit();
+      expect(phone.registered, isFalse);
+    });
+
+    test('S2 a connection that returns during a run is not missed', () async {
+      await push.allow();
+      server.failWith = _offline;
+      server.gate = Completer();
+      phone.changeId('phone-2');
+      await pumpEventQueue();
+      server.failWith = null;
+      push.onReachable();
+      server.gate!.complete();
+      await pumpEventQueue();
+      expect(server.owners, containsPair('phone-2', 'a'));
+    });
+
+    test('C6 nothing happens before the first sync, when the session may not '
+        'be restored', () async {
+      await push.allow();
+      push.dispose();
+      user = null;
+      start();
+      phone.changeId('phone-2');
+      push.onReachable();
+      await pumpEventQueue();
+      expect(phone.registered, isTrue);
+      await switchTo(_user('a'));
+      expect(server.owners, {'phone-2': 'a'});
+    });
+
+    test('C7 an ID that is reported before a failure causes one more run at '
+        'most', () async {
+      phone
+        ..reportsBeforeFailure = true
+        ..registerFails = StateError('x');
+      await push.allow();
+      await pumpEventQueue();
+      expect(phone.registrations, lessThanOrEqualTo(2));
+    });
+
+    test('C10 a refusal of somebody the app thinks is approved is '
+        'repeated', () async {
+      server.failWith = const DeviceNotAllowedFailure();
+      await push.allow();
+      expect(phone.registered, isFalse);
+      server.failWith = null;
+      push.onReachable();
+      await pumpEventQueue();
+      expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('after dispose nothing is repeated', () async {
+      retryAfter = const Duration(milliseconds: 10);
+      server.failWith = _offline;
+      start();
+      await push.allow();
+      push.dispose();
+      final before = server.registrations;
+      await limit();
+      await push.sync();
+      expect(server.registrations, before);
+    });
+  });
+
   test('signing out while the registration runs ends with nothing '
       'registered', () async {
     server.gate = Completer();
@@ -313,6 +501,7 @@ void main() {
   });
 
   test('somebody else signs in while the registration runs', () async {
+    await storage.setBool('porta.push.choice.b', true);
     server.gate = Completer();
     final allowing = push.allow();
     await pumpEventQueue();
