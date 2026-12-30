@@ -15,6 +15,7 @@ import 'package:porta/features/auth/data/supabase/recovery_error_mapper.dart';
 import 'package:porta/features/auth/data/supabase/session_row_mapper.dart';
 import 'package:porta/features/activity/domain/access_event.dart';
 import 'package:porta/features/activity/domain/access_event_failure.dart';
+import 'package:porta/features/activity/domain/device_registry.dart';
 import 'package:porta/features/activity/domain/notification_settings_failure.dart';
 import 'package:porta/features/ai_draft/domain/draft_repository.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
@@ -137,6 +138,8 @@ void main() {
       'permission-unavailable': const PermissionUnavailableFailure(),
       'activity-not-allowed': const AccessEventsNotAllowedFailure(),
       'activity-unavailable': const AccessEventsUnavailableFailure(),
+      'device-not-allowed': const DeviceNotAllowedFailure(),
+      'device-registry-unavailable': const DeviceRegistryUnavailableFailure(),
       'notification-settings-not-allowed':
           const NotificationSettingsNotAllowedFailure(),
       'notification-settings-unavailable':
