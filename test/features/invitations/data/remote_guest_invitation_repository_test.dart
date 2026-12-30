@@ -91,6 +91,22 @@ void main() {
       expect(invitation.changesAfter, const Duration(hours: 22));
     });
 
+    test('a recurring READY has no period and names no moment', () async {
+      final invitation = await _read(
+        _answer({'validFrom': null, 'validUntil': null}),
+      );
+      expect(invitation.state, GuestInvitationState.ready);
+      expect(invitation.details!.validFrom, isNull);
+      expect(invitation.changesAfter, isNull);
+    });
+
+    test('server times with microseconds are read exactly', () async {
+      final invitation = await _read(
+        _answer({'serverTime': '2027-01-05T11:59:59.123456+00:00'}),
+      );
+      expect(invitation.changesAfter, const Duration(microseconds: 876544));
+    });
+
     test('a wrong link has no details', () async {
       final invitation = await _read({
         'state': 'INVALID_LINK',
@@ -131,6 +147,10 @@ void main() {
           'validUntil': '2027-01-05T12:00:00',
         }),
         'an unknown time zone': _answer({'timeZone': 'Mars/Base'}),
+        for (final field in ['validFrom', 'validUntil'])
+          'a $field that no calendar can show': _answer({
+            field: '+275760-09-13T00:00:00Z',
+          }),
         'openings as text': _answer({'remainingOpenings': '2'}),
         'a wait without a window': _answer({'state': 'NOT_STARTED'}),
       };

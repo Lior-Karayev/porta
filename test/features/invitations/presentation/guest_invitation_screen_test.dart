@@ -215,6 +215,79 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('PR309-F3 a dialog that only covers the app asks nothing', (
+    tester,
+  ) async {
+    repository.answer = guestInvitation(GuestInvitationState.ready);
+    await _pump(tester, repository);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(repository.asked, hasLength(1));
+    await close(tester);
+  });
+
+  testWidgets('PR309-F1 the button keeps the focus while it asks, and a '
+      'second tap asks nothing', (tester) async {
+    repository.answer = guestInvitation(GuestInvitationState.suspended);
+    await _pump(tester, repository);
+    await tester.ensureVisible(find.byKey(_again));
+    await tester.pumpAndSettle();
+    final focus = Focus.of(tester.element(find.text('Check again')))
+      ..requestFocus();
+    await tester.pump();
+    repository.manual = true;
+    await tester.tap(find.byKey(_again));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(focus.hasFocus, isTrue);
+    await tester.tap(find.byKey(_again));
+    await tester.pump();
+    expect(repository.asked, hasLength(2));
+
+    repository.open.single.complete(
+      guestInvitation(GuestInvitationState.suspended),
+    );
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.byKey(_again), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('PR309-F5 a guest name cannot end its own direction '
+      'isolate', (tester) async {
+    repository.answer = guestInvitation(
+      GuestInvitationState.ready,
+      guestName: 'Noa\u2069\u202Eabc',
+    );
+    await _pump(tester, repository);
+    expect(find.textContaining('\u2068Noaabc\u2069'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a late failure of the first link is ignored', (tester) async {
+    repository.manual = true;
+    await _pump(tester, repository, settle: false);
+    await _pump(tester, repository, token: 'second', settle: false);
+    await tester.pump();
+    repository.open[1].complete(guestInvitation(GuestInvitationState.ready));
+    await tester.pumpAndSettle();
+    repository.open[0].completeError(StateError('late'));
+    await tester.pumpAndSettle();
+    expect(_message(tester), 'Valid now');
+    await close(tester);
+  });
+
+  testWidgets('a date inside a Hebrew sentence stays left to right', (
+    tester,
+  ) async {
+    repository.answer = guestInvitation(GuestInvitationState.notStarted);
+    await _pump(tester, repository, locale: const Locale('he'));
+    expect(_message(tester), contains('\u206606/01 12:00\u2069'));
+    await close(tester);
+  });
+
   testWidgets('closing the screen during a question is harmless', (
     tester,
   ) async {

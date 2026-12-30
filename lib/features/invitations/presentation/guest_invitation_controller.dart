@@ -5,6 +5,15 @@ import 'package:flutter/foundation.dart';
 import '../domain/guest_invitation.dart';
 import '../domain/guest_invitation_repository.dart';
 
+/// The button of S-11, by what it says.
+enum GuestInvitationAction {
+  /// "Check again": the state may change.
+  checkAgain,
+
+  /// "Try again": the invitation could not be checked.
+  tryAgain,
+}
+
 /// The state of S-11: one invitation link at a time (P-F03.3 §8 and §10).
 ///
 /// It asks the server and shows only the latest answer. While a question is
@@ -33,6 +42,7 @@ class GuestInvitationController extends ChangeNotifier {
   bool _disposed = false;
   bool _isLoading = true;
   GuestInvitation? _invitation;
+  GuestInvitationAction? _action;
 
   /// Whether a question is running.
   bool get isLoading => _isLoading;
@@ -41,10 +51,16 @@ class GuestInvitationController extends ChangeNotifier {
   /// not be checked.
   GuestInvitation? get invitation => _invitation;
 
+  /// The button that the latest answer calls for, or null for none. It stays
+  /// while a question is running, so that a person who uses a screen reader or
+  /// a keyboard does not lose their place on the screen.
+  GuestInvitationAction? get action => _action;
+
   /// Shows the invitation behind [token], in place of an earlier one
   /// (AC-09.10).
   Future<void> open(String token) {
     _token = token;
+    _action = null;
     return check();
   }
 
@@ -66,6 +82,12 @@ class GuestInvitationController extends ChangeNotifier {
     if (_disposed || mine != _question) return;
     _isLoading = false;
     _invitation = answer;
+    _action = switch (answer?.state) {
+      null => GuestInvitationAction.tryAgain,
+      GuestInvitationState.ready => null,
+      final state when state.isFinal => null,
+      _ => GuestInvitationAction.checkAgain,
+    };
     final wait = answer?.changesAfter;
     if (wait != null) {
       _timer = Timer(
