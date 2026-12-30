@@ -151,6 +151,12 @@ void main() {
           'a $field that no calendar can show': _answer({
             field: '+275760-09-13T00:00:00Z',
           }),
+        for (final field in ['nextWindowStart', 'nextWindowEnd'])
+          'a $field that no calendar can show': _answer({
+            'state': 'OUTSIDE_HOURS',
+            ..._window,
+            field: '+275760-09-13T00:00:00Z',
+          }),
         'openings as text': _answer({'remainingOpenings': '2'}),
         'a wait without a window': _answer({'state': 'NOT_STARTED'}),
       };
