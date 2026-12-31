@@ -87,7 +87,7 @@ US-06 — As a resident, I want to see who entered with my permissions and be no
 | ID | Type | Criterion | Test layer |
 |---|---|---|---|
 | AC-06.1 | H | Given a granted opening for "Noa" at "Main", when the resident opens Activity (S-06), then the event is at the top with time, guest, gate and "Granted" | widget (local repository with seed events) |
-| AC-06.2a | H (Should) | Given notifications allowed on a test Android phone, when a guest is granted an opening, then "Noa entered via Main" arrives within 10 s in at least 19 of 20 trials | manual on device |
+| AC-06.2a | H (Should) | Given notifications allowed on a test Android phone, when a guest is granted an opening, then the general notification of P-F05.3 §10 arrives within 10 s in at least 19 of 20 trials | manual on device |
 | AC-06.2 | E | Given the resident refused notifications, when a guest enters, then no push is sent, the event still appears in Activity, and Home shows a dismissible tip about enabling notifications (Home: Lior) | widget + manual |
 | AC-06.3 | X | Given no events yet, when the resident opens Activity, then it shows "No entries yet. Activity appears here after your guests use their invitations." | widget |
 | AC-06.4 *new* | H | Given granted and denied events on two permissions, when the resident filters by one permission and by "Denied", then only matching events show, newest first | unit + widget |
