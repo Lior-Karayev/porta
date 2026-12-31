@@ -869,7 +869,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 
 **Account deletion (#151)** renames the guest on the permission **first** and then on its events, in one transaction: every new receipt copies the name from the permission, and a cancelled link can still be tried. The receipt does not lock the permission itself: it relies on the lock that the gate transaction already holds, so P-F04.3 locks the permission before it records.
 
-`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
+`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `session_id` (the sign-in session that registered the phone last), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
 
 ### 18.2 `porta_private.record_gate_receipt`
 
@@ -921,7 +921,7 @@ Both are for `authenticated` only, `SECURITY DEFINER` with `search_path = ''`, a
 
 ### 18.7 Push on a granted entry, the server side (P-F05.3, #65)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql` and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
+Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql`, `20270125120000_p_f05_push_sessions.sql` (the current bodies of `register_device` and `entry_push_targets`) and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
 
 | Function | For | Answer | Refusals |
 |---|---|---|---|
@@ -930,7 +930,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_
 | `public.entry_push_targets(p_event_id uuid)` | `service_role` only | one row for each phone: `push_token`, `guest_name`, `gate_name`, `permission_id`; empty when no push is due | none |
 | `public.drop_device(p_push_token text) returns void` | `service_role` only | deletes the row of a dead registration | none |
 
-`push_token` is an opaque text of 1 to 2048 bytes; the app sends the Firebase Installation ID. No error text contains it. `entry_push_targets` reads rule 3 of the PRD at sending time: a granted receipt, an owner who is an approved member and active in the community of the permission, the global switch and the switch of the permission both on. It does not know whether the receipt is new; its caller does.
+`push_token` is an opaque text of 1 to 2048 bytes; the app sends the Firebase Installation ID. No error text contains it. `entry_push_targets` reads rule 3 of the PRD at sending time: a granted receipt, an owner who is an approved member and active in the community of the permission, the global switch and the switch of the permission both on. A phone counts only while the sign-in session that registered it exists (`device_tokens.session_id`, from the JWT) and for 30 days after it last registered (rule 8; migration `20270125120000_p_f05_push_sessions.sql`). It does not know whether the receipt is new; its caller does.
 
 **`sendEntryPush(eventId: string): Promise<{ sent, dropped, failed }>`.** For `gate-open`: call it after the commit, only when this request created the receipt as `GRANTED`, never for a replay or a denial, and do not wait for it before answering the guest (`EdgeRuntime.waitUntil(sendEntryPush(eventId))`). `request_gate_open` has to give the event ID and whether the grant is new; both are still to be agreed with Daniel (Q-F053-1). It never throws. It sends each phone one message and never repeats one; every request ends after 3 seconds and follows no redirect; Firebase drops a push that it could not deliver within 10 minutes. Firebase's 404 with `UNREGISTERED` deletes the row; every other failure leaves it. It writes one log line with the counts, fixed reason words and the duration, and no name, phone ID or key. The counts cover the phones it found: `{0, 0, 0}` means that no push was due or that nothing could be tried, and only the reason words tell which.
 
