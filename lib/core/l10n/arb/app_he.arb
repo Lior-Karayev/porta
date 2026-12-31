@@ -185,6 +185,7 @@
   "fieldEndOfDay": "עד סוף היום (24:00)",
   "fieldNotifyOnEntry": "הודע לי כשהאורח נכנס",
   "permissionNotifyFailed": "לא שונה: אין חיבור.",
+  "permissionChangeRefused": "לא שונה: ההרשאה השתנתה בינתיים.",
   "permissionFieldSchedule": "לוח זמנים",
   "permissionSchedule": "{days} · {start}–{end}",
   "permissionDateRange": "{first} – {last}",
