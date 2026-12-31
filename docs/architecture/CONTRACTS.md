@@ -8,7 +8,7 @@ This file is an **index**, not a second specification: each row points to the on
 |---|---|---|---|---|---|---|
 | K1 | Auth and identity (user id, session) | `lib/features/auth/domain/auth_repository.dart`, `app_user.dart`; server: `SUPABASE_SHARED_SCHEMA_PROPOSAL.md` §2.1–2.2, D-67 (PR #35); server names `profiles`, the sign-up trigger and `get_my_session()` in §5 (PR #127) | Lior | all features | Local demo repository and the Supabase adapter `SupabaseAuthRepository` (#82, §8); server side in PR #127. Recovery methods (additive, §8.4) with #83 (slice 2) | `FakeAuthPort` (`test/helpers`), `test/fixtures/full_name_vectors.json`; local-stack tests `test/integration/supabase_auth_test.dart`, `supabase_recovery_test.dart` (full stack with the mail inbox) |
 | K2 | Community memberships and roles | `app_user.dart` enums; proposal §2.4, §3 (`require_approved_member`, `require_admin`); D-67 | Lior | every RPC | Baseline in PR #127 (§5 here); join, cancel and decide RPCs and the transition trigger: contract in §14, implementation with #56 | pgTAP `20_`, `21_` (#127) |
-| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85), functions in §16.4 (#86), app adapter (#87) | `test/fixtures/permission_rule_vectors.json` (the one-time and name cases are repeated in `41_`); pgTAP `35_`, `41_` |
+| K3 | Permissions and scheduling (states, recurrence, time zone, DST, window bounds) | `lib/features/permissions/domain/*`; P-F02 §11; D-66, D-71 | Daniel | P-F03, P-F04, P-F05, P-F06 | Local app (PR #20); server tables in §16 (#85), functions in §16.4 (#86) and §16.5 (#60), app adapter (#87) | `test/fixtures/permission_rule_vectors.json` (the one-time and name cases are repeated in `41_`, the transitions in `42_`); pgTAP `35_`, `41_`, `42_` |
 | K4 | Invitation token, digest and link | D-64 (PR #35); `supabase/migrations/20260101000000_…sql`; `…_p_f03_invitations.sql` (E-07 `invitations`, `create_invitation`, `link_for`; §17); `lib/features/invitations/domain/invitation_token.dart` | Lior (helpers), Avishag (`create_invitation`, `link_for`) | P-F03, P-F04 | **Implemented both sides, consistent** | D-64 vector in `10_…sql`; JSON fixture in PR #36; `40_invitations_test.sql` |
 | K5 | Gate access (`request_gate_open`, status lookup, reason codes, rate limits) | P-F04 §8.1–8.3, §11.2; D-63 | Daniel (gate access and its use of rate limits); Lior/INF (rate-limiting infrastructure, CONTRIBUTORS.md 2026-12-19; also used by the P-F01.3 join-code limit). RATE_LIMITED summaries are written through the P-F05.2 recording API into E-08 (K6, Avishag) | P-F05 (E-08 writes), W-01 | The status lookup and the page (§19, #59); `request_gate_open` follows (P-F04.3) | pgTAP `50_`; `supabase/functions/invitation-status/handler_test.ts` |
 | K6 | Activity history (E-08 events, E-09 device tokens) | `lib/features/activity/domain/access_event.dart`; P-F05 §11 | Avishag (tables, read side and the two `porta_private` recording functions that are the only writers of E-08, §9.6, §18), Daniel (his P-F04 gate RPCs call them inside their own transaction; no direct E-08 write) | S-04, S-06, push | Local; server tables, recording functions and `list_my_access_events()` in §18 (#92); the app's Supabase adapter is wired (#63), and S-06 opens in the Supabase build once `permissionRepository` is set (#87); the functions of E-09 and the sending module are in §18.7 (#65; the app side and the call from `gate-open` follow); the global switch of S-12 (`NotificationSettings`, both calls can fail) in §18.6; the switch of one permission is in §18.8 (#71) | pgTAP `45_`, `46_`, `47_`, `48_`; `supabase/functions/_shared/entry_push_test.ts`; `supabase/tests/concurrency/access_events_concurrency.sh`, `push_devices_concurrency.sh` |
@@ -193,13 +193,13 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 
 | Code | Status | Raised by / created by | Meaning | Owner |
 |---|---|---|---|---|
-| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join`, `decide_member` and the membership transition trigger (§14); `unregister_device` (§18.7) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
+| `permission-not-allowed` | raised | `porta_private.require_approved_member()`, `require_admin()` and every RPC that calls them; `join_community`, `cancel_join`, `decide_member` and the membership transition trigger (§14); `change_lifecycle` (§16.5); `unregister_device` (§18.7) | caller has no approved membership or is not an admin; the single refusal | Lior (shared helpers); P-F02 reuses the string |
 | `invalid-request-key` | raised | `porta_private.normalise_request_key()` | request id / idempotency key is NULL or not 32 hex characters | Lior |
 | `invalid-time-zone` | raised | `communities` time-zone trigger, `ai_settings` reset-zone trigger | invalid IANA zone; setup-script and operator paths only, never reaches a client | Lior |
 | `permission-invalid` | raised | `public.create_one_time_permission()`, `public.set_notify_on_entry()` (§18.8) | the values break a rule of the form (FD-02.04), or the gate is not an active gate of the community; the answer does not say which. Also an empty value for the switch of §18.8 | Daniel (P-F02.2, #86) |
 | `permission-request-reused` | raised | `public.create_one_time_permission()` | the request key already belongs to a permission with other values, or of another community of the caller (D-66); nothing changed | Daniel (P-F02.2, #86) |
-| `permission-not-found` | raised | `public.get_permission()`, `public.set_notify_on_entry()` (§18.8) | no such permission of the caller in their active community; one answer for unknown, somebody else's and an earlier community's | Daniel (P-F02.2, #86) |
-| `permission-invalid-transition` | raised | `public.set_notify_on_entry()` (§18.8); later the lifecycle functions (#60) | the action is not allowed from the current status, for example any change of a cancelled permission | Daniel (P-F02) |
+| `permission-not-found` | raised | `public.get_permission()`, `public.set_notify_on_entry()` (§18.8), `porta_private.change_lifecycle()` (§16.5) | no such permission of the caller in their active community; one answer for unknown, somebody else's and an earlier community's | Daniel (P-F02.2, #86) |
+| `permission-invalid-transition` | raised | `public.set_notify_on_entry()` (§18.8), `porta_private.change_lifecycle()` (§16.5) | the action is not allowed from the current status, for example a suspend after the end, or a resume of a cancelled permission | Daniel (P-F02) |
 | `permission-unavailable` | client | the P-F02 adapter | the permissions cannot be read or saved right now (offline, timeout, unknown error) | Daniel (P-F02) |
 | `invitation-not-owner` | raised | `public.link_for()` | the permission is not the caller's own in their active community, or does not exist; one answer for all of these (FR-15) | Avishag (P-F03, #94) |
 | `invitation-unavailable` | client | created in the P-F03 adapter | the link cannot be read right now (offline, timeout, unknown error, removed secret, invalid base URL) | Avishag (P-F03) |
@@ -666,7 +666,7 @@ The file is one object with the single key `rows`. An optional key that does not
 
 **Caller states.** A state is the signed-in user's membership row that the active community points at. `no-membership`: a profile and no such row, also when the user has rows and the pointer is null (`join_community` then still answers by the row of the code's community). `pending`, `rejected`, `removed`: a row in that status, whatever its role. `resident` and `admin`: an `APPROVED` row with that role. `anonymous` is never in `callers`: it is tested as database role `anon` (`no-execute`) and as `authenticated` without a user (the helper refuses, or for `get_my_session` no row). "Approved member of another community" is a test case of each row, not a value: it succeeds for its own community only and must not read or change anything in the other one (§14.4).
 
-**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F02.2, P-F03.2, P-F04.2, P-F05.2, P-F05.3, P-F05.4 and P-F06.
+**Rows.** The operations of the baseline, P-F01.3, P-F01.4, P-F02.2, P-F02.3, P-F03.2, P-F04.2, P-F05.2, P-F05.3, P-F05.4 and P-F06.
 
 | `signature` | `kind` | `owner` | `helper` | `callers` | `refusal` |
 |---|---|---|---|---|---|
@@ -680,6 +680,7 @@ The file is one object with the single key `rows`. An optional key that does not
 | `public.list_pending_members()` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.decide_member(uuid,text)` | `client-rpc` | `P-F01.3` | `require_admin` | `admin` | `permission-not-allowed` |
 | `public.create_one_time_permission(text,text,uuid,timestamp with time zone,timestamp with time zone,integer,boolean,text,boolean)`, `public.list_my_permissions()`, `public.get_permission(uuid)` (§16.4) | `client-rpc` | `P-F02.2` | `require_approved_member`, then the role | `resident`, each for their own permissions | `permission-not-allowed` |
+| `public.suspend_permission(uuid)`, `public.resume_permission(uuid)`, `public.cancel_permission(uuid)` (§16.5) | `client-rpc` | `P-F02.3` | `require_approved_member`, then the role | `resident`, each for their own permissions | `permission-not-allowed` |
 | `public.link_for(uuid)` (§17) | `client-rpc` | `P-F03.2` | `require_approved_member` | `resident`, `admin`, each for their own permission | `permission-not-allowed` |
 | `public.list_my_access_events(uuid,text)` (§18) | `client-rpc` | `P-F05.2` | `require_approved_member` | `resident`, `admin`, each for their own permissions | `permission-not-allowed` |
 | `public.get_entry_notifications()`, `public.set_entry_notifications(boolean)` (§18.6) | `client-rpc` | `P-F05.4` | `require_approved_member` | `resident`, `admin`, each for their own switch | `permission-not-allowed` |
@@ -818,6 +819,25 @@ Source of truth: `supabase/migrations/20261229090000_p_f02_one_time_permission_r
 - `porta_private.permission_status(p_stored_status, p_valid_from, p_valid_until, p_used_openings, p_max_openings, p_at)` gives the status of a one-time permission at an instant, for P-F02.3 and P-F04 too. The end is inclusive: at exactly `valid_until` it is still `ACTIVE`.
 
 Tests: `41_one_time_permission_rpcs_test.sql`, the caller states in `97_`, and two sessions at once in `supabase/tests/concurrency/create_permission_concurrency.sh`.
+
+### 16.5 Suspend, resume and cancel (P-F02.3, #60)
+
+Source of truth: `supabase/migrations/20270112090000_p_f02_permission_lifecycle.sql`. Design: the P-F02.3 PRD, sections 8 and 11. Consumer: `SupabasePermissionRepository` (slice 2 of #60; not wired yet).
+
+| Function | Answer | Refusals |
+|---|---|---|
+| `public.suspend_permission(p_permission_id uuid)` | `jsonb`: one permission view (§16.4) | `permission-not-allowed`, `permission-not-found`, `permission-invalid-transition` |
+| `public.resume_permission(p_permission_id uuid)` | the same | the same |
+| `public.cancel_permission(p_permission_id uuid)` | the same | `permission-not-allowed`, `permission-not-found` |
+
+- **Who.** The callers and permissions of `get_permission()` (§16.4). A recurring permission is `permission-not-found` until P-F02.4.
+- **Transitions (FD-02.10).** Suspend is accepted from `ACTIVE` and `SCHEDULED`, resume from `SUSPENDED`, cancel from every status. An action whose result is already there succeeds and changes nothing: suspend on `SUSPENDED`, cancel on `CANCELLED`, and resume on every permission that is not stopped (`EXPIRED` and `EXHAUSTED` too). Everything else is `permission-invalid-transition`. After a resume the status is derived again. `porta_private.lifecycle_target` holds these rules; the `transitions` cases of `permission_rule_vectors.json` test them in SQL and in the local repository of the app.
+- **What changes.** `stored_status` and `updated_at`, and only when the stored status really changes. The counter is never touched.
+- **Lock and clock.** The permission row is locked `for no key update` and nothing else. The clock is read once, after the lock, for the decision and for the view. So the actions, the switch of §18.8 and the gate transaction (P-F04.3) run one after the other, and a call that had to wait decides with the state it finds then.
+- **No request key.** A repeat is safe, because each action is idempotent by state. After a lost answer the app reads the permission before it offers another action: a delayed resume that arrives after a later suspend would open the permission again.
+- **The guest's link** shows the new state at its next check (`get_invitation_status`, §19).
+
+Tests: `42_permission_lifecycle_test.sql`, the caller states in `97_`, and two sessions at once in `supabase/tests/concurrency/permission_lifecycle_concurrency.sh`.
 
 ## 17. Invitations (P-F03.2, #94, K4)
 

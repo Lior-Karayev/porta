@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(343);
+select plan(397);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -29,6 +29,9 @@ insert into matrix values
   ('public.create_one_time_permission(text,text,uuid,timestamp with time zone,timestamp with time zone,integer,boolean,text,boolean)', 'client-rpc', 'P-F02.2', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
   ('public.list_my_permissions()', 'client-rpc', 'P-F02.2', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
   ('public.get_permission(uuid)', 'client-rpc', 'P-F02.2', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
+  ('public.suspend_permission(uuid)', 'client-rpc', 'P-F02.3', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
+  ('public.resume_permission(uuid)', 'client-rpc', 'P-F02.3', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
+  ('public.cancel_permission(uuid)', 'client-rpc', 'P-F02.3', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
   ('public.link_for(uuid)', 'client-rpc', 'P-F03.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.list_my_access_events(uuid,text)', 'client-rpc', 'P-F05.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.get_entry_notifications()', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
@@ -369,11 +372,12 @@ update public.profiles p set active_community_id = m.community_id
 update porta_private.ai_settings set ai_enabled = true;
 
 -- link_for() answers for the caller's own permission only, so every user but 11 (community B) owns one in community A,
--- with the user's own id as the permission id. A caller can then name it without knowing who is calling.
+-- with the user's own id as the permission id. A caller can then name it without knowing who is calling. They are active
+-- now, because an ended one cannot be suspended.
 insert into public.permissions (id, resident_id, community_id, gate_id, guest_name, type, valid_from, valid_until,
                                 max_openings, created_notify_on_entry, create_request_id)
 select pg_temp.uid(n), pg_temp.uid(n), '97000000-0000-4000-8000-00000000c0a1', '97000000-0000-4000-8000-00000000a001',
-       'Test Guest', 'ONE_TIME', '2026-02-01 10:00:00+00', '2026-02-01 12:00:00+00', 1, true,
+       'Test Guest', 'ONE_TIME', now() - interval '1 hour', now() + interval '1 hour', 1, true,
        replace(pg_temp.uid(n)::text, '-', '')
   from generate_series(1, 15) n where n <> 11;
 do $$ begin
@@ -468,6 +472,9 @@ insert into calls values
          now(), now() + interval '1 hour', 1, true, 'FORM', false)$q$),
   ('public.list_my_permissions()',    $q$select 'OK' from public.list_my_permissions()$q$),
   ('public.get_permission(uuid)',     $q$select 'OK' from public.get_permission(auth.uid())$q$),
+  ('public.suspend_permission(uuid)', $q$select 'OK' from public.suspend_permission(auth.uid())$q$),
+  ('public.resume_permission(uuid)', $q$select 'OK' from public.resume_permission(auth.uid())$q$),
+  ('public.cancel_permission(uuid)', $q$select 'OK' from public.cancel_permission(auth.uid())$q$),
   -- The token itself is never the outcome, so it cannot reach a test log.
   ('public.link_for(uuid)',
      $q$select case when public.link_for(auth.uid()) ~ '^[A-Za-z0-9_-]{43}$' then 'OK' else 'NO_LINK' end$q$),
@@ -547,6 +554,9 @@ select is((pg_temp.probe(11, $q$select 'READ' from public.get_permission('970000
   'permission-not-found', 'a resident of B cannot read a permission of A');
 select is(p.outcome || case when p.wrote then ' WROTE' else '' end, 'permission-not-found', 'a resident of B cannot switch a permission of A')
   from pg_temp.probe(11, $q$select 'OK' from public.set_notify_on_entry('97000000-0000-4000-8000-000000000005', false)$q$) p;
+select is(p.outcome || case when p.wrote then ' WROTE' else '' end, 'permission-not-found', 'a resident of B cannot ' || a || ' a permission of A')
+  from unnest(array['suspend', 'resume', 'cancel']) a
+  cross join lateral pg_temp.probe(11, format($q$select 'OK' from public.%I('97000000-0000-4000-8000-000000000005')$q$, a || '_permission')) p;
 select is(p.outcome || case when p.wrote then ' WROTE' else '' end, 'permission-invalid', 'a resident of B cannot create one for a gate of A')
   from calls c cross join lateral pg_temp.probe(11, c.sql) p
  where c.signature like 'public.create_one_time_permission(%';

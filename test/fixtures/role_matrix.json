@@ -98,6 +98,30 @@
       "refusal": "permission-not-allowed"
     },
     {
+      "signature": "public.suspend_permission(uuid)",
+      "kind": "client-rpc",
+      "owner": "P-F02.3",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.resume_permission(uuid)",
+      "kind": "client-rpc",
+      "owner": "P-F02.3",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
+      "signature": "public.cancel_permission(uuid)",
+      "kind": "client-rpc",
+      "owner": "P-F02.3",
+      "helper": "require_approved_member",
+      "callers": ["resident"],
+      "refusal": "permission-not-allowed"
+    },
+    {
       "signature": "public.set_notify_on_entry(uuid,boolean)",
       "kind": "client-rpc",
       "owner": "P-F05.4",
