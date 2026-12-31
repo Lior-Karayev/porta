@@ -869,7 +869,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 
 **Account deletion (#151)** renames the guest on the permission **first** and then on its events, in one transaction: every new receipt copies the name from the permission, and a cancelled link can still be tried. The receipt does not lock the permission itself: it relies on the lock that the gate transaction already holds, so P-F04.3 locks the permission before it records.
 
-`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
+`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `session_id` (the sign-in session that registered the phone last), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
 
 ### 18.2 `porta_private.record_gate_receipt`
 
@@ -921,7 +921,7 @@ Both are for `authenticated` only, `SECURITY DEFINER` with `search_path = ''`, a
 
 ### 18.7 Push on a granted entry, the server side (P-F05.3, #65)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql` and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
+Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql`, `20270125120000_p_f05_push_sessions.sql` (the current bodies of `register_device` and `entry_push_targets`) and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
 
 | Function | For | Answer | Refusals |
 |---|---|---|---|
@@ -942,7 +942,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_
 
 **Settings it reads:** `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (its `default` key, else the legacy `SUPABASE_SERVICE_ROLE_KEY`), which Supabase provides, and the secret `FCM_SERVICE_ACCOUNT_JSON`, which only Lior sets (O-2). Without that secret nothing is sent, the line says `fcm_not_configured`, and the opening is not affected.
 
-**The message for the app:** the title `Porta`; the text key `entry_push_body` with the guest name and the gate name as arguments, which the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else.
+**The message for the app:** the title `Porta`; the text key `entry_push_body` without arguments, a general text ("A guest's entry was approved") that the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else: no guest name and no gate name (Lior's release condition of 31 Dec 2026 on #65). `entry_push_targets` still returns both names, and the module does not read them. Who entered and where is shown only inside the app, to the signed-in resident.
 
 ### 18.8 The notification switch of one permission (P-F05.4 slice 2, #71)
 

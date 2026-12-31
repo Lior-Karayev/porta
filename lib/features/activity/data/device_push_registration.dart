@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/domain/pre_sign_out_hooks.dart';
 import '../domain/device_registry.dart';
+import '../domain/entry_push_consent.dart';
 import '../domain/phone_push.dart';
 
 /// Keeps "this phone gets the entry pushes of the signed-in resident" true
@@ -30,7 +31,7 @@ import '../domain/phone_push.dart';
 ///
 /// No method throws, and nothing here is shown or logged: without pushes the
 /// history still works (AC-06.2).
-class DevicePushRegistration {
+class DevicePushRegistration implements EntryPushConsent {
   /// Creates the registration and adds its sign-out hook to [hooks].
   ///
   /// [currentUser] returns the signed-in user, or null. [timeout] limits every
@@ -100,6 +101,7 @@ class DevicePushRegistration {
   /// Whether to show the short explanation before Android's question (rule 6):
   /// to an approved resident, on a phone that can receive pushes, as long as
   /// they did not answer it on this phone.
+  @override
   Future<bool> shouldExplain() async {
     final user = _currentUser();
     if (user == null || !_isApproved || _choice(user.id) != null) return false;
@@ -115,6 +117,7 @@ class DevicePushRegistration {
   /// (AC-06.47); a later "yes" in the Android settings is found by [sync].
   ///
   /// This is also the way back after [notNow], for example from S-12.
+  @override
   Future<void> allow() async {
     try {
       await _choose(true);
@@ -128,6 +131,7 @@ class DevicePushRegistration {
 
   /// The resident chose "Not now". Nothing is registered, and a phone that
   /// already was leaves.
+  @override
   Future<void> notNow() async {
     try {
       await _choose(false);

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(88);
+select plan(96);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.id(p text) returns uuid language sql immutable as $$
@@ -194,6 +194,29 @@ insert into auth.sessions (id, user_id) values (pg_temp.id('51'), pg_temp.id('01
 update public.device_tokens set session_id = null, updated_at = porta_private.porta_now() - interval '40 days' where push_token = 'a-1';
 select is(pg_temp.register('01', 'a-1'), 'ok', 'the app starts again and registers');
 select is(pg_temp.targets('granted A'), 'a-1 a-2', 'the phone gets pushes again (AC-06.76)');
+
+-- A registration belongs to the session that made it last.
+select is((select session_id from public.device_tokens where push_token = 'a-1'), pg_temp.id('51'), 'it has the session of the call');
+delete from auth.sessions where id = pg_temp.id('51');
+insert into auth.sessions (id, user_id) values (pg_temp.id('59'), pg_temp.id('01'));
+do $$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('01'), 'role', 'authenticated', 'session_id', pg_temp.id('59'))::text, true);
+  perform public.register_device('a-1', 'ANDROID');
+end $$;
+select is(pg_temp.targets('granted A'), 'a-1', 'a new sign-in takes over from an ended session, only for its own phone');
+do $$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('01'), 'role', 'authenticated')::text, true);
+  perform public.register_device('a-1', 'ANDROID');
+end $$;
+select is(pg_temp.targets('granted A'), 'none', 'a call without a session registers a phone that does not count');
+insert into auth.sessions (id, user_id) values (pg_temp.id('51'), pg_temp.id('01'));
+select is(pg_temp.register('01', 'a-1') || pg_temp.register('01', 'a-2') || pg_temp.register('02', 'a-2'), 'okokok', 'a-2 moves from A to B');
+select is(pg_temp.targets('granted A') || ', ' || pg_temp.targets('granted B'), 'a-1, a-2 b-1', 'and gets only the pushes of B');
+select is(pg_temp.register('01', 'a-2'), 'ok', 'and back to A');
+update public.device_tokens set updated_at = porta_private.porta_now() - interval '30 days' where push_token in ('a-2', 'b-1');
+select is(pg_temp.register('01', 'a-1'), 'ok', 'A registers when another phone of A is past the 30 days');
+select is(pg_temp.phones(), '01=a-1 02=b-1 03=phone-3', 'that phone is deleted, and nobody else''s');
+insert into public.device_tokens (user_id, platform, push_token) values (pg_temp.id('01'), 'ANDROID', 'a-2');
 
 -- A dead registration (rule 5) ----------------------------------------------------------------------------
 select lives_ok($$select public.drop_device('a-1')$$, 'the server drops a dead registration');

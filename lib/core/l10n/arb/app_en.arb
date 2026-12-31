@@ -786,6 +786,10 @@
   "@permissionNotifyFailed": {
     "description": "S-04: the notification switch failed"
   },
+  "permissionChangeRefused": "Not changed: the permission has changed in the meantime.",
+  "@permissionChangeRefused": {
+    "description": "S-04: the server refused a change and the permission could not be read again"
+  },
   "permissionFieldSchedule": "Schedule",
   "@permissionFieldSchedule": {
     "description": "S-04: label of the recurring schedule"
@@ -1380,6 +1384,22 @@
     "description": "S-08: somebody else decided or cancelled it first."
   },
   "membershipTryAgain": "Try again",
+  "entryPushTitle": "Know when your guests arrive?",
+  "@entryPushTitle": {
+    "description": "Title of the short explanation before Android asks for the notification permission (P-F05.3)."
+  },
+  "entryPushBody": "Porta can tell you when a guest enters. You can turn this off at any time in the settings.",
+  "@entryPushBody": {
+    "description": "Body of the explanation before the notification permission."
+  },
+  "entryPushAllow": "Allow",
+  "@entryPushAllow": {
+    "description": "Button: opens Android's own question."
+  },
+  "entryPushNotNow": "Not now",
+  "@entryPushNotNow": {
+    "description": "Button: no notifications; the app does not ask again."
+  },
   "guestInvitationTitle": "Invitation",
   "@guestInvitationTitle": {
     "description": "S-11: title of the screen that shows a guest's invitation."

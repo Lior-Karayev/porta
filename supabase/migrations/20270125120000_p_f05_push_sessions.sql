@@ -3,7 +3,7 @@
 --
 -- A phone counts only while the session that registered it still exists, and only for 30 days after it last
 -- registered. The app registers at every start, so a phone in use never reaches the limit. Both functions keep their
--- signature, answer and grants; nothing else in them changes.
+-- signature, answer and grants. register_device() also deletes the caller's own phones that are past the 30 days.
 
 alter table public.device_tokens add column session_id uuid;
 
@@ -37,6 +37,10 @@ begin
      set user_id = excluded.user_id, platform = excluded.platform, updated_at = excluded.updated_at,
          session_id = excluded.session_id
   returning d.id into v_device;
+
+  -- A phone that no longer counts (30 days, as in entry_push_targets) is not kept.
+  delete from public.device_tokens
+   where user_id = v_member.user_id and updated_at <= porta_private.porta_now() - interval '30 days';
 
   -- At most 10 phones: this one and the 9 that registered last.
   delete from public.device_tokens

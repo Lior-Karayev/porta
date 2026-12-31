@@ -8,10 +8,10 @@
 |---|---|
 | Feature ID | P-F03 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `IN REVIEW`, revision 4: progress brought up to date, no requirement changed. The work is specified and approved in the sub-feature PRDs (§15) |
+| Status | `APPROVED` by Lior on 31 Dec 2026 (D-61). Revision 4 brought the progress up to date and changed no requirement. The work is specified and approved in the sub-feature PRDs (§15) |
 | Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmations: Daniel ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313)) and Avishag ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086)); recorded in D-62 (PR #35) |
 | GitHub Issues | #45 (epic) · #62 (P-F03.2) · #72 (P-F03.3) |
-| Last updated | 2026-12-30 |
+| Last updated | 2026-12-31 |
 
 ## 1. Project Details and Team Members
 
