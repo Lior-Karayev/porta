@@ -278,3 +278,11 @@ Recorded as the follow-up of #99. ID check (25 Dec 2026): no `D-88` on `origin/d
 | ID | Decision | Rationale | Status | Decision maker | Date | Affects |
 |---|---|---|---|---|---|---|
 | D-88 | **Amendment of D-57: the rate-limiting infrastructure for P-F04.5 is shared infrastructure (INF, Lior), not Daniel's.** It covers the rate counters, limit checks, the shape of the `RATE_LIMITED` summaries (the rows themselves are in E-08, owned by Avishag and written only through the `porta_private` recording function, CONTRACTS K6 and §9.6) and the trusted client-IP rule of D-68, and is also used by the P-F01.3 join-code limit. The Database & Supabase Engineer implements it (the desktop Supabase Engineer since D-76). **Daniel keeps P-F04** and owns the integration of rate limiting in the guest and gate flows (P-F04.5). The rest of D-57 is unchanged. | Spreads Daniel's Must load (R-21); one limiter serves P-F01 and P-F04. | **Confirmed**: decided by Lior on 19 Dec 2026 (issue #73, approved with changes); Lior merged PR #41, which applied it, on 21 Dec 2026. No written acknowledgement by Daniel is recorded | Lior | 19 Dec 2026 | D-57; `docs/team/CONTRIBUTORS.md` (change log, 2026-12-19); `docs/architecture/CONTRACTS.md` K5, K6, K15, §9.6; P-F01.3, P-F04.5 |
+
+## Decision of 31 Dec 2026 (content of the entry push notification)
+
+ID check (31 Dec 2026): `D-89` is taken by the open PR #308, and no row `D-90` was found on any remote branch. The next free decision ID is **D-91**.
+
+| ID | Decision | Rationale | Status | Decision maker | Date | Affects |
+|---|---|---|---|---|---|---|
+| D-90 | **The entry push notification names nobody (RC3).** Its general text is "A guest's entry was approved" / "אושרה כניסה של אורח/ת", with no guest name and no gate name. The in-app message still names both. AC-06.2a of the Master PRD previously asked for the push "Noa entered via Main"; `docs/prd/src/05-group-B3.html` and `porta-prd.html` now ask for the general text. The submitted `Porta-PRD.pdf` is not regenerated. | Release condition RC3 on issue #65: notification content is generic, preferably without guest names or other personal information, and details are shown only inside the signed-in app. | Confirmed (Lior) | Lior | 31 Dec 2026 | FR-29, AC-06.2a, P-F05.3 (#65); CONTRACTS §18.7, the Edge Function and the Feature and epic PRDs were changed by #325 |
