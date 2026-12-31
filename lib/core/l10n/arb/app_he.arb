@@ -306,5 +306,9 @@
   "entryPushTitle": "לדעת מתי האורחים מגיעים?",
   "entryPushBody": "Porta יכולה להודיע לך כשאורח/ת נכנס/ת. אפשר לכבות את זה בכל רגע בהגדרות.",
   "entryPushAllow": "לאפשר",
-  "entryPushNotNow": "לא עכשיו"
+  "entryPushNotNow": "לא עכשיו",
+  "entryPushPhoneOff": "התראות על כניסות כבויות בטלפון הזה",
+  "entryPushTurnOn": "להפעיל",
+  "entryPushPhoneBlocked": "ההתראות חסומות בטלפון הזה",
+  "entryPushOpenSettings": "פתיחת ההגדרות"
 }

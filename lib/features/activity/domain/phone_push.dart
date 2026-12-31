@@ -7,6 +7,9 @@
 abstract interface class PhonePush {
   /// Whether this phone can receive pushes at all. False, for example, without
   /// Google Play services (AC-06.50).
+  ///
+  /// The implementation has to look for them itself: `isSupported()` of
+  /// `firebase_messaging` always answers true on Android.
   Future<bool> isSupported();
 
   /// Whether Android shows Porta's notifications.
@@ -15,6 +18,9 @@ abstract interface class PhonePush {
   /// Opens Android's own question, where there is one, and returns whether
   /// notifications are allowed afterwards.
   Future<bool> askToNotify();
+
+  /// Opens the Android settings of Porta's notifications.
+  Future<void> openSettings();
 
   /// Registers this phone with the push service and returns its ID. It may be
   /// called again: the ID is then the current one.

@@ -1936,6 +1936,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get entryPushNotNow;
+
+  /// S-12: the resident did not allow entry notifications on this phone (P-F05.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Entry notifications are off on this phone'**
+  String get entryPushPhoneOff;
+
+  /// S-12, button: allow entry notifications on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get entryPushTurnOn;
+
+  /// S-12: Android does not show Porta's notifications (P-F05.4).
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked on this phone'**
+  String get entryPushPhoneBlocked;
+
+  /// S-12, button: opens the Android settings of Porta's notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get entryPushOpenSettings;
 }
 
 class _AppLocalizationsDelegate

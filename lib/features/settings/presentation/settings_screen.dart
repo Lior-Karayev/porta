@@ -6,6 +6,7 @@ import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../activity/presentation/entry_notifications_tile.dart';
+import '../../activity/presentation/entry_push_phone_tile.dart';
 import '../../auth/presentation/session_controller.dart';
 import 'server_status_tile.dart';
 
@@ -27,6 +28,7 @@ class SettingsScreen extends StatelessWidget {
     final user = session.session?.user;
     final dependencies = context.read<AppDependencies>();
     final notificationSettings = dependencies.notificationSettings;
+    final entryPushConsent = dependencies.entryPushConsent;
     final serverStatus = dependencies.serverStatus;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
@@ -49,6 +51,12 @@ class SettingsScreen extends StatelessWidget {
             EntryNotificationsTile(
               key: ValueKey('entry-notifications-${user.id}'),
               settings: notificationSettings,
+            ),
+          // P-F05.3: this phone's own part, in a build with push.
+          if (user != null && entryPushConsent != null)
+            EntryPushPhoneTile(
+              key: ValueKey('entry-push-phone-${user.id}'),
+              consent: entryPushConsent,
             ),
           // S-08 (P-F01.3): the server checks every decision again.
           if (dependencies.membershipRepository != null &&

@@ -921,7 +921,7 @@ Both are for `authenticated` only, `SECURITY DEFINER` with `search_path = ''`, a
 
 ### 18.7 Push on a granted entry, the server side (P-F05.3, #65)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql` and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
+Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql` and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's `SupabaseDeviceRegistry` (#65), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
 
 | Function | For | Answer | Refusals |
 |---|---|---|---|
