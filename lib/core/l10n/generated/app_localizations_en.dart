@@ -1041,6 +1041,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get membershipTryAgain => 'Try again';
 
   @override
+  String get entryPushTitle => 'Know when your guests arrive?';
+
+  @override
+  String get entryPushBody =>
+      'Porta can tell you when a guest enters. You can turn this off at any time in the settings.';
+
+  @override
+  String get entryPushAllow => 'Allow';
+
+  @override
+  String get entryPushNotNow => 'Not now';
+
+  @override
   String get guestInvitationTitle => 'Invitation';
 
   @override

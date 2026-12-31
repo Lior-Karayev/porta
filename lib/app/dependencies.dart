@@ -17,6 +17,7 @@ import '../features/activity/data/local/local_access_event_store.dart';
 import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/activity_history.dart';
 import '../features/activity/domain/demo_access_event_recorder.dart';
+import '../features/activity/domain/entry_push_consent.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
@@ -105,6 +106,7 @@ class AppDependencies {
     this.activityHistory,
     this.demoAccessEventRecorder,
     this.notificationSettings,
+    this.entryPushConsent,
     this.serverStatus,
     this.connectivity,
     this.recoveryLinks,
@@ -514,6 +516,11 @@ class AppDependencies {
   /// The S-12 switch for all entry notifications (P-F05), or null when the
   /// app is built without P-F05.
   final NotificationSettings? notificationSettings;
+
+  /// The question whether this phone may show entry pushes (P-F05.3), or null
+  /// in a build without push. No build sets it before the push package exists
+  /// (#65).
+  final EntryPushConsent? entryPushConsent;
 
   /// Checks the connection to the Supabase server for the S-12 status line
   /// (INF1-7), or null when the Supabase backend is not in use.

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../activity/presentation/entry_push_explanation.dart';
 import '../../permissions/domain/permission_view.dart';
 import '../../permissions/presentation/permissions_controller.dart';
 import 'invitation_qr_code.dart';
@@ -174,6 +175,9 @@ class _ShareInvitationScreenState extends State<ShareInvitationScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: _NoticeText(notice: notice),
                 ),
+              // After a save only: the moment a guest is on the way
+              // (P-F05.3 §8 rule 6).
+              if (widget.afterCreate) const EntryPushExplanation(),
               const SizedBox(height: 16),
               TextButton(
                 key: const Key('share-done'),

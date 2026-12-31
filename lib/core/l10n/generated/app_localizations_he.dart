@@ -1028,6 +1028,19 @@ class AppLocalizationsHe extends AppLocalizations {
   String get membershipTryAgain => 'נסו שוב';
 
   @override
+  String get entryPushTitle => 'לדעת מתי האורחים מגיעים?';
+
+  @override
+  String get entryPushBody =>
+      'Porta יכולה להודיע לך כשאורח/ת נכנס/ת. אפשר לכבות את זה בכל רגע בהגדרות.';
+
+  @override
+  String get entryPushAllow => 'לאפשר';
+
+  @override
+  String get entryPushNotNow => 'לא עכשיו';
+
+  @override
   String get guestInvitationTitle => 'הזמנה';
 
   @override
