@@ -118,7 +118,7 @@ Entities:
 - **E-08 AccessEvent** (Master): id, kind (RECEIPT / RATE_LIMIT_SUMMARY), communityId?, permissionId?, requestedGateId?, invitationId?, requestId?, guestNameSnapshot?, occurredAt, channel (WEB / APP), result, reasonCode, remainingAfter, attemptCount (summaries only). A receipt is unique on **(invitationId, requestId)**; a retry replays the stored result. Append-only, with two system-only exceptions: the summary's attemptCount upsert and the NFR-10 anonymisation of guestNameSnapshot. Reason codes: the single list in P-F04 §8.
 - **E-04 `notifyOnEntry`** (owned by P-F02, PD-F02-18): the per-permission toggle. P-F05 keeps no copy.
 - **Global switch:** one per resident, stored on the server so P-F04's sender can read it (proposed field, PD-F05-4).
-- **E-09 DeviceToken:** userId, platform, pushToken, updatedAt.
+- **E-09 DeviceToken:** userId, platform, pushToken, sessionId (P-F05.3 rule 8), updatedAt.
 
 | Interface | Side | Input | Output | Errors | Called by |
 |---|---|---|---|---|---|
