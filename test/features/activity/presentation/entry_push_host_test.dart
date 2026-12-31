@@ -120,6 +120,20 @@ void main() {
     expect(find.text('Dana entered via Main'), findsOneWidget);
   });
 
+  testWidgets('AC-06.49 a push that arrives while the list is reloading still '
+      'shows its message', (tester) async {
+    await open(tester);
+    server.views = [
+      ...server.views,
+      sampleView(id: 'perm-3', guestName: 'Dana'),
+    ];
+    messages.arrived
+      ..add('perm-3')
+      ..add('perm-of-somebody-else');
+    await tester.pumpAndSettle();
+    expect(find.text('Dana entered via Main'), findsOneWidget);
+  });
+
   testWidgets('AC-06.51 a push for somebody else shows nothing', (
     tester,
   ) async {
