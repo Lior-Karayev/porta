@@ -629,6 +629,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionNotifyFailed => 'Not changed: no connection.';
 
   @override
+  String get permissionChangeRefused =>
+      'Not changed: the permission has changed in the meantime.';
+
+  @override
   String get permissionFieldSchedule => 'Schedule';
 
   @override

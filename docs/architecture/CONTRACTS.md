@@ -943,7 +943,7 @@ Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_
 
 **Settings it reads:** `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (its `default` key, else the legacy `SUPABASE_SERVICE_ROLE_KEY`), which Supabase provides, and the secret `FCM_SERVICE_ACCOUNT_JSON`, which only Lior sets (O-2). Without that secret nothing is sent, the line says `fcm_not_configured`, and the opening is not affected.
 
-**The message for the app:** the title `Porta`; the text key `entry_push_body` with the guest name and the gate name as arguments, which the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else.
+**The message for the app:** the title `Porta`; the text key `entry_push_body` without arguments, a general text ("A guest's entry was approved") that the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else: no guest name and no gate name (Lior's release condition of 31 Dec 2026 on #65). `entry_push_targets` still returns both names, and the module does not read them. Who entered and where is shown only inside the app, to the signed-in resident.
 
 ### 18.8 The notification switch of one permission (P-F05.4 slice 2, #71)
 
