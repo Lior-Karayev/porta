@@ -20,6 +20,8 @@ import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
 import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
+import 'package:porta/features/permissions/domain/permission_view.dart';
+import 'package:porta/features/permissions/presentation/permission_details_controller.dart';
 import 'package:porta/features/permissions/presentation/permissions_controller.dart';
 
 import '../../../helpers/fake_clock.dart';
@@ -46,6 +48,16 @@ class _ChangingGates implements GateRepository {
       gates;
 }
 
+/// An approved resident of the demo community.
+AppUser _resident(String id) => AppUser(
+  id: id,
+  fullName: 'Test User',
+  email: '$id@example.com',
+  role: UserRole.resident,
+  membershipStatus: MembershipStatus.approved,
+  communityId: 'community-demo',
+);
+
 void main() {
   late FakeClock clock;
   late FakeServerPermissions server;
@@ -70,6 +82,7 @@ void main() {
 
   const mark = Key('activity-saved-mark');
   const retry = Key('activity-retry');
+  const updating = Key('permissions-updating');
 
   testWidgets('AC-01.26 without a connection S-02 shows the saved list with '
       'its time, and Retry reads the server again', (tester) async {
@@ -95,9 +108,8 @@ void main() {
     expect(find.byKey(mark), findsNothing);
   });
 
-  testWidgets('the saved list shows its age while the server is asked', (
-    tester,
-  ) async {
+  testWidgets('PR289-F2 while the first answer is loading, the saved list '
+      'shows its age and does not say "Offline"', (tester) async {
     final slow = SlowServer();
     server = slow;
     final deps = await build();
@@ -114,10 +126,48 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.byKey(mark), findsOneWidget);
+    expect(find.text('Noa'), findsOneWidget);
+    expect(
+      find.text('Updating. Last updated: Tue 15/12 11:00'),
+      findsOneWidget,
+    );
+    expect(find.byKey(mark), findsNothing);
     for (final answer in slow.answers) {
       answer.complete([sampleView()]);
     }
+    await tester.pumpAndSettle();
+    expect(find.byKey(updating), findsNothing);
+    expect(find.byKey(mark), findsNothing);
+  });
+
+  testWidgets('PR289-F2 once the server could not be reached the list says '
+      '"Offline", also while Retry is running', (tester) async {
+    final slow = SlowServer();
+    server = slow;
+    final deps = await build();
+    await deps.savedPermissions!.save(
+      views: [sampleView()],
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(
+      PortaApp(dependencies: deps, locale: const Locale('en')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    for (final answer in slow.answers) {
+      answer.completeError(const PermissionUnavailableFailure());
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Offline: last updated 11:00'), findsOneWidget);
+
+    await tester.tap(find.byKey(retry));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(mark), findsOneWidget);
+    expect(find.byKey(updating), findsNothing);
+    slow.answers.last.complete([sampleView()]);
     await tester.pumpAndSettle();
     expect(find.byKey(mark), findsNothing);
   });
@@ -164,7 +214,152 @@ void main() {
     expect(find.byKey(const Key('action-share-invitation')), findsOneWidget);
     expect(find.byKey(const Key('action-suspend')), findsNothing);
     expect(find.byKey(const Key('action-cancel')), findsNothing);
-    expect(find.byKey(const Key('notifyOnEntry')), findsNothing);
+  });
+
+  group('AC-06.72 the entry notification on S-04', () {
+    const toggle = Key('notifyOnEntry');
+    const notChanged = 'Not changed: no connection.';
+
+    bool isOn(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(find.byKey(toggle)).value;
+
+    Future<void> openAndTap(WidgetTester tester) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is saved on the server', (tester) async {
+      await openAndTap(tester);
+      expect(isOn(tester), isFalse);
+      expect(server.views.single.permission.notifyOnEntry, isFalse);
+      expect(find.text(notChanged), findsNothing);
+    });
+
+    testWidgets('a change that was not stored shows the stored value and '
+        'says so', (tester) async {
+      server.notifyFailWith = const PermissionUnavailableFailure();
+      await openAndTap(tester);
+      expect(isOn(tester), isTrue);
+      expect(find.text(notChanged), findsOneWidget);
+    });
+
+    testWidgets('a change whose answer was lost shows what the server has', (
+      tester,
+    ) async {
+      server
+        ..notifyFailWith = const PermissionUnavailableFailure()
+        ..notifyIsStored = true;
+      await openAndTap(tester);
+      expect(isOn(tester), isFalse);
+      expect(find.text(notChanged), findsNothing);
+    });
+
+    testWidgets('without a connection there is no switch, only the saved copy '
+        'and Retry', (tester) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      server.failWith = const PermissionUnavailableFailure();
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.byKey(toggle), findsNothing);
+      expect(find.text(notChanged), findsNothing);
+      expect(find.byKey(mark), findsOneWidget);
+
+      server.failWith = null;
+      await tester.tap(find.byKey(retry));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+    });
+
+    testWidgets('PR301-F2 without a connection and without a saved copy there '
+        'is no switch either, and Retry reads again', (tester) async {
+      final deps = await build();
+      await pumpAppWith(tester, deps);
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      await deps.savedPermissions!.clear();
+      server
+        ..failWith = const PermissionUnavailableFailure()
+        ..views = [sampleView(guestName: 'Noa')];
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsOneWidget);
+      expect(find.byKey(toggle), findsNothing);
+      expect(find.byKey(const Key('action-share-invitation')), findsNothing);
+      expect(find.text(notChanged), findsNothing);
+
+      server.failWith = null;
+      await tester.tap(find.byKey(const Key('permission-retry')));
+      await tester.pumpAndSettle();
+      expect(isOn(tester), isTrue);
+      expect(find.byKey(const Key('permission-retry')), findsNothing);
+    });
+
+    testWidgets('after a refusal the permission is no longer shown', (
+      tester,
+    ) async {
+      await pumpAppWith(tester, await build());
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      server.failWith = const PermissionNotFoundFailure();
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsNothing);
+      expect(find.byKey(toggle), findsNothing);
+    });
+  });
+
+  group('PR301-F7 the entry notification in the S-04 controller', () {
+    late List<PermissionView> reported;
+
+    Future<PermissionDetailsController> open() async {
+      reported = [];
+      final controller = PermissionDetailsController(
+        repository: server,
+        permissionId: 'perm-1',
+        onChanged: reported.add,
+      );
+      await pumpEventQueue();
+      return controller;
+    }
+
+    test('a second tap while saving sends nothing', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      final first = controller.setNotifyOnEntry(false);
+      expect(controller.isSavingNotify, isTrue);
+      await controller.setNotifyOnEntry(true);
+      await first;
+      expect(server.notifyCalls, [false]);
+      expect(controller.view!.permission.notifyOnEntry, isFalse);
+    });
+
+    test('closing the screen while saving is safe', () async {
+      server.notifyFailWith = const PermissionUnavailableFailure();
+      final controller = await open();
+      final saving = controller.setNotifyOnEntry(false);
+      controller.dispose();
+      await saving;
+      expect(reported, isEmpty);
+    });
+
+    test('PR301-F4 a permission cancelled in the meantime is read again and '
+        'the list is told', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      server
+        ..notifyFailWith = const PermissionInvalidTransitionFailure()
+        ..views = [sampleView(guestName: 'Changed')];
+      await controller.setNotifyOnEntry(false);
+      expect(controller.failure, isA<PermissionInvalidTransitionFailure>());
+      expect(controller.notifyFailed, isFalse);
+      expect(reported.single.permission.guestName, 'Changed');
+    });
   });
 
   testWidgets('AC-01.37 S-03 offers one-time permissions only', (tester) async {
@@ -309,15 +504,7 @@ void main() {
 
   test('AC-01.36 a slow answer for a user who signed out is dropped', () async {
     final slow = SlowServer();
-    AppUser user(String id) => AppUser(
-      id: id,
-      fullName: 'Test User',
-      email: '$id@example.com',
-      role: UserRole.resident,
-      membershipStatus: MembershipStatus.approved,
-      communityId: 'community-demo',
-    );
-    var current = user('user-resident');
+    var current = _resident('user-resident');
     final controller = PermissionsController(
       repository: slow,
       community: const LocalCommunityContext(seed: draftTestSeed),
@@ -326,7 +513,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await pumpEventQueue();
-    current = user('user-2');
+    current = _resident('user-2');
     unawaited(controller.load());
     await pumpEventQueue();
     expect(slow.answers, hasLength(2));
@@ -335,6 +522,32 @@ void main() {
     slow.answers[0].complete([sampleView()]);
     await pumpEventQueue();
     expect(controller.all, isEmpty);
+    expect(controller.isLoading, isFalse);
+  });
+
+  test('PR289-F2 a failure of an earlier user is not shown to the next '
+      'one', () async {
+    final slow = SlowServer();
+    var current = _resident('user-resident');
+    final controller = PermissionsController(
+      repository: slow,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      gates: const LocalGateRepository(seed: draftTestSeed),
+      currentUser: () => current,
+    );
+    addTearDown(controller.dispose);
+    await pumpEventQueue();
+    slow.answers[0].completeError(const PermissionUnavailableFailure());
+    await pumpEventQueue();
+    expect(controller.failure, isNotNull);
+
+    current = _resident('user-2');
+    unawaited(controller.load());
+    await pumpEventQueue();
+    expect(controller.isLoading, isTrue);
+    expect(controller.failure, isNull);
+    slow.answers[1].complete([]);
+    await pumpEventQueue();
     expect(controller.isLoading, isFalse);
   });
 }

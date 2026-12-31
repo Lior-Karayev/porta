@@ -17,9 +17,9 @@ import '../permission_view_json.dart';
 /// It never answers from the saved copy: S-05 reads a permission again before
 /// it shares it, and that answer must be current.
 ///
-/// Suspend, resume, cancel and the entry notification come with P-F02.3, and
-/// recurring permissions with P-F02.4. `PermissionFeatureSet.oneTimeOnly`
-/// hides them on the screens; a call here fails without a request.
+/// Suspend, resume and cancel come with P-F02.3, and recurring permissions with
+/// P-F02.4. `PermissionFeatureSet.oneTimeOnly` hides them on the screens; a
+/// call here fails without a request.
 class SupabasePermissionRepository implements PermissionRepository {
   /// Creates the repository over the app's one [client]. [currentUser] returns
   /// the signed-in user, or null.
@@ -96,7 +96,10 @@ class SupabasePermissionRepository implements PermissionRepository {
 
   @override
   Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify) =>
-      _notWired();
+      _ask('set_notify_on_entry', _view, {
+        'p_permission_id': permissionId,
+        'p_on': notify,
+      });
 
   static Future<PermissionView> _notWired() => Future.error(
     const PermissionUnavailableFailure(detail: 'not on the server yet'),
@@ -148,6 +151,8 @@ class SupabasePermissionRepository implements PermissionRepository {
           return const PermissionNotAllowedFailure();
         case 'permission-not-found':
           return const PermissionNotFoundFailure();
+        case 'permission-invalid-transition':
+          return const PermissionInvalidTransitionFailure();
         case 'permission-request-reused':
           return const PermissionRequestReusedFailure();
         case 'permission-invalid':

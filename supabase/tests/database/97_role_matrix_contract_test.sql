@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(325);
+select plan(343);
 
 -- The matrix, one row per line: signature, kind, owner, helper, delegates-to, callers, refusal ---------------
 create temporary table matrix (
@@ -33,11 +33,14 @@ insert into matrix values
   ('public.list_my_access_events(uuid,text)', 'client-rpc', 'P-F05.2', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.get_entry_notifications()', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.set_entry_notifications(boolean)', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
+  ('public.set_notify_on_entry(uuid,boolean)', 'client-rpc', 'P-F05.4', 'require_approved_member', null, '{resident}', 'permission-not-allowed'),
   ('public.register_device(text,text)', 'client-rpc', 'P-F05.3', 'require_approved_member', null, '{resident,admin}', 'permission-not-allowed'),
   ('public.unregister_device(text)', 'client-rpc', 'P-F05.3', 'none-by-design', null, '{no-membership,pending,rejected,removed,resident,admin}', null),
   ('public.entry_push_targets(uuid)', 'server-function', 'P-F05.3', 'service-role', null, '{}', 'no-execute'),
   ('public.drop_device(text)', 'server-function', 'P-F05.3', 'service-role', null, '{}', 'no-execute'),
+  ('public.get_invitation_status(text)', 'server-function', 'P-F04.2', 'service-role', null, '{}', 'no-execute'),
   ('ai-draft', 'edge-route', 'P-F06.1', 'require_approved_member', 'public.ai_draft_authorize()', '{resident,admin}', 'permission-not-allowed'),
+  ('invitation-status', 'edge-route', 'P-F04.2', 'none-by-design', 'public.get_invitation_status(text)', '{guest,no-membership,pending,rejected,removed,resident,admin}', null),
   ('porta_setup.create_community(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.add_gate(text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
   ('porta_setup.rename_gate(text,text,text)', 'setup-operation', 'P-F01.4', 'none-by-design', null, '{}', 'no-execute'),
@@ -472,6 +475,7 @@ insert into calls values
   ('public.list_my_access_events(uuid,text)', $q$select 'OK' from (select count(*) from public.list_my_access_events()) c$q$),
   ('public.get_entry_notifications()', $q$select case when public.get_entry_notifications() then 'OK' else 'OFF' end$q$),
   ('public.set_entry_notifications(boolean)', $q$select case when public.set_entry_notifications(false) then 'ON' else 'OK' end$q$),
+  ('public.set_notify_on_entry(uuid,boolean)', $q$select 'OK' from public.set_notify_on_entry(auth.uid(), false)$q$),
   ('public.register_device(text,text)', $q$select 'OK' from public.register_device('fid-97', 'ANDROID')$q$),
   ('public.unregister_device(text)', $q$select 'OK' from public.unregister_device('fid-97')$q$);
 
@@ -541,6 +545,8 @@ select is((pg_temp.probe(11, $q$select case when public.link_for('97000000-0000-
   'invitation-not-owner', 'a resident of B gets no link of a permission of A');
 select is((pg_temp.probe(11, $q$select 'READ' from public.get_permission('97000000-0000-4000-8000-000000000005')$q$)).outcome,
   'permission-not-found', 'a resident of B cannot read a permission of A');
+select is(p.outcome || case when p.wrote then ' WROTE' else '' end, 'permission-not-found', 'a resident of B cannot switch a permission of A')
+  from pg_temp.probe(11, $q$select 'OK' from public.set_notify_on_entry('97000000-0000-4000-8000-000000000005', false)$q$) p;
 select is(p.outcome || case when p.wrote then ' WROTE' else '' end, 'permission-invalid', 'a resident of B cannot create one for a gate of A')
   from calls c cross join lateral pg_temp.probe(11, c.sql) p
  where c.signature like 'public.create_one_time_permission(%';

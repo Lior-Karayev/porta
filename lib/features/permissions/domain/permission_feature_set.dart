@@ -18,12 +18,12 @@ class PermissionFeatureSet {
     entryNotification: true,
   );
 
-  /// Create, list and details of one-time permissions: the Supabase backend
-  /// until P-F02.3 and P-F02.4.
+  /// Create, list and details of one-time permissions, with their entry
+  /// notification: the Supabase backend until P-F02.3 and P-F02.4.
   static const oneTimeOnly = PermissionFeatureSet(
     recurring: false,
     lifecycle: false,
-    entryNotification: false,
+    entryNotification: true,
   );
 
   /// Creating recurring permissions on S-03 (P-F02.4).
@@ -32,7 +32,7 @@ class PermissionFeatureSet {
   /// Suspend, resume and cancel on S-04 (P-F02.3).
   final bool lifecycle;
 
-  /// Changing the entry notification of a saved permission on S-04 (P-F02.3).
+  /// Changing the entry notification of a saved permission on S-04 (P-F05.4).
   /// Choosing it while creating a permission always works.
   final bool entryNotification;
 }

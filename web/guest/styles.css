@@ -1,0 +1,206 @@
+/* The look of W-01 and W-02. Colours: at least 4.5:1 on their background, in light and dark. */
+:root {
+  color-scheme: light dark;
+  --page: #f1f6f4;
+  --card: #ffffff;
+  --text: #17211e;
+  --quiet: #4b5a55;
+  --line: #d5dfdb;
+  --brand: #1b6b5a;
+  --on-brand: #ffffff;
+  --good: #14594a;
+  --good-back: #dcf1ea;
+  --wait: #6b4a00;
+  --wait-back: #fdf0d0;
+  --stop: #8c1d18;
+  --stop-back: #fbe4e2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101614;
+    --card: #1a2320;
+    --text: #e6eeeb;
+    --quiet: #b2c1bb;
+    --line: #35423d;
+    --brand: #85d6c0;
+    --on-brand: #00382d;
+    --good: #a6e9d5;
+    --good-back: #123a31;
+    --wait: #f5d48a;
+    --wait-back: #3d2f0a;
+    --stop: #ffb4ab;
+    --stop-back: #4a1512;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--page);
+  color: var(--text);
+  font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", Arial, sans-serif;
+}
+
+main:focus {
+  outline: none;
+}
+
+main {
+  width: 100%;
+  max-width: 26rem;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.brand {
+  margin: 0 0 12px;
+  text-align: start;
+  color: var(--brand);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* The word is English, but it stands where the language of the page starts. */
+[dir="rtl"] .brand {
+  text-align: right;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.message:not(:empty) {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+/* A sign as well as a colour. It says nothing to a screen reader: the text does. */
+.message:not(:empty)::before {
+  flex: none;
+}
+
+[data-state="ready"] .message {
+  color: var(--good);
+  background: var(--good-back);
+}
+
+[data-state="ready"] .message::before {
+  content: "✓";
+  content: "✓" / "";
+}
+
+[data-state="recoverable"] .message,
+[data-state="unavailable"] .message {
+  color: var(--wait);
+  background: var(--wait-back);
+}
+
+[data-state="recoverable"] .message::before,
+[data-state="unavailable"] .message::before {
+  content: "!";
+  content: "!" / "";
+}
+
+[data-state="final"] .message,
+[data-state="invalid"] .message {
+  color: var(--stop);
+  background: var(--stop-back);
+}
+
+[data-state="final"] .message::before,
+[data-state="invalid"] .message::before {
+  content: "✕";
+  content: "✕" / "";
+}
+
+dl {
+  margin: 16px 0 0;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dl > div:last-child {
+  border-bottom: 0;
+}
+
+dt {
+  color: var(--quiet);
+}
+
+dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+}
+
+button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.progress {
+  display: none;
+  width: 36px;
+  height: 36px;
+  margin: 24px auto;
+  border: 4px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: turn 1s linear infinite;
+}
+
+[data-state="loading"] .progress {
+  display: block;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress {
+    animation-duration: 6s;
+  }
+}

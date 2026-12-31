@@ -460,6 +460,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionsLoadFailed => 'Your permissions could not be loaded.';
 
   @override
+  String permissionsUpdating(String time) {
+    return 'Updating. Last updated: $time';
+  }
+
+  @override
   String get retry => 'Retry';
 
   @override
@@ -1050,4 +1055,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get membershipTryAgain => 'Try again';
+
+  @override
+  String get guestInvitationTitle => 'Invitation';
+
+  @override
+  String guestGreeting(String name) {
+    return 'Hello $name';
+  }
+
+  @override
+  String get guestLoading => 'Checking the invitation…';
+
+  @override
+  String get guestReady => 'Valid now';
+
+  @override
+  String guestNotStarted(String start) {
+    return 'Your access starts on $start';
+  }
+
+  @override
+  String guestOutsideHours(String start, String end) {
+    return 'You can\'t enter right now. Next: $start, until $end';
+  }
+
+  @override
+  String get guestNotActive =>
+      'This invitation isn\'t active right now. Please contact your host.';
+
+  @override
+  String get guestGateUnavailable =>
+      'The gate is temporarily unavailable. Try again later.';
+
+  @override
+  String get guestCancelled =>
+      'This invitation was cancelled by your host. Please contact them.';
+
+  @override
+  String get guestExpired =>
+      'This invitation has ended. Contact your host if you need a new one.';
+
+  @override
+  String get guestExhausted => 'No openings left. Contact your host.';
+
+  @override
+  String get guestInvalidLink =>
+      'This invitation link isn\'t valid. Ask your host for a new one.';
+
+  @override
+  String get guestStatusUnavailable =>
+      'We couldn\'t check this invitation. Check your connection and try again.';
+
+  @override
+  String get guestCheckAgain => 'Check again';
+
+  @override
+  String get guestTryAgain => 'Try again';
+
+  @override
+  String get guestLabelCommunity => 'Community';
+
+  @override
+  String get guestLabelGate => 'Gate';
+
+  @override
+  String get guestLabelFrom => 'From';
+
+  @override
+  String get guestLabelUntil => 'Until';
+
+  @override
+  String get guestLabelTimeZone => 'Time zone';
+
+  @override
+  String get guestLabelOpenings => 'Openings left';
 }

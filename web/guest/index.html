@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- W-01 and W-02: the page behind an invitation link (P-F04.2, #59). A messaging app that makes a preview runs no
+     script, so it sees only this file: nothing here may name a guest, a community or a gate (NFR-19). -->
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Porta invitation</title>
+  <meta property="og:title" content="Porta invitation">
+  <meta property="og:description" content="Porta invitation">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/start.js"></script>
+  <link rel="modulepreload" href="/config.js">
+  <link rel="modulepreload" href="/logic.js">
+  <link rel="modulepreload" href="/texts.js">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="card" data-state="loading" tabindex="-1">
+    <p class="brand" lang="en" dir="ltr">Porta</p>
+    <h1 id="greeting" hidden></h1>
+    <div id="progress" class="progress" role="progressbar"></div>
+    <div id="message" class="message" role="status"></div>
+    <dl id="details" hidden></dl>
+    <button id="again" type="button" hidden></button>
+    <div id="failed" role="alert" hidden>
+      <p>לא הצלחנו לבדוק את ההזמנה. בדקו את החיבור לאינטרנט ונסו שוב.</p>
+      <p lang="en" dir="ltr">We couldn't check this invitation. Check your connection and try again.</p>
+      <button id="reload" type="button">ניסיון נוסף · <span lang="en">Try again</span></button>
+    </div>
+    <noscript>
+      <p>כדי לראות את ההזמנה צריך להפעיל JavaScript בדפדפן.</p>
+      <p lang="en" dir="ltr">Turn on JavaScript in your browser to see the invitation.</p>
+    </noscript>
+  </main>
+</body>
+</html>

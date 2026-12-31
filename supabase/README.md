@@ -151,7 +151,7 @@ docker exec supabase_db_porta-local psql -U postgres -v ON_ERROR_STOP=1 -q -f /t
 On Windows run these two lines in PowerShell, not in Git Bash, which rewrites `/tmp/events.sql`. `test/integration/supabase_activity_test.dart` reads these events through the app's client.
 
 `test/integration/supabase_invitations_test.dart` (P-F03.2) needs no demo file: it creates its own permissions for the seeded
-resident and reads their invitation links.
+resident and reads their invitation links. Every run leaves four permissions; `supabase db reset` removes them.
 
 ## AI drafts: operating the limits (runbook, Lior)
 
