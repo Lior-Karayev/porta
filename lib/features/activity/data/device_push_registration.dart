@@ -50,8 +50,10 @@ class DevicePushRegistration implements EntryPushConsent {
     // by the sync of the session change, which also repeats it (rule 7).
     hooks.register(() async {
       // A registration on its way to the server would come after the deletion.
+      // Not for long: the hook itself has only a few seconds, and the row must
+      // be deleted while the session still exists.
       try {
-        await _storing;
+        await _storing?.timeout(storeWait);
       } on Object {
         // Then there is probably no row; the calls below make sure.
       }
@@ -71,6 +73,9 @@ class DevicePushRegistration implements EntryPushConsent {
 
   /// The longest pause between two repeats.
   static const Duration maxRetry = Duration(minutes: 15);
+
+  /// How long a sign-out waits for a registration that is on its way.
+  static const Duration storeWait = Duration(seconds: 1);
 
   static const _markKey = 'porta.push.registration';
   static const _choicePrefix = 'porta.push.choice.';
