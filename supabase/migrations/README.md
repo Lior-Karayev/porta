@@ -52,7 +52,6 @@ The rest of the schema is not written yet.
 - **Apply:** locally only, with `supabase db reset` (applies every migration, then `seed.sql`).
   Nothing is applied to the remote project from an agent or contributor machine.
 - **Never edit a migration that has been merged.** Add a new one.
-- **Keep released app versions working:** follow the [compatibility rule](../../docs/operations/ENVIRONMENTS.md#5-backward-compatible-migrations) (D-89).
 - Every table needs row-level security enabled in the same migration that creates it, and a pgTAP test
   in `supabase/tests/database/`.
 
