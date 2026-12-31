@@ -955,8 +955,8 @@ Source of truth: `supabase/migrations/20270125110000_p_f05_permission_notify_swi
 - **Who.** The callers and permissions of `get_permission()` (§16.4): an approved `RESIDENT`, their own one-time permissions in their active community. Recurring permissions follow with P-F02.4.
 - **What changes.** `notify_on_entry` and `updated_at`, nothing else. The value it already has succeeds and leaves the row as it is. Every status except `CANCELLED` is accepted (FD-02.13). `created_notify_on_entry` stays, so a repeated create request is still recognised (D-66).
 - **Lock.** The row is locked `for update` from the check to the change, so the lifecycle functions (#60) and the gate transaction (P-F04.3) wait for it, and it for them.
-- **After a failure** S-04 reads the permission again, because the change may have been stored although its answer was lost. Without an answer it shows the saved copy, or else the last known details with Retry; neither has the switch. Known limit: a save that is stored only after that second read is seen the next time S-04 opens.
-- **Release.** The switch on S-04 needs this function. A release without `20270125110000` sets `PermissionFeatureSet.oneTimeOnly.entryNotification` to false and leaves out the adapter call. The migration is not deployed before `20270125100000`.
+- **After a failure** S-04 reads the permission again, because the change may have been stored although its answer was lost. Without an answer it shows the saved copy, or else the last known details with Retry; neither has the switch. Known limit: after a save that is stored only after that second read, S-04 says "Not changed" and shows the new value the next time it opens.
+- **Release.** The switch on S-04 needs this function. A release without `20270125110000` sets `PermissionFeatureSet.oneTimeOnly.entryNotification` to false and leaves out the adapter call. The migration is deployed before the app reaches users: without the function the switch cannot save, and S-04 would wrongly say that there is no connection. The migration is not deployed before `20270125100000`.
 
 ## 19. Status of an invitation (P-F04.2, #59, K5)
 
