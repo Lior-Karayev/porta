@@ -31,18 +31,45 @@ void main() {
   });
 
   test('AC-08.25 the page loads nothing from another address', () {
-    final outside = RegExp(r'https?://|url\(|@import');
+    final outside = RegExp(r'''https?://|["'(=]\s*//\w|url\(|@import''');
+    // Ways to run a text as code, and places that keep something.
+    const forbidden = [
+      'innerHTML',
+      'outerHTML',
+      'insertAdjacentHTML',
+      'srcdoc',
+      'document.write',
+      'eval(',
+      'new Function',
+      'console.',
+      'localStorage',
+      'sessionStorage',
+      'indexedDB',
+      'document.cookie',
+    ];
     for (final MapEntry(key: name, value: text) in files.entries) {
       expect(outside.hasMatch(text), isFalse, reason: name);
-      expect(text, isNot(contains('innerHTML')), reason: name);
-      expect(text, isNot(contains('console.')), reason: name);
-      expect(text, isNot(contains('localStorage')), reason: name);
+      for (final word in forbidden) {
+        expect(text, isNot(contains(word)), reason: name);
+      }
     }
     final scripts = RegExp(r'<script[^>]*>').allMatches(files['index.html']!);
     expect(scripts.map((m) => m[0]), [
       '<script src="/start.js">',
       '<script type="module" src="/app.js">',
     ]);
+  });
+
+  test('FD-04.18 the static failure block has the texts of texts.js', () {
+    List<String?> all(RegExp pattern, String file) => [
+      for (final m in pattern.allMatches(files[file]!)) m[1],
+    ];
+    final inTexts = RegExp(r'"guest\.statusUnavailable": "([^"]+)"');
+    final inPage = RegExp(
+      r'<p data-message-key="guest\.statusUnavailable"[^>]*>([^<]+)</p>',
+    );
+    expect(all(inTexts, 'texts.js'), hasLength(2));
+    expect(all(inPage, 'index.html'), all(inTexts, 'texts.js'));
   });
 
   test('NFR-02 the whole page is under 100 KB', () {
@@ -89,16 +116,17 @@ void main() {
         for (final h in (all['headers'] as List).cast<Map<String, dynamic>>())
           h['key']: h['value'],
       };
-      expect(headers['Referrer-Policy'], 'no-referrer');
-      expect(
-        (headers['Content-Security-Policy'] as String).split('; '),
-        containsAll([
-          "default-src 'none'",
-          "script-src 'self'",
-          "style-src 'self'",
-          'connect-src $_project',
-        ]),
-      );
+      // The whole list: a header that is weakened, removed or added fails.
+      expect(headers, {
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy':
+            "default-src 'none'; script-src 'self'; style-src 'self'; "
+            'connect-src $_project; '
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        'X-Content-Type-Options': 'nosniff',
+        'X-Robots-Tag': 'noindex',
+        'Cache-Control': 'no-cache',
+      });
       final public = Directory('${output.path}/public').listSync();
       expect(
         {for (final file in public) file.uri.pathSegments.last},

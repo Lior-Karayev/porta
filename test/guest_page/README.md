@@ -11,10 +11,11 @@ The page is in `web/guest/` (P-F04.2, contract: `docs/architecture/CONTRACTS.md`
 By hand, with Node.js 22.7 or later, in this folder:
 
 ```sh
-npm install
+npm ci
 npx playwright install chromium
 npm test
 ```
 
 To use a browser that is already installed, skip the second line and set `CHROMIUM_PATH` to its program file. The tests
-need no Supabase and no secret. Post the result with the commit SHA on the pull request.
+need no Supabase and no secret. `npm ci` installs exactly what `package-lock.json` names. Post the result with the commit
+SHA on the pull request.
