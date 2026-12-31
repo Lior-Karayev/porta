@@ -58,7 +58,10 @@ class FakeServerPermissions implements PermissionRepository {
   @override
   Future<PermissionView> getPermission(String permissionId) async {
     if (failWith case final failure?) throw failure;
-    return views.singleWhere((view) => view.id == permissionId);
+    return views.singleWhere(
+      (view) => view.id == permissionId,
+      orElse: () => throw const PermissionNotFoundFailure(),
+    );
   }
 
   /// What a change of the entry notification fails with, or null. With
