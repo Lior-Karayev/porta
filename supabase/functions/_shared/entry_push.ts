@@ -33,8 +33,6 @@ const TOKEN_MARGIN_MS = 60_000;
 
 interface Target {
   push_token: string;
-  guest_name: string;
-  gate_name: string;
   permission_id: string;
 }
 
@@ -162,7 +160,10 @@ export const sendEntryPush: (eventId: string) => Promise<PushCounts> =
     log: (line) => console.log(line),
   });
 
-/** The whole message: the phone, the two names as arguments of the app's own text, and the permission to open. */
+/**
+ * The whole message: the phone, the app's own general text, and the permission to open. It names nobody, because it
+ * passes through Google, shows on a locked screen and can reach a phone whose resident has signed out.
+ */
 function message(target: Target): unknown {
   return {
     message: {
@@ -174,7 +175,6 @@ function message(target: Target): unknown {
         notification: {
           title: "Porta",
           body_loc_key: BODY_KEY,
-          body_loc_args: [target.guest_name, target.gate_name],
           channel_id: CHANNEL_ID,
         },
       },
