@@ -88,6 +88,16 @@ void main() {
     expect(find.byType(EditableText), findsNWidgets(2));
   });
 
+  testWidgets('AC-06.48 a tap on the push of an earlier resident of the phone '
+      'opens "not found" without details', (tester) async {
+    await open(tester);
+    messages.taps.add('perm-of-somebody-else');
+    await tester.pumpAndSettle();
+    expect(details(), findsOneWidget);
+    expect(find.text('This permission no longer exists.'), findsOneWidget);
+    expect(find.text('Noa'), findsNothing);
+  });
+
   testWidgets('AC-06.49 a push while the app is open is a message inside '
       'it', (tester) async {
     await open(tester);
@@ -106,6 +116,20 @@ void main() {
       sampleView(id: 'perm-3', guestName: 'Dana'),
     ];
     messages.arrived.add('perm-3');
+    await tester.pumpAndSettle();
+    expect(find.text('Dana entered via Main'), findsOneWidget);
+  });
+
+  testWidgets('AC-06.49 a push that arrives while the list is reloading still '
+      'shows its message', (tester) async {
+    await open(tester);
+    server.views = [
+      ...server.views,
+      sampleView(id: 'perm-3', guestName: 'Dana'),
+    ];
+    messages.arrived
+      ..add('perm-3')
+      ..add('perm-of-somebody-else');
     await tester.pumpAndSettle();
     expect(find.text('Dana entered via Main'), findsOneWidget);
   });

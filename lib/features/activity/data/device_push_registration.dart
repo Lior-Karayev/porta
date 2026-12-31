@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../auth/domain/app_user.dart';
@@ -79,6 +80,7 @@ class DevicePushRegistration implements EntryPushConsent {
 
   static const _markKey = 'porta.push.registration';
   static const _choicePrefix = 'porta.push.choice.';
+  static const _hiddenPrefix = 'porta.push.tip-hidden.';
 
   final PhonePush _phone;
   final DeviceRegistry _registry;
@@ -115,6 +117,12 @@ class DevicePushRegistration implements EntryPushConsent {
   /// latest join does not end it.
   int _joins = 0;
 
+  final _answers = ValueNotifier<int>(0);
+
+  /// Who said "Not now" since the app started. The tip on Home waits for the
+  /// next start, so that it does not follow the answer at once.
+  final _notNow = <String>{};
+
   /// The registration that is on its way to our server.
   Future<void>? _storing;
 
@@ -141,11 +149,13 @@ class DevicePushRegistration implements EntryPushConsent {
   Future<void> allow() async {
     try {
       await _choose(true);
+      _notNow.remove(_currentUser()?.id);
       // No time limit: a person answers.
       await _phone.askToNotify();
     } on Object {
       // [sync] asks Android what is allowed.
     }
+    _tellAnswer();
     await sync();
   }
 
@@ -154,11 +164,13 @@ class DevicePushRegistration implements EntryPushConsent {
   @override
   Future<void> notNow() async {
     try {
+      if (_currentUser()?.id case final id?) _notNow.add(id);
       await _choose(false);
     } on Object {
       // Nobody was asked before this answer, so nothing is registered either
       // way; the explanation is then shown once more.
     }
+    _tellAnswer();
     await sync();
   }
 
@@ -176,6 +188,37 @@ class DevicePushRegistration implements EntryPushConsent {
           : EntryPushOnPhone.blocked;
     } on Object {
       return EntryPushOnPhone.unavailable;
+    }
+  }
+
+  @override
+  Listenable get answers => _answers;
+
+  void _tellAnswer() {
+    if (!_disposed) _answers.value++;
+  }
+
+  @override
+  Future<EntryPushOnPhone?> reminder() async {
+    final id = _currentUser()?.id;
+    // Without an answer, the explanation asks instead.
+    if (id == null || _choice(id) == null || _notNow.contains(id)) return null;
+    if (_storage.getBool('$_hiddenPrefix$id') ?? false) return null;
+    final state = await onThisPhone();
+    return switch (state) {
+      EntryPushOnPhone.off || EntryPushOnPhone.blocked => state,
+      EntryPushOnPhone.on || EntryPushOnPhone.unavailable => null,
+    };
+  }
+
+  @override
+  Future<void> hideReminder() async {
+    try {
+      if (_currentUser()?.id case final id?) {
+        await _storage.setBool('$_hiddenPrefix$id', true);
+      }
+    } on Object {
+      // The tip comes back at the next start of the app.
     }
   }
 

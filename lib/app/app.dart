@@ -182,6 +182,17 @@ class _PortaAppState extends State<PortaApp> {
 
     if (find() case final names?) return names;
     await permissions.load();
+    // A newer load took over: its answer is the one that counts.
+    if (permissions.isLoading) {
+      final loaded = Completer<void>();
+      void check() {
+        if (!permissions.isLoading && !loaded.isCompleted) loaded.complete();
+      }
+
+      permissions.addListener(check);
+      await loaded.future;
+      permissions.removeListener(check);
+    }
     return find();
   }
 

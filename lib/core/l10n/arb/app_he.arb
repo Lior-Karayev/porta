@@ -312,6 +312,7 @@
   "entryPushTurnOn": "להפעיל",
   "entryPushPhoneBlocked": "ההתראות חסומות בטלפון הזה",
   "entryPushOpenSettings": "פתיחת ההגדרות",
+  "entryPushHideTip": "לא להציג שוב",
   "guestInvitationTitle": "הזמנה",
   "guestGreeting": "שלום {name}",
   "guestLoading": "בודקים את ההזמנה…",

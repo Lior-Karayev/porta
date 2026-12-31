@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../activity/presentation/entry_push_home_card.dart';
 import '../../ai_draft/presentation/ai_reason_line.dart';
 import '../../ai_draft/presentation/draft_card.dart';
 import '../../ai_draft/presentation/drafts_controller.dart';
@@ -46,6 +47,7 @@ class HomeScreen extends StatelessWidget {
                 ? const _EmptyPermissions()
                 : const PermissionListPanel(
                     empty: _EmptyPermissions(),
+                    header: EntryPushHomeCard(),
                     footer: _MyDrafts(),
                   ),
           ),

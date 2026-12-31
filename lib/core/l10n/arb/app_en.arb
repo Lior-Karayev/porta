@@ -1416,6 +1416,10 @@
   "@entryPushOpenSettings": {
     "description": "S-12, button: opens the Android settings of Porta's notifications."
   },
+  "entryPushHideTip": "Don't show again",
+  "@entryPushHideTip": {
+    "description": "Home, button: hides the tip about entry notifications for good (P-F05.3)."
+  },
   "guestInvitationTitle": "Invitation",
   "@guestInvitationTitle": {
     "description": "S-11: title of the screen that shows a guest's invitation."
