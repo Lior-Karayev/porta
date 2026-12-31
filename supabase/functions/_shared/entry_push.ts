@@ -18,7 +18,7 @@ export interface PushDeps {
   log: (line: string) => void;
 }
 
-/** The app contains the text under this key, with the guest and the gate as its two arguments, in each language. */
+/** The app contains the text under this key in each language: a general text without arguments, so it names nobody. */
 export const BODY_KEY = "entry_push_body";
 /** The Android notification channel that the app creates. */
 export const CHANNEL_ID = "entries";
