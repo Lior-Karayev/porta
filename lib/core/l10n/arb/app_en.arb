@@ -1395,5 +1395,107 @@
   "entryPushNotNow": "Not now",
   "@entryPushNotNow": {
     "description": "Button: no notifications; the app does not ask again."
+  },
+  "guestInvitationTitle": "Invitation",
+  "@guestInvitationTitle": {
+    "description": "S-11: title of the screen that shows a guest's invitation."
+  },
+  "guestGreeting": "Hello {name}",
+  "@guestGreeting": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guestLoading": "Checking the invitation…",
+  "@guestLoading": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestReady": "Valid now",
+  "@guestReady": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestNotStarted": "Your access starts on {start}",
+  "@guestNotStarted": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js).",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "guestOutsideHours": "You can't enter right now. Next: {start}, until {end}",
+  "@guestOutsideHours": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js).",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNotActive": "This invitation isn't active right now. Please contact your host.",
+  "@guestNotActive": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestGateUnavailable": "The gate is temporarily unavailable. Try again later.",
+  "@guestGateUnavailable": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestCancelled": "This invitation was cancelled by your host. Please contact them.",
+  "@guestCancelled": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestExpired": "This invitation has ended. Contact your host if you need a new one.",
+  "@guestExpired": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestExhausted": "No openings left. Contact your host.",
+  "@guestExhausted": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestInvalidLink": "This invitation link isn't valid. Ask your host for a new one.",
+  "@guestInvalidLink": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestStatusUnavailable": "We couldn't check this invitation. Check your connection and try again.",
+  "@guestStatusUnavailable": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestCheckAgain": "Check again",
+  "@guestCheckAgain": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestTryAgain": "Try again",
+  "@guestTryAgain": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelCommunity": "Community",
+  "@guestLabelCommunity": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelGate": "Gate",
+  "@guestLabelGate": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelFrom": "From",
+  "@guestLabelFrom": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelUntil": "Until",
+  "@guestLabelUntil": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelTimeZone": "Time zone",
+  "@guestLabelTimeZone": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
+  },
+  "guestLabelOpenings": "Openings left",
+  "@guestLabelOpenings": {
+    "description": "S-11: the same text as on the browser page W-01 (web/guest/texts.js)."
   }
 }

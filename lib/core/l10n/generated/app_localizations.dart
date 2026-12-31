@@ -1936,6 +1936,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get entryPushNotNow;
+
+  /// S-11: title of the screen that shows a guest's invitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation'**
+  String get guestInvitationTitle;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Hello {name}'**
+  String guestGreeting(String name);
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the invitation…'**
+  String get guestLoading;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Valid now'**
+  String get guestReady;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Your access starts on {start}'**
+  String guestNotStarted(String start);
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t enter right now. Next: {start}, until {end}'**
+  String guestOutsideHours(String start, String end);
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation isn\'t active right now. Please contact your host.'**
+  String get guestNotActive;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'The gate is temporarily unavailable. Try again later.'**
+  String get guestGateUnavailable;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation was cancelled by your host. Please contact them.'**
+  String get guestCancelled;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation has ended. Contact your host if you need a new one.'**
+  String get guestExpired;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'No openings left. Contact your host.'**
+  String get guestExhausted;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation link isn\'t valid. Ask your host for a new one.'**
+  String get guestInvalidLink;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check this invitation. Check your connection and try again.'**
+  String get guestStatusUnavailable;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get guestCheckAgain;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get guestTryAgain;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Community'**
+  String get guestLabelCommunity;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Gate'**
+  String get guestLabelGate;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get guestLabelFrom;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Until'**
+  String get guestLabelUntil;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get guestLabelTimeZone;
+
+  /// S-11: the same text as on the browser page W-01 (web/guest/texts.js).
+  ///
+  /// In en, this message translates to:
+  /// **'Openings left'**
+  String get guestLabelOpenings;
 }
 
 class _AppLocalizationsDelegate

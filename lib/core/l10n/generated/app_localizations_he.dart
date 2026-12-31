@@ -1039,4 +1039,76 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get entryPushNotNow => 'לא עכשיו';
+
+  @override
+  String get guestInvitationTitle => 'הזמנה';
+
+  @override
+  String guestGreeting(String name) {
+    return 'שלום $name';
+  }
+
+  @override
+  String get guestLoading => 'בודקים את ההזמנה…';
+
+  @override
+  String get guestReady => 'ההזמנה תקפה עכשיו';
+
+  @override
+  String guestNotStarted(String start) {
+    return 'הגישה שלכם מתחילה ב$start';
+  }
+
+  @override
+  String guestOutsideHours(String start, String end) {
+    return 'אי אפשר להיכנס כרגע. הפעם הבאה: $start, עד $end';
+  }
+
+  @override
+  String get guestNotActive => 'ההזמנה לא פעילה כרגע. פנו למי שהזמין אתכם.';
+
+  @override
+  String get guestGateUnavailable => 'השער לא זמין כרגע. נסו שוב מאוחר יותר.';
+
+  @override
+  String get guestCancelled => 'ההזמנה בוטלה. פנו למי שהזמין אתכם.';
+
+  @override
+  String get guestExpired =>
+      'ההזמנה הסתיימה. אם אתם צריכים הזמנה חדשה, פנו למי שהזמין אתכם.';
+
+  @override
+  String get guestExhausted => 'לא נשארו פתיחות. פנו למי שהזמין אתכם.';
+
+  @override
+  String get guestInvalidLink =>
+      'קישור ההזמנה לא תקין. בקשו קישור חדש ממי שהזמין אתכם.';
+
+  @override
+  String get guestStatusUnavailable =>
+      'לא הצלחנו לבדוק את ההזמנה. בדקו את החיבור לאינטרנט ונסו שוב.';
+
+  @override
+  String get guestCheckAgain => 'בדיקה חוזרת';
+
+  @override
+  String get guestTryAgain => 'ניסיון נוסף';
+
+  @override
+  String get guestLabelCommunity => 'קהילה';
+
+  @override
+  String get guestLabelGate => 'שער';
+
+  @override
+  String get guestLabelFrom => 'התחלה';
+
+  @override
+  String get guestLabelUntil => 'סיום';
+
+  @override
+  String get guestLabelTimeZone => 'אזור זמן';
+
+  @override
+  String get guestLabelOpenings => 'פתיחות שנשארו';
 }
