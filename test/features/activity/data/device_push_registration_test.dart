@@ -141,6 +141,22 @@ void main() {
       expect(server.owners, {'phone-1': 'a'});
     });
 
+    test('AC-06.74 the tip on Home: from the next start on, for each resident, '
+        'until it is hidden', () async {
+      expect(await push.reminder(), isNull);
+      await push.notNow();
+      expect(await push.reminder(), isNull);
+      start();
+      expect(await push.reminder(), EntryPushOnPhone.off);
+      await switchTo(_user('b'));
+      expect(await push.reminder(), isNull);
+      await switchTo(_user('a'));
+      await push.hideReminder();
+      start();
+      expect(await push.reminder(), isNull);
+      expect(await push.onThisPhone(), EntryPushOnPhone.off);
+    });
+
     test('AC-06.73 what S-12 says about this phone', () async {
       Future<void> says(EntryPushOnPhone expected) async =>
           expect(await push.onThisPhone(), expected);

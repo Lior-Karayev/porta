@@ -1961,6 +1961,12 @@ abstract class AppLocalizations {
   /// **'Open settings'**
   String get entryPushOpenSettings;
 
+  /// Home, button: hides the tip about entry notifications for good (P-F05.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get entryPushHideTip;
+
   /// S-11: title of the screen that shows a guest's invitation.
   ///
   /// In en, this message translates to:

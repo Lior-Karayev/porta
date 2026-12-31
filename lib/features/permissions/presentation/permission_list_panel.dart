@@ -24,13 +24,21 @@ import 'permissions_controller.dart';
 ///   for the chosen filter, or "no permission has this status".
 /// - Above a saved copy it says when the copy was made (NFR-14). It says
 ///   "Offline", with Retry, only after the server could not be reached.
-/// - [footer] is shown below the list (Home's "My drafts").
+/// - [header] is shown above the filters, and [footer] below the list (Home's "My drafts").
 class PermissionListPanel extends StatelessWidget {
   /// Creates the panel.
-  const PermissionListPanel({super.key, required this.empty, this.footer});
+  const PermissionListPanel({
+    super.key,
+    required this.empty,
+    this.header,
+    this.footer,
+  });
 
   /// Shown when the resident has no permissions.
   final Widget empty;
+
+  /// Shown above the filters when there are permissions, or null.
+  final Widget? header;
 
   /// Shown under the list, or null.
   final Widget? footer;
@@ -74,6 +82,7 @@ class PermissionListPanel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
       children: [
         if (status != null) ...[status, const SizedBox(height: 8)],
+        ?header,
         SegmentedButton<PermissionFilter>(
           segments: [
             for (final filter in PermissionFilter.values)

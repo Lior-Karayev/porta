@@ -1066,6 +1066,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryPushOpenSettings => 'Open settings';
 
   @override
+  String get entryPushHideTip => 'Don\'t show again';
+
+  @override
   String get guestInvitationTitle => 'Invitation';
 
   @override

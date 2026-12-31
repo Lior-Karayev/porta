@@ -1053,6 +1053,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get entryPushOpenSettings => 'פתיחת ההגדרות';
 
   @override
+  String get entryPushHideTip => 'לא להציג שוב';
+
+  @override
   String get guestInvitationTitle => 'הזמנה';
 
   @override
