@@ -92,33 +92,34 @@ Six major feature groups. Details are in PRD §7; the weekly plan is in [`DELIVE
 
 ## Choose where the app gets its data
 
-| Backend | Use it for | Needs | Status |
-|---|---|---|---|
-| Local demo data | screens and app logic | nothing | available, the default |
-| Local Supabase | database work and server features | Docker | available |
-| **Hosted DEV** | server features without Docker | a configuration file | **planned, not available yet** |
-| Production | released builds | — | **not for development** |
+| Backend | Use it for | Needs |
+|---|---|---|
+| **Local demo data** (default) | screens and app logic | nothing |
+| **Local Supabase** | migrations, database tests, server features that are not released yet | Docker |
+| **Hosted project** | integration and demonstrations of released server features | a configuration file |
 
-### Hosted DEV (planned)
+### Connect to the hosted project
 
-The hosted development project **does not exist yet**. The plan is in [`ENVIRONMENTS.md`](docs/operations/ENVIRONMENTS.md). When it exists, you will copy `config/local.example.json` to `config/dev.local.json` (ignored by Git) and fill it in:
+Porta has one hosted Supabase project. Builds from `main` and `develop` share it, **with the same accounts, permissions and gates**. Copy `config/local.example.json` to `config/local.json` (ignored by Git) and fill it in:
 
 ```json
 {
   "PORTA_BACKEND": "supabase",
-  "SUPABASE_URL": "<DEV project URL, not available yet>",
-  "SUPABASE_PUBLISHABLE_KEY": "<DEV publishable key, not available yet>",
+  "SUPABASE_URL": "<repository variable PORTA_SUPABASE_URL>",
+  "SUPABASE_PUBLISHABLE_KEY": "<repository variable PORTA_SUPABASE_PUBLISHABLE_KEY>",
   "PORTA_INVITE_BASE_URL": "https://guest.example/i/"
 }
 ```
 
 ```bash
-flutter run --dart-define-from-file=config/dev.local.json
+flutter run --dart-define-from-file=config/local.json
 ```
 
-### The hosted project today is production
+How to read the two variables: [integration guide §4.1a](docs/team/INTEGRATION_GUIDE.md). Before you connect:
 
-The repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` belong to **production**. An app that uses them writes to the data of real users. Use them only for a release build, or for a check of a released version that Lior asked for. How to read them: [integration guide §4.1a](docs/team/INTEGRATION_GUIDE.md). Production has no seed users, and the local seed and its test password must never be used there.
+- **The data is shared and kept.** Use your own account and invented guest names, and do not change or remove data that you did not create.
+- **The hosted database has the last release, not `develop`.** A feature that needs an unreleased migration does not work there; use local Supabase ([details](docs/operations/ENVIRONMENTS.md#3-how-the-hosted-project-changes)).
+- **Never run destructive or automated database tests there** ([testing rule](docs/operations/ENVIRONMENTS.md#4-testing-rule)). The local seed and its test password are never used there.
 
 ## Run the app and tests
 
@@ -140,10 +141,10 @@ With Supabase selected, use Android: in a browser the app shows "offline" althou
 ```bash
 flutter build apk --debug                                              # local demo data
 flutter build apk --release --dart-define=PORTA_DEMO=true              # demo release build (shows "Demo Mode")
-flutter build apk --release --dart-define-from-file=config/local.json  # production build, from a release tag only
+flutter build apk --release --dart-define-from-file=config/local.json  # production build for the hosted project
 ```
 
-A production build needs all four names of `config/local.example.json`, with the real guest page address in `PORTA_INVITE_BASE_URL`. Release builds are still signed with the debug key, so do not give them to users (#252).
+Build a release for users from its tag only. A production build needs all four names of `config/local.example.json`, with the real guest page address in `PORTA_INVITE_BASE_URL`. Release builds are still signed with the debug key, so do not give them to users (#252).
 
 ## Local Supabase and database tests
 
@@ -155,7 +156,7 @@ supabase db reset   # all migrations, then the seed
 supabase test db    # pgTAP database tests
 ```
 
-In a development build, use `http://127.0.0.1:54321` (browser) or `http://10.0.2.2:54321` (Android emulator) as `SUPABASE_URL`, and the publishable key from `supabase status`. Migration rules: [`supabase/migrations/README.md`](supabase/migrations/README.md). Test reports: [`docs/testing/`](docs/testing/).
+In a development build, use `http://127.0.0.1:54321` (browser) or `http://10.0.2.2:54321` (Android emulator) as `SUPABASE_URL`, and the publishable key from `supabase status`. Migration rules: [`supabase/migrations/README.md`](supabase/migrations/README.md); every migration must also [keep released app versions working](docs/operations/ENVIRONMENTS.md#5-backward-compatible-migrations). Test reports: [`docs/testing/`](docs/testing/).
 
 ## Demo accounts and Demo Mode
 
@@ -205,7 +206,7 @@ Choosing Supabase also needs `--dart-define=SUPABASE_URL=https://<project>.supab
 | `docs/sprints/` | Sprint plan, sprint report template, carryover log |
 | `docs/worklogs/` | Work logs: one folder per contributor, one file per entry (D-82), plus the earlier `contributor-{a,b,c}.md` |
 | `docs/reviews/` | Review log and detailed review findings |
-| `docs/operations/ENVIRONMENTS.md` | Production and development environments: current state and plan |
+| `docs/operations/ENVIRONMENTS.md` | The shared hosted project: use, testing and migration rules, releases, open questions |
 | `docs/releases/` | Release notes |
 | `docs/testing/` | Test reports |
 | `docs/learning/` | Code Concepts Index (`CODE_CONCEPTS.md` and `concepts/`, one file per new concept) |
@@ -214,6 +215,6 @@ Choosing Supabase also needs `--dart-define=SUPABASE_URL=https://<project>.supab
 
 Work branches start from `develop`, the default integration branch, and every change goes through a Pull Request to `develop` that declares its risk class (severity × likelihood, with minimum classes for sensitive changes). Feature PRs are squash-merged into `develop`; `main` is the release branch and changes only through release PRs, which carry only the submission features due that week (D-86), and hotfix PRs. Lior, Daniel, Avishag and the Project Director (`porta-project-director`, a desktop Orca bot invoked on demand) may merge an ordinary PR into `develop` once its required checks are green at the head (integration-first, D-79); the Project Director then runs quality assurance on `develop`, and a comprehensive integration review before each release. Only Lior and the Project Director merge into `main`. PRs with reserved content (for example governance or CI) are merged by Lior or, without a High risk score and after an independent review, by the Project Director (D-86); destructive migrations, credentials, billing and repository settings stay with Lior. Full rules: `AGENTS.md` §4 and [`docs/team/ORCA_OPERATING_MODEL.md`](docs/team/ORCA_OPERATING_MODEL.md) (D-72, D-73, D-79, D-86).
 
-**Deployment.** Changes reach the production database only through the `Supabase deploy` workflow, for a release tag on `main` and with Lior's approval (D-77). Nobody deploys from their own computer. Hosted secrets: names only, in [`config/SERVER_SECRETS.md`](config/SERVER_SECRETS.md). Environments and release selection: [`ENVIRONMENTS.md`](docs/operations/ENVIRONMENTS.md).
+**Deployment.** Changes reach the hosted database only through the `Supabase deploy` workflow, for a release tag on `main` and with Lior's approval (D-77). Nobody deploys from their own computer. Hosted secrets: names only, in [`config/SERVER_SECRETS.md`](config/SERVER_SECRETS.md). Environments and release selection: [`ENVIRONMENTS.md`](docs/operations/ENVIRONMENTS.md).
 
 **This README.** The user part describes `main`, although `develop` is the default branch. Change it only for a release.

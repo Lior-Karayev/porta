@@ -1,285 +1,214 @@
-# Production and development environments: plan
+# Environments: one shared hosted project
 
-**Status: Proposed.** Nothing here has been created or changed. Lior's strategy is recorded in [D-89](../decisions/DECISION_LOG.md); every other choice in this file is a proposal until Lior answers [section 9](#9-decisions-for-lior). [`AGENTS.md`](../../AGENTS.md) and the [operating model](../team/ORCA_OPERATING_MODEL.md) stay in force and win over this file.
+**Status: Proposed** until Lior merges the PR that adds this file. Lior's decision is recorded in [D-89](../decisions/DECISION_LOG.md). [`AGENTS.md`](../../AGENTS.md) and the [operating model](../team/ORCA_OPERATING_MODEL.md) win over this file.
 
-Written 29 Dec 2026 from the repository (`main` at `5f1618a`, `v0.4.1`; `develop` at `90ee67d`), the GitHub settings that a collaborator can read, and public documentation. No Supabase or Firebase account was opened.
-
-**PROD** is the hosted Supabase project that exists today. **DEV** is the planned second one.
+Written 31 Dec 2026 from the repository (`main` at `5f1618a`, `v0.4.1`; `develop` at `514318d`), the GitHub settings a collaborator can read, and public documentation (provider pages read on 29 Dec 2026). No Supabase or Firebase account was opened.
 
 ## 1. Summary
 
-- **PROD stays as it is.** Only release tags on `main` are deployed to it, with Lior's approval. That part already works.
-- **The real gap is configuration, not deployment.** Developers who follow the current guide connect `develop` code to the PROD database (section 2.2, path 1). DEV closes this gap.
-- **DEV can cost $0** if one free project slot is available. Lior has to check this (question 1).
-- **Khaled cannot use `v0.4.1` alone yet.** There is no published app, and a new account cannot join a community. Self-service joining is planned for `v0.6.0`.
-- **Recommended download: an APK on the GitHub Release**, signed with Lior's release key. The web app is not ready.
-- **Nothing starts before the W2 submission** (Wed 30 Dec 2026).
+- Porta has **one hosted Supabase project**. It is the shared integration and demonstration environment, and both `main` and `develop` builds may connect to it.
+- **The data in it is kept:** users, communities and demo data.
+- **Its database changes only through a release.** A feature on `develop` that needs an unreleased migration is tried on local Supabase.
+- **Destructive and automated database tests run only on local, isolated instances.** Some written plans still say otherwise ([section 4](#4-testing-rule)).
+- **Every migration must keep released app versions working** ([section 5](#5-backward-compatible-migrations)).
+- **Separate development and production projects are reconsidered before real users are onboarded.**
 
-## 2. Current state
+Nothing is provisioned or changed by this file.
 
-### 2.1 What builds and deploys from where
+## 2. Who connects to what
 
-| Part | Source | How | Evidence |
+| | Local demo data | Local Supabase | Hosted project |
 |---|---|---|---|
-| Checks | every PR; pushes to `develop` and `main` | GitHub Actions, no deployment and no secrets | `flutter-ci.yml` |
-| Android app | `main` | CI keeps a **debug** APK for 90 days. It has no hosted configuration, so it uses local demo data. The GitHub Release has **no APK attached** | `flutter-ci.yml`, release `v0.4.1` |
-| Android release build | any checkout | By hand. It is signed with the **debug key** of the computer that builds it, and every build is version `1.0.0+1` | `android/app/build.gradle.kts`, `pubspec.yaml` |
-| PROD database and Edge Functions | release tag on `main` | `Supabase deploy`: plan, Lior's approval, encrypted backup, apply, verify | D-77, `supabase-deploy.yml` |
-| PROD communities, gates, administrators | run file on `main` | `Supabase setup run`: routine runs need no approval, privileged ones need Lior | `supabase/setup/README.md` |
-| PROD settings (sign-in, redirects, function secrets) | none | By hand in the dashboard, by Lior. `supabase/config.toml` configures the local stack only | D-77 |
-| Guest page | `develop` only | Not online yet. By hand when it is | #277, `tool/prepare_guest_page.dart` |
-| Web app | none | Not hosted, and not built by CI | section 5.3 |
+| Used for | screens and app logic | migrations, database tests, unreleased server features | integration, demonstrations, released app |
+| Who | developers | developers, agents, CI | developers with `develop` builds; the released app; Khaled later ([section 8](#8-onboarding-khaled)) |
+| Database version | none | the migrations of your checkout | the last deployed release, now `v0.4.1` |
+| Data | on the device | seed data, may be reset at any time | **shared and kept** |
 
-**Configuration values.** The repository variables `PORTA_SUPABASE_URL` and `PORTA_SUPABASE_PUBLISHABLE_KEY` point to PROD. The GitHub environments `supabase-plan`, `supabase-production` and `supabase-setup` accept only the branch `main`; `supabase-production` also needs Lior as reviewer and does not allow self-review (read on 29 Dec 2026).
+Khaled, the course TA, is an end user, not a developer or tester. `main` is the stable version; `develop` is the integration branch.
 
-### 2.2 How `develop` work can reach production today
+**What a `develop` build shares with the demo.** It uses the same accounts, communities, gates and permissions as the released app. A permission created from a `develop` build is a real row, and the released app shows it to the same user. Nothing in the app shows which project it uses. So:
 
-| # | Path | Open? | What closes it |
-|---|---|---|---|
-| 1 | **A developer runs or builds `develop` with the PROD URL and key.** The README and the integration guide (§4.1a) gave exactly these instructions. The code then writes real rows as the signed-in user, and nothing in the app shows which project it uses | **Yes** | DEV, new variable names, a visible DEV label (steps 6 to 8) |
-| 2 | An APK built from `develop` with PROD values is given to a user. It looks the same as a release | **Yes** | Release builds only from a tag, with the release key and a real version number |
-| 3 | The guest page or web app is put online from any checkout by a person with Firebase access | Yes, once hosting is used | Deploy only from a release tag, and record the tag |
-| 4 | Dashboard and SQL editor | Lior only | Stays; each use is recorded |
-| 5 | Release PR into `main` | Intended | `Release guard`, review, Lior or the Project Director |
-| 6 | Deploy or setup workflow | Closed for `develop` | Environments accept `main` only |
+- Sign in with your own account, never with another person's.
+- Create only what you need, with invented guest names.
+- Do not run load tests, and do not change or remove data that you did not create.
 
-One limit remains: the desktop bots act through Lior's GitHub account, so some of these controls are policy and not technical (operating model §2.3, #104).
+Row-level security and the server functions apply to every build in the same way. A build holds only the project URL and the publishable key, never a privileged key. How to get the values: [integration guide §4.1a](../team/INTEGRATION_GUIDE.md).
 
-## 3. Target architecture
+## 3. How the hosted project changes
 
-| | PROD | DEV |
+| What | How | Approval |
 |---|---|---|
-| Used by | Khaled and other end users | Daniel, Avishag, Lior, engineering agents |
-| Code | release tags on `main` | `develop` |
-| Supabase | existing project | new free project in a **separate organisation** |
-| Migrations and functions | `Supabase deploy`, Lior approves | new `Supabase deploy DEV`, automatic after a merge into `develop` |
-| GitHub environments | the three existing ones, unchanged | `supabase-dev`, branch `develop` only, no reviewer |
-| Accounts and data | real users | test users only; the database may be rebuilt at any time |
-| App on the phone | `Porta` | `Porta DEV`, installed next to it (application id with `.dev`) |
-| Guest page | `porta-3277b.web.app` | local server; a separate free Firebase project only when a feature needs it |
+| Migrations and Edge Functions | [`Supabase deploy`](../../.github/workflows/supabase-deploy.yml), for a release tag on `main` only | Lior, for each deploy (D-77) |
+| Communities, gates, administrators | [setup run](../../supabase/setup/README.md): a reviewed file on `main` | routine: none; privileged: Lior |
+| Sign-in settings, function secrets | dashboard | Lior only |
 
-**Why a separate organisation.** On the Free plan a Supabase role covers every project of its organisation; roles for a single project need the Team plan ([access control][acc]). With DEV in the PROD organisation, everyone who can open DEV could also open PROD.
+Merging into `develop` changes nothing on the hosted project. **`develop` code that needs an unreleased migration or function therefore cannot work there.** Today this applies to:
 
-**Local Supabase stays** for pgTAP, building all migrations from zero, and concurrency tests. Unmerged migrations are tested there and in CI, never on DEV.
+- joining a community and approving members
+- activity history
+- the entry-notification switches
+- AI drafts through the server and the guest page's status check (no Edge Function was deployed with `v0.4.0` or `v0.4.1`)
 
-### 3.1 Configuration per build
+Try these on local Supabase ([`supabase/README.md`](../../supabase/README.md)). Never run `supabase link`, `supabase db push` or the SQL editor to get them onto the hosted project.
 
-The four names stay the same (`PORTA_BACKEND`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PORTA_INVITE_BASE_URL`). Only the file changes.
+## 4. Testing rule
 
-| Build | File (ignored by Git) | Values from |
+**Destructive tests and automated database tests run only on local, isolated Supabase instances:** the local stack, or the temporary database of a CI job. Trying a feature by hand in the app against the hosted project is allowed.
+
+We checked the repository for exceptions on 31 Dec 2026:
+
+| Where | Finding |
+|---|---|
+| CI (`flutter-ci.yml`) and the test step of `Supabase deploy` | **Follows the rule.** They use a temporary local database |
+| `Supabase deploy` and `Supabase setup run` | **Not tests.** They read or change the hosted project under the approvals of section 3. A setup run checks its own result there and undoes everything if the check fails |
+| Scripts in `supabase/tests/` | **Follow the rule.** They refuse any host that is not local |
+| Integration tests in `test/integration/` | **Gap.** All nine are meant for the local stack and are skipped by default. Four refuse a hosted address. Five do not: `supabase_auth_test`, `supabase_connectivity_test`, `supabase_gates_test`, `supabase_membership_test`, `supabase_recovery_test`. The auth test creates new users on each run |
+| [NFR plan](../testing/NFR_VERIFICATION_PLAN.md) §4.5, drill B | **Conflict.** Resets the hosted demo environment and removes test data, planned for 15 and 20 Jan |
+| NFR plan §4.4 | **Conflict.** Tests the purge of old events and account deletion once on the hosted project, planned for 19 Jan |
+| [INF.1 PRD](../features/INF.1-backend-integration.md), AC-INF1.10 | **Conflict.** Rebuilds the hosted project from zero |
+| [Usability plan](../testing/USABILITY_TEST_PLAN.md) | **Conflict if run on the hosted project.** Restores the seed data before each session |
+| NFR-01 and [P-F02.3 PRD](../features/P-F02.3-server-permission-lifecycle.md), AC-04.1 | **Not destructive,** but 50 timed trials each leave real rows in the shared data |
+
+This file changes none of these. Until the plans are updated, do not run the conflicting steps on the hosted project (question 7).
+
+## 5. Backward-compatible migrations
+
+A phone may keep an old app for weeks while the shared database moves on. So **every migration must keep working with every released app version that someone may still have**. Today that means `v0.3.0`, `v0.4.0` and `v0.4.1`; each new release joins the list. The app cannot tell a user that it is too old, so no version drops off by itself: Lior decides when one is no longer supported.
+
+`v0.4.1` calls these functions, and the two older versions call only some of them: `get_my_session`, `get_community_context`, `list_active_gates`, `create_one_time_permission`, `list_my_permissions`, `get_permission`, `link_for`.
+
+| Allowed | Breaking |
+|---|---|
+| A new table, function or index | Removing or renaming anything a released app or function uses |
+| A new column that is nullable or has a default | A new required parameter, or a changed or removed result field |
+| A new function next to an old one | A new value in a field that a released app already reads |
+| A fix inside a function with the same inputs and results | A stricter rule or a removed right that refuses what a released app does today |
+
+**New values are easy to miss.** `v0.4.1` accepts only one-time permissions. If `list_my_permissions` returned one recurring permission, the whole list would fail in that app. P-F02.4 therefore has to send recurring permissions in another way, for example through a new function. Its draft PRD (open PR #319, Q-F024-4) recommends accepting this risk instead; that does not fit Lior's rule of 31 Dec and has to be settled before the PRD is approved.
+
+**A breaking change takes three steps, in separate releases where needed:**
+
+1. **Add** the new part next to the old one, and deploy it.
+2. **Move:** release an app that uses the new part. The old part stays.
+3. **Remove** the old part only when no supported version uses it. Removal is destructive, so Lior merges it ([operating model §5.1B](../team/ORCA_OPERATING_MODEL.md)).
+
+**Order of a release:** merge, tag, deploy the database, check it, then give out the app.
+
+### How this is checked
+
+| Check | By | What it covers |
 |---|---|---|
-| daily development | `config/dev.local.json` | new variables `PORTA_DEV_SUPABASE_URL`, `PORTA_DEV_SUPABASE_PUBLISHABLE_KEY` |
-| release | `config/prod.local.json`, release builder only | the PROD variables, renamed to `PORTA_PROD_…` so that nobody copies them by habit |
+| PR into `develop` | **a person:** the author states which released functions change and why old apps still work; the reviewer confirms it | compatibility |
+| Release review | **a person:** the whole migration list against each supported version | compatibility |
+| `Supabase pgTAP` | CI | all migrations build from zero, and the current tests pass |
+| Destructive scan | `Supabase deploy`, before a deploy | `DROP`, `TRUNCATE`, `DELETE`, type changes and similar |
 
-A small app change adds the name `Porta DEV`, the `.dev` id and the project name in Settings. The password-reset link uses one fixed address in both apps, so that change must handle it too.
+**No automatic check runs an old app against a new database.** The scan looks for data loss, not compatibility: it does not report a rename, a new value or a changed result. Compatibility depends on the two reviews.
 
-### 3.2 Who holds which credential
+**Unreleased migrations now on `develop`:** by reading them, we found nothing that removes or changes the seven functions above. `20270111100000` changes a shared membership check that they use: it now also refuses a member without a role. The release review must confirm this. It was not tested with an old app.
 
-| Credential | Holder | Agents |
+## 6. Access, approvals and backups
+
+These procedures stay exactly as they are.
+
+- **Access:** Lior is the only owner of the Supabase organisation (D-71). Database credentials exist only in the GitHub environments, which accept only `main`; no agent or developer holds them ([`SERVER_SECRETS.md`](../../config/SERVER_SECRETS.md)).
+- **Migration approval:** [`AGENTS.md`](../../AGENTS.md) §4.3 and §4.4, [operating model](../team/ORCA_OPERATING_MODEL.md) §5.1B, §5.2 and §7, D-77. Destructive migrations stay with Lior.
+
+| Backup | Written requirement | State |
 |---|---|---|
-| PROD database URLs, access token, backup passphrase | GitHub environments, set by Lior (unchanged) | never |
-| Android release key | Lior only | never |
-| Firebase access | Lior only (unchanged) | never |
-| DEV database URL and access token | `supabase-dev`, set by the owner of DEV. The token is limited to the DEV project ([scoped tokens][pat]) | never |
-| DEV secret (`service_role`) key | stays inside Supabase | never |
-| DEV URL and publishable key | repository variables | yes |
-| DEV test accounts | password manager or protected local store, never the repository | yes, their own accounts |
+| Before each deploy | `Supabase deploy` makes an encrypted copy of schema, roles and data, kept for 30 days (D-77) | **Met.** The copy from `v0.4.1` expires on 28 Jan 2027 |
+| Before each milestone demo | Lior makes a data dump by hand and keeps it outside Git ([setup decisions](../architecture/SUPABASE_SETUP_DECISIONS.md), "Backups on the Free plan") | **No record found** that this has been done |
+| Restore | One backup is restored into a scratch **local** database (NFR plan §4.5) | **Not done yet.** Planned with the drill |
+| Daily | None required | The Free plan has none ([pricing][spr]) |
 
-An agent therefore uses DEV exactly as the app does: publishable key and a test account, limited by row-level security. It needs no privileged key. To change the DEV schema, it merges a migration into `develop`.
+Changes made between two deploys are in no automatic backup, and a setup run makes none. This matters more now that `develop` builds write to the same data.
 
-### 3.3 How DEV gets its content
+**If a deploy fails,** the workflow stops and keeps the backup. The usual repair is a new migration. Restoring a backup loses everything written since, so only Lior decides that.
 
-1. **Migrations and functions.** After a merge that changes `supabase/**`, the workflow applies what is missing and deploys the functions. It stops if its target is PROD.
-2. **Order.** DEV may receive a migration that is older than one it already has. P-F02.3 is an example: its planned timestamp `20270112…` is earlier than the merged `20270118…` and `20270125…` files. PROD refuses this and must keep refusing. DEV must allow it.
-3. **Rebuild.** Because of point 2, DEV can end up different from a database built in order. DEV is rebuilt from zero after such a merge, and before each release branch is tested. The rebuild needs the extra step of #225.
-4. **Communities and gates.** The same `porta_setup` procedures as PROD, with DEV run files.
-5. **Test accounts.** Created by sign-up and approved in the app. `supabase/seed.sql` is **never** used on DEV: its password is published in this repository.
+**Pausing.** A free project with low activity for 7 days is paused; the owner gets an e-mail about a week before ([pausing][pau]). Then the released app stops working too. Lior checks that the project is active before every demo or submission (D-62).
 
-## 4. Release selection and compatibility
+## 7. Choosing what goes into a release
 
-### 4.1 Choosing what goes into a release
+A finished feature on `develop` is a candidate, not a commitment. This adds to operating model §5.2 and D-86. For each release the Project Director proposes the list and Lior approves it.
 
-A finished feature on `develop` is a candidate, not a commitment. This adds to operating model §5.2 and D-86; it does not replace them. For each release the Project Director proposes the list and Lior approves it.
-
-1. **Start from what is due** in the delivery plan. An extra feature needs Lior's yes.
-2. **Add its feature dependencies**, for example P-F04.3 needs P-F04.2, P-F02.3 and P-F05.2.
-3. **Find the newest migration it needs.** Every older unreleased migration comes too, because migrations are applied in order.
+1. **Start from what is due** in the [delivery plan](../sprints/DELIVERY_PLAN_2027.md). An extra feature needs Lior's yes.
+2. **Add the features it depends on.** For example, P-F04.3 needs P-F04.2, P-F02.3 and P-F05.2.
+3. **Find the newest migration it needs.** Every older unreleased migration comes too, because they are applied in order.
 4. **For each extra migration, decide:** safe without its feature (carry it and name it in the notes), or not safe (the later feature waits).
-5. **Check that nothing needs something that was left out:** app code, functions, tests and settings.
+5. **Check old app versions** (section 5), and that nothing needs something that was left out.
 6. **Test the release branch itself**, not `develop`: CI builds its migrations from zero, and the demo script runs on a phone.
 
-**What this means now.** Unreleased migrations on `develop`:
-
-| Migration | Feature | Due |
+| Unreleased migration | Feature | Due |
 |---|---|---|
 | `20270104090000` | P-F05.2 activity log | W3, `v0.5.0` |
 | `20270105090000` | P-F04.2 guest page | W3, `v0.5.0` |
 | `20270111090000` | P-F01.3 community membership | W4, `v0.6.0` |
 | `20270111100000` | P-F01.4 roles and gates | reserve |
-| *`20270112…`, planned* | P-F02.3 suspend, resume, cancel | W4, `v0.6.0` |
+| *`20270112090000`, open PR #318* | P-F02.3 suspend, resume, cancel | W4, `v0.6.0` |
 | `20270118090000` | P-F06.3 AI pause | reserve |
 | `20270125090000` | P-F05.4 notification switch | reserve |
 | `20270125100000` | P-F05.3 push devices | W5 |
 | `20270125110000` | P-F05.4 switch per permission | reserve |
 
 - `v0.6.0` must carry P-F01.4 as well, because it sits between two W4 migrations.
-- P-F02.3 must keep a timestamp before `20270118090000`. With a timestamp after the last file, `v0.6.0` would also carry the four later migrations.
-- P-F01.3 could move into `v0.5.0` without extra migrations: it comes directly after the two W3 files. This matters for Khaled (section 6).
+- P-F01.3 could move into `v0.5.0` without extra migrations, because it comes directly after the two W3 files.
 
-### 4.2 Old app, new database
+## 8. Onboarding Khaled
 
-Khaled may keep an old APK for weeks while the database moves on. So every PROD database change must work with **every app version that users may still have**.
+**In `v0.4.1`** a new user can create an account, but cannot join a community. Only Lior can approve a resident, with SQL.
 
-- **Expand first.** Add tables, columns with defaults, and new functions. Do not rename, remove or change what a released app calls. If a function needs other parameters or another result, add a new one next to it.
-- **A new status or role value is a breaking change.** Released apps stop with an error on a value they do not know (`session_row_mapper.dart`). Release the app that understands the value first.
-- **Contract later.** Remove the old part only when no supported app uses it. Removal is destructive, so Lior merges it.
-- **Order of a release:** merge, tag, deploy the database, check PROD, and only then publish the APK.
-- **Missing today:** the app cannot tell a user that it is too old. Until it can, treat every published version as still in use.
+**From P-F01.3 on** (planned for `v0.6.0`, Fri 15 Jan 2027): Khaled installs the app, creates an account and enters the community code, which Lior sends privately. The administrator of the demo community then approves the request in the app. Lior reads the code from the database once, since no screen shows it.
 
-## 5. Distribution to Khaled
+**E-mail confirmation is off.** Anyone can register with any address, so the administrator approves only a request that the person confirmed in another way. An unknown account sees nothing without the code and the approval. The built-in mail service delivers only to members of the Supabase organisation, so Khaled cannot reset a forgotten password by e-mail. An own mail service could solve this before `v1.0.0`, if a free one fits D-38 ([custom SMTP][smtp]).
 
-### 5.1 Android: two options
+Do not put Khaled's e-mail address into a setup-run file: those files are public.
 
-| | **GitHub Release APK (recommended)** | Firebase App Distribution |
+## 9. Distribution
+
+| Android | **GitHub Release APK (recommended)** | Firebase App Distribution |
 |---|---|---|
-| What Khaled does | Opens one link, downloads the APK, allows the browser to install apps once, installs | Opens an e-mail invitation, signs in with a Google account, accepts, optionally installs Firebase App Tester, allows it to install apps, installs ([tester guide][ad]) |
-| Expiry | None | Invitation: 30 days. Each release: 150 days, then it can no longer be downloaded; an installed app keeps working ([FAQ][adq]) |
-| Updates | Downloads the new APK from the same page | E-mail for each new release |
+| Khaled's steps | Opens a link, downloads the APK, allows the install | Opens an invitation, signs in with Google, accepts, installs ([guide][ad]) |
+| Expiry | None | Invitation 30 days, each release 150 days ([FAQ][adq]) |
 | Who can download | Anyone, because the repository is public | Invited people only |
-| Work for Lior | Attach one file to the release | Firebase project, tester list, upload for each release |
-| Cost | $0; no bandwidth limit ([GitHub][gh]) | $0 ([pricing][fbp]) |
+| Cost | $0 ([GitHub][gh]) | $0 ([pricing][fbp]) |
 
-**Recommendation: GitHub Release.** It is one step for a reviewer, does not expire and needs no account. The cost is that anyone can read the PROD address in the APK. The guest page of `v0.5.0` makes that address public anyway, and the key in the app is designed to be public. The remaining risk is unwanted sign-ups that use up the free quota.
+A public APK shows the address of the shared project. The key in the app is designed to be public. The remaining risk is unwanted sign-ups that use up the free quota.
 
-**A change in 2027 affects both options.** Google will extend developer verification to all apps on certified Android devices in 2027 ([Android][av]). Unregistered apps then need a setup on the phone that includes a one-day wait. We found no date for Israel. A free "limited distribution" account covers up to 50 devices, but asks for a Google payments profile with a legal name and address ([Android][avl]). D-38 forbids payment methods, so check what the profile requires before using it (question 9).
+**Android rules change in 2027.** Google will extend developer verification to all apps on certified devices ([Android][av]). Apps that are not registered then need an extra setup on the phone. A free "limited distribution" account covers up to 50 devices but asks for a Google payments profile ([Android][avl]); D-38 forbids payment methods, so this needs a check first.
 
-### 5.2 Release key
+**Release key.** Lior decided that one key signs the app and only he keeps it (#252). Today every release build is signed with the debug key and has version `1.0.0+1`, so do not give one to users. Before the first published APK:
 
-Lior decided that one release key signs the app and only he keeps it (#252). No agent creates, holds or reads it.
+1. Lior creates the key and an offline backup. If the key is lost, installed apps can never be updated.
+2. An engineer changes the build so that it stops without the key, and raises the version number for each release.
+3. Lior signs each release, built from its tag.
 
-1. Lior creates the key and a backup. Better not on the desktop computer, because the bots run there under his account.
-2. An engineer changes the build so that a release without the key **stops**. Today it silently uses the debug key.
-3. For each release, a build from the tag is prepared with PROD values and an increasing version number. **Lior signs it** with one command, and publishes the file and its SHA-256.
+Android refuses an update signed with another key. A phone with a debug-signed build must uninstall it once, which deletes its local drafts. Khaled's first APK should therefore already carry the release key.
 
-- **Moving from a debug-signed app:** Android refuses an update signed with another key. The app must be uninstalled once. This deletes the local drafts, the saved copy of the list and the sign-in on that phone; data on the server stays. It affects the team's phones that have the hosted `v0.4.1` build.
-- **Khaled's first APK should already carry the release key**, so that he never has to do this.
-- **If the key is lost**, no installed app can be updated again. The backup matters.
+**Web.** Firebase Hosting is free and suitable, but the app is not ready: in a browser with Supabase it shows "offline" while it is online, the password-reset link opens only the Android app, and CI does not build for web.
 
-### 5.3 Web
+## 10. When to separate development and production
 
-Firebase Hosting is a good place for it: free, and one project can hold up to 36 sites ([multiple sites][fbm]), so the app and the guest page can have separate addresses. **The app itself is not ready for web:**
+**Before onboarding real users, the team reconsiders separate DEV and PROD environments** (Lior, 31 Dec 2026). Porta has no real users now. Until then, no second project is prepared.
 
-- Demo Mode was built and used in a browser on 15 Dec 2026 (`TEST_REPORTS.md`). A web **release** connected to Supabase has never been verified.
-- The server check uses `dart:io`, which does not work in a browser. The app therefore shows "offline" while it is online. The Feature Engineer saw this in a test.
-- The password-reset link opens only the Android app.
-- CI does not build for web.
-
-**Recommendation:** Android first. Publish the web app after these points are fixed and a full test passes, not before `v0.6.0`.
-
-## 6. Onboarding Khaled
-
-**In `v0.4.1`** a new user can create an account, and then sees "Joining a community comes later". Only Lior can approve a resident, with SQL. A setup run cannot do it either.
-
-**From P-F01.3 on** (planned for `v0.6.0`, Fri 15 Jan 2027) no database work is needed for each user:
-
-1. Khaled installs the app and creates an account.
-2. He enters the community code. Lior sends it privately. It is never put in the README.
-3. The administrator of the demo community approves him in the app.
-
-Lior reads the code from the database once, since no screen shows it. The administrator must be someone who answers within a day.
-
-**Until then**, Lior can approve one account by SQL, once. Do not use a setup-run file with Khaled's e-mail: those files are public.
-
-**E-mail confirmation is off on PROD.** This means:
-
-- Anyone can register with any address, including one that is not theirs. The administrator must not trust the address alone: approve only a request that the person confirmed in another way.
-- A typing mistake in the address is not noticed.
-- Joining still needs the code and an approval, so an unknown account sees nothing.
-
-| Option | Effect | Cost |
-|---|---|---|
-| **A. Keep it off (recommended now)** | Simple sign-up. The code and the approval protect the community | $0 |
-| B. Own mail service (custom SMTP) | Confirmation and password reset work for everyone. Works on the Free plan ([Supabase][smtp]) | $0 only with a provider whose free tier cannot charge; it may need a domain, which D-38 excludes |
-| C. Built-in mail | Not usable: it delivers only to members of the Supabase organisation, 2 e-mails an hour | $0 |
-
-With A and C, **Khaled cannot reset a forgotten password by e-mail**. Look at B before `v1.0.0`.
-
-## 7. Cost
-
-All pages were read on 29 Dec 2026.
-
-| Item | Fact | Meaning for Porta |
-|---|---|---|
-| Free Supabase projects | 2 active projects **per person**, counted over every organisation where that person is Owner or Administrator. Paused projects do not count ([billing][bil], [FAQ][bfaq]) | PROD uses one of Lior's two. **Another project of his would leave no slot.** Not verified |
-| Inactivity | A free project with low activity over 7 days is paused. The owner gets an e-mail about a week before. It can be resumed for up to 1 year ([pausing][pau]) | **If PROD is paused, Khaled's app stops working** |
-| Backups | None on the Free plan ([pricing][spr]) | PROD has only the backup taken at each deploy, kept for 30 days |
-| Supabase branching | Billed by the hour, from $0.01344 ([usage][bru]) | Not allowed under D-38 |
-| Free limits per project | 500 MB database, 5 GB egress ([pricing][spr]) | Enough |
-| Firebase Hosting | 10 GB storage. 360 MB transfer a day on the pricing page, 10 GB a month on the quota page. Above the limit the site is switched off, not billed ([pricing][fbp], [quotas][fbh]) | Enough; plan with the smaller number |
-| App Distribution | Free ([pricing][fbp]) | — |
-
-| Option | Monthly cost | Assessment |
-|---|---|---|
-| **1. DEV as a second free project of Lior**, in its own organisation | $0 | **Recommended if Lior has a free slot** |
-| **2. DEV owned by Daniel or Avishag**, with Lior as Developer | $0 | **Recommended otherwise.** It uses their slot, and no Lior credential touches DEV |
-| 3. Pause another project of Lior | $0 | Only if that project is not needed |
-| 4. PROD on the Pro plan | from $25 | No pausing, daily backups. Needs a new budget decision (D-38) |
-| 5. Both on the Pro plan | about $35 | Not needed |
-| 6. No DEV, local stack only | $0 | Needs Docker; does not meet Lior's requirement |
-
-**Keeping PROD awake.** Lior opens the PROD project in the dashboard once a week and on the day before a submission (this check already exists, D-62). DEV may be paused; resuming it is one click. A scheduled request from GitHub is possible later, as a reserved CI change.
-
-## 8. Migration steps
-
-| # | Step | Who | Lior's approval | Undo |
-|---|---|---|---|---|
-| 0 | **W2 submission.** Nothing below starts before it | team | — | — |
-| 1 | Answer section 9; merge this plan | Lior | **Yes** | revert the PR |
-| 2 | Create the release key and its backup; change the build so that it requires the key | Lior; engineer | **Yes** (key) | revert the code; keep the key |
-| 3 | Create the DEV organisation and project, with the PROD sign-in settings. No payment method | owner of DEV | **Yes** | delete the DEV project |
-| 4 | Create the environment `supabase-dev` and its secrets | Lior | **Yes** | delete the environment |
-| 5 | Add `Supabase deploy DEV` with the check that refuses PROD | engineer | **Yes** (reserved, D-77) | revert; DEV is not updated |
-| 6 | First deploy, communities, test accounts; add the DEV variables | engineer; Lior sets variables | **Yes** (variables) | rebuild DEV |
-| 7 | App change: `Porta DEV`, `.dev` id, project name in Settings | engineer | No, ordinary PR | revert |
-| 8 | **Daniel and Avishag switch to DEV.** Update the README, integration guide and contributor setup; rename the PROD variables | team; Lior | **Yes** (reserved documents, variables) | restore the names |
-| 9 | Clean up PROD accounts (below) | Lior | **Yes** | reinstate the member |
-| 10 | First signed APK on a GitHub Release; update the user part of the README | Lior signs | **Yes** | remove the file; publish a fixed, higher version |
-
-Steps 3 to 8 fit into the week after the W2 submission. Step 10 should come with `v0.5.0`. If DEV is late, developers use the local backend or the local stack, and no release waits for DEV.
-
-**If a PROD deploy fails:** the workflow stops and keeps the backup. The usual repair is a new corrective migration. Restoring the backup loses everything written since, so only Lior decides that. An old APK stays usable if section 4.2 was followed.
-
-**Existing PROD data.** Keep the community "Porta Demo" for Khaled; residents see only their own permissions. After step 8, remove the team's demo accounts from the community with a setup run, which deletes nothing. Deleting accounts or permissions is destructive and stays Lior's decision. No PROD data is copied to DEV.
-
-## 9. Decisions for Lior
+## 11. Open questions for Lior
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | How many **active** free Supabase projects do you own or administer in total? Are Daniel or Avishag members of the organisation that holds PROD? | We could not check either one. If you have only PROD, create DEV yourself. If they are members, remove them from it once DEV works |
-| 2 | If you have no free slot, may Daniel or Avishag own the DEV project? | Yes, with you as Developer |
-| 3 | Should Khaled download the app from the public GitHub Release page? | Yes. Keep Firebase App Distribution as the alternative if you want invited people only |
-| 4 | Does Khaled need to use the app before 15 Jan? | If not, wait for `v0.6.0`. If yes, approve his one account yourself; moving P-F01.3 into `v0.5.0` is possible but adds work to W3 |
-| 5 | May e-mail confirmation stay off for now, with no password reset for Khaled? | Yes, and look at a free mail service before `v1.0.0` |
-| 6 | Who approves join requests in the demo community? | You, with the existing demo administrator account |
-| 7 | May the web app wait until its known problems are fixed? | Yes, not before `v0.6.0` |
-| 8 | Where will you keep the release key, and will you sign each release yourself? | On your laptop with an offline backup; yes |
-| 9 | Will you open a free Android "limited distribution" account? | Decide in January, after checking that no payment method is needed |
+| 1 | Should Khaled download the app from the public GitHub Release page? | Yes |
+| 2 | Does Khaled need an account before 15 Jan? | Only if needed; then you approve that one account yourself. Otherwise at `v0.6.0` |
+| 3 | May e-mail confirmation stay off, with no password reset for Khaled? | Yes |
+| 4 | Who approves join requests in the demo community? | You, with the existing demo administrator account |
+| 5 | May the web app wait until its known problems are fixed? | Yes, until `v0.6.0` or later |
+| 6 | Where will you keep the release key, and will you sign each release? Will you open a free Android limited distribution account? | On your laptop with an offline backup; yes. Decide about the account in January, after checking that it needs no payment method |
+| 7 | May the drills and tests that reset or delete hosted data (section 4) move to local Supabase? | Yes. The result then proves the procedure, not the hosted project, and the reports must say so |
+| 8 | Does giving Khaled an account count as "onboarding real users"? | No: Khaled reviews the project. You called Khaled an end user on 29 Dec and wrote on 31 Dec that Porta has no real users, so please confirm |
 
-By merging the PR that adds this file, Lior confirms the strategy in D-89. The answers above are recorded separately.
-
-[acc]: https://supabase.com/docs/guides/platform/access-control
-[pat]: https://supabase.com/docs/guides/platform/personal-access-tokens
-[bil]: https://supabase.com/docs/guides/platform/billing-on-supabase
-[bfaq]: https://supabase.com/docs/guides/platform/billing-faq
 [pau]: https://supabase.com/docs/guides/platform/free-project-pausing
 [spr]: https://supabase.com/pricing
-[bru]: https://supabase.com/docs/guides/platform/manage-your-usage/branching
 [smtp]: https://supabase.com/docs/guides/auth/auth-smtp
 [ad]: https://firebase.google.com/docs/app-distribution/get-set-up-as-a-tester?platform=android
 [adq]: https://firebase.google.com/docs/app-distribution/troubleshooting
 [fbp]: https://firebase.google.com/pricing
-[fbh]: https://firebase.google.com/docs/hosting/usage-quotas-pricing
-[fbm]: https://firebase.google.com/docs/hosting/multisites
 [gh]: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases
 [av]: https://developer.android.com/developer-verification
 [avl]: https://developer.android.com/developer-verification/guides/limited-distribution

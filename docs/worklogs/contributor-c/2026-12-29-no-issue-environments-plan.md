@@ -1,13 +1,13 @@
-### 2026-12-29 · Production and development environment plan, README in two parts
+### 2026-12-29 · Hosted environment rules, README in two parts (revised 31 Dec 2026)
 
 | Field | Value |
 |---|---|
 | Sprint | W2 (27 Dec 2026 – 2 Jan 2027) |
 | Human contributor | Lior (C) |
-| AI agent used | Claude Code worker, on behalf of porta-project-director · reviewing: none yet |
+| AI agent used | Claude Code workers, on behalf of porta-project-director (one for the first version, another for the revision) · reviewing: none yet |
 | GitHub Issue | none |
-| Work completed | `docs/operations/ENVIRONMENTS.md`: current state, target, distribution, onboarding, cost, steps, release selection, questions for Lior. `README.md` split into a user part (released version only) and a developer part. D-89 records Lior's strategy as Proposed |
-| Decisions | D-89 (Lior's words; Proposed until his merge). Everything else in the plan is a proposal |
-| Problems encountered | The documented developer setup points to the production project. The browser build shows "offline" with Supabase |
-| Tests performed | documentation only: links and commands read against the repository; provider pages read on 29 Dec 2026. No build, no hosted access |
-| Commits / PR | the PR that adds this file |
+| Work completed | 29 Dec: a plan with a separate hosted DEV project; `README.md` split into a user part (released version only) and a developer part. 31 Dec: `docs/operations/ENVIRONMENTS.md` rewritten for one shared hosted project, with testing, migration, backup and release rules; README developer part and D-89 changed to match |
+| Decisions | D-89 (Lior's words of 31 Dec and the parts of 29 Dec that stay; Proposed until his merge). Open questions are in section 11 of the document |
+| Problems encountered | Written plans reset or delete hosted data (NFR plan §4.4 and §4.5, AC-INF1.10). Five integration tests do not refuse a hosted address. No record of the manual backup before a demo. The draft PRD of P-F02.4 (#319) accepts breaking `v0.4.1` |
+| Tests performed | documentation only: statements read against the repository, links and anchors checked by script. No build, no hosted access |
+| Commits / PR | #308 |
