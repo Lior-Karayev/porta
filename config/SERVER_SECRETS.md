@@ -40,7 +40,6 @@ throwaway `supabase/functions/.env` (ignored by Git) with test values only, neve
 | `SUPABASE_SERVICE_ROLE_KEY` | Automatic | Service-role key. Bypasses row-level security. Edge Functions only |
 | `GUEST_IP_HMAC_KEY` | Custom | Key for hashing guest IP addresses (HMAC) |
 | `FCM_SERVICE_ACCOUNT` | Custom | Firebase Cloud Messaging service-account JSON, for push notifications |
-| `PORTA_GUEST_ORIGIN` | Custom, a public value | The address of the guest page, for example `https://<project>.web.app`. The Edge Function `invitation-status` lets only a page from this address read its answer (CORS; CONTRACTS §19). Without it the guest page shows "could not check" for every link |
 
 **Deployment secrets (D-77).** Used only by the `Supabase deploy` workflow. They live only in the
 GitHub environments `supabase-plan` and `supabase-production` (both restricted to the branch `main`),
