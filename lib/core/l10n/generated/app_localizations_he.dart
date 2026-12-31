@@ -1044,6 +1044,18 @@ class AppLocalizationsHe extends AppLocalizations {
   String get entryPushNotNow => 'לא עכשיו';
 
   @override
+  String get entryPushPhoneOff => 'התראות על כניסות כבויות בטלפון הזה';
+
+  @override
+  String get entryPushTurnOn => 'להפעיל';
+
+  @override
+  String get entryPushPhoneBlocked => 'ההתראות חסומות בטלפון הזה';
+
+  @override
+  String get entryPushOpenSettings => 'פתיחת ההגדרות';
+
+  @override
   String get guestInvitationTitle => 'הזמנה';
 
   @override

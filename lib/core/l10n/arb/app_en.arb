@@ -1400,6 +1400,22 @@
   "@entryPushNotNow": {
     "description": "Button: no notifications; the app does not ask again."
   },
+  "entryPushPhoneOff": "Entry notifications are off on this phone",
+  "@entryPushPhoneOff": {
+    "description": "S-12: the resident did not allow entry notifications on this phone (P-F05.3)."
+  },
+  "entryPushTurnOn": "Turn on",
+  "@entryPushTurnOn": {
+    "description": "S-12, button: allow entry notifications on this phone."
+  },
+  "entryPushPhoneBlocked": "Notifications are blocked on this phone",
+  "@entryPushPhoneBlocked": {
+    "description": "S-12: Android does not show Porta's notifications (P-F05.4)."
+  },
+  "entryPushOpenSettings": "Open settings",
+  "@entryPushOpenSettings": {
+    "description": "S-12, button: opens the Android settings of Porta's notifications."
+  },
   "guestInvitationTitle": "Invitation",
   "@guestInvitationTitle": {
     "description": "S-11: title of the screen that shows a guest's invitation."

@@ -1058,6 +1058,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryPushNotNow => 'Not now';
 
   @override
+  String get entryPushPhoneOff => 'Entry notifications are off on this phone';
+
+  @override
+  String get entryPushTurnOn => 'Turn on';
+
+  @override
+  String get entryPushPhoneBlocked => 'Notifications are blocked on this phone';
+
+  @override
+  String get entryPushOpenSettings => 'Open settings';
+
+  @override
   String get guestInvitationTitle => 'Invitation';
 
   @override

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:porta/features/activity/data/device_push_registration.dart';
 import 'package:porta/features/activity/domain/device_registry.dart';
+import 'package:porta/features/activity/domain/entry_push_consent.dart';
 import 'package:porta/features/auth/domain/app_user.dart';
 import 'package:porta/features/auth/domain/pre_sign_out_hooks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,28 @@ AppUser _user(
   membershipStatus: status,
   communityId: 'community-1',
 );
+
+/// Reads what the phone has stored, but can save nothing more.
+class _FullStorage implements SharedPreferences {
+  _FullStorage(this._stored);
+
+  final SharedPreferences _stored;
+
+  @override
+  bool? getBool(String key) => _stored.getBool(key);
+
+  @override
+  String? getString(String key) => _stored.getString(key);
+
+  @override
+  Future<bool> setBool(String key, bool value) async => false;
+
+  @override
+  Future<bool> setString(String key, String value) async => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late FakePhonePush phone;
@@ -116,6 +139,36 @@ void main() {
       await switchTo(_user('a'));
       expect(await push.shouldExplain(), isFalse);
       expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('AC-06.73 what S-12 says about this phone', () async {
+      Future<void> says(EntryPushOnPhone expected) async =>
+          expect(await push.onThisPhone(), expected);
+      await says(EntryPushOnPhone.off);
+      await push.notNow();
+      await says(EntryPushOnPhone.off);
+      phone.answersYes = false;
+      await push.allow();
+      await says(EntryPushOnPhone.blocked);
+      phone.allowed = true;
+      await says(EntryPushOnPhone.on);
+      phone.supported = false;
+      await says(EntryPushOnPhone.unavailable);
+      phone
+        ..supported = true
+        ..allowedFails = StateError('x');
+      await says(EntryPushOnPhone.unavailable);
+      await switchTo(_user('a', MembershipStatus.pending));
+      await says(EntryPushOnPhone.unavailable);
+    });
+
+    test('PR314-F6 an answer that cannot be saved registers nothing, and is '
+        'asked again', () async {
+      storage = _FullStorage(storage);
+      start();
+      await push.allow();
+      expect(phone.registered, isFalse);
+      expect(await push.shouldExplain(), isTrue);
     });
 
     test('PR314-C1 "Allow" is the way back after "Not now"', () async {
@@ -309,11 +362,25 @@ void main() {
         },
       ),
       ('the registration', () => phone.registerFails = StateError('x')),
+      (
+        'the first question to answer in time',
+        () {
+          phone.supportedGate = Completer();
+        },
+      ),
+      (
+        'the second question to answer in time',
+        () {
+          phone.allowedGate = Completer();
+        },
+      ),
     ]) {
       test('PR314-C3 a failure of $name: the phone leaves', () async {
         server.failWith = null;
         fail();
         await switchTo(_user('b'));
+        // Longer than the time limit of a call.
+        await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(phone.registered, isFalse);
       });
     }
@@ -474,6 +541,91 @@ void main() {
       push.onReachable();
       await pumpEventQueue();
       expect(server.owners, {'phone-1': 'a'});
+    });
+
+    test('F10 signing out while the server stores the phone leaves no '
+        'row', () async {
+      server.gate = Completer();
+      final allowing = push.allow();
+      await pumpEventQueue();
+      final leaving = signOut();
+      await pumpEventQueue();
+      server.gate!.complete();
+      await (allowing, leaving).wait;
+      await pumpEventQueue();
+      expect(server.owners, isEmpty);
+      expect(phone.registered, isFalse);
+    });
+
+    test('PR322-F1 a server that does not answer in time does not keep the row '
+        'from being deleted', () async {
+      await push.allow();
+      expect(server.owners, {'phone-1': 'a'});
+      server.gate = Completer();
+      unawaited(push.sync());
+      await pumpEventQueue();
+      await hooks.runAll(timeout: DevicePushRegistration.storeWait * 2);
+      expect(server.owners, isEmpty);
+    });
+
+    test('F10 signing out deletes the row of a new ID whose answer was '
+        'lost', () async {
+      await push.allow();
+      phone.id = 'phone-2';
+      server.answerLost = true;
+      await push.sync();
+      expect(server.owners, containsPair('phone-2', 'a'));
+      server.answerLost = false;
+      await signOut();
+      expect(server.owners, isEmpty);
+    });
+
+    test('F10 a leave from before the latest registration does not end '
+        'it', () async {
+      await push.allow();
+      await storage.setBool('porta.push.choice.b', true);
+      final slow = phone.unregisterGate = Completer();
+      await signOut();
+      await limit();
+      await switchTo(_user('b'));
+      expect(server.owners, {'phone-1': 'b'});
+      phone.unregisterGate = null;
+      final leaving = signOut();
+      await pumpEventQueue();
+      expect(phone.leaves, 1);
+      slow.complete();
+      await leaving;
+      await pumpEventQueue();
+      expect(phone.leaves, 2);
+      expect(phone.registered, isFalse);
+      expect(storage.getString('porta.push.registration'), isNull);
+    });
+
+    test('F7 without room for the mark the phone is not registered', () async {
+      await push.allow();
+      await signOut();
+      phone.registrations = 0;
+      storage = _FullStorage(storage);
+      start();
+      await switchTo(_user('a'));
+      await push.sync();
+      expect(phone.registrations, 0);
+      expect(phone.registered, isFalse);
+    });
+
+    testWidgets('F7 the pause doubles up to 15 minutes', (tester) async {
+      retryAfter = const Duration(minutes: 5);
+      server.failWith = _offline;
+      start();
+      await push.allow();
+      for (final minutes in [5, 10, 15, 15]) {
+        final before = server.registrations;
+        await tester.pump(Duration(minutes: minutes, seconds: -1));
+        expect(server.registrations, before, reason: 'before $minutes');
+        await tester.pump(const Duration(seconds: 1));
+        expect(server.registrations, before + 1, reason: 'after $minutes');
+      }
+      push.dispose();
     });
 
     test('after dispose nothing is repeated', () async {
