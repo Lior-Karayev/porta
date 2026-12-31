@@ -18,6 +18,7 @@ import '../features/activity/data/local/local_notification_settings.dart';
 import '../features/activity/domain/activity_history.dart';
 import '../features/activity/domain/demo_access_event_recorder.dart';
 import '../features/activity/domain/entry_push_consent.dart';
+import '../features/activity/domain/entry_push_messages.dart';
 import '../features/activity/domain/notification_settings.dart';
 import '../features/ai_draft/data/local/ai_availability_memory.dart';
 import '../features/ai_draft/data/local/local_data_use_acknowledgement.dart';
@@ -107,6 +108,7 @@ class AppDependencies {
     this.demoAccessEventRecorder,
     this.notificationSettings,
     this.entryPushConsent,
+    this.entryPushMessages,
     this.serverStatus,
     this.connectivity,
     this.recoveryLinks,
@@ -521,6 +523,10 @@ class AppDependencies {
   /// in a build without push. No build sets it before the push package exists
   /// (#65).
   final EntryPushConsent? entryPushConsent;
+
+  /// The entry pushes that reach the app itself (P-F05.3), or null in a build
+  /// without push, as [entryPushConsent].
+  final EntryPushMessages? entryPushMessages;
 
   /// Checks the connection to the Supabase server for the S-12 status line
   /// (INF1-7), or null when the Supabase backend is not in use.

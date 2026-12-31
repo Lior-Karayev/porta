@@ -11,7 +11,9 @@ import 'package:provider/provider.dart';
 import '../core/connectivity/offline_banner.dart';
 import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
+import '../features/activity/presentation/entry_push_host.dart';
 import '../features/ai_draft/presentation/drafts_controller.dart';
+import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/password_recovery_controller.dart';
 import '../features/auth/presentation/session_controller.dart';
 import '../features/permissions/presentation/permissions_controller.dart';
@@ -142,9 +144,30 @@ class _PortaAppState extends State<PortaApp> {
         // The offline banner is above every route (NFR-14, #155).
         builder: (context, child) => OfflineBannerHost(
           monitor: widget.dependencies.connectivity,
-          child: child,
+          // Entry pushes (P-F05.3); without them it only shows its child.
+          child: EntryPushHost(
+            messages: widget.dependencies.entryPushMessages,
+            mayShow: () =>
+                widget.dependencies.session.membershipStatus ==
+                MembershipStatus.approved,
+            onOpen: _openPermission,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
+  }
+
+  /// Opens S-04 on top of the current screen. If the same permission is already
+  /// open, it is replaced, so that it shows the new entry.
+  void _openPermission(String permissionId) {
+    const name = AppRoutes.permissionDetails;
+    final parameters = {'permissionId': permissionId};
+    final target = _router.namedLocation(name, pathParameters: parameters);
+    if (_router.state.matchedLocation == target) {
+      _router.pushReplacementNamed(name, pathParameters: parameters);
+    } else {
+      _router.pushNamed(name, pathParameters: parameters);
+    }
   }
 }
