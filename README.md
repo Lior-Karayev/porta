@@ -15,7 +15,7 @@ This part describes the **released version only: [v0.4.1](https://github.com/Lio
 
 | | Status |
 |---|---|
-| **Android** | **Not available for download yet.** The app file will be added to the [latest release](https://github.com/Lior-Karayev/porta/releases/latest) |
+| **Android** | **Not available for download yet.** We plan to add the app file to a later [release](https://github.com/Lior-Karayev/porta/releases); no date is set yet |
 | **Web** | Not available yet |
 | **iPhone** | Not planned |
 
@@ -33,7 +33,7 @@ You will need no other software and no settings.
 1. Open Porta and create an account with your name, e-mail and a password.
 2. Join the demo community. **This step is not in v0.4.1:** a new account sees "Joining a community comes later". It is planned for v0.6.0 (January 2027): you will enter a community code, and the administrator will approve you.
 
-The project team will send you the code privately. Until then, contact the team if you need access to the demo community.
+The project team will send you the code privately. Until then, if you need access to the demo community, contact the team through the course's usual channel, or open an [issue](https://github.com/Lior-Karayev/porta/issues) that asks the team to contact you. Issues are public: do not write an e-mail address, phone number or code there.
 
 Please keep your password safe: Porta cannot reset it yet.
 
@@ -117,6 +117,7 @@ flutter run --dart-define-from-file=config/local.json
 
 How to read the two variables: [integration guide §4.1a](docs/team/INTEGRATION_GUIDE.md). Before you connect:
 
+- **A new account has no community yet.** Until joining is released (P-F01.3), only Lior can approve it, so you cannot create permissions before that. Ask Lior in the team's usual channel (not in a public issue or Pull Request) and give the name on your account.
 - **The data is shared and kept.** Use your own account and invented guest names, and do not change or remove data that you did not create.
 - **The hosted database has the last release, not `develop`.** A feature that needs an unreleased migration does not work there; use local Supabase ([details](docs/operations/ENVIRONMENTS.md#3-how-the-hosted-project-changes)).
 - **Never run destructive or automated database tests there** ([testing rule](docs/operations/ENVIRONMENTS.md#4-testing-rule)). The local seed and its test password are never used there.

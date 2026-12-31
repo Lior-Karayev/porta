@@ -35,7 +35,7 @@ Each line is one decision. The section gives the options and the reasons. "Block
 
 | ID | Decision | Recommendation (CTO) | Lior's answer | Blocks | § |
 |---|---|---|---|---|---|
-| SB-01 | How many hosted projects | **One** hosted project for the demo. Everyone develops and tests on the local stack. The second free slot stays empty as a spare | **Decided:** as recommended (D-71); the project already exists (D-62) | Project creation | 2 |
+| SB-01 | How many hosted projects | **One** hosted project for the demo. Everyone develops and tests on the local stack. The second free slot stays empty as a spare | **Decided:** as recommended (D-71); the project already exists (D-62). Amended by D-89: `develop` builds may also connect to it | Project creation | 2 |
 | SB-02 | Region of the hosted project | The region nearest to Israel offered in the creation dialog (expected: Frankfurt, `eu-central-1`) | **Open, a fact only:** the project already exists, so its region is fixed; Lior tells us which it is and it is recorded (D-71) | Latency tests (O-4) | 2 |
 | SB-03 | Who may open the dashboard, and with which role | Lior: owner. Daniel and Avishag: the lowest role that can read logs and run the SQL editor, if the Free plan offers one; otherwise owner-level access only for Lior, and the others work locally | **Decided:** as recommended (D-71) | Dashboard invites | 10 |
 | SB-04 | Auth email on the hosted project | **Turn off "Confirm email"** for the demo project. The built-in mailer sends only to the organisation's own members, 2 per hour. Password reset by email (FR-01) stays in P-F01.2: demonstrated on the local stack with the mail inbox, and on the hosted project only with organisation-member addresses; other addresses get the neutral answer (D-81) | **Decided:** as recommended (D-71), recovery amended by D-81 | P-F01 backend adapter | 3 |
@@ -80,6 +80,7 @@ Checked on **16 Dec 2026** by the CTO agent on Supabase's public pages. Each fig
 
 - *Option A (recommended): one hosted project* for the demo and the course submission. All development and all tests run on each contributor's local stack. Nobody points a debug build at the hosted project with test data. The second free slot stays empty, so a broken project can be replaced without deleting the first.
 - *Option B: two hosted projects* (shared development and demo). Uses both free slots, doubles the pause checks, and leaves no spare.
+- *Amended by D-89 (31 Dec 2026):* still one hosted project, but `develop` builds may now connect to it for integration and demonstrations, so the sentence of option A about debug builds no longer applies. Destructive and automated database tests stay local ([environments](../operations/ENVIRONMENTS.md)).
 - *Option C: no hosted project until Sprint 4.* Too late: P-F04's latency (G5) and the client-IP check (O-1) can only be measured on the hosted platform.
 
 **SB-02: region. Open, a fact only (D-71):** the project already exists, so its region is fixed; Lior tells us which region it is, and it is recorded. NFR-01 asks for ≤ 2 s at the 95th percentile on Fast 4G. Edge Functions run near the caller, but every gate opening also talks to the database, so the database should be close to Israel. Recommendation: the nearest region the creation dialog offers (expected: Frankfurt). The region cannot be changed later without a new project.

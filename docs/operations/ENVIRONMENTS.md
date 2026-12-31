@@ -20,15 +20,15 @@ Nothing is provisioned or changed by this file.
 | | Local demo data | Local Supabase | Hosted project |
 |---|---|---|---|
 | Used for | screens and app logic | migrations, database tests, unreleased server features | integration, demonstrations, released app |
-| Who | developers | developers, agents, CI | developers with `develop` builds; the released app; Khaled later ([section 8](#8-onboarding-khaled)) |
+| Who | developers | developers, agents, CI | developers with `develop` builds; the released app; the course TA later ([section 8](#8-onboarding-the-course-ta)) |
 | Database version | none | the migrations of your checkout | the last deployed release, now `v0.4.1` |
 | Data | on the device | seed data, may be reset at any time | **shared and kept** |
 
-Khaled, the course TA, is an end user, not a developer or tester. `main` is the stable version; `develop` is the integration branch.
+The course TA is an end user, not a developer or tester. `main` is the stable version; `develop` is the integration branch.
 
 **What a `develop` build shares with the demo.** It uses the same accounts, communities, gates and permissions as the released app. A permission created from a `develop` build is a real row, and the released app shows it to the same user. Nothing in the app shows which project it uses. So:
 
-- Sign in with your own account, never with another person's.
+- Sign in with your own account, never with another person's. A new hosted account cannot join a community until joining is released (P-F01.3): until then only Lior can approve it. Ask Lior in the team's usual channel, not in a public issue or Pull Request, and give the name on your account.
 - Create only what you need, with invented guest names.
 - Do not run load tests, and do not change or remove data that you did not create.
 
@@ -62,8 +62,8 @@ We checked the repository for exceptions on 31 Dec 2026:
 | CI (`flutter-ci.yml`) and the test step of `Supabase deploy` | **Follows the rule.** They use a temporary local database |
 | `Supabase deploy` and `Supabase setup run` | **Not tests.** They read or change the hosted project under the approvals of section 3. A setup run checks its own result there and undoes everything if the check fails |
 | Scripts in `supabase/tests/` | **Follow the rule.** They refuse any host that is not local |
-| Integration tests in `test/integration/` | **Gap.** All nine are meant for the local stack and are skipped by default. Four refuse a hosted address. Five do not: `supabase_auth_test`, `supabase_connectivity_test`, `supabase_gates_test`, `supabase_membership_test`, `supabase_recovery_test`. The auth test creates new users on each run |
-| [NFR plan](../testing/NFR_VERIFICATION_PLAN.md) §4.5, drill B | **Conflict.** Resets the hosted demo environment and removes test data, planned for 15 and 20 Jan |
+| Integration tests in `test/integration/` | **Gap.** All nine are meant for the local stack and are skipped by default. Four refuse a hosted address. Five do not: `supabase_auth_test`, `supabase_connectivity_test`, `supabase_gates_test`, `supabase_membership_test`, `supabase_recovery_test`. `supabase_auth_test` and `supabase_recovery_test` create new accounts |
+| [NFR plan](../testing/NFR_VERIFICATION_PLAN.md) §4.5, drill B | **Conflict.** Resets the hosted demo environment and removes test data, planned for 15, 20 and 22 Jan |
 | NFR plan §4.4 | **Conflict.** Tests the purge of old events and account deletion once on the hosted project, planned for 19 Jan |
 | [INF.1 PRD](../features/INF.1-backend-integration.md), AC-INF1.10 | **Conflict.** Rebuilds the hosted project from zero |
 | [Usability plan](../testing/USABILITY_TEST_PLAN.md) | **Conflict if run on the hosted project.** Restores the seed data before each session |
@@ -79,10 +79,11 @@ A phone may keep an old app for weeks while the shared database moves on. So **e
 
 | Allowed | Breaking |
 |---|---|
-| A new table, function or index | Removing or renaming anything a released app or function uses |
+| A new table or index | Removing or renaming anything a released app or function uses |
 | A new column that is nullable or has a default | A new required parameter, or a changed or removed result field |
-| A new function next to an old one | A new value in a field that a released app already reads |
+| A new function under a **new name** | A new value in a field that a released app already reads |
 | A fix inside a function with the same inputs and results | A stricter rule or a removed right that refuses what a released app does today |
+| | A second version of a released function (same name) with extra optional parameters: the old call can no longer choose between the two |
 
 **New values are easy to miss.** `v0.4.1` accepts only one-time permissions. If `list_my_permissions` returned one recurring permission, the whole list would fail in that app. P-F02.4 therefore has to send recurring permissions in another way, for example through a new function. Its draft PRD (open PR #319, Q-F024-4) recommends accepting this risk instead; that does not fit Lior's rule of 31 Dec and has to be settled before the PRD is approved.
 
@@ -121,6 +122,8 @@ These procedures stay exactly as they are.
 | Restore | One backup is restored into a scratch **local** database (NFR plan §4.5) | **Not done yet.** Planned with the drill |
 | Daily | None required | The Free plan has none ([pricing][spr]) |
 
+**Unknown:** whether a database dump includes the Vault secrets that hold the invitation link tokens (D-65; check O-8 of the [setup decisions](../architecture/SUPABASE_SETUP_DECISIONS.md)). If they are missing or cannot be decrypted after a restore, owners cannot read their links again. The restore drill must check this.
+
 Changes made between two deploys are in no automatic backup, and a setup run makes none. This matters more now that `develop` builds write to the same data.
 
 **If a deploy fails,** the workflow stops and keeps the backup. The usual repair is a new migration. Restoring a backup loses everything written since, so only Lior decides that.
@@ -129,14 +132,15 @@ Changes made between two deploys are in no automatic backup, and a setup run mak
 
 ## 7. Choosing what goes into a release
 
-A finished feature on `develop` is a candidate, not a commitment. This adds to operating model §5.2 and D-86. For each release the Project Director proposes the list and Lior approves it.
+A finished feature on `develop` is a candidate, not a commitment. This follows operating model §5.2 and D-86 and adds no approval: Lior decides which release carries a reserve feature, merges a release that is matrix-High or has a destructive migration, and approves each deploy (D-77).
 
-1. **Start from what is due** in the [delivery plan](../sprints/DELIVERY_PLAN_2027.md). An extra feature needs Lior's yes.
+1. **Start from what is due** in the [delivery plan](../sprints/DELIVERY_PLAN_2027.md). A reserve feature goes into the release that Lior chooses.
 2. **Add the features it depends on.** For example, P-F04.3 needs P-F04.2, P-F02.3 and P-F05.2.
 3. **Find the newest migration it needs.** Every older unreleased migration comes too, because they are applied in order.
 4. **For each extra migration, decide:** safe without its feature (carry it and name it in the notes), or not safe (the later feature waits).
 5. **Check old app versions** (section 5), and that nothing needs something that was left out.
-6. **Test the release branch itself**, not `develop`: CI builds its migrations from zero, and the demo script runs on a phone.
+6. **Check that `main` will have the workflow and script changes the migrations need.** `Supabase deploy` runs its scripts from `main`, not from the release tag. For example, `v0.5.0` must carry the scan fix of PR #280: without it, the deploy plan stops at `20270104090000`.
+7. **Test the release branch itself**, not `develop`: CI builds its migrations from zero, and the demo script runs on a phone.
 
 | Unreleased migration | Feature | Due |
 |---|---|---|
@@ -153,21 +157,21 @@ A finished feature on `develop` is a candidate, not a commitment. This adds to o
 - `v0.6.0` must carry P-F01.4 as well, because it sits between two W4 migrations.
 - P-F01.3 could move into `v0.5.0` without extra migrations, because it comes directly after the two W3 files.
 
-## 8. Onboarding Khaled
+## 8. Onboarding the course TA
 
 **In `v0.4.1`** a new user can create an account, but cannot join a community. Only Lior can approve a resident, with SQL.
 
-**From P-F01.3 on** (planned for `v0.6.0`, Fri 15 Jan 2027): Khaled installs the app, creates an account and enters the community code, which Lior sends privately. The administrator of the demo community then approves the request in the app. Lior reads the code from the database once, since no screen shows it.
+**From P-F01.3 on** (planned for `v0.6.0`, Fri 15 Jan 2027): the course TA installs the app, creates an account and enters the community code, which Lior sends privately. The administrator of the demo community then approves the request in the app. Lior reads the code from the database once, since no screen shows it.
 
-**E-mail confirmation is off.** Anyone can register with any address, so the administrator approves only a request that the person confirmed in another way. An unknown account sees nothing without the code and the approval. The built-in mail service delivers only to members of the Supabase organisation, so Khaled cannot reset a forgotten password by e-mail. An own mail service could solve this before `v1.0.0`, if a free one fits D-38 ([custom SMTP][smtp]).
+**E-mail confirmation is off.** Anyone can register with any address, so the administrator approves only a request that the person confirmed in another way. An unknown account sees nothing without the code and the approval. The built-in mail service delivers only to members of the Supabase organisation, so the course TA cannot reset a forgotten password by e-mail. An own mail service could solve this before `v1.0.0`, if a free one fits D-38 ([custom SMTP][smtp]).
 
-Do not put Khaled's e-mail address into a setup-run file: those files are public.
+Do not put the course TA's e-mail address into a setup-run file: those files are public.
 
 ## 9. Distribution
 
 | Android | **GitHub Release APK (recommended)** | Firebase App Distribution |
 |---|---|---|
-| Khaled's steps | Opens a link, downloads the APK, allows the install | Opens an invitation, signs in with Google, accepts, installs ([guide][ad]) |
+| The TA's steps | Opens a link, downloads the APK, allows the install | Opens an invitation, signs in with Google, accepts, installs ([guide][ad]) |
 | Expiry | None | Invitation 30 days, each release 150 days ([FAQ][adq]) |
 | Who can download | Anyone, because the repository is public | Invited people only |
 | Cost | $0 ([GitHub][gh]) | $0 ([pricing][fbp]) |
@@ -182,7 +186,7 @@ A public APK shows the address of the shared project. The key in the app is desi
 2. An engineer changes the build so that it stops without the key, and raises the version number for each release.
 3. Lior signs each release, built from its tag.
 
-Android refuses an update signed with another key. A phone with a debug-signed build must uninstall it once, which deletes its local drafts. Khaled's first APK should therefore already carry the release key.
+Android refuses an update signed with another key. A phone with a debug-signed build must uninstall it once, which deletes its local drafts. The course TA's first APK should therefore already carry the release key.
 
 **Web.** Firebase Hosting is free and suitable, but the app is not ready: in a browser with Supabase it shows "offline" while it is online, the password-reset link opens only the Android app, and CI does not build for web.
 
@@ -194,14 +198,14 @@ Android refuses an update signed with another key. A phone with a debug-signed b
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | Should Khaled download the app from the public GitHub Release page? | Yes |
-| 2 | Does Khaled need an account before 15 Jan? | Only if needed; then you approve that one account yourself. Otherwise at `v0.6.0` |
-| 3 | May e-mail confirmation stay off, with no password reset for Khaled? | Yes |
+| 1 | Should the course TA download the app from the public GitHub Release page? | Yes |
+| 2 | Does the course TA need an account before 15 Jan? | Only if needed; then you approve that one account yourself. Otherwise at `v0.6.0` |
+| 3 | May e-mail confirmation stay off, with no password reset for the course TA? | Yes |
 | 4 | Who approves join requests in the demo community? | You, with the existing demo administrator account |
 | 5 | May the web app wait until its known problems are fixed? | Yes, until `v0.6.0` or later |
 | 6 | Where will you keep the release key, and will you sign each release? Will you open a free Android limited distribution account? | On your laptop with an offline backup; yes. Decide about the account in January, after checking that it needs no payment method |
 | 7 | May the drills and tests that reset or delete hosted data (section 4) move to local Supabase? | Yes. The result then proves the procedure, not the hosted project, and the reports must say so |
-| 8 | Does giving Khaled an account count as "onboarding real users"? | No: Khaled reviews the project. You called Khaled an end user on 29 Dec and wrote on 31 Dec that Porta has no real users, so please confirm |
+| 8 | Does giving the course TA an account count as "onboarding real users"? | No: the course TA reviews the project. You called the TA an end user on 29 Dec and wrote on 31 Dec that Porta has no real users, so please confirm |
 
 [pau]: https://supabase.com/docs/guides/platform/free-project-pausing
 [spr]: https://supabase.com/pricing
