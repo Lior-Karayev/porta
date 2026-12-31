@@ -786,6 +786,10 @@
   "@permissionNotifyFailed": {
     "description": "S-04: the notification switch failed"
   },
+  "permissionChangeRefused": "Not changed: the permission has changed in the meantime.",
+  "@permissionChangeRefused": {
+    "description": "S-04: the server refused a change and the permission could not be read again"
+  },
   "permissionFieldSchedule": "Schedule",
   "@permissionFieldSchedule": {
     "description": "S-04: label of the recurring schedule"
