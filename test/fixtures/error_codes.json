@@ -274,6 +274,18 @@
       "meaning": "An empty phone ID, one over 2048 bytes, or a platform other than ANDROID. The app never sends one."
     },
     {
+      "code": "device-not-allowed",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The server refused this phone with permission-not-allowed: the caller is not an approved member. The app never shows it."
+    },
+    {
+      "code": "device-registry-unavailable",
+      "status": "client",
+      "owner": "Avishag (P-F05)",
+      "meaning": "The phone cannot be registered or removed right now: offline, timeout or an unknown server error. The app tries again by itself and never shows it."
+    },
+    {
       "code": "notification-settings-not-allowed",
       "status": "client",
       "owner": "Avishag (P-F05)",
