@@ -146,9 +146,11 @@ class PermissionDetailsController extends ChangeNotifier {
     _notify();
   }
 
-  /// Runs [action]. Returns whether it was confirmed.
+  /// Runs [action]. Returns whether it was confirmed. Does nothing while
+  /// another change is being saved, so an older answer cannot replace a newer
+  /// one.
   Future<bool> run(PermissionAction action) async {
-    if (_running != null) return false;
+    if (_running != null || _savingNotify) return false;
     _running = action;
     _failedAction = null;
     _failure = null;
@@ -160,14 +162,12 @@ class PermissionDetailsController extends ChangeNotifier {
         PermissionAction.cancel => _repository.cancelPermission(permissionId),
       };
       _view = updated;
+      _savedAt = null;
+      _unconfirmed = false;
       _onChanged?.call(updated);
       return true;
     } on PermissionInvalidTransitionFailure catch (failure) {
-      // The status changed in the meantime: show the current one.
-      _failure = failure;
-      _failedAction = action;
-      await load();
-      _failure = failure;
+      await _readAfterRefusal(failure);
       return false;
     } on PermissionFailure catch (failure) {
       _failure = failure;
@@ -197,9 +197,7 @@ class PermissionDetailsController extends ChangeNotifier {
       _view = updated;
       _onChanged?.call(updated);
     } on PermissionInvalidTransitionFailure catch (failure) {
-      // Cancelled in the meantime (AC-F02.3): show the current state.
-      await load();
-      _failure = failure;
+      await _readAfterRefusal(failure);
       _reportCurrent();
     } on PermissionFailure {
       await load();
@@ -213,6 +211,18 @@ class PermissionDetailsController extends ChangeNotifier {
       _savingNotify = false;
       _notify();
     }
+  }
+
+  /// Shows the current state after the server refused a change because the
+  /// status changed in the meantime (AC-F02.3).
+  ///
+  /// [failure] says that the permission was refreshed, so it is shown only
+  /// when that is true. Otherwise the outcome of the read stays.
+  Future<void> _readAfterRefusal(
+    PermissionInvalidTransitionFailure failure,
+  ) async {
+    await load();
+    if (_view != null && isCurrent) _failure = failure;
   }
 
   /// Tells the list about a permission that was read again.
