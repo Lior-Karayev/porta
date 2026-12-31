@@ -1205,6 +1205,12 @@ abstract class AppLocalizations {
   /// **'Not changed: no connection.'**
   String get permissionNotifyFailed;
 
+  /// S-04: the server refused a change and the permission could not be read again
+  ///
+  /// In en, this message translates to:
+  /// **'Not changed: the permission has changed in the meantime.'**
+  String get permissionChangeRefused;
+
   /// S-04: label of the recurring schedule
   ///
   /// In en, this message translates to:

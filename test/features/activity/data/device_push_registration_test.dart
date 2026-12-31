@@ -573,6 +573,17 @@ void main() {
       expect(phone.registered, isFalse);
     });
 
+    test('PR322-F1 a server that does not answer in time does not keep the row '
+        'from being deleted', () async {
+      await push.allow();
+      expect(server.owners, {'phone-1': 'a'});
+      server.gate = Completer();
+      unawaited(push.sync());
+      await pumpEventQueue();
+      await hooks.runAll(timeout: DevicePushRegistration.storeWait * 2);
+      expect(server.owners, isEmpty);
+    });
+
     test('F10 signing out deletes the row of a new ID whose answer was '
         'lost', () async {
       await push.allow();

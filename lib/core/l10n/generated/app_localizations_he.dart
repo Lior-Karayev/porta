@@ -619,6 +619,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get permissionNotifyFailed => 'לא שונה: אין חיבור.';
 
   @override
+  String get permissionChangeRefused => 'לא שונה: ההרשאה השתנתה בינתיים.';
+
+  @override
   String get permissionFieldSchedule => 'לוח זמנים';
 
   @override

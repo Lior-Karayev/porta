@@ -136,7 +136,7 @@ function check(
   for (const s of SECRETS) equal(r.logs[0].includes(s), false, `log has ${s}`);
 }
 
-Deno.test("sends the approved message and nothing else (AC-06.51)", async () => {
+Deno.test("sends a general message without names (AC-06.51)", async () => {
   const r = rig();
   check(r, await r.send(EVENT), [1, 0, 0], []);
   equal(r.calls.length, 3, "calls");
@@ -144,6 +144,9 @@ Deno.test("sends the approved message and nothing else (AC-06.51)", async () => 
   equal(r.calls[0].headers.get("apikey"), SECRET_KEY, "secret key");
   equal(r.calls[0].headers.get("authorization"), null, "no bearer");
   const fcm = r.to("fcm.googleapis.com")[0];
+  for (const name of ["Noa", "Main"]) {
+    equal(fcm.body.includes(name), false, `the message has ${name}`);
+  }
   equal(fcm.headers.get("authorization"), "Bearer google-token", "bearer");
   equal(JSON.parse(fcm.body), {
     message: {
@@ -155,7 +158,6 @@ Deno.test("sends the approved message and nothing else (AC-06.51)", async () => 
         notification: {
           title: "Porta",
           body_loc_key: "entry_push_body",
-          body_loc_args: ["Noa", "Main"],
           channel_id: "entries",
         },
       },
