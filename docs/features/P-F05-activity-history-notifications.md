@@ -1,6 +1,6 @@
 # P-F05 — Activity history and notifications
 
-> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
+> Feature PRD, 15-section structure (D-41). Cites Master PRD v2.2 instead of repeating it; if the two disagree, the Master PRD wins. Revision 2 (15 Dec 2026): addresses Lior's review on PR #18. **Revision 4 (30 Dec 2026) brings the progress up to date (§15).** **Revision 3 (15 Dec 2026): records the local slice that is now implemented (§15.1)**, for the course assignment of 15 Dec, which asks every student to specify and implement features in the shared app. **Owner: Avishag Yonatan** (D-57, 15 Dec 2026; Q-18 resolved). D-45 (Confirmed) put P-F02–P-F05 on hold for the current scope; the slice is built on P-F02's local slice (PR #20) and, like every PR, waits for Lior's review (`AGENTS.md` §4.1).
 >
 > **Server or app.** Access events are written **only by the server**, inside P-F04's gate-open transaction, and pushes are sent **only by the server** (FR-20, NFR-04, PD-F04-9, PD-F04-10). P-F05 owns the read side (S-06, `listMine`), the E-08 shape, the global notification switch and the device tokens. Any in-app event recorder is a local demo-only stand-in (D-53).
 >
@@ -10,10 +10,10 @@
 |---|---|
 | Feature ID | P-F05 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `IN REVIEW`, revision 3: local slice implemented (§15.1) |
+| Status | `IN REVIEW`, revision 4: progress brought up to date, no requirement changed. The work is specified and approved in the sub-feature PRDs (§15) |
 | Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmations: Daniel ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313)) and Avishag ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086)); recorded in D-62 (PR #35) |
-| GitHub Issues | None yet |
-| Last updated | 2026-12-17 |
+| GitHub Issues | #47 (epic) · #63 (P-F05.2) · #64 (P-F05.5) · #65 (P-F05.3) · #71 (P-F05.4) |
+| Last updated | 2026-12-30 |
 
 ## 1. Project Details and Team Members
 
@@ -60,17 +60,17 @@ Gate systems log openings for the operator, not for the resident who invited the
 |---|---|---|
 | E-08 `AccessEvent` shape, agreed with P-F04, and the read-only `AccessEventRepository.listMine` | Must | **Done in the local slice (15 Dec)** |
 | S-06 Activity: newest first, filter by permission and result; loading, error with Retry, empty and no-results states | Must | **Done in the local slice** (brought forward from S3-04) |
-| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); written by P-F04 later |
-| Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | Sprint 3 |
-| S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (on the server in the Supabase build, P-F05.4; on the device in the demo build); device tokens wait for push (S3-05) |
-| Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | S3-05, **blocked by Q-09** |
+| Reading and showing rate-limit summary rows (written by P-F04's SQL, FD-04.11) | Must | **Shown** in the local slice (one row with the attempts); the server function that records it is done (P-F05.2) and P-F04.3 will call it |
+| Offline: cached list read-only with "Offline: last updated hh:mm" (NFR-14) | Must | **Done** on S-06 in P-F05.5 (#64) |
+| S-12 global switch for entry notifications; E-09 device tokens | Should | Switch **done** (on the server in the Supabase build, P-F05.4; on the device in the demo build); device tokens: the server part is **done** (P-F05.3), the app part waits for Firebase |
+| Push on a granted opening, sent by P-F04's Edge Function (FCM HTTP v1, server-held credential) | Should | The sending module is **done** (P-F05.3); P-F04.3 will call it |
 | Local demo-only event recorder (seed events), only in demo and development builds (D-53) | Demo only | **Done:** "Simulate entry" on S-06 in demo builds (PD-F05-5) |
 
 Milestone: **M2 (30 Jan 2027, proposed)**. M1 (12 Dec 2026) passed without P-F05 (D-45).
 
 Cut order if time runs out (Master §7.2): push notifications (FR-29, Should) are second on the list, after deep links. The activity history stays.
 
-Out of scope: export of history; administrators browsing residents' history; the retention period (Q-11).
+Out of scope: export of history; administrators browsing residents' history; the retention period (Q-11, answered in D-71).
 
 ## 8. Functional Requirements
 
@@ -142,7 +142,7 @@ Packages (proposed, PD-F05-3): `firebase_messaging` (FCM) for push. Free.
 |---|---|---|---|---|
 | None in the first slice (local, on device) | — | — | No external service is called | — |
 | Firebase Cloud Messaging (push, Should, later) | Free (no paid tier for messaging) | Demo pushes only | No billing account linked | Push is skipped; history still works (AC-06.2) |
-| Backend for events | Follows Q-09 | Demo traffic only | No payment method attached | Decided with Q-09 |
+| Backend for events | Supabase Free (D-34) | Demo traffic only | No payment method attached | The request fails with an error; no paid fallback (D-34, D-38) |
 
 ## 12. Platforms and Device Capabilities
 
@@ -170,8 +170,8 @@ Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, s
 | Dependency | PD-F04-10 | P-F04's Edge Function sends the push | It reads E-04 `notifyOnEntry`, the global switch and E-09 |
 | Dependency | PD-F02-18 | P-F02 owns `notifyOnEntry` and its toggles | P-F05 reads the flag only |
 | Dependency | — | Home tip (Lior's screen) and sign-out (P-F01) | Integration points with Lior |
-| Dependency | Q-09 | Backend not decided; push blocked | Local demo stand-in first (D-53) |
-| Constraint | D-45 | P-F02–P-F05 on hold for the current scope | Raise with Lior when to start (Q-19) |
+| Dependency | Q-09, #65 | Backend decided: Supabase Free (D-34). Push on a phone waits for the Firebase Android app and the sending credential (Lior) | The history works without push (AC-06.2) |
+| Constraint | D-45 | The hold on P-F02–P-F05 was lifted by D-61 (Lior, 15 Dec 2026) | A feature starts once its own PRD is approved (D-61) |
 | Constraint | D-38, D-36 | $0; Android only | FCM free tier only, no billing |
 | Proposal | R-18 | R-18 today covers only Lior's scope. **Proposal:** Daniel and Avishag each have two features (D-57, Q-18 resolved), so the same three-features gap may apply to them | Raise under Q-19; not agreed |
 | Edge case | — | S-06 loading or failing to load | AC-06.14: loading indicator; error with Retry |
@@ -183,12 +183,17 @@ Testing: backend tests (with P-F04) for receipts, replays, unresolvable links, s
 
 ## 15. Milestones and Open Questions
 
-| Sprint | Planned deliverable | Status |
-|---|---|---|
-| 15 Dec course submission (within Sprint 2) | Local slice: S-06 with filters and every state, the S-12 switch, the demo recorder and a demo notification | **Done** (§15.1), in review |
-| Sprint 3 (to 9 Jan), earliest | S-06 reading the server's receipts and summaries (S3-04) | Needs P-F04's writes and Q-09 |
-| Sprint 3 (to 9 Jan) | Global switch, device tokens, push via P-F04 (S3-05, Should) | Blocked by Q-09 |
-| M2 (30 Jan 2027, proposed) | All P-F05 Must criteria pass | Planned |
+State on 30 Dec 2026. Each sub-feature has its own PRD, and its §15 is the source for its state.
+
+| Feature | What | PRD | State |
+|---|---|---|---|
+| P-F05.1 | Local slice: S-06 with filters and every state, the S-12 switch, the demo recorder and a demo notification | This document, §15.1 | Submitted 15 Dec, merged 16 Dec (PR #21) |
+| P-F05.2 (#63) | Every attempt is recorded on the server; S-06 reads it | `P-F05.2-server-activity-log.md`, approved 23 Dec | On `develop`. Real entries appear once P-F04.3 calls the recording functions |
+| P-F05.3 (#65) | Push on a granted entry | `P-F05.3-push-notification-on-a-granted.md`, approved 24 Dec | Server part on `develop`. The app part needs the Firebase Android app and credential (Lior) |
+| P-F05.4 (#71) | Notification switches on the server | `P-F05.4-notification-preferences-on-the-server.md`, approved 24 Dec | Both switches on `develop`. Left: the Android setting on S-12 |
+| P-F05.5 (#64) | Saved history without a connection; recent activity on S-04 | `P-F05.5-offline-activity.md`, approved 24 Dec | Saved history on `develop`. Recent activity is PR #292, open |
+
+§15.1 describes the slice of 15 Dec only. What it lists as waiting for the backend belongs to the features above.
 
 Open questions (proposed numbers, to be recorded by Lior):
 
@@ -196,12 +201,12 @@ Open questions (proposed numbers, to be recorded by Lior):
 |---|---|---|
 | Q-18 | ~~Record the split~~ **Resolved 15 Dec 2026 by Lior (D-57):** Daniel: P-F02, P-F04; Avishag: P-F03, P-F05 | Lior · resolved |
 | Q-19 | The third feature per student (R-18) | Lior and the team |
-| Q-09 | Which free backend; push needs a server-side sender with a server-held FCM credential | Team · overdue |
-| Q-11 | Retention period | Team · Sprint 3 |
+| Q-09 | ~~Which free backend~~ **Resolved 15 Dec 2026 by Lior (D-34):** Supabase Free. The sender is an Edge Function module with a server-held FCM credential (P-F05.3) | Lior · resolved |
+| Q-11 | Retention period. **Answered in D-71** | Resolved |
 | Q-29 | Dart signatures with sealed failure types, as in P-F01 and P-F06 | Avishag · **done:** `AccessEventRepository.listMine`, `NotificationSettings` and the sealed `AccessEventFailure` (§15.1) |
 | Q-30 | S-06 reason labels (Hebrew and English) and the design of a summary row | Avishag · **first version implemented** ("Denied: too many attempts · 30 attempts"); UX review open |
-| Q-31 | Where the global switch is stored (proposed: a field on E-02 User; needs a Master edit) | Lior and Avishag · before S3-05 |
-| Q-32 | NFR-10 account deletion: delete the user's E-09 rows in the setup script | Lior · with Q-09 |
+| Q-31 | Where the global switch is stored. **Answered in D-66:** a field on the user's record, `profiles.notifications_enabled` | Resolved |
+| Q-32 | NFR-10 account deletion: delete the user's E-09 rows in the setup script | Lior · open in the decision log |
 
 Proposed decisions (each stays Proposed until Lior approves it and it is recorded in `DECISION_LOG.md`):
 
