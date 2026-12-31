@@ -1,22 +1,3 @@
-/// One entry push that arrived while the app was open.
-class EntryPushMessage {
-  /// Creates the message.
-  const EntryPushMessage({
-    required this.permissionId,
-    required this.guestName,
-    required this.gateName,
-  });
-
-  /// The permission that was used.
-  final String permissionId;
-
-  /// Whose entry it was.
-  final String guestName;
-
-  /// Where they entered.
-  final String gateName;
-}
-
 /// The entry pushes that reach the app itself (P-F05.3, AC-06.48 and
 /// AC-06.49).
 ///
@@ -31,7 +12,8 @@ abstract interface class EntryPushMessages {
   /// The permission of each notification that is tapped while the app runs.
   Stream<String> get opened;
 
-  /// Each push that arrives while the app is open. The implementation shows no
-  /// notification of Android for it.
-  Stream<EntryPushMessage> get whileOpen;
+  /// The permission of each push that arrives while the app is open. The
+  /// implementation shows no notification of Android for it. A push names
+  /// nobody (AC-06.51), so the app takes the names from its own data.
+  Stream<String> get whileOpen;
 }

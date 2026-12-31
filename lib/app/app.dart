@@ -151,11 +151,38 @@ class _PortaAppState extends State<PortaApp> {
                 widget.dependencies.session.membershipStatus ==
                 MembershipStatus.approved,
             onOpen: _openPermission,
+            namesOf: (id) => _entryNames(context, id),
             child: child ?? const SizedBox.shrink(),
           ),
         ),
       ),
     );
+  }
+
+  /// Who may enter with a permission, and where, from the signed-in resident's
+  /// own list. A permission that is not in it may be new, so the list is read
+  /// once more.
+  Future<({String guest, String gate})?> _entryNames(
+    BuildContext context,
+    String permissionId,
+  ) async {
+    if (widget.dependencies.permissionRepository == null) return null;
+    final permissions = context.read<PermissionsController>();
+    ({String guest, String gate})? find() {
+      for (final view in permissions.all) {
+        if (view.id != permissionId) continue;
+        final permission = view.permission;
+        return (
+          guest: permission.guestName,
+          gate: permissions.gateName(permission.gateId),
+        );
+      }
+      return null;
+    }
+
+    if (find() case final names?) return names;
+    await permissions.load();
+    return find();
   }
 
   /// Opens S-04 on top of the current screen. If the same permission is already

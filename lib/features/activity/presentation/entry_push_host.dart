@@ -18,6 +18,7 @@ class EntryPushHost extends StatefulWidget {
     required this.messages,
     required this.mayShow,
     required this.onOpen,
+    required this.namesOf,
     required this.child,
   });
 
@@ -30,6 +31,11 @@ class EntryPushHost extends StatefulWidget {
 
   /// Opens the permission with this ID.
   final void Function(String permissionId) onOpen;
+
+  /// The guest and the gate of a permission of the signed-in resident, or null
+  /// if it is not theirs or cannot be read now.
+  final Future<({String guest, String gate})?> Function(String permissionId)
+  namesOf;
 
   /// The app.
   final Widget child;
@@ -73,13 +79,15 @@ class _EntryPushHostState extends State<EntryPushHost> {
     if (mounted && widget.mayShow()) widget.onOpen(permissionId);
   }
 
-  void _show(EntryPushMessage message) {
+  /// Says who entered. Without the names it says nothing: the push can be a
+  /// late one for somebody who used this phone before. The entry is in Activity.
+  Future<void> _show(String permissionId) async {
     if (!mounted || !widget.mayShow()) return;
+    final names = await widget.namesOf(permissionId);
+    if (names == null || !mounted || !widget.mayShow()) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          context.l10n.entryNotification(message.guestName, message.gateName),
-        ),
+        content: Text(context.l10n.entryNotification(names.guest, names.gate)),
       ),
     );
   }

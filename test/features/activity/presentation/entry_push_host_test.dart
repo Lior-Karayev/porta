@@ -1,8 +1,8 @@
 // P-F05.3 AC-06.48 and AC-06.49: entry pushes inside the app.
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:porta/features/activity/domain/entry_push_messages.dart';
 import 'package:porta/features/permissions/presentation/permission_details_screen.dart';
 
@@ -13,7 +13,7 @@ class _Messages implements EntryPushMessages {
   String? start;
   Object? startFails;
   final taps = StreamController<String>.broadcast();
-  final arrived = StreamController<EntryPushMessage>.broadcast();
+  final arrived = StreamController<String>.broadcast();
 
   @override
   Future<String?> openedAtStart() async {
@@ -25,29 +25,25 @@ class _Messages implements EntryPushMessages {
   Stream<String> get opened => taps.stream;
 
   @override
-  Stream<EntryPushMessage> get whileOpen => arrived.stream;
+  Stream<String> get whileOpen => arrived.stream;
 }
-
-const _entry = EntryPushMessage(
-  permissionId: 'perm-1',
-  guestName: 'Noa',
-  gateName: 'Main',
-);
 
 void main() {
   late _Messages messages;
+  late FakeServerPermissions server;
 
   setUp(() => messages = _Messages());
 
   Future<void> open(WidgetTester tester, {bool signedIn = true}) async {
+    server = FakeServerPermissions([
+      sampleView(),
+      sampleView(id: 'perm-2', guestName: 'Avi'),
+    ]);
     await pumpAppWith(
       tester,
       await buildDependencies(
         signedIn: signedIn,
-        permissionRepository: FakeServerPermissions([
-          sampleView(),
-          sampleView(id: 'perm-2', guestName: 'Avi'),
-        ]),
+        permissionRepository: server,
         entryPushMessages: messages,
       ),
     );
@@ -85,7 +81,7 @@ void main() {
     messages.start = 'perm-1';
     await open(tester, signedIn: false);
     messages.taps.add('perm-1');
-    messages.arrived.add(_entry);
+    messages.arrived.add('perm-1');
     await tester.pumpAndSettle();
     expect(details(), findsNothing);
     expect(find.textContaining('Noa'), findsNothing);
@@ -95,11 +91,32 @@ void main() {
   testWidgets('AC-06.49 a push while the app is open is a message inside '
       'it', (tester) async {
     await open(tester);
-    messages.arrived.add(_entry);
+    messages.arrived.add('perm-1');
     await tester.pump();
     await tester.pump();
     expect(find.text('Noa entered via Main'), findsOneWidget);
     expect(details(), findsNothing);
+  });
+
+  testWidgets('AC-06.49 a permission that was created on another phone is read '
+      'first', (tester) async {
+    await open(tester);
+    server.views = [
+      ...server.views,
+      sampleView(id: 'perm-3', guestName: 'Dana'),
+    ];
+    messages.arrived.add('perm-3');
+    await tester.pumpAndSettle();
+    expect(find.text('Dana entered via Main'), findsOneWidget);
+  });
+
+  testWidgets('AC-06.51 a push for somebody else shows nothing', (
+    tester,
+  ) async {
+    await open(tester);
+    messages.arrived.add('perm-of-somebody-else');
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('an error of the push service changes nothing', (tester) async {
