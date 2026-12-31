@@ -178,7 +178,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                     child: _ActionButton(
                       action: action,
                       busy: c.running == action,
-                      enabled: c.running == null,
+                      enabled: c.running == null && !c.isSavingNotify,
                       onPressed: () => _run(action),
                     ),
                   ),
