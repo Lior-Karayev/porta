@@ -67,6 +67,7 @@ We checked the repository for exceptions on 31 Dec 2026:
 | NFR plan §4.4 | **Conflict.** Tests the purge of old events and account deletion once on the hosted project, planned for 19 Jan |
 | [INF.1 PRD](../features/INF.1-backend-integration.md), AC-INF1.10 | **Conflict.** Rebuilds the hosted project from zero |
 | [Usability plan](../testing/USABILITY_TEST_PLAN.md) | **Conflict if run on the hosted project.** Restores the seed data before each session |
+| [P-F06.3 PRD](../features/P-F06.3-ai-usage-protection.md), hosted demonstration (Q-F063-4) | **An allowed change to the hosted project, not a database test.** Lior turns the AI kill switch off and on in the SQL editor to show the app's fallback. Conditions of this file: the switch is restored at once, and this is not done during another demonstration |
 | NFR-01 and [P-F02.3 PRD](../features/P-F02.3-server-permission-lifecycle.md), AC-04.1 | **Not destructive,** but 50 timed trials each leave real rows in the shared data |
 
 This file changes none of these. Until the plans are updated, do not run the conflicting steps on the hosted project (question 7).
@@ -82,8 +83,10 @@ A phone may keep an old app for weeks while the shared database moves on. So **e
 | A new table or index | Removing or renaming anything a released app or function uses |
 | A new column that is nullable or has a default | A new required parameter, or a changed or removed result field |
 | A new function under a **new name** | A new value in a field that a released app already reads |
-| A fix inside a function with the same inputs and results | A stricter rule or a removed right that refuses what a released app does today |
+| A fix inside a function with the same inputs and results | A stricter rule or a removed right that refuses what a released app does today (one exception, below) |
 | | A second version of a released function (same name) with extra optional parameters: the old call can no longer choose between the two |
+
+**The exception: a protective limit.** It is allowed although it is stricter, when all of these hold: Lior approved it, normal use stays below it, and released apps handle the refusal without failing. The case so far is 50 new permissions per resident per day ([P-F02.3 PRD](../features/P-F02.3-server-permission-lifecycle.md), Q-F023-1, decided on 29 Dec 2026; no migration on `develop` has it yet). By reading its code, `v0.4.1` would keep the form and store nothing, but say "No connection. Your permission was not saved.", which is not the real reason.
 
 **New values are easy to miss.** `v0.4.1` accepts only one-time permissions. If `list_my_permissions` returned one recurring permission, the whole list would fail in that app. P-F02.4 therefore has to send recurring permissions in another way, for example through a new function. Its draft PRD (open PR #319, Q-F024-4) recommends accepting this risk instead; that does not fit Lior's rule of 31 Dec and has to be settled before the PRD is approved.
 
@@ -142,6 +145,8 @@ A finished feature on `develop` is a candidate, not a commitment. This follows o
 6. **Check that `main` will have the workflow and script changes the migrations need.** `Supabase deploy` runs its scripts from `main`, not from the release tag. For example, `v0.5.0` must carry the scan fix of PR #280: without it, the deploy plan stops at `20270104090000`.
 7. **Test the release branch itself**, not `develop`: CI builds its migrations from zero, and the demo script runs on a phone.
 
+The table is a snapshot of 31 Dec 2026. The authority is [`supabase/migrations/`](../../supabase/migrations/) on `develop`, together with the open Pull Requests that add to it.
+
 | Unreleased migration | Feature | Due |
 |---|---|---|
 | `20270104090000` | P-F05.2 activity log | W3, `v0.5.0` |
@@ -153,6 +158,7 @@ A finished feature on `develop` is a candidate, not a commitment. This follows o
 | `20270125090000` | P-F05.4 notification switch | reserve |
 | `20270125100000` | P-F05.3 push devices | W5 |
 | `20270125110000` | P-F05.4 switch per permission | reserve |
+| `20270125120000` | P-F05.3 no push to a phone that was left (RC2) | with every release that enables push |
 
 - `v0.6.0` must carry P-F01.4 as well, because it sits between two W4 migrations.
 - P-F01.3 could move into `v0.5.0` without extra migrations, because it comes directly after the two W3 files.

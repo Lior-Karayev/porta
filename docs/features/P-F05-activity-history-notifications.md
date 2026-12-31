@@ -10,10 +10,10 @@
 |---|---|
 | Feature ID | P-F05 |
 | Master PRD version | v2.2 (26 Nov 2026) |
-| Status | `IN REVIEW`, revision 4: progress brought up to date, no requirement changed. The work is specified and approved in the sub-feature PRDs (§15) |
+| Status | `APPROVED` by Lior on 31 Dec 2026 (D-61). Revision 4 brought the progress up to date and changed no requirement. The work is specified and approved in the sub-feature PRDs (§15) |
 | Feature owner | **Avishag Yonatan (B), confirmed by D-57** (Lior, 15 Dec 2026; resolves Q-18). Daniel owns P-F02 and P-F04. Each feature owner implements their own feature and writes its database migrations, coordinated with Lior on the shared schema (D-57). Written confirmations: Daniel ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7750756313)) and Avishag ([#23 comment](https://github.com/Lior-Karayev/porta/issues/23#issuecomment-7762805086)); recorded in D-62 (PR #35) |
 | GitHub Issues | #47 (epic) · #63 (P-F05.2) · #64 (P-F05.5) · #65 (P-F05.3) · #71 (P-F05.4) |
-| Last updated | 2026-12-30 |
+| Last updated | 2026-12-31 |
 
 ## 1. Project Details and Team Members
 
@@ -87,7 +87,7 @@ US-06 — As a resident, I want to see who entered with my permissions and be no
 | ID | Type | Criterion | Test layer |
 |---|---|---|---|
 | AC-06.1 | H | Given a granted opening for "Noa" at "Main", when the resident opens Activity (S-06), then the event is at the top with time, guest, gate and "Granted" | widget (local repository with seed events) |
-| AC-06.2a | H (Should) | Given notifications allowed on a test Android phone, when a guest is granted an opening, then "Noa entered via Main" arrives within 10 s in at least 19 of 20 trials | manual on device |
+| AC-06.2a | H (Should) | Given notifications allowed on a test Android phone, when a guest is granted an opening, then the general notification of P-F05.3 §10 arrives within 10 s in at least 19 of 20 trials | manual on device |
 | AC-06.2 | E | Given the resident refused notifications, when a guest enters, then no push is sent, the event still appears in Activity, and Home shows a dismissible tip about enabling notifications (Home: Lior) | widget + manual |
 | AC-06.3 | X | Given no events yet, when the resident opens Activity, then it shows "No entries yet. Activity appears here after your guests use their invitations." | widget |
 | AC-06.4 *new* | H | Given granted and denied events on two permissions, when the resident filters by one permission and by "Denied", then only matching events show, newest first | unit + widget |
@@ -118,7 +118,7 @@ Entities:
 - **E-08 AccessEvent** (Master): id, kind (RECEIPT / RATE_LIMIT_SUMMARY), communityId?, permissionId?, requestedGateId?, invitationId?, requestId?, guestNameSnapshot?, occurredAt, channel (WEB / APP), result, reasonCode, remainingAfter, attemptCount (summaries only). A receipt is unique on **(invitationId, requestId)**; a retry replays the stored result. Append-only, with two system-only exceptions: the summary's attemptCount upsert and the NFR-10 anonymisation of guestNameSnapshot. Reason codes: the single list in P-F04 §8.
 - **E-04 `notifyOnEntry`** (owned by P-F02, PD-F02-18): the per-permission toggle. P-F05 keeps no copy.
 - **Global switch:** one per resident, stored on the server so P-F04's sender can read it (proposed field, PD-F05-4).
-- **E-09 DeviceToken:** userId, platform, pushToken, updatedAt.
+- **E-09 DeviceToken:** userId, platform, pushToken, sessionId (P-F05.3 rule 8), updatedAt.
 
 | Interface | Side | Input | Output | Errors | Called by |
 |---|---|---|---|---|---|

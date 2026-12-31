@@ -1,14 +1,14 @@
 -- P-F05.3 #65: register_device, unregister_device, entry_push_targets and drop_device
--- (migration 20270125100000_p_f05_push_devices.sql; PRD P-F05.3 section 9).
+-- (migrations 20270125100000_p_f05_push_devices.sql and 20270125120000_p_f05_push_sessions.sql; PRD P-F05.3 section 9).
 --
--- Covers on the server: AC-06.13, AC-06.40 (denied, rate-limited), AC-06.41, AC-06.42, AC-06.43, AC-06.44, AC-06.52.
+-- Covers on the server: AC-06.13, AC-06.40 (denied, rate-limited), AC-06.41, AC-06.42, AC-06.43, AC-06.44, AC-06.52, AC-06.76.
 -- What happens between sessions is in supabase/tests/concurrency/push_devices_concurrency.sh.
 -- Every caller state of the two client RPCs is also in 97_. Fixed UUIDs, no real data, everything rolls back.
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(77);
+select plan(96);
 
 -- Helpers ----------------------------------------------------------------------------------------------
 create function pg_temp.id(p text) returns uuid language sql immutable as $$
@@ -18,7 +18,7 @@ $$;
 create function pg_temp.answer(p_user text, p_sql text) returns text language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', case when p_user is null then ''
-    else json_build_object('sub', pg_temp.id(p_user), 'role', 'authenticated')::text end, true);
+    else json_build_object('sub', pg_temp.id(p_user), 'role', 'authenticated', 'session_id', pg_temp.id('5' || right(p_user, 1)))::text end, true);
   execute p_sql;
   return 'ok';
 exception when others then
@@ -63,6 +63,9 @@ insert into auth.users (id, aud, role, email, raw_user_meta_data)
 select pg_temp.id('0' || n), 'authenticated', 'authenticated', 'push' || n || '@example.test',
        jsonb_build_object('full_name', 'Test User ' || n)
   from generate_series(1, 7) n;
+-- Session 51 is of resident 01, and so on.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+select pg_temp.id('5' || n), pg_temp.id('0' || n), now(), now() from generate_series(1, 7) n;
 insert into public.communities (id, name, time_zone, join_code) values
   (pg_temp.id('a0'), 'Community A', 'Asia/Jerusalem', 'PUSHTEST2A'),
   (pg_temp.id('b0'), 'Community B', 'UTC',            'PUSHTEST2B');
@@ -149,8 +152,7 @@ select is(pg_temp.phones(), '03=phone-3', 'and their phone is gone');
 select is(pg_temp.unregister(null, 'phone-3'), 'P0001 permission-not-allowed', 'unregister refused: nobody');
 
 -- Who gets a push (rule 3) --------------------------------------------------------------------------------
-insert into public.device_tokens (user_id, platform, push_token) values
-  (pg_temp.id('01'), 'ANDROID', 'a-1'), (pg_temp.id('01'), 'ANDROID', 'a-2'), (pg_temp.id('02'), 'ANDROID', 'b-1');
+select is(pg_temp.register(u, t), 'ok', t || ' is registered') from (values ('01', 'a-1'), ('01', 'a-2'), ('02', 'b-1')) v(u, t);
 select is(pg_temp.targets('granted A'), 'a-1 a-2', 'both phones of A, and only of A (AC-06.41)');
 select is(pg_temp.targets('granted B'), 'b-1', 'the phone of B for the guest of B (AC-06.41)');
 select results_eq(
@@ -172,6 +174,49 @@ select is(pg_temp.targets_if(q, 'granted A'), 'none', l || ' (AC-06.42)')
      'the owner is active in another community'),
     ($q$delete from public.community_members where user_id = pg_temp.id('01') and community_id = pg_temp.id('a0')$q$,
      'the owner has no membership row')) v(q, l);
+
+-- A phone that was left without a sign-out (rule 8) --------------------------------------------------------
+select is(pg_temp.targets_if(q, 'granted A'), w, l || ' (AC-06.76)')
+  from (values
+    ($q$delete from auth.sessions where id = pg_temp.id('51')$q$, 'none', 'the session of the phones ended'),
+    ($q$insert into auth.sessions (id, user_id) values (pg_temp.id('58'), pg_temp.id('01'));
+        update public.device_tokens set session_id = pg_temp.id('58') where push_token = 'a-2';
+        delete from auth.sessions where id = pg_temp.id('51')$q$, 'a-2', 'a phone of another session of A stays'),
+    ($q$update public.device_tokens set session_id = pg_temp.id('52') where push_token = 'a-1'$q$, 'a-2', 'the session of somebody else'),
+    ($q$update public.device_tokens set session_id = null where push_token = 'a-1'$q$, 'a-2', 'a registration without a session'),
+    ($q$update public.device_tokens set updated_at = porta_private.porta_now() - interval '30 days' where push_token = 'a-1'$q$,
+     'a-2', 'not registered for 30 days'),
+    ($q$update public.device_tokens set updated_at = porta_private.porta_now() - interval '29 days' where push_token = 'a-1'$q$,
+     'a-1 a-2', 'registered 29 days ago')) v(q, w, l);
+-- The next registration takes the new session, also on the same phone.
+delete from auth.sessions where id = pg_temp.id('51');
+insert into auth.sessions (id, user_id) values (pg_temp.id('51'), pg_temp.id('01'));
+update public.device_tokens set session_id = null, updated_at = porta_private.porta_now() - interval '40 days' where push_token = 'a-1';
+select is(pg_temp.register('01', 'a-1'), 'ok', 'the app starts again and registers');
+select is(pg_temp.targets('granted A'), 'a-1 a-2', 'the phone gets pushes again (AC-06.76)');
+
+-- A registration belongs to the session that made it last.
+select is((select session_id from public.device_tokens where push_token = 'a-1'), pg_temp.id('51'), 'it has the session of the call');
+delete from auth.sessions where id = pg_temp.id('51');
+insert into auth.sessions (id, user_id) values (pg_temp.id('59'), pg_temp.id('01'));
+do $$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('01'), 'role', 'authenticated', 'session_id', pg_temp.id('59'))::text, true);
+  perform public.register_device('a-1', 'ANDROID');
+end $$;
+select is(pg_temp.targets('granted A'), 'a-1', 'a new sign-in takes over from an ended session, only for its own phone');
+do $$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('01'), 'role', 'authenticated')::text, true);
+  perform public.register_device('a-1', 'ANDROID');
+end $$;
+select is(pg_temp.targets('granted A'), 'none', 'a call without a session registers a phone that does not count');
+insert into auth.sessions (id, user_id) values (pg_temp.id('51'), pg_temp.id('01'));
+select is(pg_temp.register('01', 'a-1') || pg_temp.register('01', 'a-2') || pg_temp.register('02', 'a-2'), 'okokok', 'a-2 moves from A to B');
+select is(pg_temp.targets('granted A') || ', ' || pg_temp.targets('granted B'), 'a-1, a-2 b-1', 'and gets only the pushes of B');
+select is(pg_temp.register('01', 'a-2'), 'ok', 'and back to A');
+update public.device_tokens set updated_at = porta_private.porta_now() - interval '30 days' where push_token in ('a-2', 'b-1');
+select is(pg_temp.register('01', 'a-1'), 'ok', 'A registers when another phone of A is past the 30 days');
+select is(pg_temp.phones(), '01=a-1 02=b-1 03=phone-3', 'that phone is deleted, and nobody else''s');
+insert into public.device_tokens (user_id, platform, push_token) values (pg_temp.id('01'), 'ANDROID', 'a-2');
 
 -- A dead registration (rule 5) ----------------------------------------------------------------------------
 select lives_ok($$select public.drop_device('a-1')$$, 'the server drops a dead registration');

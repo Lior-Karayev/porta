@@ -207,6 +207,7 @@ Status: proposed with PR "Refs #77" (SQL side). The Dart side (mapper in #82, co
 | `activity-filter-invalid` | raised | `public.list_my_access_events()` | a result filter other than `GRANTED` or `DENIED`; the app never sends one | Avishag (P-F05, #92) |
 | `notification-setting-invalid` | raised | `public.set_entry_notifications()` | an empty value for the entry-notification switch; the app never sends one | Avishag (P-F05, #71) |
 | `notification-device-invalid` | raised | `public.register_device()`, `public.unregister_device()` | an empty phone ID, one over 2048 bytes, or a platform other than `ANDROID`; the app never sends one | Avishag (P-F05, #65) |
+| `device-not-allowed`, `device-registry-unavailable` | client | `SupabaseDeviceRegistry` (§18.7) | this phone was refused with `permission-not-allowed`; or it cannot be registered or removed right now. Never shown | Avishag (P-F05, #65) |
 | `notification-settings-not-allowed`, `notification-settings-unavailable` | client | the P-F05 adapter of the switch | the switch was refused with `permission-not-allowed`; or it cannot be read or saved right now | Avishag (P-F05) |
 | `activity-not-allowed`, `activity-unavailable` | client | the P-F05 adapter | the history was refused with `permission-not-allowed`; or it cannot be read right now | Avishag (P-F05) |
 | `auth-invalid-credentials`, `auth-email-already-used`, `auth-invalid-input`, `auth-unavailable` | client | created in the P-F01 adapter from Supabase Auth answers and form validation | sign-in, sign-up and validation failures | Lior (P-F01) |
@@ -868,7 +869,7 @@ Unique: (`invitation_id`, `request_id`) for receipts; (`invitation_id`, `occurre
 
 **Account deletion (#151)** renames the guest on the permission **first** and then on its events, in one transaction: every new receipt copies the name from the permission, and a cancelled link can still be tried. The receipt does not lock the permission itself: it relies on the lock that the gate transaction already holds, so P-F04.3 locks the permission before it records.
 
-`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
+`public.device_tokens` (E-09; its functions are in §18.7): `id`, `user_id` (references `profiles`, cascade), `platform` (`ANDROID`), `push_token` (unique, at most 2048 characters), `session_id` (the sign-in session that registered the phone last), `updated_at`. The cascade is not enough for Q-32: the account of a resident who ever had a permission is anonymised, not deleted (§16.3), so the script of #151 must delete the rows of the account itself.
 
 ### 18.2 `porta_private.record_gate_receipt`
 
@@ -920,7 +921,7 @@ Both are for `authenticated` only, `SECURITY DEFINER` with `search_path = ''`, a
 
 ### 18.7 Push on a granted entry, the server side (P-F05.3, #65)
 
-Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql` and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
+Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_devices.sql`, `20270125120000_p_f05_push_sessions.sql` (the current bodies of `register_device` and `entry_push_targets`) and `supabase/functions/_shared/entry_push.ts`; tests `47_` and `entry_push_test.ts`. Consumers: the app's push adapter (#65, later), `gate-open` (P-F04.3, Daniel) and account deletion (#151).
 
 | Function | For | Answer | Refusals |
 |---|---|---|---|
@@ -929,18 +930,19 @@ Owner: Avishag. Source of truth: `supabase/migrations/20270125100000_p_f05_push_
 | `public.entry_push_targets(p_event_id uuid)` | `service_role` only | one row for each phone: `push_token`, `guest_name`, `gate_name`, `permission_id`; empty when no push is due | none |
 | `public.drop_device(p_push_token text) returns void` | `service_role` only | deletes the row of a dead registration | none |
 
-`push_token` is an opaque text of 1 to 2048 bytes; the app sends the Firebase Installation ID. No error text contains it. `entry_push_targets` reads rule 3 of the PRD at sending time: a granted receipt, an owner who is an approved member and active in the community of the permission, the global switch and the switch of the permission both on. It does not know whether the receipt is new; its caller does.
+`push_token` is an opaque text of 1 to 2048 bytes; the app sends the Firebase Installation ID. No error text contains it. `entry_push_targets` reads rule 3 of the PRD at sending time: a granted receipt, an owner who is an approved member and active in the community of the permission, the global switch and the switch of the permission both on. A phone counts only while the sign-in session that registered it exists (`device_tokens.session_id`, from the JWT) and for 30 days after it last registered (rule 8; migration `20270125120000_p_f05_push_sessions.sql`). It does not know whether the receipt is new; its caller does.
 
 **`sendEntryPush(eventId: string): Promise<{ sent, dropped, failed }>`.** For `gate-open`: call it after the commit, only when this request created the receipt as `GRANTED`, never for a replay or a denial, and do not wait for it before answering the guest (`EdgeRuntime.waitUntil(sendEntryPush(eventId))`). `request_gate_open` has to give the event ID and whether the grant is new; both are still to be agreed with Daniel (Q-F053-1). It never throws. It sends each phone one message and never repeats one; every request ends after 3 seconds and follows no redirect; Firebase drops a push that it could not deliver within 10 minutes. Firebase's 404 with `UNREGISTERED` deletes the row; every other failure leaves it. It writes one log line with the counts, fixed reason words and the duration, and no name, phone ID or key. The counts cover the phones it found: `{0, 0, 0}` means that no push was due or that nothing could be tried, and only the reason words tell which.
 
-**Duties of the app** (#65, later):
+**Duties of the app** (#65), done by `DevicePushRegistration` over the ports `PhonePush` (the push service, no implementation yet) and `DeviceRegistry` (`SupabaseDeviceRegistry`). It is not wired before the Firebase package exists. Tests: `device_push_registration_test.dart`, `supabase_device_registry_test.dart`.
+- The wiring calls `sync()` after the saved session was restored and each time the app comes back, `onSessionChanged()` as a listener of the session, and `onReachable()` when the server answers again. `ConnectivityMonitor` reports only a change, so what failed is also repeated on a timer (30 seconds, doubling up to 15 minutes) while the app runs.
 - When the phone's ID changes, it calls `unregister_device` with the old ID and `register_device` with the new one. If the first call fails, the old row stays until Firebase reports it or the limit of 10 replaces it.
-- `register_device` refuses a user who is not an approved member **before** it looks at the phone, so the phone stays with its previous owner. After such a refusal on a phone that is marked as registered, the app calls Firebase's `unregister()`, as in rule 7 of the PRD.
+- `register_device` refuses a user who is not an approved member **before** it looks at the phone, so the phone stays with its previous owner. After such a refusal, or any other failure while the phone is not confirmed for this user, the app calls Firebase's `unregister()`, as in rule 7 of the PRD.
 - It registers again at every app start and sign-in, and never logs or shows the ID. Whoever knows an ID can move that phone to their own account (rule 4), and the next registration moves it back. It also restores a row that a late `drop_device` deleted just after the phone had registered again.
 
 **Settings it reads:** `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (its `default` key, else the legacy `SUPABASE_SERVICE_ROLE_KEY`), which Supabase provides, and the secret `FCM_SERVICE_ACCOUNT_JSON`, which only Lior sets (O-2). Without that secret nothing is sent, the line says `fcm_not_configured`, and the opening is not affected.
 
-**The message for the app:** the title `Porta`; the text key `entry_push_body` with the guest name and the gate name as arguments, which the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else.
+**The message for the app:** the title `Porta`; the text key `entry_push_body` without arguments, a general text ("A guest's entry was approved") that the app defines in its Android string resources in both languages; the channel `entries`, which the app creates; and the data key `permissionId`, for S-04. Nothing else: no guest name and no gate name (Lior's release condition of 31 Dec 2026 on #65). `entry_push_targets` still returns both names, and the module does not read them. Who entered and where is shown only inside the app, to the signed-in resident.
 
 ### 18.8 The notification switch of one permission (P-F05.4 slice 2, #71)
 

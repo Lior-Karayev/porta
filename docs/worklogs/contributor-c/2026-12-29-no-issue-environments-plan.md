@@ -11,3 +11,5 @@
 | Problems encountered | Written plans reset or delete hosted data (NFR plan §4.4 and §4.5, AC-INF1.10). Five integration tests do not refuse a hosted address. No record of the manual backup before a demo. The draft PRD of P-F02.4 (#319) accepts breaking `v0.4.1` |
 | Tests performed | documentation only: statements read against the repository, links and anchors checked by script. No build, no hosted access |
 | Commits / PR | #308 |
+
+**31 Dec, after PR #328 merged** (Claude Code worker, Sonnet 5.6): merged `develop` into the branch. In the decision log D-89 and D-90 are both kept whole; the next free ID is D-91. Fixed R2, R3 and R4 of #329 in `ENVIRONMENTS.md` (migration table, hosted AI kill-switch demonstration, protective-limit exception); the rest of #329 stays open. #328 contradicts nothing in this PR's files. Documentation only; no build, test or database command.
