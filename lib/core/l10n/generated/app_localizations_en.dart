@@ -799,6 +799,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityUnknownGuest => 'Unknown guest';
 
   @override
+  String get activityThisPermission => 'This permission';
+
+  @override
+  String get recentActivityTitle => 'Recent activity';
+
+  @override
+  String get recentActivityEmpty => 'No activity yet for this permission.';
+
+  @override
+  String get recentActivityNoneSaved =>
+      'No activity of this permission is saved on this phone.';
+
+  @override
+  String get recentActivityAll => 'View all activity';
+
+  @override
   String get activityReasonNotStarted => 'not started yet';
 
   @override

@@ -1,5 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,7 +6,6 @@ import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../permissions/domain/permission_view.dart';
-import '../../permissions/presentation/permission_labels.dart';
 import '../../permissions/presentation/permissions_controller.dart';
 import '../domain/access_event.dart';
 import 'activity_controller.dart';
@@ -26,8 +24,13 @@ import 'saved_activity_mark.dart';
 /// In the demo build a "Simulate entry" button stands in for the gate
 /// (P-F04 is not built yet), so the history can be tried end to end.
 class ActivityScreen extends StatefulWidget {
-  /// Creates the screen. Tests may pass a [controller].
-  const ActivityScreen({super.key, this.controller});
+  /// Creates the screen, filtered to [permissionId] if it is given. Tests may
+  /// pass a [controller].
+  const ActivityScreen({super.key, this.permissionId, this.controller});
+
+  /// The permission to show first, or null for all. The resident can change
+  /// the filter afterwards.
+  final String? permissionId;
 
   /// A controller to use instead of building one.
   final ActivityController? controller;
@@ -52,7 +55,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   void initState() {
     super.initState();
-    _controller.load();
+    _controller.selectPermission(widget.permissionId);
   }
 
   @override
@@ -230,8 +233,9 @@ class _Filters extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final selected = controller.permissionFilter;
-    // A filter on a permission that is no longer listed falls back to "all",
-    // because a dropdown must show one of its own items.
+    // A dropdown must show one of its own items. A filtered permission that is
+    // not in the list (not loaded yet, or not available) gets an item without
+    // a name, so the filter never looks like "all permissions".
     final known = list.all.any((view) => view.id == selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,13 +243,18 @@ class _Filters extends StatelessWidget {
         DropdownButton<String?>(
           key: const Key('activity-permission-filter'),
           isExpanded: true,
-          value: known ? selected : null,
+          value: selected,
           onChanged: controller.selectPermission,
           items: [
             DropdownMenuItem<String?>(
               value: null,
               child: Text(l10n.activityAllPermissions),
             ),
+            if (selected != null && !known)
+              DropdownMenuItem<String?>(
+                value: selected,
+                child: Text(l10n.activityThisPermission),
+              ),
             for (final view in list.all)
               DropdownMenuItem<String?>(
                 value: view.id,
@@ -306,20 +315,15 @@ class _EventTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final localeName = Localizations.localeOf(context).toLanguageTag();
-    final location = list.location;
-    final time = location == null
-        ? DateFormat('dd/MM HH:mm', localeName).format(event.occurredAt)
-        : formatPermissionTime(event.occurredAt, location, localeName);
+    final time = activityTime(context, event, list.location);
     final guest = event.guestNameSnapshot ?? l10n.activityUnknownGuest;
     final gate = _gateName();
     final title = gate == null ? guest : '$guest · $gate';
-    final granted = event.result == AccessResult.granted;
     final permissionId = event.permissionId;
     return ListTile(
       key: Key('activity-event-${event.id}'),
       contentPadding: EdgeInsets.zero,
-      leading: Icon(granted ? Icons.check_circle_outline : Icons.block),
+      leading: Icon(activityResultIcon(event)),
       title: Text(title),
       subtitle: Text('$time · ${l10n.activityResult(event)}'),
       onTap: permissionId == null

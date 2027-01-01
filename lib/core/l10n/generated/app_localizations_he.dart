@@ -785,6 +785,22 @@ class AppLocalizationsHe extends AppLocalizations {
   String get activityUnknownGuest => 'אורח לא ידוע';
 
   @override
+  String get activityThisPermission => 'ההרשאה הזו';
+
+  @override
+  String get recentActivityTitle => 'פעילות אחרונה';
+
+  @override
+  String get recentActivityEmpty => 'עדיין אין פעילות בהרשאה הזו.';
+
+  @override
+  String get recentActivityNoneSaved =>
+      'אין בטלפון הזה פעילות שמורה של ההרשאה הזו.';
+
+  @override
+  String get recentActivityAll => 'לכל הפעילות';
+
+  @override
   String get activityReasonNotStarted => 'עוד לא התחילה';
 
   @override

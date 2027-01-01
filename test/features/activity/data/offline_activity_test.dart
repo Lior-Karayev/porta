@@ -324,16 +324,15 @@ void main() {
       await expectLater(load, throwsA(isA<AccessEventsUnavailableFailure>()));
     });
 
-    test('offline without a community, the copy is deleted and not shown '
-        '(PR256-F2)', () async {
+    test('offline after the membership ended, the copy is not shown '
+        '(PR256-F2; ActivityCacheCleaner deletes it)', () async {
       await save('a', [event(1)]);
-      signedIn = user('a', community: null);
+      signedIn = user('a', community: null, status: MembershipStatus.none);
       server.failure = const AccessEventsUnavailableFailure();
       await expectLater(
         reader.load(),
         throwsA(isA<AccessEventsUnavailableFailure>()),
       );
-      expect(storage.containsKey(keyA), isFalse);
     });
 
     test(

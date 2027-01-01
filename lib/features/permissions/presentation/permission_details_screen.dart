@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../app/dependencies.dart';
 import '../../../app/router.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../activity/presentation/recent_activity_section.dart';
 import '../../activity/presentation/saved_activity_mark.dart';
 import '../../invitations/domain/share_rules.dart';
 import '../domain/permission.dart';
@@ -22,8 +23,8 @@ import 'permissions_controller.dart';
 /// actions allowed for the status ([actionsFor]). Cancelling asks for
 /// confirmation first (FR-11, AC-04.3). When the app is built with P-F03,
 /// an active or scheduled permission also offers "Share invitation", which
-/// opens S-05 (Share, Copy link, Show QR). Recent activity arrives with
-/// P-F05.
+/// opens S-05 (Share, Copy link, Show QR). The last part is the permission's
+/// recent activity ([RecentActivitySection], P-F05.5).
 ///
 /// Without a connection it shows the saved copy with its time and no action
 /// (NFR-14). Actions the backend does not support yet are hidden.
@@ -184,6 +185,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                       onPressed: () => _run(action),
                     ),
                   ),
+              RecentActivitySection(permissionId: view.id),
             ],
           );
         },
