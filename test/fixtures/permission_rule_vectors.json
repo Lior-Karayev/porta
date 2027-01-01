@@ -1,5 +1,5 @@
 {
-  "description": "P-F02 shared rule vectors, parts A and B (P-F02 §13.2). One source of rule cases for the Dart unit tests and, for the one-time and name cases, for the SQL test 41_, which repeats them (permission_vectors_contract_test.dart compares the two). Times are local wall-clock values in `zone`; instants are UTC.",
+  "description": "P-F02 shared rule vectors, parts A and B (P-F02 §13.2). One source of rule cases for the Dart unit tests and, for the one-time and name cases (41_) and the transitions (42_), for the SQL tests, which repeat them (permission_vectors_contract_test.dart and local_permission_transitions_test.dart compare them). Times are local wall-clock values in `zone`; instants are UTC.",
   "limits": {
     "guestNameMaxLength": 60,
     "minOpenings": 1,
@@ -549,6 +549,251 @@
       "end": "12:00",
       "nowUtc": "2027-03-30T06:00:00Z",
       "inside": true
+    }
+  ],
+  "transitions": [
+    {
+      "id": "suspend: active",
+      "action": "suspend",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "SUSPENDED",
+      "changes": true
+    },
+    {
+      "id": "resume: active",
+      "action": "resume",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "ACTIVE",
+      "changes": false
+    },
+    {
+      "id": "cancel: active",
+      "action": "cancel",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: scheduled",
+      "action": "suspend",
+      "stored": "ACTIVE",
+      "period": "before",
+      "allUsed": false,
+      "expect": "SUSPENDED",
+      "changes": true
+    },
+    {
+      "id": "resume: scheduled",
+      "action": "resume",
+      "stored": "ACTIVE",
+      "period": "before",
+      "allUsed": false,
+      "expect": "SCHEDULED",
+      "changes": false
+    },
+    {
+      "id": "cancel: scheduled",
+      "action": "cancel",
+      "stored": "ACTIVE",
+      "period": "before",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: suspended",
+      "action": "suspend",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "SUSPENDED",
+      "changes": false
+    },
+    {
+      "id": "resume: suspended",
+      "action": "resume",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "ACTIVE",
+      "changes": true
+    },
+    {
+      "id": "cancel: suspended",
+      "action": "cancel",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: suspended before the start",
+      "action": "suspend",
+      "stored": "SUSPENDED",
+      "period": "before",
+      "allUsed": false,
+      "expect": "SUSPENDED",
+      "changes": false
+    },
+    {
+      "id": "resume: suspended before the start",
+      "action": "resume",
+      "stored": "SUSPENDED",
+      "period": "before",
+      "allUsed": false,
+      "expect": "SCHEDULED",
+      "changes": true
+    },
+    {
+      "id": "cancel: suspended before the start",
+      "action": "cancel",
+      "stored": "SUSPENDED",
+      "period": "before",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: suspended, the end has passed",
+      "action": "suspend",
+      "stored": "SUSPENDED",
+      "period": "after",
+      "allUsed": false,
+      "expect": "SUSPENDED",
+      "changes": false
+    },
+    {
+      "id": "resume: suspended, the end has passed",
+      "action": "resume",
+      "stored": "SUSPENDED",
+      "period": "after",
+      "allUsed": false,
+      "expect": "EXPIRED",
+      "changes": true
+    },
+    {
+      "id": "cancel: suspended, the end has passed",
+      "action": "cancel",
+      "stored": "SUSPENDED",
+      "period": "after",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: suspended, every opening used",
+      "action": "suspend",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "SUSPENDED",
+      "changes": false
+    },
+    {
+      "id": "resume: suspended, every opening used",
+      "action": "resume",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "EXHAUSTED",
+      "changes": true
+    },
+    {
+      "id": "cancel: suspended, every opening used",
+      "action": "cancel",
+      "stored": "SUSPENDED",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: expired",
+      "action": "suspend",
+      "stored": "ACTIVE",
+      "period": "after",
+      "allUsed": false,
+      "expect": "refused",
+      "changes": false
+    },
+    {
+      "id": "resume: expired",
+      "action": "resume",
+      "stored": "ACTIVE",
+      "period": "after",
+      "allUsed": false,
+      "expect": "EXPIRED",
+      "changes": false
+    },
+    {
+      "id": "cancel: expired",
+      "action": "cancel",
+      "stored": "ACTIVE",
+      "period": "after",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: exhausted",
+      "action": "suspend",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "refused",
+      "changes": false
+    },
+    {
+      "id": "resume: exhausted",
+      "action": "resume",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "EXHAUSTED",
+      "changes": false
+    },
+    {
+      "id": "cancel: exhausted",
+      "action": "cancel",
+      "stored": "ACTIVE",
+      "period": "inside",
+      "allUsed": true,
+      "expect": "CANCELLED",
+      "changes": true
+    },
+    {
+      "id": "suspend: cancelled",
+      "action": "suspend",
+      "stored": "CANCELLED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "refused",
+      "changes": false
+    },
+    {
+      "id": "resume: cancelled",
+      "action": "resume",
+      "stored": "CANCELLED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "refused",
+      "changes": false
+    },
+    {
+      "id": "cancel: cancelled",
+      "action": "cancel",
+      "stored": "CANCELLED",
+      "period": "inside",
+      "allUsed": false,
+      "expect": "CANCELLED",
+      "changes": false
     }
   ]
 }
