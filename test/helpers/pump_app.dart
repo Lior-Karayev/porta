@@ -15,6 +15,7 @@ import 'package:porta/features/activity/data/local/local_access_event_store.dart
 import 'package:porta/features/activity/data/local/local_notification_settings.dart';
 import 'package:porta/features/activity/domain/access_event_repository.dart';
 import 'package:porta/features/activity/domain/entry_push_consent.dart';
+import 'package:porta/features/activity/domain/entry_push_messages.dart';
 import 'package:porta/features/activity/domain/notification_settings.dart';
 import 'package:porta/features/ai_draft/data/local/local_draft_repository.dart';
 import 'package:porta/features/ai_draft/data/local/local_rule_based_draft_service.dart';
@@ -130,7 +131,7 @@ typedef EntryPushConsentBuilder = EntryPushConsent Function(
 /// to read the history from a fake instead, and [activityCache] to keep a
 /// saved copy of it (P-F05.5). [notificationSettings] replaces the switch of
 /// S-12. Both also add P-F02. [entryPushConsent] adds the question about entry
-/// pushes (P-F05.3).
+/// pushes, and [entryPushMessages] the pushes themselves (P-F05.3).
 Future<AppDependencies> buildDependencies({
   AuthRepository? authRepository,
   TestDevice? device,
@@ -155,6 +156,7 @@ Future<AppDependencies> buildDependencies({
   ActivityCache? activityCache,
   NotificationSettings? notificationSettings,
   EntryPushConsentBuilder? entryPushConsent,
+  EntryPushMessages? entryPushMessages,
   ServerStatusService? serverStatus,
   ConnectivityMonitor? connectivity,
   RecoveryLinkSource? recoveryLinks,
@@ -252,6 +254,7 @@ Future<AppDependencies> buildDependencies({
             cache: activityCache,
           ),
     demoAccessEventRecorder: activity,
+    entryPushMessages: entryPushMessages,
     entryPushConsent: entryPushConsent?.call(
       preferences,
       () => session.session?.user,
