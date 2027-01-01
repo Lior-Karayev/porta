@@ -39,6 +39,24 @@ class _FlakyCommunity implements CommunityContext {
   }
 }
 
+/// Refuses every change, and is out of reach right after it.
+class _RefusesThenOffline extends FakeServerPermissions {
+  _RefusesThenOffline() : super([sampleView()]);
+
+  Never _refuse() {
+    failWith = const PermissionUnavailableFailure();
+    throw const PermissionInvalidTransitionFailure();
+  }
+
+  @override
+  Future<PermissionView> setNotifyOnEntry(String id, bool notify) async =>
+      _refuse();
+
+  @override
+  Future<PermissionView> cancelPermission(String permissionId) async =>
+      _refuse();
+}
+
 /// The active gates, which the test can change.
 class _ChangingGates implements GateRepository {
   List<Gate> gates = draftTestSeed.gates;
@@ -46,6 +64,22 @@ class _ChangingGates implements GateRepository {
   @override
   Future<List<Gate>> listActiveGates({required String communityId}) async =>
       gates;
+}
+
+/// Saves the entry notification when [answer] is completed.
+class _SlowSwitch extends FakeServerPermissions {
+  _SlowSwitch() : super([sampleView()]);
+
+  final answer = Completer<void>();
+
+  @override
+  Future<PermissionView> setNotifyOnEntry(
+    String permissionId,
+    bool notify,
+  ) async {
+    await answer.future;
+    return super.setNotifyOnEntry(permissionId, notify);
+  }
 }
 
 /// An approved resident of the demo community.
@@ -67,11 +101,13 @@ void main() {
     server = FakeServerPermissions([sampleView()]);
   });
 
-  Future<AppDependencies> build() => buildDependencies(
+  Future<AppDependencies> build({
+    PermissionFeatureSet features = PermissionFeatureSet.oneTimeOnly,
+  }) => buildDependencies(
     signedIn: true,
     clock: clock,
     permissionRepository: server,
-    permissionFeatures: PermissionFeatureSet.oneTimeOnly,
+    permissionFeatures: features,
     withInvitations: true,
     savedPermissions: (storage, currentUser) => PermissionCache(
       storage: storage,
@@ -276,6 +312,53 @@ void main() {
       expect(isOn(tester), isTrue);
     });
 
+    testWidgets('PR312-F1 a refused change is said with the saved copy '
+        'too', (tester) async {
+      server = _RefusesThenOffline();
+      await openAndTap(tester);
+      expect(find.byKey(mark), findsOneWidget);
+      expect(find.byKey(toggle), findsNothing);
+      const refused =
+          'Not changed: the permission has changed in the meantime.';
+      expect(find.text(refused), findsOneWidget);
+
+      server.failWith = null;
+      await tester.tap(find.byKey(retry));
+      await tester.pumpAndSettle();
+      expect(find.text(refused), findsNothing);
+      expect(isOn(tester), isTrue);
+    });
+
+    testWidgets('PR312-F5 the lifecycle buttons are disabled while the switch '
+        'saves', (tester) async {
+      final slow = _SlowSwitch();
+      server = slow;
+      await pumpAppWith(
+        tester,
+        await build(features: PermissionFeatureSet.all),
+      );
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      bool enabled() =>
+          tester
+              .widget<ButtonStyleButton>(
+                find.descendant(
+                  of: find.byKey(const Key('action-cancel')),
+                  matching: find.bySubtype<ButtonStyleButton>(),
+                  matchRoot: true,
+                ),
+              )
+              .onPressed !=
+          null;
+      expect(enabled(), isTrue);
+      await tester.tap(find.byKey(toggle));
+      await tester.pump();
+      expect(enabled(), isFalse);
+      slow.answer.complete();
+      await tester.pumpAndSettle();
+      expect(enabled(), isTrue);
+    });
+
     testWidgets('PR301-F2 without a connection and without a saved copy there '
         'is no switch either, and Retry reads again', (tester) async {
       final deps = await build();
@@ -293,11 +376,34 @@ void main() {
       expect(find.byKey(const Key('action-share-invitation')), findsNothing);
       expect(find.text(notChanged), findsNothing);
 
+      // PR305-F5: a Retry that fails again changes nothing.
+      await tester.tap(find.byKey(const Key('permission-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsOneWidget);
+      expect(find.byKey(toggle), findsNothing);
+
       server.failWith = null;
       await tester.tap(find.byKey(const Key('permission-retry')));
       await tester.pumpAndSettle();
       expect(isOn(tester), isTrue);
       expect(find.byKey(const Key('permission-retry')), findsNothing);
+    });
+
+    testWidgets('PR305-F5 without a new answer the lifecycle buttons are '
+        'hidden too', (tester) async {
+      const cancel = Key('action-cancel');
+      final deps = await build(features: PermissionFeatureSet.all);
+      await pumpAppWith(tester, deps);
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(cancel), findsOneWidget);
+      await deps.savedPermissions!.clear();
+      server.failWith = const PermissionUnavailableFailure();
+      await tester.tap(find.byKey(toggle));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('permission-retry')), findsOneWidget);
+      expect(find.byKey(cancel), findsNothing);
+      expect(find.byKey(const Key('action-suspend')), findsNothing);
     });
 
     testWidgets('after a refusal the permission is no longer shown', (
@@ -359,6 +465,60 @@ void main() {
       expect(controller.failure, isA<PermissionInvalidTransitionFailure>());
       expect(controller.notifyFailed, isFalse);
       expect(reported.single.permission.guestName, 'Changed');
+    });
+
+    test('PR305-F1 "refreshed" is not said when the read after a refusal got '
+        'no answer', () async {
+      server = _RefusesThenOffline();
+      final controller = await open();
+      addTearDown(controller.dispose);
+      for (final change in [
+        () => controller.setNotifyOnEntry(false),
+        () => controller.run(PermissionAction.cancel),
+      ]) {
+        server.failWith = null;
+        await controller.load();
+        await change();
+        expect(controller.failure, isA<PermissionUnavailableFailure>());
+        expect(controller.failedAction, isNull);
+        expect(controller.isCurrent, isFalse);
+        expect(controller.changeRefused, isTrue);
+      }
+      expect(reported, isEmpty);
+      server.failWith = null;
+      await controller.load();
+      expect(controller.changeRefused, isFalse);
+    });
+
+    test('PR312-F4 an action clears "Not changed"', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      server.notifyFailWith = const PermissionUnavailableFailure();
+      await controller.setNotifyOnEntry(false);
+      expect(controller.notifyFailed, isTrue);
+      expect(await controller.run(PermissionAction.cancel), isTrue);
+      expect(controller.notifyFailed, isFalse);
+    });
+
+    test('PR305-F3 no lifecycle action starts while the switch is '
+        'saving', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      final saving = controller.setNotifyOnEntry(false);
+      expect(await controller.run(PermissionAction.cancel), isFalse);
+      await saving;
+      expect(server.lifecycleCalls, 0);
+    });
+
+    test('PR305-F3 a confirmed action makes the details current', () async {
+      final controller = await open();
+      addTearDown(controller.dispose);
+      server.failWith = const PermissionUnavailableFailure();
+      await controller.load();
+      expect(controller.isCurrent, isFalse);
+      server.failWith = null;
+      expect(await controller.run(PermissionAction.cancel), isTrue);
+      expect(controller.isCurrent, isTrue);
     });
   });
 

@@ -619,6 +619,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get permissionNotifyFailed => 'לא שונה: אין חיבור.';
 
   @override
+  String get permissionChangeRefused => 'לא שונה: ההרשאה השתנתה בינתיים.';
+
+  @override
   String get permissionFieldSchedule => 'לוח זמנים';
 
   @override
@@ -1026,6 +1029,31 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get membershipTryAgain => 'נסו שוב';
+
+  @override
+  String get entryPushTitle => 'לדעת מתי האורחים מגיעים?';
+
+  @override
+  String get entryPushBody =>
+      'Porta יכולה להודיע לך כשאורח/ת נכנס/ת. אפשר לכבות את זה בכל רגע בהגדרות.';
+
+  @override
+  String get entryPushAllow => 'לאפשר';
+
+  @override
+  String get entryPushNotNow => 'לא עכשיו';
+
+  @override
+  String get entryPushPhoneOff => 'התראות על כניסות כבויות בטלפון הזה';
+
+  @override
+  String get entryPushTurnOn => 'להפעיל';
+
+  @override
+  String get entryPushPhoneBlocked => 'ההתראות חסומות בטלפון הזה';
+
+  @override
+  String get entryPushOpenSettings => 'פתיחת ההגדרות';
 
   @override
   String get guestInvitationTitle => 'הזמנה';

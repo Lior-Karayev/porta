@@ -35,7 +35,7 @@
 
 <tr><td colspan="3"><b>US-06</b> · As a <b>resident</b>, I want to see who entered with my permissions and be notified when they do, so that I know my guests arrived. <span class="small">P-F05 · Implements FR-26, FR-27, FR-29</span></td></tr>
 <tr><td>AC-06.1</td><td>H</td><td>Given a granted opening for guest "Noa" at gate "Main", when the resident opens Activity (S-06), then the event appears at the top with time, guest, gate and result "Granted".</td></tr>
-<tr><td>AC-06.2a</td><td>H</td><td><span class="tag should">Should</span> Given notifications are allowed on a test Android device, when a guest is granted an opening, then a push notification "Noa entered via Main" arrives within 10 s in at least 19 of 20 trials. The delivery service itself gives no guarantee.</td></tr>
+<tr><td>AC-06.2a</td><td>H</td><td><span class="tag should">Should</span> Given notifications are allowed on a test Android device, when a guest is granted an opening, then a push notification with the general text "A guest's entry was approved" / "<bdi lang="he" dir="rtl">אושרה כניסה של אורח/ת</bdi>", with no guest name and no gate name, arrives within 10 s in at least 19 of 20 trials, and the in-app message names both. The delivery service itself gives no guarantee.</td></tr>
 <tr><td>AC-06.2</td><td>E</td><td>Given the resident refused the notification permission, when a guest enters, then no push notification is sent, the event still appears in Activity, and the home screen shows a dismissible tip about enabling notifications.</td></tr>
 <tr><td>AC-06.3</td><td>X</td><td>Given a resident with no events yet, when they open Activity, then an empty state explains "No entries yet. Activity appears here after your guests use their invitations."</td></tr>
 </table>

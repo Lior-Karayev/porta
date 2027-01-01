@@ -98,6 +98,18 @@ class FakeServerPermissions implements PermissionRepository {
     return getPermission(permissionId);
   }
 
+  /// Returns the stored permission. The status itself does not change in this
+  /// fake.
+  @override
+  Future<PermissionView> cancelPermission(String permissionId) async {
+    lifecycleCalls++;
+    if (failWith case final failure?) throw failure;
+    return views.singleWhere((view) => view.id == permissionId);
+  }
+
+  /// How often [cancelPermission] was called.
+  int lifecycleCalls = 0;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

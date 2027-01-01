@@ -4,7 +4,8 @@
 #
 # It proves:
 #   1. 30 phones that one resident registers at once leave exactly 10 rows;
-#   2. one phone that 10 residents register at once is one row, and no call fails.
+#   2. one phone that 10 residents register at once is one row;
+#   3. every one of these calls ran and succeeded, so a call that never started cannot pass unnoticed.
 #
 # LOCAL STACK ONLY: refuses any database host but 127.0.0.1 or localhost. Not part of `supabase test db`; CI does not
 # run it (a workflow change is reserved). Its rows (ids c65d0000-...) are removed on exit.
@@ -65,17 +66,27 @@ select public.register_device('$3', 'ANDROID');
 select pg_sleep(0.05);
 commit;
 SQL
+  pids+=($!)
 }
+
+# succeeded: waits for the calls started since the last time and counts in done_calls those that ended with exit code 0.
+succeeded() {
+  done_calls=0
+  for pid in "${pids[@]}"; do wait "$pid" && done_calls=$((done_calls + 1)); done
+  pids=()
+}
+pids=()
 
 # 1. One resident, 30 phones ---------------------------------------------------------------------------------------
 for i in $(seq 1 30); do register "many-$i" 1 "c65d-phone-$i"; done
-wait
+succeeded
+is "$done_calls" 30 "all 30 calls ran and succeeded"
 is "$(q "select count(*) from public.device_tokens where user_id = '$(user 1)'")" 10 "30 phones at once leave 10 rows"
 
 # 2. Ten residents, one phone --------------------------------------------------------------------------------------
 for i in $(seq 1 10); do register "same-$i" "$i" "c65d-shared"; done
-wait
+succeeded
+is "$done_calls" 10 "all 10 calls ran and succeeded"
 is "$(q "select count(*) from public.device_tokens where push_token = 'c65d-shared'")" 1 "one phone of ten residents is one row"
-is "$(cat "$T"/*.out | grep -c ERROR)" 0 "no call failed"
 
 [ "$failures" = 0 ] && echo "all assertions hold" || { echo "$failures assertion(s) failed"; exit 1; }

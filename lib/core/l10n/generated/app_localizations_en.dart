@@ -629,6 +629,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionNotifyFailed => 'Not changed: no connection.';
 
   @override
+  String get permissionChangeRefused =>
+      'Not changed: the permission has changed in the meantime.';
+
+  @override
   String get permissionFieldSchedule => 'Schedule';
 
   @override
@@ -1039,6 +1043,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get membershipTryAgain => 'Try again';
+
+  @override
+  String get entryPushTitle => 'Know when your guests arrive?';
+
+  @override
+  String get entryPushBody =>
+      'Porta can tell you when a guest enters. You can turn this off at any time in the settings.';
+
+  @override
+  String get entryPushAllow => 'Allow';
+
+  @override
+  String get entryPushNotNow => 'Not now';
+
+  @override
+  String get entryPushPhoneOff => 'Entry notifications are off on this phone';
+
+  @override
+  String get entryPushTurnOn => 'Turn on';
+
+  @override
+  String get entryPushPhoneBlocked => 'Notifications are blocked on this phone';
+
+  @override
+  String get entryPushOpenSettings => 'Open settings';
 
   @override
   String get guestInvitationTitle => 'Invitation';

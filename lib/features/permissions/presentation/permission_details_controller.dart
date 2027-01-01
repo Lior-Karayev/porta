@@ -77,6 +77,7 @@ class PermissionDetailsController extends ChangeNotifier {
   bool _unconfirmed = false;
   bool _savingNotify = false;
   bool _notifyFailed = false;
+  bool _refused = false;
   bool _disposed = false;
 
   /// The confirmed permission, or null before it is loaded.
@@ -110,6 +111,11 @@ class PermissionDetailsController extends ChangeNotifier {
   /// The switch then shows the stored value, read again (FD-02.14).
   bool get notifyFailed => _notifyFailed;
 
+  /// Whether the server refused the last change and the permission could not be
+  /// read again after that. The details are then not current, so the screen
+  /// says only that nothing was changed.
+  bool get changeRefused => _refused;
+
   /// Reads the permission again.
   Future<void> load() async {
     if (!isCurrent) {
@@ -118,6 +124,7 @@ class PermissionDetailsController extends ChangeNotifier {
     }
     try {
       _view = await _repository.getPermission(permissionId);
+      _refused = false;
       _savedAt = null;
       _unconfirmed = false;
       _failure = null;
@@ -135,6 +142,7 @@ class PermissionDetailsController extends ChangeNotifier {
     } on PermissionFailure catch (failure) {
       // The server answered: this permission may not be shown any more.
       _view = null;
+      _refused = false;
       _savedAt = null;
       _unconfirmed = false;
       _failure = failure;
@@ -146,11 +154,15 @@ class PermissionDetailsController extends ChangeNotifier {
     _notify();
   }
 
-  /// Runs [action]. Returns whether it was confirmed.
+  /// Runs [action]. Returns whether it was confirmed. Does nothing while
+  /// another change is being saved, so an older answer cannot replace a newer
+  /// one.
   Future<bool> run(PermissionAction action) async {
-    if (_running != null) return false;
+    if (_running != null || _savingNotify) return false;
     _running = action;
     _failedAction = null;
+    _notifyFailed = false;
+    _refused = false;
     _failure = null;
     _notify();
     try {
@@ -160,14 +172,12 @@ class PermissionDetailsController extends ChangeNotifier {
         PermissionAction.cancel => _repository.cancelPermission(permissionId),
       };
       _view = updated;
+      _savedAt = null;
+      _unconfirmed = false;
       _onChanged?.call(updated);
       return true;
     } on PermissionInvalidTransitionFailure catch (failure) {
-      // The status changed in the meantime: show the current one.
-      _failure = failure;
-      _failedAction = action;
-      await load();
-      _failure = failure;
+      await _readAfterRefusal(failure);
       return false;
     } on PermissionFailure catch (failure) {
       _failure = failure;
@@ -189,6 +199,7 @@ class PermissionDetailsController extends ChangeNotifier {
     if (_savingNotify || _running != null) return;
     _savingNotify = true;
     _notifyFailed = false;
+    _refused = false;
     _failure = null;
     _failedAction = null;
     _notify();
@@ -197,9 +208,7 @@ class PermissionDetailsController extends ChangeNotifier {
       _view = updated;
       _onChanged?.call(updated);
     } on PermissionInvalidTransitionFailure catch (failure) {
-      // Cancelled in the meantime (AC-F02.3): show the current state.
-      await load();
-      _failure = failure;
+      await _readAfterRefusal(failure);
       _reportCurrent();
     } on PermissionFailure {
       await load();
@@ -212,6 +221,24 @@ class PermissionDetailsController extends ChangeNotifier {
     } finally {
       _savingNotify = false;
       _notify();
+    }
+  }
+
+  /// Shows the current state after the server refused a change because the
+  /// status changed in the meantime (AC-F02.3).
+  ///
+  /// [failure] says that the permission was refreshed, so it is shown only
+  /// when that is true. Otherwise the outcome of the read stays, and
+  /// [changeRefused] says that nothing was changed.
+  Future<void> _readAfterRefusal(
+    PermissionInvalidTransitionFailure failure,
+  ) async {
+    await load();
+    if (_view == null) return;
+    if (isCurrent) {
+      _failure = failure;
+    } else {
+      _refused = true;
     }
   }
 

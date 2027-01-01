@@ -140,6 +140,8 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                 ),
               if (c.notifyFailed)
                 _ActionMessage(text: l10n.permissionNotifyFailed),
+              if (c.changeRefused)
+                _ActionMessage(text: l10n.permissionChangeRefused),
               // Re-share the invitation (P-F03 §10): only for active or
               // scheduled permissions.
               if (withInvitations &&
@@ -178,7 +180,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                     child: _ActionButton(
                       action: action,
                       busy: c.running == action,
-                      enabled: c.running == null,
+                      enabled: c.running == null && !c.isSavingNotify,
                       onPressed: () => _run(action),
                     ),
                   ),

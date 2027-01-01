@@ -1205,6 +1205,12 @@ abstract class AppLocalizations {
   /// **'Not changed: no connection.'**
   String get permissionNotifyFailed;
 
+  /// S-04: the server refused a change and the permission could not be read again
+  ///
+  /// In en, this message translates to:
+  /// **'Not changed: the permission has changed in the meantime.'**
+  String get permissionChangeRefused;
+
   /// S-04: label of the recurring schedule
   ///
   /// In en, this message translates to:
@@ -1912,6 +1918,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get membershipTryAgain;
+
+  /// Title of the short explanation before Android asks for the notification permission (P-F05.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Know when your guests arrive?'**
+  String get entryPushTitle;
+
+  /// Body of the explanation before the notification permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Porta can tell you when a guest enters. You can turn this off at any time in the settings.'**
+  String get entryPushBody;
+
+  /// Button: opens Android's own question.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get entryPushAllow;
+
+  /// Button: no notifications; the app does not ask again.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get entryPushNotNow;
+
+  /// S-12: the resident did not allow entry notifications on this phone (P-F05.3).
+  ///
+  /// In en, this message translates to:
+  /// **'Entry notifications are off on this phone'**
+  String get entryPushPhoneOff;
+
+  /// S-12, button: allow entry notifications on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get entryPushTurnOn;
+
+  /// S-12: Android does not show Porta's notifications (P-F05.4).
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked on this phone'**
+  String get entryPushPhoneBlocked;
+
+  /// S-12, button: opens the Android settings of Porta's notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get entryPushOpenSettings;
 
   /// S-11: title of the screen that shows a guest's invitation.
   ///
