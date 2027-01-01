@@ -12,11 +12,13 @@ const TOKEN = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 const source = (path) => new URL(`../../${path}`, import.meta.url);
 const TYPES = { html: "text/html", css: "text/css", js: "text/javascript" };
 
-let browser, server, backend, site, api;
+let browser, server, backend, other, site, api, elsewhere;
 /** What the stubbed Edge Function does next, and what it and the page's server were asked. */
 let reply;
 let asked = [];
 let visited = [];
+/** What the other address was asked. */
+const strangers = [];
 
 const listen = (s) => new Promise((resolve) => s.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${s.address().port}`)));
 
@@ -34,6 +36,12 @@ before(async () => {
     res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(next));
   });
   api = await listen(backend);
+  // Another address that answers every page, so only the page's own policy can stop a request to it.
+  other = createServer((req, res) => {
+    strangers.push(req.url);
+    res.writeHead(200, { "access-control-allow-origin": "*" }).end("ok");
+  });
+  elsewhere = await listen(other);
 
   const config = JSON.parse(
     (await readFile(source("config/guest_page.firebase.json"), "utf8")).replaceAll("__FUNCTIONS_ORIGIN__", api),
@@ -58,7 +66,7 @@ before(async () => {
 });
 after(async () => {
   await browser?.close();
-  for (const s of [server, backend]) {
+  for (const s of [server, backend, other]) {
     s?.closeAllConnections();
     s?.close();
   }
@@ -123,8 +131,15 @@ test("AC-08.12, AC-08.25 the token is only in the body, and the headers are stri
   assert.equal(asked[0].headers.referer, undefined);
   assert.ok(!JSON.stringify([asked[0].url, asked[0].headers, visited]).includes(TOKEN));
   assert.ok(visited.every((v) => v.referer === undefined));
-  const blocked = await page.evaluate(() => fetch("https://other.example/").then(() => "sent", () => "blocked"));
-  assert.equal(blocked, "blocked");
+  assert.equal(await (await fetch(elsewhere)).text(), "ok", "the other address does answer");
+  strangers.length = 0;
+  const blocked = await page.evaluate((url) =>
+    new Promise((resolve) => {
+      document.addEventListener("securitypolicyviolation", (e) => resolve(e.effectiveDirective), { once: true });
+      fetch(url).then(() => resolve("sent"), () => {});
+    }), elsewhere);
+  assert.equal(blocked, "connect-src");
+  assert.deepEqual(strangers, []);
 });
 
 test("AC-08.8, AC-08.20 final states show the reason and no action", async (t) => {
@@ -230,6 +245,28 @@ test("FD-04.15 the page asks again when its tab is visible again, and meanwhile 
   await page.waitForSelector('#card[data-state="loading"]');
   const text = await page.innerText("main");
   assert.ok(!text.includes("Valid now") && !text.includes("Noa"), text);
+});
+
+test("FD-04.15 a hidden page asks nothing", async (t) => {
+  const page = await open(t);
+  await state(page, "guest.ready");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  // The page asks in the same step as the event, so a question would already be on the screen.
+  assert.equal(await page.getAttribute("#card", "data-state"), "ready");
+  assert.equal(asked.length, 1);
+});
+
+test("FD-04.15 a page that comes back from the back/forward cache asks again", async (t) => {
+  const page = await open(t);
+  await state(page, "guest.ready");
+  assert.equal(asked.length, 1);
+  reply = answer({ state: "CANCELLED" });
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await state(page, "guest.cancelled");
+  assert.equal(asked.length, 2);
 });
 
 test("another link in the same tab replaces the first", async (t) => {
