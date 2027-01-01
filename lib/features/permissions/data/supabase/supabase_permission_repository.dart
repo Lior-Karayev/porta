@@ -7,8 +7,9 @@ import '../../domain/permission_repository.dart';
 import '../../domain/permission_view.dart';
 import '../permission_view_json.dart';
 
-/// Creates and reads the signed-in resident's one-time permissions on the
-/// server (P-F02.2, CONTRACTS.md §16.4).
+/// Creates, reads, suspends, resumes and cancels the signed-in resident's
+/// one-time permissions on the server (P-F02.2 and P-F02.3, CONTRACTS.md §16.4
+/// and §16.5).
 ///
 /// The server finds the resident and the community from the session, checks
 /// every rule again and computes what is shown (FD-02.01, FD-02.17). This
@@ -17,9 +18,8 @@ import '../permission_view_json.dart';
 /// It never answers from the saved copy: S-05 reads a permission again before
 /// it shares it, and that answer must be current.
 ///
-/// Suspend, resume and cancel come with P-F02.3, and recurring permissions with
-/// P-F02.4. `PermissionFeatureSet.oneTimeOnly` hides them on the screens; a
-/// call here fails without a request.
+/// Recurring permissions come with P-F02.4. `PermissionFeatureSet.oneTimeOnly`
+/// hides them on the screens; a call here fails without a request.
 class SupabasePermissionRepository implements PermissionRepository {
   /// Creates the repository over the app's one [client]. [currentUser] returns
   /// the signed-in user, or null.
@@ -83,16 +83,21 @@ class SupabasePermissionRepository implements PermissionRepository {
   Future<PermissionView> createRecurringPermission({
     required NewRecurringPermission input,
     required String clientRequestId,
-  }) => _notWired();
+  }) => Future.error(
+    const PermissionUnavailableFailure(detail: 'not on the server yet'),
+  );
 
   @override
-  Future<PermissionView> suspendPermission(String permissionId) => _notWired();
+  Future<PermissionView> suspendPermission(String permissionId) =>
+      _ask('suspend_permission', _view, {'p_permission_id': permissionId});
 
   @override
-  Future<PermissionView> resumePermission(String permissionId) => _notWired();
+  Future<PermissionView> resumePermission(String permissionId) =>
+      _ask('resume_permission', _view, {'p_permission_id': permissionId});
 
   @override
-  Future<PermissionView> cancelPermission(String permissionId) => _notWired();
+  Future<PermissionView> cancelPermission(String permissionId) =>
+      _ask('cancel_permission', _view, {'p_permission_id': permissionId});
 
   @override
   Future<PermissionView> setNotifyOnEntry(String permissionId, bool notify) =>
@@ -100,10 +105,6 @@ class SupabasePermissionRepository implements PermissionRepository {
         'p_permission_id': permissionId,
         'p_on': notify,
       });
-
-  static Future<PermissionView> _notWired() => Future.error(
-    const PermissionUnavailableFailure(detail: 'not on the server yet'),
-  );
 
   static PermissionView _view(dynamic answer) {
     if (answer is Map<String, dynamic>) return permissionViewFromJson(answer);
@@ -128,8 +129,22 @@ class SupabasePermissionRepository implements PermissionRepository {
     } on Object catch (error) {
       // Offline, timeout or an answer the app does not understand. Only the
       // type is kept: the text could repeat a guest's name.
-      throw PermissionUnavailableFailure(detail: '${error.runtimeType}');
+      throw PermissionUnavailableFailure(
+        detail: '${error.runtimeType}',
+        maybeStored: !_wasNotSent(error),
+      );
     }
+  }
+
+  /// Whether [error] proves that no connection was made, so the request never
+  /// left the phone. The HTTP client has no type for it, only these texts of
+  /// the operating system. Everything else, a timeout too, may have reached the
+  /// server.
+  static bool _wasNotSent(Object error) {
+    final text = '$error';
+    return text.contains('Failed host lookup') ||
+        text.contains('Network is unreachable') ||
+        text.contains('Connection refused');
   }
 
   /// Sends the call, and sends it once more after a deadlock.
@@ -160,8 +175,10 @@ class SupabasePermissionRepository implements PermissionRepository {
           return const PermissionValidationFailure([]);
       }
     }
+    // It can also be the answer of a gateway that lost the server's answer.
     return PermissionUnavailableFailure(
       detail: 'PostgrestException ${error.code}',
+      maybeStored: true,
     );
   }
 }

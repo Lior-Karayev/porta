@@ -50,11 +50,18 @@ final class PermissionRequestReusedFailure extends PermissionFailure {
   const PermissionRequestReusedFailure() : super('permission-request-reused');
 }
 
-/// The permissions cannot be read or written right now (NFR-14). After a
-/// create it is not known whether the server saved: the answer may be lost.
-/// Repeating it with the same request ID is safe (FD-02.16).
+/// The permissions cannot be read or written right now (NFR-14).
+///
+/// After a change, [maybeStored] says whether the result is unknown. Repeating
+/// a create with the same request ID is safe (FD-02.16); after a lifecycle
+/// action the permission must be read first (P-F02.3 §8 rules 7 and 8).
 final class PermissionUnavailableFailure extends PermissionFailure {
   /// Creates the failure; [detail] is for developers only.
-  const PermissionUnavailableFailure({super.detail})
+  const PermissionUnavailableFailure({super.detail, this.maybeStored = false})
     : super('permission-unavailable');
+
+  /// Whether the request may have reached the server, so that the change may
+  /// have been stored although no answer came. False only when it certainly
+  /// was not.
+  final bool maybeStored;
 }

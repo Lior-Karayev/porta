@@ -37,8 +37,9 @@ PermissionView sampleView({
   );
 }
 
-/// Stands in for the server functions of P-F02.2: it returns [views], or fails
-/// every call with [failWith]. Any other method is an error in the test.
+/// Stands in for the server functions of P-F02.2 and P-F02.3: it returns
+/// [views], or fails every call with [failWith]. Any other method is an error in
+/// the test.
 class FakeServerPermissions implements PermissionRepository {
   /// Creates the fake with its [views].
   FakeServerPermissions(this.views);
@@ -98,17 +99,60 @@ class FakeServerPermissions implements PermissionRepository {
     return getPermission(permissionId);
   }
 
-  /// Returns the stored permission. The status itself does not change in this
-  /// fake.
+  /// What a lifecycle action fails with, or null. With [actionIsStored] the
+  /// change is stored first, as when only the answer is lost.
+  PermissionFailure? actionFailWith;
+
+  /// Whether an action that fails with [actionFailWith] was stored.
+  bool actionIsStored = false;
+
+  /// Whether the connection is gone after the next action: [failWith] is then
+  /// set, so the read after it fails too.
+  bool offlineAfterAction = false;
+
+  /// How often suspend, resume or cancel was called.
+  int lifecycleCalls = 0;
+
   @override
-  Future<PermissionView> cancelPermission(String permissionId) async {
+  Future<PermissionView> suspendPermission(String permissionId) =>
+      _change(permissionId, PermissionStoredStatus.suspended);
+
+  @override
+  Future<PermissionView> resumePermission(String permissionId) =>
+      _change(permissionId, PermissionStoredStatus.active);
+
+  @override
+  Future<PermissionView> cancelPermission(String permissionId) =>
+      _change(permissionId, PermissionStoredStatus.cancelled);
+
+  Future<PermissionView> _change(
+    String permissionId,
+    PermissionStoredStatus status,
+  ) async {
     lifecycleCalls++;
     if (failWith case final failure?) throw failure;
+    final failure = actionFailWith;
+    if (failure == null || actionIsStored) store(permissionId, status);
+    if (offlineAfterAction) failWith = const PermissionUnavailableFailure();
+    if (failure != null) throw failure;
     return views.singleWhere((view) => view.id == permissionId);
   }
 
-  /// How often [cancelPermission] was called.
-  int lifecycleCalls = 0;
+  /// Gives the permission the stored [status], as another device would.
+  void store(String permissionId, PermissionStoredStatus status) {
+    views = [
+      for (final view in views)
+        view.id == permissionId ? _withStatus(view, status) : view,
+    ];
+  }
+
+  static PermissionView _withStatus(
+    PermissionView view,
+    PermissionStoredStatus status,
+  ) => PermissionView.at(
+    view.permission.withStoredStatus(status, updatedAt: view.serverTime),
+    view.serverTime,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

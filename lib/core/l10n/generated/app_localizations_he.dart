@@ -589,6 +589,19 @@ class AppLocalizationsHe extends AppLocalizations {
   String get permissionCancelFailed => 'לא בוטלה: אין חיבור.';
 
   @override
+  String get permissionSuspendNotDone => 'לא הושהתה. אפשר לנסות שוב.';
+
+  @override
+  String get permissionResumeNotDone => 'לא חודשה. אפשר לנסות שוב.';
+
+  @override
+  String get permissionCancelNotDone => 'לא בוטלה. אפשר לנסות שוב.';
+
+  @override
+  String get permissionResultUnknown =>
+      'לא הצלחנו לוודא שהשינוי נשמר. כדאי לבדוק את החיבור ולנסות שוב.';
+
+  @override
   String get permissionInvalidTransition =>
       'הפעולה הזו כבר לא אפשרית. ההרשאה עודכנה.';
 

@@ -38,6 +38,14 @@ abstract interface class SavedPermissions {
     required Map<String, String> gateNames,
   });
 
+  /// Replaces one permission of the copy by [view], a newer answer of the
+  /// server (P-F02.3 §8 rule 9).
+  ///
+  /// The time of the copy does not change, so the other permissions never look
+  /// fresher than they are. Without a copy, or when the permission is not in
+  /// it, nothing happens.
+  Future<void> replace(PermissionView view);
+
   /// The copy of the signed-in resident in their community, or null.
   Future<SavedPermissionList?> read();
 

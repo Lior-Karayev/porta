@@ -18,11 +18,10 @@ class PermissionFeatureSet {
     entryNotification: true,
   );
 
-  /// Create, list and details of one-time permissions, with their entry
-  /// notification: the Supabase backend until P-F02.3 and P-F02.4.
+  /// Everything for one-time permissions: the Supabase backend until P-F02.4.
   static const oneTimeOnly = PermissionFeatureSet(
     recurring: false,
-    lifecycle: false,
+    lifecycle: true,
     entryNotification: true,
   );
 

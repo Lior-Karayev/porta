@@ -127,7 +127,7 @@ SupabaseFeatures buildSupabaseFeatures(SupabaseFeatureContext context) {
       currentCommunityId: () => context.session.session?.user.communityId,
       onRefused: onRefused,
     ),
-    // P-F02 (Daniel). One-time permissions only until P-F02.3 and P-F02.4.
+    // P-F02 (Daniel). One-time permissions only until P-F02.4.
     permissionRepository: SupabasePermissionRepository(
       context.client,
       currentUser: () => context.session.session?.user,

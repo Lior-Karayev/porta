@@ -1151,6 +1151,30 @@ abstract class AppLocalizations {
   /// **'Not cancelled: no connection.'**
   String get permissionCancelFailed;
 
+  /// S-04: the answer to suspend was lost and it did not happen (AC-03.14).
+  ///
+  /// In en, this message translates to:
+  /// **'Not suspended. Try again.'**
+  String get permissionSuspendNotDone;
+
+  /// S-04: the answer to resume was lost and it did not happen (AC-03.14).
+  ///
+  /// In en, this message translates to:
+  /// **'Not resumed. Try again.'**
+  String get permissionResumeNotDone;
+
+  /// S-04: the answer to cancel was lost and it did not happen (AC-03.14).
+  ///
+  /// In en, this message translates to:
+  /// **'Not cancelled. Try again.'**
+  String get permissionCancelNotDone;
+
+  /// S-04: the result of an action is unknown (AC-03.14).
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm the change. Check your connection and try again.'**
+  String get permissionResultUnknown;
+
   /// S-04: the status changed in the meantime (FD-02.10).
   ///
   /// In en, this message translates to:

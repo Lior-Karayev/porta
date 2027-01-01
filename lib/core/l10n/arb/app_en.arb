@@ -750,6 +750,22 @@
   "@permissionCancelFailed": {
     "description": "S-04 cancel failed."
   },
+  "permissionSuspendNotDone": "Not suspended. Try again.",
+  "@permissionSuspendNotDone": {
+    "description": "S-04: the answer to suspend was lost and it did not happen (AC-03.14)."
+  },
+  "permissionResumeNotDone": "Not resumed. Try again.",
+  "@permissionResumeNotDone": {
+    "description": "S-04: the answer to resume was lost and it did not happen (AC-03.14)."
+  },
+  "permissionCancelNotDone": "Not cancelled. Try again.",
+  "@permissionCancelNotDone": {
+    "description": "S-04: the answer to cancel was lost and it did not happen (AC-03.14)."
+  },
+  "permissionResultUnknown": "We couldn't confirm the change. Check your connection and try again.",
+  "@permissionResultUnknown": {
+    "description": "S-04: the result of an action is unknown (AC-03.14)."
+  },
   "permissionInvalidTransition": "This action is no longer possible. The permission was refreshed.",
   "@permissionInvalidTransition": {
     "description": "S-04: the status changed in the meantime (FD-02.10)."

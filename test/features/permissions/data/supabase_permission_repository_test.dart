@@ -7,6 +7,7 @@ import 'package:porta/features/permissions/data/supabase/supabase_permission_rep
 import 'package:porta/features/permissions/domain/permission.dart';
 import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_status.dart';
+import 'package:porta/features/permissions/domain/permission_view.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// A view as `create_one_time_permission()` returns it (CONTRACTS.md §16.4).
@@ -265,15 +266,73 @@ void main() {
     }
   });
 
-  test('what the server cannot do yet fails without a request', () async {
-    final server = repository(const []);
-    for (final call in [
-      () => server.suspendPermission('perm-1'),
-      () => server.resumePermission('perm-1'),
-      () => server.cancelPermission('perm-1'),
+  group('suspend, resume and cancel (P-F02.3)', () {
+    Future<PermissionView> run(
+      SupabasePermissionRepository server,
+      String function,
+    ) => switch (function) {
+      'suspend_permission' => server.suspendPermission('perm-1'),
+      'resume_permission' => server.resumePermission('perm-1'),
+      _ => server.cancelPermission('perm-1'),
+    };
+
+    for (final function in [
+      'suspend_permission',
+      'resume_permission',
+      'cancel_permission',
     ]) {
-      await expectLater(call(), throwsA(isA<PermissionUnavailableFailure>()));
+      test('$function sends the permission ID and reads the view', () async {
+        final server = repository([
+          _row({'stored_status': 'SUSPENDED', 'status': 'SUSPENDED'}),
+        ]);
+        final view = await run(server, function);
+        expect(calls.single.$1, function);
+        expect(calls.single.$2, {'p_permission_id': 'perm-1'});
+        expect(view.status, PermissionStatus.suspended);
+      });
+
+      test('a refused $function is the failure of its code', () async {
+        final refusals = {
+          'permission-invalid-transition':
+              isA<PermissionInvalidTransitionFailure>(),
+          'permission-not-found': isA<PermissionNotFoundFailure>(),
+          'permission-not-allowed': isA<PermissionNotAllowedFailure>(),
+        };
+        for (final MapEntry(key: code, value: failure) in refusals.entries) {
+          calls = [];
+          await expectLater(
+            run(repository([_refusal(code)]), function),
+            throwsA(failure),
+          );
+          expect(calls, hasLength(1));
+        }
+      });
     }
-    expect(calls, isEmpty);
+
+    test('only a request that certainly did not leave the phone is "not '
+        'stored" (Q-F023-2)', () async {
+      final answers = <Object?, bool>{
+        Exception('Failed host lookup: x.supabase.co'): false,
+        Exception('Network is unreachable'): false,
+        Exception('Connection reset by peer'): true,
+        TimeoutException('no answer'): true,
+        _refusal('bad gateway', code: '502'): true,
+        'text': true,
+      };
+      for (final MapEntry(key: answer, value: maybeStored) in answers.entries) {
+        calls = [];
+        await expectLater(
+          repository([answer]).cancelPermission('perm-1'),
+          throwsA(
+            isA<PermissionUnavailableFailure>().having(
+              (f) => f.maybeStored,
+              'maybeStored',
+              maybeStored,
+            ),
+          ),
+          reason: '$answer',
+        );
+      }
+    });
   });
 }

@@ -69,16 +69,58 @@ class PermissionCache implements SavedPermissions {
         return forget(owner.userId);
       }
     }
+    await _write(
+      owner,
+      SavedPermissionList(
+        views: views,
+        timeZone: timeZone,
+        gateNames: gateNames,
+        savedAt: _clock.now(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> replace(PermissionView view) async {
+    final owner = _owner();
+    if (owner == null ||
+        view.permission.residentId != owner.userId ||
+        view.permission.communityId != owner.communityId) {
+      return;
+    }
+    // Nothing is awaited between reading and writing, so a copy that is deleted
+    // in the meantime (sign-out, refusal) does not come back.
+    final copy = _stored(owner);
+    if (copy == null || !copy.views.any((item) => item.id == view.id)) return;
+    await _write(
+      owner,
+      SavedPermissionList(
+        views: [
+          for (final item in copy.views) item.id == view.id ? view : item,
+        ],
+        timeZone: copy.timeZone,
+        gateNames: copy.gateNames,
+        savedAt: copy.savedAt,
+      ),
+    );
+  }
+
+  Future<void> _write(
+    ({String userId, String communityId}) owner,
+    SavedPermissionList copy,
+  ) async {
     try {
       await _storage.setString(
         _key(owner.userId),
         jsonEncode({
           'v': schemaVersion,
           'communityId': owner.communityId,
-          'savedAt': _clock.now().toUtc().toIso8601String(),
-          'timeZone': timeZone,
-          'gateNames': gateNames,
-          'permissions': [for (final view in views) permissionViewToJson(view)],
+          'savedAt': copy.savedAt.toUtc().toIso8601String(),
+          'timeZone': copy.timeZone,
+          'gateNames': copy.gateNames,
+          'permissions': [
+            for (final view in copy.views) permissionViewToJson(view),
+          ],
         }),
       );
     } on Object {
@@ -90,16 +132,21 @@ class PermissionCache implements SavedPermissions {
   Future<SavedPermissionList?> read() async {
     final owner = _owner();
     if (owner == null) return null;
+    final copy = _stored(owner);
+    // Without a copy this does nothing; otherwise it was damaged or too old.
+    if (copy == null) await forget(owner.userId);
+    return copy;
+  }
+
+  /// The copy of [owner], or null when there is none that may be shown.
+  SavedPermissionList? _stored(({String userId, String communityId}) owner) {
     try {
       final text = _storage.getString(_key(owner.userId));
       if (text == null) return null;
-      final copy = _decode(jsonDecode(text), owner.communityId);
-      if (copy != null) return copy;
+      return _decode(jsonDecode(text), owner.communityId);
     } on Object {
-      // Not readable: handled like any other damaged copy.
+      return null;
     }
-    await forget(owner.userId);
-    return null;
   }
 
   @override
