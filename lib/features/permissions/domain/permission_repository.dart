@@ -12,8 +12,8 @@ import 'permission_view.dart';
 ///   resident (every method);
 /// - `PermissionNotFoundFailure`: the ID is unknown or belongs to someone
 ///   else;
-/// - `PermissionUnavailableFailure`: storage or network failed; nothing
-///   changed.
+/// - `PermissionUnavailableFailure`: storage or network failed. Its
+///   `maybeStored` says whether the change may have been stored anyway.
 abstract interface class PermissionRepository {
   /// Creates a one-time permission from [input] (FR-06).
   ///

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -205,16 +207,42 @@ class PermissionsController extends ChangeNotifier {
     }
   }
 
-  /// Replaces one permission after an action on S-04, so the list shows the
-  /// confirmed result at once.
+  /// Replaces one permission by a newer state that S-04 got from the server,
+  /// in the list and in the saved copy (P-F02.3 §8 rule 9).
+  ///
+  /// A load that is running began before this state was known, so its answer
+  /// could bring the old one back: it is dropped and started again (AC-03.16).
   void replace(PermissionView view) {
+    if (_disposed) return;
     final index = _all.indexWhere((item) => item.id == view.id);
     if (index < 0) {
       load();
       return;
     }
     _all = [..._all]..[index] = view;
-    notifyListeners();
+    final saving = _saved?.replace(view);
+    if (saving != null) unawaited(saving);
+    _notify();
+    if (_loading) load();
+  }
+
+  /// Follows a refusal that S-04 got from the server (P-F02.3 §8 rule 10).
+  ///
+  /// "Not allowed" empties the list and deletes the saved copy at once, also
+  /// when the connection is lost right after it (AC-03.17). In every case the
+  /// list is read again, so a permission that is gone disappears.
+  Future<void> refused(PermissionFailure failure) async {
+    if (_disposed) return;
+    if (failure is PermissionNotAllowedFailure) {
+      // A load that is running must not bring the rows back.
+      _calls++;
+      _all = const [];
+      _savedAt = null;
+      _failure = null;
+      _notify();
+      await _saved?.clear();
+    }
+    await load();
   }
 
   @override

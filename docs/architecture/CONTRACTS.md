@@ -823,7 +823,7 @@ Tests: `41_one_time_permission_rpcs_test.sql`, the caller states in `97_`, and t
 
 ### 16.5 Suspend, resume and cancel (P-F02.3, #60)
 
-Source of truth: `supabase/migrations/20270112090000_p_f02_permission_lifecycle.sql`. Design: the P-F02.3 PRD, sections 8 and 11. Consumer: `SupabasePermissionRepository` (slice 2 of #60; not wired yet).
+Source of truth: `supabase/migrations/20270112090000_p_f02_permission_lifecycle.sql`. Design: the P-F02.3 PRD, sections 8 and 11. Consumer: `SupabasePermissionRepository`, used by S-04 in a Supabase build. The migration is deployed before an app build that calls the functions reaches users.
 
 | Function | Answer | Refusals |
 |---|---|---|

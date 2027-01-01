@@ -58,6 +58,37 @@ void main() {
     );
   });
 
+  test('one newer permission is replaced, and the time of the copy stays '
+      '(AC-04.5)', () async {
+    final other = sampleView(id: 'perm-2', guestName: 'Dan');
+    await cache.save(
+      views: [sampleView(), other],
+      timeZone: 'Asia/Jerusalem',
+      gateNames: const {'gate-main': 'Main'},
+    );
+    final savedAt = clock.now();
+    clock.advance(const Duration(minutes: 5));
+    await cache.replace(sampleView(guestName: 'Changed'));
+    final copy = (await cache.read())!;
+    final names = [for (final view in copy.views) view.permission.guestName];
+    expect(names, ['Changed', 'Dan']);
+    expect(copy.savedAt, savedAt);
+    expect(copy.timeZone, 'Asia/Jerusalem');
+    expect(copy.gateNames, {'gate-main': 'Main'});
+  });
+
+  test('replace adds nothing: no copy, an unknown permission, or one of '
+      'somebody else', () async {
+    await cache.replace(sampleView());
+    expect(storage.getKeys(), isEmpty);
+    await save();
+    final before = storage.getString(ownKey);
+    await cache.replace(sampleView(id: 'perm-2'));
+    await cache.replace(sampleView(residentId: 'user-2'));
+    await cache.replace(sampleView(communityId: 'community-2'));
+    expect(storage.getString(ownKey), before);
+  });
+
   test('another user never gets it, and it is deleted when they sign in '
       '(AC-01.36)', () async {
     await save();

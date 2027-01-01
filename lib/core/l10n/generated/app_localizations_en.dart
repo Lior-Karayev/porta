@@ -599,6 +599,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionCancelFailed => 'Not cancelled: no connection.';
 
   @override
+  String get permissionSuspendNotDone => 'Not suspended. Try again.';
+
+  @override
+  String get permissionResumeNotDone => 'Not resumed. Try again.';
+
+  @override
+  String get permissionCancelNotDone => 'Not cancelled. Try again.';
+
+  @override
+  String get permissionResultUnknown =>
+      'We couldn\'t confirm the change. Check your connection and try again.';
+
+  @override
   String get permissionInvalidTransition =>
       'This action is no longer possible. The permission was refreshed.';
 

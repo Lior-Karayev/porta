@@ -20,6 +20,7 @@ import 'package:porta/features/permissions/domain/permission_failure.dart';
 import 'package:porta/features/permissions/domain/permission_feature_set.dart';
 import 'package:porta/features/permissions/presentation/create_permission_controller.dart';
 import 'package:porta/features/permissions/presentation/create_permission_screen.dart';
+import 'package:porta/features/permissions/domain/permission_status.dart';
 import 'package:porta/features/permissions/domain/permission_view.dart';
 import 'package:porta/features/permissions/presentation/permission_details_controller.dart';
 import 'package:porta/features/permissions/presentation/permissions_controller.dart';
@@ -240,16 +241,185 @@ void main() {
     expect(find.text('Noa'), findsNothing);
   });
 
-  testWidgets('AC-01.37 S-04 offers sharing, but no action of P-F02.3', (
-    tester,
-  ) async {
-    await pumpAppWith(tester, await build());
-    await tester.tap(find.text('Noa'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(mark), findsNothing);
-    expect(find.byKey(const Key('action-share-invitation')), findsOneWidget);
-    expect(find.byKey(const Key('action-suspend')), findsNothing);
-    expect(find.byKey(const Key('action-cancel')), findsNothing);
+  group('P-F02.3 suspend, resume and cancel on S-04', () {
+    const suspend = Key('action-suspend');
+    const resume = Key('action-resume');
+    const cancel = Key('action-cancel');
+    const actionRetry = Key('action-retry');
+    const unknown =
+        "We couldn't confirm the change. Check your connection and try again.";
+    const lost = PermissionUnavailableFailure(maybeStored: true);
+
+    Future<AppDependencies> open(WidgetTester tester) async {
+      final deps = await build();
+      await pumpAppWith(tester, deps);
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      return deps;
+    }
+
+    Future<void> tap(WidgetTester tester, Key key) async {
+      await tester.ensureVisible(find.byKey(key));
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('AC-03.1 the Supabase build offers the actions beside '
+        'sharing, and the list and the saved copy follow', (tester) async {
+      final deps = await open(tester);
+      expect(find.byKey(mark), findsNothing);
+      expect(find.byKey(const Key('action-share-invitation')), findsOneWidget);
+      expect(find.byKey(cancel), findsOneWidget);
+      await tap(tester, suspend);
+      expect(find.text('Suspended'), findsWidgets);
+      expect(find.byKey(resume), findsOneWidget);
+      final copy = await deps.savedPermissions!.read();
+      expect(copy!.views.single.status, PermissionStatus.suspended);
+      await tap(tester, resume);
+      expect(find.text('Active'), findsWidgets);
+      expect(find.byKey(suspend), findsOneWidget);
+    });
+
+    testWidgets('AC-03.2 without a connection it says so and offers '
+        'Retry', (tester) async {
+      await open(tester);
+      server.actionFailWith = const PermissionUnavailableFailure();
+      await tap(tester, suspend);
+      expect(find.text('Not suspended: no connection.'), findsOneWidget);
+      expect(find.text('Active'), findsWidgets);
+      server.actionFailWith = null;
+      await tap(tester, actionRetry);
+      expect(find.text('Suspended'), findsWidgets);
+      expect(find.byKey(actionRetry), findsNothing);
+    });
+
+    testWidgets('AC-03.14 a lost answer: the action was stored', (
+      tester,
+    ) async {
+      await open(tester);
+      server
+        ..actionFailWith = lost
+        ..actionIsStored = true;
+      await tap(tester, suspend);
+      expect(find.text('Suspended'), findsWidgets);
+      expect(find.textContaining('Not suspended'), findsNothing);
+      expect(find.byKey(actionRetry), findsNothing);
+    });
+
+    testWidgets('AC-03.14 a lost answer: the action was not stored', (
+      tester,
+    ) async {
+      await open(tester);
+      server.actionFailWith = lost;
+      await tap(tester, suspend);
+      expect(find.text('Not suspended. Try again.'), findsOneWidget);
+      expect(find.text('Active'), findsWidgets);
+      expect(find.byKey(actionRetry), findsOneWidget);
+    });
+
+    testWidgets('AC-03.14 a lost answer and no new read: the result is '
+        'unknown until Retry has read the state', (tester) async {
+      final deps = await open(tester);
+      await deps.savedPermissions!.clear();
+      server
+        ..actionFailWith = lost
+        ..offlineAfterAction = true;
+      await tap(tester, suspend);
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.byKey(suspend), findsNothing);
+      expect(find.byKey(cancel), findsNothing);
+      expect(find.byKey(actionRetry), findsNothing);
+
+      server.failWith = null;
+      await tap(tester, const Key('permission-retry'));
+      expect(server.lifecycleCalls, 1, reason: 'Retry only reads');
+      expect(find.text(unknown), findsNothing);
+      expect(find.text('Not suspended. Try again.'), findsOneWidget);
+      expect(find.byKey(suspend), findsOneWidget);
+    });
+
+    testWidgets('AC-03.14 the unknown result is said beside the saved copy '
+        'too', (tester) async {
+      await open(tester);
+      server
+        ..actionFailWith = lost
+        ..actionIsStored = true
+        ..offlineAfterAction = true;
+      await tap(tester, suspend);
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.byKey(mark), findsOneWidget);
+      expect(find.byKey(resume), findsNothing);
+
+      server.failWith = null;
+      await tap(tester, retry);
+      expect(find.text(unknown), findsNothing);
+      expect(find.text('Suspended'), findsWidgets);
+    });
+
+    testWidgets('AC-03.15 cancelled on another device: the action is not '
+        'possible and the new state is shown', (tester) async {
+      await open(tester);
+      server
+        ..store('perm-1', PermissionStoredStatus.cancelled)
+        ..actionFailWith = const PermissionInvalidTransitionFailure();
+      await tap(tester, suspend);
+      expect(
+        find.text(
+          'This action is no longer possible. The permission was refreshed.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cancelled'), findsWidgets);
+      expect(find.byKey(cancel), findsNothing);
+    });
+
+    testWidgets('AC-03.17 "not allowed" as the answer to an action empties '
+        'the list and deletes the saved copy, also offline after it', (
+      tester,
+    ) async {
+      final deps = await open(tester);
+      server
+        ..actionFailWith = const PermissionNotAllowedFailure()
+        ..offlineAfterAction = true;
+      await tap(tester, suspend);
+      expect(find.text('Noa'), findsNothing);
+      expect(find.byKey(suspend), findsNothing);
+      expect(await deps.savedPermissions!.read(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsNothing);
+    });
+
+    testWidgets('PR312-F8 after "not found" the details are gone and the list '
+        'is read again', (tester) async {
+      await open(tester);
+      server
+        ..views = []
+        ..actionFailWith = const PermissionNotFoundFailure()
+        ..actionIsStored = false;
+      await tap(tester, suspend);
+      expect(find.text('Noa'), findsNothing);
+      expect(find.byKey(suspend), findsNothing);
+      server.actionFailWith = null;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Noa'), findsNothing);
+    });
+
+    testWidgets('AC-04.5 a cancelled state that S-04 only read is in the saved '
+        'list, with the time of the copy unchanged', (tester) async {
+      final deps = await build();
+      await pumpAppWith(tester, deps);
+      final savedAt = (await deps.savedPermissions!.read())!.savedAt;
+      server.store('perm-1', PermissionStoredStatus.cancelled);
+      clock.advance(const Duration(minutes: 5));
+      await tester.tap(find.text('Noa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelled'), findsWidgets);
+      final copy = (await deps.savedPermissions!.read())!;
+      expect(copy.views.single.status, PermissionStatus.cancelled);
+      expect(copy.savedAt, savedAt);
+    });
   });
 
   group('AC-06.72 the entry notification on S-04', () {
@@ -431,6 +601,8 @@ void main() {
         onChanged: reported.add,
       );
       await pumpEventQueue();
+      // The first read is reported too; the tests look at what comes after it.
+      reported.clear();
       return controller;
     }
 
@@ -478,13 +650,14 @@ void main() {
       ]) {
         server.failWith = null;
         await controller.load();
+        reported.clear();
         await change();
         expect(controller.failure, isA<PermissionUnavailableFailure>());
         expect(controller.failedAction, isNull);
         expect(controller.isCurrent, isFalse);
         expect(controller.changeRefused, isTrue);
+        expect(reported, isEmpty);
       }
-      expect(reported, isEmpty);
       server.failWith = null;
       await controller.load();
       expect(controller.changeRefused, isFalse);
@@ -660,6 +833,37 @@ void main() {
       expect(controller.recurringBlocked, isTrue);
       expect(controller.canSave, isFalse);
     });
+  });
+
+  test('AC-03.16 a list load that began before a confirmed action does not '
+      'bring the old state back', () async {
+    final slow = SlowServer();
+    final controller = PermissionsController(
+      repository: slow,
+      community: const LocalCommunityContext(seed: draftTestSeed),
+      gates: const LocalGateRepository(seed: draftTestSeed),
+    );
+    addTearDown(controller.dispose);
+    await pumpEventQueue();
+    slow.answers[0].complete([sampleView()]);
+    await pumpEventQueue();
+
+    unawaited(controller.load());
+    await pumpEventQueue();
+    final cancelled = FakeServerPermissions([sampleView()])
+      ..store('perm-1', PermissionStoredStatus.cancelled);
+    controller.replace(cancelled.views.single);
+    expect(controller.all.single.status, PermissionStatus.cancelled);
+    await pumpEventQueue();
+    expect(slow.answers, hasLength(3), reason: 'the load is started again');
+
+    slow.answers[1].complete([sampleView()]);
+    await pumpEventQueue();
+    expect(controller.all.single.status, PermissionStatus.cancelled);
+    slow.answers[2].complete(cancelled.views);
+    await pumpEventQueue();
+    expect(controller.all.single.status, PermissionStatus.cancelled);
+    expect(controller.isLoading, isFalse);
   });
 
   test('AC-01.36 a slow answer for a user who signed out is dropped', () async {

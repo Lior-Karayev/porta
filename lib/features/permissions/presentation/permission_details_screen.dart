@@ -46,7 +46,7 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
         permissionId: widget.permissionId,
         onChanged: context.read<PermissionsController>().replace,
         saved: context.read<AppDependencies>().savedPermissions,
-        onRefused: context.read<PermissionsController>().load,
+        onRefused: context.read<PermissionsController>().refused,
       );
 
   @override
@@ -160,9 +160,22 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
                   ),
                 ),
               const SizedBox(height: 16),
-              if (c.failure case final failure?)
+              if (c.isResultUnknown)
+                _ActionMessage(text: l10n.permissionResultUnknown)
+              else if (c.failure case final failure?)
                 _ActionMessage(
                   text: _failureText(l10n, failure, c.failedAction),
+                ),
+              // The action was confirmed in the dialog already, so Retry does
+              // not ask again.
+              if (c.failedAction case final action? when isCurrent)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const Key('action-retry'),
+                    onPressed: () => c.run(action),
+                    child: Text(l10n.retry),
+                  ),
                 ),
               if (!isCurrent && savedAt == null)
                 Align(
@@ -199,7 +212,12 @@ class _PermissionDetailsScreenState extends State<PermissionDetailsScreen> {
     PermissionInvalidTransitionFailure() => l10n.permissionInvalidTransition,
     PermissionNotFoundFailure() => l10n.permissionNotFound,
     PermissionNotAllowedFailure() => l10n.permissionNotAllowed,
-    PermissionUnavailableFailure() => switch (action) {
+    // "lost": the answer was lost, and the permission read after it shows that
+    // the action did not happen.
+    PermissionUnavailableFailure(maybeStored: final lost) => switch (action) {
+      PermissionAction.suspend when lost => l10n.permissionSuspendNotDone,
+      PermissionAction.resume when lost => l10n.permissionResumeNotDone,
+      PermissionAction.cancel when lost => l10n.permissionCancelNotDone,
       PermissionAction.suspend => l10n.permissionSuspendFailed,
       PermissionAction.resume => l10n.permissionResumeFailed,
       PermissionAction.cancel => l10n.permissionCancelFailed,
